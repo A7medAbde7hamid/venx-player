@@ -1098,147 +1098,239 @@ public class VenxMediaPlugin extends Plugin {
     // A tiny HTTP server on the local network: the phone shows an address, the
     // computer opens it and drops files in. Nothing leaves the network, there is
     // no account, and it stops when the person leaves the screen or says stop.
-    private java.net.ServerSocket wifiServer;
-    private Thread wifiThread;
-    private volatile boolean wifiRunning = false;
-    private int wifiPort = 8123;
-    private String wifiCode = "";
-    private final java.util.List<String> wifiReceived = new java.util.ArrayList<>();
+    private static final java.security.SecureRandom WIFI_RANDOM = new java.security.SecureRandom();
+    private WifiSession wifi;
+    private final class WifiSession implements AutoCloseable {
+        final java.net.ServerSocket server;
+        final String id = java.util.UUID.randomUUID().toString();
+        final String code = String.format(java.util.Locale.ROOT, "%08d", WIFI_RANDOM.nextInt(100000000));
+        final String url;
+        volatile boolean closed;
+        volatile java.net.Socket active;
+        long total;
+        int files;
+        int rejects;
+
+        WifiSession(java.net.Inet4Address address) throws java.io.IOException {
+            server = new java.net.ServerSocket();
+            try { server.bind(new java.net.InetSocketAddress(address, 0), 2); }
+            catch (java.io.IOException e) { server.close(); throw e; }
+            url = "http://" + address.getHostAddress() + ":" + server.getLocalPort();
+        }
+
+        @Override public void close() {
+            closed = true;
+            try { server.close(); } catch (java.io.IOException ignored) {}
+            try { if (active != null) active.close(); } catch (java.io.IOException ignored) {}
+        }
+
+        void serve() {
+            while (!closed) {
+                try (java.net.Socket socket = server.accept()) {
+                    active = socket;
+                    if (!closed) handleWifi(this, socket);
+                } catch (java.io.IOException ignored) {
+                    if (closed || server.isClosed()) break;
+                } finally { active = null; }
+            }
+        }
+    }
 
     @PluginMethod
-    public void startWifiTransfer(PluginCall call) {
-        final int port = call.getInt("port", 8123);
-        new Thread(() -> {
-            JSObject ret = new JSObject();
-            try {
-                if (wifiRunning) { ret.put("ok", true); ret.put("port", wifiPort); ret.put("url", wifiUrl() + "?c=" + wifiCode); ret.put("code", wifiCode); call.resolve(ret); return; }
-                wifiPort = port;
-                wifiCode = String.valueOf(1000 + new java.util.Random().nextInt(9000));
-                wifiServer = new java.net.ServerSocket(port);
-                wifiServer.setReuseAddress(true);
-                wifiRunning = true;
-                wifiThread = new Thread(this::serveLoop, "venx-wifi");
-                wifiThread.setDaemon(true);
-                wifiThread.start();
-                ret.put("ok", true);
-                ret.put("port", port);
-                ret.put("url", wifiUrl() + "?c=" + wifiCode);
-                ret.put("code", wifiCode);
-            } catch (Throwable t) {
-                wifiRunning = false;
-                ret.put("ok", false);
-                ret.put("error", String.valueOf(t.getMessage()));
+    public synchronized void startWifiTransfer(PluginCall call) {
+        JSObject result = new JSObject();
+        try {
+            if (Build.VERSION.SDK_INT < 29) { result.put("ok", false); result.put("reason", "version"); call.resolve(result); return; }
+            if (wifi == null || wifi.closed) {
+                java.net.Inet4Address address = wifiAddress();
+                if (address == null) { result.put("ok", false); result.put("reason", "wifi"); call.resolve(result); return; }
+                final WifiSession newSession = new WifiSession(address);
+                wifi = newSession;
+                Thread thread = new Thread(newSession::serve, "venx-wifi");
+                thread.setDaemon(true);
+                thread.start();
+                handler.postDelayed(() -> {
+                    stopWifi(newSession.id);
+                    JSObject event = new JSObject();
+                    event.put("id", newSession.id);
+                    notifyListeners("wifiExpired", event);
+                }, WifiTransferPolicy.WINDOW_MS);
             }
-            call.resolve(ret);
-        }).start();
+            result.put("ok", true);
+            result.put("id", wifi.id);
+            result.put("url", wifi.url + "/?c=" + wifi.code);
+            result.put("code", wifi.code);
+        } catch (Exception e) {
+            result.put("ok", false);
+            result.put("reason", "start");
+        }
+        call.resolve(result);
     }
 
     @PluginMethod
     public void stopWifiTransfer(PluginCall call) {
-        stopWifi();
-        JSObject ret = new JSObject();
-        ret.put("ok", true);
-        call.resolve(ret);
+        String id = call.getString("id");
+        if (id != null) stopWifi(id);
+        JSObject result = new JSObject();
+        result.put("ok", true);
+        call.resolve(result);
     }
 
-    private void stopWifi() {
-        wifiRunning = false;
-        try { if (wifiServer != null) wifiServer.close(); } catch (Throwable ignored) {}
-        wifiServer = null;
+    private synchronized void stopWifi(String id) {
+        if (wifi == null || (id != null && !wifi.id.equals(id))) return;
+        wifi.close();
+        wifi = null;
     }
 
-    private String wifiUrl() {
-        try {
-            java.util.Enumeration<java.net.NetworkInterface> ifs = java.net.NetworkInterface.getNetworkInterfaces();
-            while (ifs.hasMoreElements()) {
-                java.net.NetworkInterface ni = ifs.nextElement();
-                if (!ni.isUp() || ni.isLoopback()) continue;
-                java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
-                while (addrs.hasMoreElements()) {
-                    java.net.InetAddress a = addrs.nextElement();
-                    if (a instanceof java.net.Inet4Address && !a.isLoopbackAddress()) {
-                        return "http://" + a.getHostAddress() + ":" + wifiPort + "/";
-                    }
+    private java.net.Inet4Address wifiAddress() {
+        android.net.ConnectivityManager manager = getContext().getSystemService(android.net.ConnectivityManager.class);
+        if (manager == null) return null;
+        for (android.net.Network network : manager.getAllNetworks()) {
+            android.net.NetworkCapabilities caps = manager.getNetworkCapabilities(network);
+            if (caps == null || !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) continue;
+            android.net.LinkProperties props = manager.getLinkProperties(network);
+            if (props == null) continue;
+            for (android.net.LinkAddress link : props.getLinkAddresses()) {
+                java.net.InetAddress address = link.getAddress();
+                if (address instanceof java.net.Inet4Address && !address.isLoopbackAddress() && !address.isLinkLocalAddress()) {
+                    return (java.net.Inet4Address) address;
                 }
             }
-        } catch (Throwable ignored) {}
-        return "http://127.0.0.1:" + wifiPort + "/";
+        }
+        return null;
     }
 
-    private void serveLoop() {
-        while (wifiRunning && wifiServer != null) {
+    private static void wifiResponse(java.io.OutputStream out, String status, String type, String text) throws java.io.IOException {
+        byte[] body = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        out.write(("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "; charset=utf-8\r\nContent-Length: " + body.length
+            + "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n")
+            .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        out.write(body);
+        out.flush();
+    }
+
+    private void handleWifi(WifiSession session, java.net.Socket socket) throws java.io.IOException {
+        java.io.File target = null;
+        socket.setSoTimeout(5000);
+        java.io.InputStream in = new java.io.BufferedInputStream(socket.getInputStream());
+        java.io.OutputStream out = socket.getOutputStream();
+        try {
+            String[] request = WifiTransferPolicy.line(in, 2048).split(" ", -1);
+            if (request.length != 3 || !request[2].matches("HTTP/1\\.[01]")) throw new java.io.IOException();
+            java.net.URI uri = java.net.URI.create(request[1]);
+            if (uri.isAbsolute() || uri.getRawAuthority() != null || uri.getRawFragment() != null) throw new java.io.IOException();
+            String method = request[0], path = uri.getRawPath();
+            String rawLength = null;
+            int remainingHeaders = WifiTransferPolicy.MAX_HEADERS;
+            while (true) {
+                String header = WifiTransferPolicy.line(in, Math.min(2048, remainingHeaders));
+                remainingHeaders -= header.length() + 2;
+                if (remainingHeaders < 0) throw new java.io.IOException();
+                if (header.isEmpty()) break;
+                int colon = header.indexOf(':');
+                if (colon < 1) throw new java.io.IOException();
+                String key = header.substring(0, colon).toLowerCase(java.util.Locale.ROOT);
+                if (key.equals("transfer-encoding")) throw new java.io.IOException();
+                if (key.equals("content-length")) {
+                    if (rawLength != null) throw new java.io.IOException();
+                    rawLength = header.substring(colon + 1).trim();
+                }
+            }
+            java.util.Map<String, String> params = WifiTransferPolicy.query(uri);
+            if (session.rejects >= 20 || !WifiTransferPolicy.authorized(session.code, params.get("c"))) {
+                session.rejects++;
+                wifiResponse(out, "403 Forbidden", "text/plain", "Open the full address shown in Venx, or restart the transfer session.");
+                return;
+            }
+            if (method.equals("GET") && "/".equals(path)) {
+                wifiResponse(out, "200 OK", "text/html", wifiPage(session.code));
+                return;
+            }
+            if (!method.equals("POST") || !"/upload".equals(path)) {
+                wifiResponse(out, "404 Not Found", "text/plain", "Not found");
+                return;
+            }
+            long length;
+            String name;
             try {
-                java.net.Socket s = wifiServer.accept();
-                new Thread(() -> handleWifi(s), "venx-wifi-req").start();
-            } catch (Throwable t) {
-                if (wifiRunning) { /* keep serving unless stopped */ }
-                break;
+                if (session.files >= 32) throw new java.io.IOException();
+                length = WifiTransferPolicy.length(rawLength, WifiTransferPolicy.MAX_SESSION - session.total);
+                name = WifiTransferPolicy.safeName(params.get("name"));
+            } catch (java.io.IOException invalid) {
+                wifiResponse(out, "400 Bad Request", "text/plain", "Use a supported audio filename and stay within the transfer limits.");
+                return;
             }
+            java.io.File dir = new java.io.File(getContext().getFilesDir(), "wifi-inbox");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new java.io.IOException();
+            target = java.io.File.createTempFile("venx-", ".part", dir);
+            try (java.io.OutputStream file = new java.io.FileOutputStream(target)) {
+                WifiTransferPolicy.copyExactly(in, file, length);
+            }
+            if (session.closed) return;
+            inspectWifiAudio(target);
+            saveWifiAudio(session, target, name, length);
+            session.total += length;
+            session.files++;
+            JSObject event = new JSObject();
+            event.put("id", session.id);
+            event.put("name", name);
+            event.put("size", length);
+            notifyListeners("wifiUpload", event);
+            wifiResponse(out, "200 OK", "application/json", "{\"ok\":true}");
+        } catch (java.io.IOException | RuntimeException invalid) {
+            if (!session.closed) try { wifiResponse(out, "400 Bad Request", "text/plain", "Transfer incomplete"); }
+                catch (java.io.IOException ignored) {}
+        } finally {
+            if (target != null) target.delete();
         }
     }
 
-    private void handleWifi(java.net.Socket socket) {
+    private static void inspectWifiAudio(java.io.File file) throws java.io.IOException {
+        MediaExtractor extractor = new MediaExtractor();
         try {
-            socket.setSoTimeout(30000);
-            java.io.InputStream in = socket.getInputStream();
-            java.io.OutputStream out = socket.getOutputStream();
-            java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(in, "UTF-8"));
-            String requestLine = reader.readLine();
-            if (requestLine == null) { socket.close(); return; }
-            String[] parts = requestLine.split(" ");
-            String method = parts.length > 0 ? parts[0] : "GET";
-            String path = parts.length > 1 ? parts[1] : "/";
-            int length = 0;
-            String header;
-            while ((header = reader.readLine()) != null && !header.isEmpty()) {
-                String lower = header.toLowerCase();
-                if (lower.startsWith("content-length:")) {
-                    length = Integer.parseInt(header.substring(15).trim());
-                }
+            extractor.setDataSource(file.getAbsolutePath());
+            boolean audio = false;
+            for (int i = 0; i < extractor.getTrackCount(); i++) {
+                String mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("video/")) throw new java.io.IOException();
+                if (mime != null && mime.startsWith("audio/")) audio = true;
             }
-            boolean codeOk = wifiCode.isEmpty() || path.contains("c=" + wifiCode);
-            if ("POST".equals(method) && path.startsWith("/upload") && !codeOk) {
-                byte[] no = "{\"ok\":false,\"error\":\"code\"}".getBytes("UTF-8");
-                out.write(("HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: " + no.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
-                out.write(no);
-            } else if ("POST".equals(method) && path.startsWith("/upload")) {
-                String name = "upload.bin";
-                int q = path.indexOf("name=");
-                if (q >= 0) name = java.net.URLDecoder.decode(path.substring(q + 5), "UTF-8");
-                name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
-                if (!name.matches("(?i).*\\.(mp3|m4a|aac|flac|ogg|wav|opus)$")) name = name + ".mp3";
-                java.io.File dir = new java.io.File(getContext().getFilesDir(), "wifi-inbox");
-                if (!dir.exists()) dir.mkdirs();
-                java.io.File target = new java.io.File(dir, System.currentTimeMillis() + "-" + name);
-                java.io.FileOutputStream fos = new java.io.FileOutputStream(target);
-                byte[] buf = new byte[64 * 1024];
-                int remaining = length;
-                while (remaining > 0) {
-                    int read = in.read(buf, 0, Math.min(buf.length, remaining));
-                    if (read < 0) break;
-                    fos.write(buf, 0, read);
-                    remaining -= read;
-                }
-                fos.close();
-                synchronized (wifiReceived) { wifiReceived.add(target.getAbsolutePath()); }
-                JSObject ev = new JSObject();
-                ev.put("path", target.getAbsolutePath());
-                ev.put("name", name);
-                ev.put("size", target.length());
-                notifyListeners("wifiUpload", ev);
-                byte[] ok = "{\"ok\":true}".getBytes("UTF-8");
-                out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + ok.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
-                out.write(ok);
-            } else {
-                byte[] page = wifiPage(wifiCode).getBytes("UTF-8");
-                out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + page.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
-                out.write(page);
-            }
-            out.flush();
-            socket.close();
-        } catch (Throwable ignored) {
-            try { socket.close(); } catch (Throwable ignored2) {}
+            if (!audio) throw new java.io.IOException();
+        } finally { extractor.release(); }
+    }
+
+    private void saveWifiAudio(WifiSession session, java.io.File source, String name, long size)
+            throws java.io.IOException {
+        if (session.closed) throw new java.io.IOException();
+        String ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
+        String mime;
+        switch (ext) {
+            case "m4a": mime = "audio/mp4"; break;
+            case "mp3": mime = "audio/mpeg"; break;
+            case "opus": case "ogg": mime = "audio/ogg"; break;
+            default: mime = "audio/" + ext;
         }
+        ContentResolver resolver = getContext().getContentResolver();
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put(MediaStore.Audio.Media.DISPLAY_NAME, name);
+        values.put(MediaStore.Audio.Media.MIME_TYPE, mime);
+        values.put(MediaStore.Audio.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_MUSIC + "/Venx");
+        values.put(MediaStore.Audio.Media.IS_PENDING, 1);
+        Uri entry = resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        if (entry == null) throw new java.io.IOException();
+        boolean published = false;
+        try {
+            try (java.io.InputStream in = new java.io.FileInputStream(source);
+                 java.io.OutputStream out = resolver.openOutputStream(entry, "w")) {
+                if (out == null) throw new java.io.IOException();
+                WifiTransferPolicy.copyExactly(in, out, size);
+            }
+            if (session.closed) throw new java.io.IOException();
+            values.clear();
+            values.put(MediaStore.Audio.Media.IS_PENDING, 0);
+            published = resolver.update(entry, values, null, null) == 1;
+            if (!published) throw new java.io.IOException();
+        } finally { if (!published) resolver.delete(entry, null, null); }
     }
 
     private String wifiPage(String code) {
@@ -1637,6 +1729,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        stopWifi(null);
         if (ticker != null) handler.removeCallbacks(ticker);
         super.handleOnDestroy();
     }

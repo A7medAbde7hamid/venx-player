@@ -790,27 +790,27 @@ async function handleAction(act, el) {
       input.addEventListener('change', async () => {
         const file = input.files?.[0];
         if (!file) return;
-        let data = null;
-        try { data = JSON.parse(await file.text()); } catch { toast(t('restoreBad'), 4000); return; }
-        const { restoreLibrary } = await import('./library.js');
-        const willTouch = (data?.tracks || []).length;
-        const { openSheet, closeSheet } = await import('./ui.js');
-        const ok = await new Promise((resolve) => {
-          openSheet({
+        try {
+          const { MAX_BACKUP_BYTES } = await import('./backup.js');
+          if (file.size > MAX_BACKUP_BYTES) { toast(t('restoreTooLarge'), 4000); return; }
+          const { prepareLibraryRestore, applyLibraryRestore } = await import('./library.js');
+          const plan = await prepareLibraryRestore(JSON.parse(await file.text()));
+          if (!plan) { toast(t('restoreBad'), 4000); return; }
+          const summary = tf('restorePreview', { tracks:plan.tracks.length, playlists:plan.playlists.length, missing:plan.missing });
+          const yes = await new Promise((resolve) => openSheet({
             title: t('restore'),
-            body: `<div class="bulk-edit"><p style="font-size:13.5px;line-height:1.6">${esc(t('restoreConfirm')(willTouch, 0))}</p>
-              <button class="btn btn-primary" id="restoreYes">${esc(t('restore'))}</button></div>`,
-            onMount: (host) => {
-              host.querySelector('#restoreYes')?.addEventListener('click', () => { closeSheet(); resolve(true); });
-            },
+            body: `<div class="bulk-edit"><p>${esc(summary)}</p><button class="btn btn-primary" id="restoreYes">${esc(t('restore'))}</button></div>`,
+            onMount: (host) => host.querySelector('#restoreYes')?.addEventListener('click', () => { resolve(true); closeSheet(); }),
             onClose: () => resolve(false),
-          });
-        });
-        if (!ok) return;
-        const res = await restoreLibrary(data);
-        if (!res.ok) { toast(t('restoreBad'), 4000); return; }
-        toast(t('restoreDone')(res.applied), 4500);
-        await render();
+          }));
+          if (!yes) return;
+          const result = await applyLibraryRestore(plan);
+          await initLang();
+          applyStatic();
+          await applyTheme();
+          await render();
+          toast(tf('restoreSummary', { tracks:result.applied, playlists:result.playlists }), 4500);
+        } catch { toast(t('restoreFailed'), 4000); }
       });
       input.click();
       break;

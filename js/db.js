@@ -67,6 +67,27 @@ export const db = {
   },
 };
 
+// Commit restore as one transaction, or leave all three stores unchanged.
+export async function commitLibraryRestore({ tracks, playlists, settings }) {
+  const database = await openDB();
+  const stores = ['tracks', 'playlists', 'meta'];
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(stores, 'readwrite');
+    transaction.oncomplete = () => { settingsCache = null; resolve(); };
+    transaction.onabort = () => reject(transaction.error || new Error('Restore transaction aborted'));
+    try {
+      for (const row of tracks) transaction.objectStore('tracks').put(row);
+      for (const row of playlists) transaction.objectStore('playlists').put(row);
+      const meta = transaction.objectStore('meta');
+      const current = meta.get('settings');
+      current.onsuccess = () => meta.put({ k:'settings', v:{ ...(current.result?.v || {}), ...settings } });
+    } catch (error) {
+      transaction.abort();
+      reject(error);
+    }
+  });
+}
+
 // ---- settings ------------------------------------------------------------
 export const DEFAULTS = {
   theme: 'ink',             // ink | amoled | porcelain | dune | tide | system

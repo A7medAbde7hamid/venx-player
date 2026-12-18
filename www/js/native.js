@@ -49,19 +49,19 @@ export const native = {
     try { return (await plugin().downloadUrl({ url, name })) || { ok: false }; } catch (e) { return { ok: false, reason: 'network', error: String(e?.message || e) }; }
   },
 
-  async startWifiTransfer(port = 8123) {
+  async startWifiTransfer() {
     if (!this.available()) return { ok: false, error: 'Not running on Android' };
-    try { return (await plugin().startWifiTransfer({ port })) || { ok: false }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+    try { return (await plugin().startWifiTransfer()) || { ok: false }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
 
-  async stopWifiTransfer() {
+  async stopWifiTransfer(id) {
     if (!this.available()) return { ok: false };
-    try { return (await plugin().stopWifiTransfer()) || { ok: true }; } catch { return { ok: false }; }
+    try { return (await plugin().stopWifiTransfer({ id })) || { ok: true }; } catch { return { ok: false }; }
   },
 
-  onWifiUpload(cb) {
-    if (!this.available()) return;
-    plugin().addListener('wifiUpload', (data) => cb(data));
+  async onWifiEvent(event, cb) {
+    if (!this.available() || (event !== 'wifiUpload' && event !== 'wifiExpired')) return null;
+    try { return await plugin().addListener(event, cb); } catch { return null; }
   },
 
   async setSleepTimer(endsAt) {

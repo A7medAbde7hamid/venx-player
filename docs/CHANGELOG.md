@@ -15,6 +15,11 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.101
+- Harden Wi-Fi transfer with an expiring link, scoped listener and media checks.
+- Validate and atomically restore backup metadata and playlists.
+- Keep offline cache cleanup scoped to this app.
+
 ## 0.2.100
 - Now Playing can set a local track as the default call ringtone on Android 10
   and later. Venx asks first, uses Android's system-setting permission screen

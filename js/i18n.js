@@ -744,3 +744,35 @@ Object.assign(STR.ar, {
   ringtoneFailed: 'ما قدرناش نغيّر نغمة الرنين.',
   ringtoneDone: 'النغمة الافتراضية اتغيّرت',
 });
+
+Object.assign(STR.en, {
+  wifiSafeHint: 'Use the full address or QR on trusted Wi-Fi. The link works for ten minutes and is not encrypted. Up to 32 MB per file, 128 MB per session. Files are saved in Music/Venx.',
+  wifiExpired: 'The transfer link expired. Start again for a new link.',
+  wifiNeedsNetwork: 'Connect the phone to Wi-Fi first.',
+  wifiNeedsVersion: 'Wi-Fi transfer requires Android 10 or newer.',
+  wifiStartFailed: 'Could not start transfer.',
+  wifiScanFailed: 'File saved in Music/Venx. Refresh the library to see it.',
+});
+Object.assign(STR.ar, {
+  wifiSafeHint: 'استخدم العنوان كامل أو الـQR على واي فاي موثوق. الرابط شغال عشر دقايق والاتصال مش مشفّر. الحد ٣٢ ميجا للملف و١٢٨ ميجا للجلسة. الملفات بتتحفظ في Music/Venx.',
+  wifiExpired: 'رابط النقل انتهى. ابدأ تاني عشان تاخد رابط جديد.',
+  wifiNeedsNetwork: 'وصّل التليفون بالواي فاي الأول.',
+  wifiNeedsVersion: 'النقل بالواي فاي محتاج أندرويد ١٠ أو أحدث.',
+  wifiStartFailed: 'ما قدرناش نبدأ النقل.',
+  wifiScanFailed: 'الملف اتحفظ في Music/Venx. حدّث المكتبة عشان تشوفه.',
+});
+
+Object.assign(STR.en, {
+  backupHint:'Saves track details, favourites, play counts, playlists, and some settings. Does not include audio, artwork, or lyrics.',
+  restorePreview:'Tracks to update: {tracks}. Playlists to add: {playlists}. Missing or ambiguous tracks skipped: {missing}. Some settings may change. No audio files will change.',
+  restoreSummary:'Restored tracks: {tracks}. Playlists added: {playlists}.',
+  restoreTooLarge:'This backup is over 8 MB and cannot be opened.',
+  restoreFailed:'Could not restore this backup.',
+});
+Object.assign(STR.ar, {
+  backupHint:'بيحفظ بيانات الأغاني والمفضلة وعدد مرات التشغيل والقوائم وبعض الإعدادات. مش بيحفظ الصوت أو الأغلفة أو الكلمات.',
+  restorePreview:'أغاني هتتحدّث: {tracks}. قوائم هتتضاف: {playlists}. أغاني ناقصة أو مش مؤكدة هتتخطى: {missing}. ممكن بعض الإعدادات تتغيّر، بس ملفات الصوت مش هتتغيّر.',
+  restoreSummary:'اترجعت بيانات {tracks} أغنية واتضافت {playlists} قائمة.',
+  restoreTooLarge:'ملف النسخة أكبر من ٨ ميجا ومش هيتفتح.',
+  restoreFailed:'ما قدرناش نرجّع النسخة دي.',
+});

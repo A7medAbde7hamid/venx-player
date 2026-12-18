@@ -1049,7 +1049,7 @@ export async function renderSettings() {
     <div class="set-group" id="g-about"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.100</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.101</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -2208,78 +2208,76 @@ function drawQr(host, url) {
 }
 
 export async function openWifiSheet() {
-  const { native } = await import('./native.js');
   if (!canNative()) { toast(t('wifiUnavailable')); return; }
-  let received = 0;
-  let running = false;
-  // Three states, one layout: not started, running, stopped. The address, the
-  // code and the QR only exist while the server is up, so they are not shown as
-  // an empty box before there is anything to put in them.
-  const body = () => `<div class="wifi-body">
+  let received = 0, id = null, closed = false, scan = Promise.resolve();
+  const listeners = [];
+  const register = (event, fn) => native.onWifiEvent(event, fn).then((handle) => {
+    if (closed) handle?.remove(); else if (handle) listeners.push(handle);
+  });
+  openSheet({
+    title: t('wifiTitle'),
+    body: `<div class="wifi-body">
       <p class="wifi-lead" id="wifiState">${esc(t('wifiStopped'))}</p>
       <div class="wifi-qr" id="wifiQr" hidden></div>
       <div class="wifi-addr" id="wifiAddr" hidden>
         <div class="wifi-url" id="wifiUrl"></div>
-        <div class="wifi-code" id="wifiCode" hidden></div>
+        <div class="wifi-code" id="wifiCode"></div>
       </div>
       <button class="btn btn-primary wifi-btn" id="wifiToggle">${esc(t('wifiStart'))}</button>
-      <p class="wifi-note" id="wifiNoteText">${esc(t('wifiHint'))}</p>
+      <p class="wifi-note">${esc(t('wifiSafeHint'))}</p>
       <p class="wifi-note" id="wifiCount"></p>
-    </div>`;
-  openSheet({
-    title: t('wifiTitle'),
-    body: body(),
+    </div>`,
     onMount: (host) => {
-      const urlEl = host.querySelector('#wifiUrl');
-      const codeEl = host.querySelector('#wifiCode');
-      const qrEl = host.querySelector('#wifiQr');
-      const stateEl = host.querySelector('#wifiState');
-      const btn = host.querySelector('#wifiToggle');
-      const countEl = host.querySelector('#wifiCount');
-      native.onWifiUpload(async (ev) => {
-        received += 1;
-        countEl.textContent = t('wifiReceived')(received);
+      const find = (key) => host.querySelector(key);
+      const url = find('#wifiUrl'), code = find('#wifiCode'), qr = find('#wifiQr');
+      const box = find('#wifiAddr'), state = find('#wifiState'), btn = find('#wifiToggle');
+      const reset = (key = 'wifiStopped') => {
+        id = null;
+        btn.textContent = t('wifiStart');
+        state.textContent = t(key);
+        url.textContent = code.textContent = qr.textContent = '';
+        qr.hidden = box.hidden = true;
+      };
+      const ready = Promise.all([
+        register('wifiExpired', (ev) => { if (!closed && ev.id === id) reset('wifiExpired'); }),
+        register('wifiUpload', (ev) => {
+          if (closed || ev.id !== id) return;
+          find('#wifiCount').textContent = t('wifiReceived')(++received);
+          scan = scan.catch(() => {}).then(async () => {
+            const { importNativeLibrary } = await import('./library.js');
+            await importNativeLibrary();
+          }).catch(() => { if (!closed) state.textContent = t('wifiScanFailed'); });
+        }),
+      ]);
+      btn.onclick = async () => {
+        btn.disabled = true;
         try {
-          const src = window.Capacitor?.convertFileSrc ? window.Capacitor.convertFileSrc(ev.path) : ev.path;
-          const res = await fetch(src);
-          const blob = await res.blob();
-          const file = new File([blob], ev.name || 'upload.mp3', { type: blob.type || 'audio/mpeg' });
-          const { importFiles } = await import('./library.js');
-          await importFiles([file], { label: 'Wi-Fi' });
-          toast(t('wifiReceived')(received), 2500);
-        } catch { /* a failed import leaves the file on disk, nothing half-written */ }
-      });
-      btn.addEventListener('click', async () => {
-        if (running) {
-          await native.stopWifiTransfer();
-          running = false;
-          btn.textContent = t('wifiStart');
-          stateEl.textContent = t('wifiStopped');
-          urlEl.textContent = '';
-          const addrBox = host.querySelector('#wifiAddr');
-          if (addrBox) addrBox.hidden = true;
-          if (codeEl) codeEl.hidden = true;
-          if (qrEl) { qrEl.innerHTML = ''; qrEl.hidden = true; }
-          return;
-        }
-        const res = await native.startWifiTransfer(8123);
-        if (!res?.ok) { stateEl.textContent = res?.error || t('wifiStopped'); return; }
-        running = true;
-        btn.textContent = t('wifiStop');
-        stateEl.textContent = t('wifiRunning');
-        const addrBox = host.querySelector('#wifiAddr');
-        if (addrBox) addrBox.hidden = false;
-        urlEl.textContent = res.url || '';
-        if (res.code && codeEl) { codeEl.hidden = false; codeEl.textContent = `${t('wifiCode')}: ${res.code}`; }
-        if (qrEl) qrEl.hidden = false;
-        drawQr(qrEl, res.url || '');
-      });
+          await ready;
+          if (closed) return;
+          if (id) { await native.stopWifiTransfer(id); if (!closed) reset(); return; }
+          const result = await native.startWifiTransfer();
+          if (closed) { if (result?.id) await native.stopWifiTransfer(result.id); return; }
+          if (!result?.ok) {
+            state.textContent = t(result?.reason === 'wifi' ? 'wifiNeedsNetwork' : result?.reason === 'version' ? 'wifiNeedsVersion' : 'wifiStartFailed');
+            return;
+          }
+          id = result.id;
+          btn.textContent = t('wifiStop');
+          state.textContent = t('wifiRunning');
+          qr.hidden = box.hidden = false;
+          url.textContent = result.url;
+          code.textContent = `${t('wifiCode')}: ${result.code}`;
+          drawQr(qr, result.url);
+        } finally { btn.disabled = false; }
+      };
     },
-    // leaving the screen stops the server: it must never serve quietly
-    onClose: () => { if (running) native.stopWifiTransfer(); },
+    onClose: () => {
+      closed = true;
+      if (id) native.stopWifiTransfer(id);
+      for (const listener of listeners) listener.remove();
+    },
   });
 }
-
 
 // A sleep timer that cannot be seen is a timer people forget they set, so the
 // player bar carries a quiet countdown while one is running.

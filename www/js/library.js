@@ -1,11 +1,12 @@
 // Venx — library: importing, storing, resolving files and querying.
 // Files stay where they are. We keep a handle to the folder (File System
 // Access API) or the Android media id, never a copy of the audio.
-import { db, getSettings, setSettings, getMeta, setMeta } from './db.js';
+import { db, getSettings, setSettings, getMeta, setMeta, commitLibraryRestore } from './db.js';
 import { parseTags, shrinkArt, isAudioName, extOf } from './tags.js';
 import { bus, hash, toast } from './ui.js';
 import { native } from './native.js';
 import { t } from './i18n.js';
+import { validateBackup, uniqueTrackKeys } from './backup.js';
 
 export const lib = {
   tracks: [],
@@ -1227,46 +1228,64 @@ export async function fillMissingCovers({ limit = 25, onProgress = null } = {}) 
 export async function exportLibrary() {
   const settings = await getSettings();
   const playlists = await db.getAll('playlists');
+  const byKey = uniqueTrackKeys(lib.tracks);
+  const backupKey = (id) => {
+    const track = lib.byId.get(id);
+    const key = track?.relPath || track?.name;
+    return byKey.get(key) === track ? key : null;
+  };
   return {
-    app: 'venx',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    settings: {
-      theme: settings.theme, accent: settings.accent, layout: settings.layout,
-      lang: settings.lang, seek: settings.seek, normalise: settings.normalise,
-      hideCalls: settings.hideCalls, sort: settings.sort,
-    },
-    tracks: lib.tracks.map((t) => ({
-      key: t.relPath || t.name,
-      title: t.title, artist: t.artist, album: t.album, albumArtist: t.albumArtist,
-      trackNo: t.trackNo, genre: t.genre, fav: !!t.fav, playCount: t.playCount || 0,
-      loudDb: typeof t.loudDb === 'number' ? t.loudDb : null,
+    app: 'venx', version: 1, exportedAt: new Date().toISOString(),
+    settings: Object.fromEntries(['theme','accent','layout','lang','seek','normalise','hideCalls','sort'].map((k) => [k,settings[k]])),
+    tracks: [...byKey.entries()].filter(([, tr]) => tr).map(([key, tr]) => ({
+      key, title:tr.title, artist:tr.artist, album:tr.album, albumArtist:tr.albumArtist,
+      trackNo:tr.trackNo, discNo:tr.discNo, year:tr.year, genre:tr.genre, composer:tr.composer,
+      fav:!!tr.fav, playCount:tr.playCount || 0, loudDb:tr.loudDb,
     })),
-    playlists: (playlists || []).map((p) => ({
-      name: p.name, trackKeys: (p.trackIds || []).map((id) => lib.byId.get(id)?.relPath || lib.byId.get(id)?.name).filter(Boolean),
+    playlists: playlists.map((p) => ({
+      name:p.name, trackKeys:p.smart ? [] : (p.trackIds || []).map(backupKey).filter(Boolean),
+      ...(p.smart ? { smart:p.smart } : {}),
     })),
   };
 }
 
-export async function restoreLibrary(data) {
-  if (!data || data.app !== 'venx' || !Array.isArray(data.tracks)) return { ok: false, error: 'not a Venx backup' };
-  const byKey = new Map();
-  for (const t of lib.tracks) byKey.set(t.relPath || t.name, t);
-  const touched = [];
-  for (const row of data.tracks) {
-    const t = byKey.get(row.key);
-    if (!t) continue;
-    for (const k of ['title', 'artist', 'album', 'albumArtist', 'trackNo', 'genre', 'loudDb']) {
-      if (row[k] !== undefined && row[k] !== null) t[k] = row[k];
-    }
-    if (typeof row.fav === 'boolean') t.fav = row.fav;
-    if (typeof row.playCount === 'number') t.playCount = row.playCount;
-    touched.push(t);
+export async function prepareLibraryRestore(data) {
+  const backup = validateBackup(data);
+  if (!backup) return null;
+  const byKey = uniqueTrackKeys(lib.tracks);
+  const tracks = [];
+  for (const { key, ...fields } of backup.tracks) {
+    const existing = byKey.get(key);
+    if (!existing) continue;
+    const track = { ...existing, ...fields };
+    track.artistKey = String(track.artist || '').toLowerCase();
+    track.albumKey = albumKeyOf(track);
+    track.hay = normaliseArabic(`${track.title} ${track.artist} ${track.album} ${track.folder || ''}`);
+    track.hayV = 2;
+    tracks.push(track);
   }
-  if (touched.length) await saveTracks(touched);
-  if (data.settings) await setSettings(data.settings);
-  bus.emit('library', lib);
-  return { ok: true, applied: touched.length, missing: data.tracks.length - touched.length };
+  const playlists = [], saved = await db.getAll('playlists');
+  const signature = (p) => JSON.stringify([p.name, p.smart || null, p.smart ? [] : p.trackIds]);
+  const seen = new Set(saved.map(signature));
+  for (const p of backup.playlists) {
+    const trackIds = p.trackKeys.map((key) => byKey.get(key)?.id).filter(Boolean);
+    const playlist = { id:`pl_${crypto.randomUUID()}`, name:p.name, trackIds, updated:Date.now(),
+      ...(p.smart ? { smart:p.smart } : {}) };
+    const sig = signature(playlist);
+    if (!seen.has(sig)) { seen.add(sig); playlists.push(playlist); }
+  }
+  return { tracks, playlists, settings:backup.settings, missing:backup.tracks.length - tracks.length };
+}
+
+export async function applyLibraryRestore(plan) {
+  await commitLibraryRestore(plan);
+  await loadLibrary();
+  return { ok:true, applied:plan.tracks.length, playlists:plan.playlists.length, missing:plan.missing };
+}
+
+export async function restoreLibrary(data) {
+  const plan = await prepareLibraryRestore(data);
+  return plan ? applyLibraryRestore(plan) : { ok:false, error:'not a Venx backup' };
 }
 
 export async function analyseLoudness({ limit = 20, onProgress = null } = {}) {
