@@ -711,3 +711,36 @@ Object.assign(STR.ar, {
   lyrTranslationFailed: 'الترجمة ما اشتغلتش. جرب تاني بعدين.',
   lyrTranslationClose: 'اقفل',
 });
+
+Object.assign(STR.en, {
+  ringtoneSet: 'Set as ringtone',
+  ringtoneAbout: 'Venx saves a copy in Ringtones and sets it as your default call ringtone. Your original file stays unchanged.',
+  ringtoneSettings: 'Open Android settings',
+  ringtonePermission: 'Allow Venx to modify system settings, then return and tap Set as ringtone again.',
+  ringtoneReturn: 'After allowing Venx to modify system settings, return here and tap Set as ringtone.',
+  ringtoneSettingsError: 'Could not open Android settings. Look for Modify system settings in your phone settings.',
+  ringtoneUnsupported: 'Setting a ringtone from Venx requires Android 10 or newer.',
+  ringtoneSource: 'Venx could not read this file from the device library.',
+  ringtoneFormat: 'This audio format cannot be set as a ringtone in Venx.',
+  ringtoneSize: 'Choose a track under 100 MB.',
+  ringtoneSaving: 'Saving ringtone…',
+  ringtoneUnconfirmed: 'Venx could not confirm the change. Check the ringtone in Android sound settings.',
+  ringtoneFailed: 'Could not set the ringtone.',
+  ringtoneDone: 'Default ringtone set',
+});
+Object.assign(STR.ar, {
+  ringtoneSet: 'خلّيها نغمة رنين',
+  ringtoneAbout: 'Venx هيحفظ نسخة في مجلد النغمات ويخلّيها نغمة المكالمات الافتراضية. الملف الأصلي مش هيتغيّر.',
+  ringtoneSettings: 'افتح إعدادات أندرويد',
+  ringtonePermission: 'اسمح لـ Venx بتعديل إعدادات النظام، وارجع دوس على زر النغمة تاني.',
+  ringtoneReturn: 'بعد ما تسمح لـ Venx بتعديل إعدادات النظام، ارجع واضغط زر النغمة.',
+  ringtoneSettingsError: 'ما قدرناش نفتح الإعدادات. دوّر على تعديل إعدادات النظام في إعدادات التليفون.',
+  ringtoneUnsupported: 'تعيين النغمة من Venx محتاج أندرويد ١٠ أو أحدث.',
+  ringtoneSource: 'Venx ما قدرش يقرا الملف من مكتبة التليفون.',
+  ringtoneFormat: 'Venx ما يقدرش يعيّن صيغة الصوت دي كنغمة.',
+  ringtoneSize: 'اختار أغنية أصغر من ١٠٠ ميجابايت.',
+  ringtoneSaving: 'جاري حفظ النغمة…',
+  ringtoneUnconfirmed: 'Venx ما قدرش يتأكد من تغيير النغمة. بص على النغمة من إعدادات الصوت.',
+  ringtoneFailed: 'ما قدرناش نغيّر نغمة الرنين.',
+  ringtoneDone: 'النغمة الافتراضية اتغيّرت',
+});

@@ -15,6 +15,11 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.100
+- Now Playing can set a local track as the default call ringtone on Android 10
+  and later. Venx asks first, uses Android's system-setting permission screen
+  if necessary, and saves a copy in Ringtones without editing the original.
+
 ## 0.2.99
 - Rebuilt full-screen lyrics follow. The active line changes brightness without
   changing row height, and each new line gets one scroll to a fixed target.

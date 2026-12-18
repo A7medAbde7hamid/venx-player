@@ -1049,7 +1049,7 @@ export async function renderSettings() {
     <div class="set-group" id="g-about"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.99</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.100</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1134,6 +1134,59 @@ function sourceLabel(track) {
   return leaf(ctx);
 }
 
+function openRingtoneSheet(track) {
+  const messages = { unsupported:'ringtoneUnsupported', source:'ringtoneSource', format:'ringtoneFormat',
+    size:'ringtoneSize', unconfirmed:'ringtoneUnconfirmed', settings:'ringtoneSettingsError' };
+  openSheet({
+    title: t('ringtoneSet'),
+    body: `<div class="name-sheet ringtone-sheet">
+      <b dir="auto">${esc(track.title)}</b>
+      <p>${t('ringtoneAbout')}</p>
+      <p data-ring-status role="status" hidden></p>
+      <div class="name-actions">
+        <button class="btn btn-ghost" type="button" data-ring-settings hidden>${t('ringtoneSettings')}</button>
+        <button class="btn btn-primary" type="button" data-ring-save>${t('ringtoneSet')}</button>
+      </div>
+    </div>`,
+    onMount: (body) => {
+      const save = body.querySelector('[data-ring-save]');
+      const settings = body.querySelector('[data-ring-settings]');
+      const status = body.querySelector('[data-ring-status]');
+      const live = () => save.isConnected && !$('#sheetHost').hidden && $('#sheetHost').classList.contains('is-open');
+      const show = (key) => { status.textContent = t(key); status.hidden = false; };
+      const problem = (reason) => {
+        settings.hidden = reason !== 'permission';
+        show(reason === 'permission' ? 'ringtonePermission' : messages[reason] || 'ringtoneFailed');
+      };
+      settings.onclick = async () => {
+        settings.disabled = true;
+        const result = await native.openRingtoneAccess();
+        if (!live()) return;
+        if (result.ok) show('ringtoneReturn');
+        else problem(result.reason);
+        settings.disabled = false;
+      };
+      save.onclick = async () => {
+        save.disabled = true;
+        settings.disabled = true;
+        const access = await native.ringtoneAccess();
+        if (!live()) return;
+        if (!access.ok) problem(access.reason);
+        else {
+          settings.hidden = true;
+          show('ringtoneSaving');
+          const result = await native.setTrackRingtone(track);
+          if (!live()) { if (result.ok) toast(t('ringtoneDone')); return; }
+          if (result.ok) { closeSheet(); toast(t('ringtoneDone')); return; }
+          problem(result.reason);
+        }
+        save.disabled = false;
+        settings.disabled = false;
+      };
+    },
+  });
+}
+
 export function openNpMoreSheet() {
   const track = player.current;
   const st = { rate: player.rate, sleep: player.sleep };
@@ -1151,6 +1204,7 @@ export function openNpMoreSheet() {
       <button class="opt" data-np="eq"><svg class="ico"><use href="#i-eq"/></svg>Equaliser</button>
       ${track?.albumKey ? `<button class="opt" data-np="album"><svg class="ico"><use href="#i-disc"/></svg>Go to album</button>` : ''}
       ${track?.artistKey ? `<button class="opt" data-np="artist"><svg class="ico"><use href="#i-person"/></svg>Go to artist</button>` : ''}
+      ${canNative() && track?.nativeId ? `<button class="opt" data-np="ringtone"><svg class="ico"><use href="#i-phone"/></svg>${t('ringtoneSet')}</button>` : ''}
       ${track ? `<button class="opt" data-np="edit"><svg class="ico"><use href="#i-spark"/></svg>Edit info &amp; cover</button>` : ''}`,
     onMount: (body) => {
       body.addEventListener('click', (e) => {
@@ -1169,6 +1223,7 @@ export function openNpMoreSheet() {
         if (what === 'album' && track) location.hash = `#/album/${encodeURIComponent(track.albumKey)}`;
         if (what === 'artist' && track) location.hash = `#/artist/${encodeURIComponent(track.artistKey)}`;
         if (what === 'edit' && track) openEditInfo(track);
+        if (what === 'ringtone' && track?.nativeId) openRingtoneSheet(track);
       });
       const vol = body.querySelector('#npVolSheet');
       vol?.addEventListener('input', (e) => setVolume(Number(e.target.value) / 100));

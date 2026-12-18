@@ -66,6 +66,143 @@ public class VenxMediaPlugin extends Plugin {
     private int equalizerSession = -1;
     private static boolean errorListenerAttached = false;
 
+    // This works only on media-library audio. The original is never edited.
+    private static final long MAX_RINGTONE_BYTES = 100L * 1024 * 1024;
+
+    private static void ringtoneResult(PluginCall call, String reason) {
+        JSObject result = new JSObject();
+        result.put("ok", reason == null);
+        if (reason != null) result.put("reason", reason);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void ringtoneAccess(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 29) { ringtoneResult(call, "unsupported"); return; }
+        ringtoneResult(call, android.provider.Settings.System.canWrite(getContext()) ? null : "permission");
+    }
+
+    @PluginMethod
+    public void openRingtoneAccess(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 29) { ringtoneResult(call, "unsupported"); return; }
+        onMain(() -> {
+            try {
+                getActivity().startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    Uri.fromParts("package", getContext().getPackageName(), null)));
+                ringtoneResult(call, null);
+            } catch (Exception e) { ringtoneResult(call, "settings"); }
+        });
+    }
+
+    private static String ringtoneExtension(String mime) {
+        if (mime == null) return null;
+        switch (mime) {
+            case "audio/mpeg": case "audio/mp3": return ".mp3";
+            case "audio/mp4": case "audio/m4a": case "audio/x-m4a": return ".m4a";
+            case "audio/ogg": case "application/ogg": return ".ogg";
+            case "audio/wav": case "audio/x-wav": return ".wav";
+            case "audio/flac": case "audio/x-flac": return ".flac";
+            case "audio/aac": return ".aac";
+            default: return null;
+        }
+    }
+
+    @PluginMethod
+    public synchronized void setTrackRingtone(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 29) { ringtoneResult(call, "unsupported"); return; }
+        Context context = getContext();
+        if (!android.provider.Settings.System.canWrite(context)) { ringtoneResult(call, "permission"); return; }
+        long id;
+        try { id = Long.parseLong(call.getString("id", "")); }
+        catch (NumberFormatException e) { ringtoneResult(call, "source"); return; }
+        if (id <= 0) { ringtoneResult(call, "source"); return; }
+
+        ContentResolver resolver = context.getContentResolver();
+        Uri source = Uri.parse(MEDIA_URI + id);
+        Uri created = null;
+        String reason = "save";
+        boolean set = false;
+        int type = android.media.RingtoneManager.TYPE_RINGTONE;
+        android.content.SharedPreferences history = context.getSharedPreferences("venx_ringtone", Context.MODE_PRIVATE);
+        try {
+            String mime;
+            String name;
+            long size;
+            try (Cursor cursor = resolver.query(source, new String[]{MediaStore.Audio.Media.MIME_TYPE,
+                    MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.SIZE}, null, null, null)) {
+                if (cursor == null || !cursor.moveToFirst()) { ringtoneResult(call, "source"); return; }
+                mime = cursor.getString(0);
+                name = cursor.getString(1);
+                size = cursor.getLong(2);
+            }
+            String extension = ringtoneExtension(mime);
+            if (extension == null) { ringtoneResult(call, "format"); return; }
+            if (size > MAX_RINGTONE_BYTES) { ringtoneResult(call, "size"); return; }
+            // If the requested track is already set, do not create another copy.
+            Uri existing = android.media.RingtoneManager.getActualDefaultRingtoneUri(context, type);
+            if (existing != null && existing.toString().equals(history.getString("uri", ""))
+                    && source.toString().equals(history.getString("source", ""))) {
+                ringtoneResult(call, null);
+                return;
+            }
+            String title = call.getString("title", "").trim();
+            if (title.isEmpty()) title = name == null ? "Venx ringtone" : name.replaceFirst("\\.[^.]+$", "");
+            if (title.length() > 100) title = title.substring(0, 100);
+            String filename = title.replaceAll("[^\\p{L}\\p{N} ._-]", "_").trim();
+            android.content.ContentValues values = new android.content.ContentValues();
+            values.put(MediaStore.Audio.Media.DISPLAY_NAME, (filename.isEmpty() ? "Venx ringtone" : filename) + extension);
+            values.put(MediaStore.Audio.Media.TITLE, title);
+            values.put(MediaStore.Audio.Media.MIME_TYPE, mime);
+            values.put(MediaStore.Audio.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_RINGTONES + "/Venx");
+            values.put(MediaStore.Audio.Media.IS_RINGTONE, true);
+            values.put(MediaStore.Audio.Media.IS_PENDING, 1);
+            created = resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+            if (created == null) throw new java.io.IOException();
+            try (java.io.InputStream in = resolver.openInputStream(source);
+                 java.io.OutputStream out = resolver.openOutputStream(created, "w")) {
+                if (in == null || out == null) throw new java.io.IOException();
+                byte[] buffer = new byte[64 * 1024];
+                long copied = 0;
+                for (int n; (n = in.read(buffer)) != -1;) {
+                    copied += n;
+                    if (copied > MAX_RINGTONE_BYTES) { reason = "size"; throw new java.io.IOException(); }
+                    out.write(buffer, 0, n);
+                }
+                if (copied == 0) throw new java.io.IOException();
+            }
+            values.clear();
+            values.put(MediaStore.Audio.Media.IS_PENDING, 0);
+            if (resolver.update(created, values, null, null) != 1) throw new java.io.IOException();
+            reason = "unconfirmed";
+            android.media.RingtoneManager.setActualDefaultRingtoneUri(context, type, created);
+            Uri actual = android.media.RingtoneManager.getActualDefaultRingtoneUri(context, type);
+            set = sameMediaUri(resolver, created, actual);
+            if (set) history.edit().putString("uri", actual.toString()).putString("source", source.toString()).apply();
+            else reason = "unconfirmed";
+        } catch (SecurityException e) {
+            if (!"unconfirmed".equals(reason)) reason = android.provider.Settings.System.canWrite(context) ? "source" : "permission";
+        } catch (Exception e) {
+            // Do not expose provider details or file names to the UI.
+        } finally {
+            if (!set && created != null) {
+                // Avoid deleting a copy Android might already be using when
+                // readback fails or the manufacturer returns a different URI.
+                if (!"unconfirmed".equals(reason)) {
+                    try { resolver.delete(created, null, null); } catch (Exception ignored) {}
+                }
+            }
+        }
+        ringtoneResult(call, set ? null : reason);
+    }
+
+    private static boolean sameMediaUri(ContentResolver resolver, Uri expected, Uri actual) {
+        if (actual == null) return false;
+        if (expected.equals(actual)) return true;
+        Uri left = resolver.uncanonicalize(expected);
+        Uri right = resolver.uncanonicalize(actual);
+        return (left == null ? expected : left).equals(right == null ? actual : right);
+    }
+
     // ---------------- permissions ----------------
 
     private String audioPermission() {

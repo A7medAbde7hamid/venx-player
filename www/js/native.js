@@ -14,6 +14,21 @@ export const native = {
     try { return !!c.isPluginAvailable?.('VenxMedia'); } catch { return false; }
   },
 
+  async ringtoneAccess() {
+    try { return await plugin().ringtoneAccess(); }
+    catch { return { ok: false, reason: 'unavailable' }; }
+  },
+
+  async openRingtoneAccess() {
+    try { return await plugin().openRingtoneAccess(); }
+    catch { return { ok: false, reason: 'settings' }; }
+  },
+
+  async setTrackRingtone(track) {
+    try { return await plugin().setTrackRingtone({ id: String(track.nativeId), title: track.title || '' }); }
+    catch { return { ok: false, reason: 'unavailable' }; }
+  },
+
   async diagnostics() {
     if (!this.available()) return { available: false, native: !!cap()?.isNativePlatform?.() };
     try {
