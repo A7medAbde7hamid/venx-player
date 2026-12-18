@@ -1,7 +1,9 @@
 // Venx — the lyrics page: its own full screen, the line being sung pinned to
 // the middle of it, everything else fading with distance from that line.
-import { player } from './player.js';
-import { ensureLyrics, getCached, linesAt, plainToLines, setOffset, put as putLyrics } from './lyrics.js';
+import { player, position } from './player.js';
+import { ensureLyrics, getCached, linesAt, plainToLines, setOffset } from './lyrics.js';
+import { getMeta, setMeta } from './db.js';
+import { t as tr } from './i18n.js';
 import { $, escapeHtml as esc } from './ui.js';
 
 let record = null;
@@ -9,12 +11,29 @@ let track = null;
 let lastIdx = -1;
 let holdUntil = 0;      // while the person is scrolling by hand, stop following
 let bound = false;
+let openId = 0;
+let followTimer = null;
+let frame = null;
+let activePointer = false;
 
 export async function openLyricsPage() {
   const t = player.current;
   const page = $('#lyrPage');
   if (!t || !page) return;
+  const requestId = ++openId;
   track = t;
+  record = null;
+  stopMove();
+  clearTimeout(followTimer);
+  activePointer = false;
+  holdUntil = 0;
+  lastIdx = -1;
+  const translate = $('#lyrTransBtn');
+  translate.hidden = true;
+  translate.disabled = false;
+  translate.onclick = null;
+  $('#lyrTranslatePrompt').hidden = true;
+  $('#lyrOffset').hidden = true;
   page.hidden = false;
   requestAnimationFrame(() => page.classList.add('show'));
 
@@ -31,7 +50,7 @@ export async function openLyricsPage() {
 
   const cached = await getCached(t.id);
   const rec = cached || await ensureLyrics(t);
-  if (track?.id !== t.id) return;
+  if (openId !== requestId || player.current?.id !== t.id) return;
   record = rec;
 
   const lines = rec?.state === 'synced' ? (rec.lines || []) : [];
@@ -47,62 +66,95 @@ export async function openLyricsPage() {
 
   if (lines.length) {
     list.innerHTML = lines.map((l, i) => `<p class="lyr-line" data-i="${i}" dir="auto">${esc(l.text)}</p>`).join('');
-    wireTranslation(lines.map((l) => l.text));
+    wireTranslation(lines.map((l) => l.text), requestId, t.id);
   } else {
     view.classList.add('is-plain');
     list.innerHTML = plain.map((l) => `<p class="lyr-line" dir="auto">${esc(l)}</p>`).join('');
-    wireTranslation(plain);
-    fade();
+    wireTranslation(plain, requestId, t.id);
+    view.scrollTop = 0;
     return;
   }
   // Some .lrc files are early or late. He can shift the whole file rather than
   // live with it, and the shift is remembered for this track.
   setupOffset(rec);
   bindScroll();
-  lastIdx = -1;
-  const first = record?.lines?.length ? linesAt(record, 0).index : 0;
-  centerOn(Math.max(0, first), false);
+  lastIdx = linesAt(record, position()).index;
+  paintActive(lastIdx);
+  centerOn(Math.max(0, lastIdx), false);
 }
 
 
 // Arabic under each line, on demand and remembered for this track. One line in,
 // one line out: if the translation comes back short, the lines stay lined up.
-function wireTranslation(texts) {
-  const row = $('#lyrTools');
+async function wireTranslation(texts, requestId, trackId) {
   const btn = $('#lyrTransBtn');
-  if (!row || !btn || !texts.length) return;
-  row.hidden = false;
-  let on = Array.isArray(record?.ar) && record.ar.length === texts.length;
+  const prompt = $('#lyrTranslatePrompt');
+  const message = $('#lyrTranslateMessage');
+  const yes = $('#lyrTranslateGo');
+  const no = $('#lyrTranslateCancel');
+  const active = () => openId === requestId && player.current?.id === trackId;
+  const key = `lyricsTranslation:ar:${trackId}`;
+  const signature = JSON.stringify(texts);
+  let cached = await getMeta(key).catch(() => null);
+  if (!active()) return;
+  let translated = cached?.signature === signature ? cached.lines : null;
+  let on = false;
   const paint = () => {
-    const els = [...document.querySelectorAll('#lyrList .lyr-line')];
-    els.forEach((el, i) => {
+    $('#lyrList').querySelectorAll('.lyr-line').forEach((el, i) => {
       el.querySelector('.lyr-tr')?.remove();
-      if (on && record?.ar?.[i]) {
+      if (on && translated?.[i]) {
         const span = document.createElement('span');
         span.className = 'lyr-tr';
-        span.textContent = record.ar[i];
+        span.lang = 'ar';
+        span.textContent = translated[i];
         el.appendChild(span);
       }
     });
     btn.classList.toggle('is-on', on);
-    btn.textContent = on ? 'عربي ✓' : 'عربي';
+    btn.setAttribute('aria-pressed', String(on));
+    if (lastIdx >= 0 && Date.now() >= holdUntil) centerOn(lastIdx, false);
   };
-  btn.onclick = async () => {
-    if (Array.isArray(record?.ar) && record.ar.length === texts.length) { on = !on; paint(); return; }
-    btn.textContent = '…';
+  const resetPrompt = () => { prompt.hidden = true; yes.hidden = false; no.textContent = tr('cancel'); };
+  btn.hidden = false;
+  btn.textContent = tr('lyrTranslation');
+  paint();
+  no.onclick = resetPrompt;
+  btn.onclick = () => {
+    if (!active()) return;
+    if (translated?.some(Boolean)) { on = !on; paint(); return; }
+    if (!prompt.hidden) { resetPrompt(); return; }
+    message.textContent = tr('lyrTranslationNotice');
+    yes.textContent = tr('lyrTranslation');
+    prompt.hidden = false;
+  };
+  yes.onclick = async () => {
+    if (!active() || btn.disabled) return;
+    resetPrompt();
+    btn.disabled = true;
+    btn.textContent = tr('lyrTranslating');
     try {
       const { translateLines } = await import('./translate.js');
-      const tr = await translateLines(texts, 'ar');
-      record = { ...record, ar: tr };
-      await putLyrics(record);
+      const lines = await translateLines(texts, 'ar', { active });
+      if (!active()) return;
+      if (!lines.some(Boolean)) throw new Error('missing translation');
+      translated = lines;
+      if (lines.every(Boolean)) await setMeta(key, { signature, lines }).catch(() => {});
+      if (!active()) return;
       on = true;
+      paint();
     } catch {
-      btn.textContent = 'عربي';
-      return;
+      if (!active()) return;
+      message.textContent = tr('lyrTranslationFailed');
+      yes.hidden = true;
+      no.textContent = tr('lyrTranslationClose');
+      prompt.hidden = false;
+    } finally {
+      if (active()) {
+        btn.disabled = false;
+        btn.textContent = tr('lyrTranslation');
+      }
     }
-    paint();
   };
-  paint();
 }
 
 function setupOffset(rec) {
@@ -119,7 +171,7 @@ function setupOffset(rec) {
     record = { ...record, offset: next };
     show();
     await setOffset(track, next);
-    if (lastIdx >= 0) centerOn(lastIdx, true);
+    lyricsTick(position());
   };
   const minus = $('#lyrOffMinus');
   const plus = $('#lyrOffPlus');
@@ -130,6 +182,11 @@ function setupOffset(rec) {
 export function closeLyricsPage() {
   const page = $('#lyrPage');
   if (!page || page.hidden) return;
+  openId++;
+  stopMove();
+  clearTimeout(followTimer);
+  track = null;
+  record = null;
   page.classList.remove('show');
   setTimeout(() => { if (!page.classList.contains('show')) page.hidden = true; }, 240);
 }
@@ -151,89 +208,77 @@ export function lyricsPageOpen() {
 }
 
 export function lyricsTick(t) {
-  if (!lyricsPageOpen() || !record?.lines?.length) return;
+  if (!lyricsPageOpen() || player.current?.id !== track?.id || !record?.lines?.length) return;
   const { index } = linesAt(record, t);
   if (index === lastIdx) return;
   lastIdx = index;
+  paintActive(index);
+  if (index >= 0 && !activePointer && Date.now() >= holdUntil) centerOn(index, true);
+}
+
+function paintActive(index) {
   const list = $('#lyrList');
-  [...list.children].forEach((el, i) => el.classList.toggle('is-now', i === index));
-  if (Date.now() >= holdUntil) centerOn(index, true);
-  else fade();
+  list.querySelector('.is-now')?.classList.remove('is-now');
+  list.children[index]?.classList.add('is-now');
 }
 
 function bindScroll() {
   if (bound) return;
   bound = true;
   const view = $('#lyrView');
-  const hold = () => { holdUntil = Date.now() + 4000; };
-  view.addEventListener('touchstart', hold, { passive: true });
-  view.addEventListener('wheel', hold, { passive: true });
-  view.addEventListener('pointerdown', hold);
-  view.addEventListener('scroll', () => { fade(); }, { passive: true });
-  // once the hand stops, slide back to the line being sung
-  setInterval(() => {
-    if (!lyricsPageOpen() || !record?.lines?.length) return;
-    if (Date.now() < holdUntil) return;
-    if (lastIdx >= 0) centerOn(lastIdx, true);
-  }, 700);
-}
-
-// One eased move, and then still. A spring was here before and its settle read
-// as the page moving back down - to the eye that is a fault, not polish - so the
-// motion is a plain ease-out with a fixed duration, retargeted from wherever the
-// page currently is when the next line arrives. No overshoot, no bounce, and the
-// resting position is the target exactly.
-let anim = null;      // { from, to, t0, dur }
-let raf = null;
-
-function animate() {
-  const view = $('#lyrView');
-  if (!view || !anim) { raf = null; return; }
-  const step = (now) => {
-    if (!anim || !lyricsPageOpen()) { raf = null; return; }
-    const k = Math.min(1, (now - anim.t0) / anim.dur);
-    const e = 1 - Math.pow(1 - k, 3);          // ease-out, never past the target
-    view.scrollTop = anim.from + (anim.to - anim.from) * e;
-    fade();
-    if (k < 1) { raf = requestAnimationFrame(step); return; }
-    view.scrollTop = anim.to;                   // exact resting position
-    anim = null; raf = null;
-    fade();
+  const pauseFollow = () => {
+    stopMove();
+    clearTimeout(followTimer);
+    if (activePointer) return;
+    holdUntil = Date.now() + 4000;
+    followTimer = setTimeout(() => {
+      holdUntil = 0;
+      if (lyricsPageOpen() && lastIdx >= 0 && !activePointer) centerOn(lastIdx, true);
+    }, 4000);
   };
-  raf = requestAnimationFrame(step);
-}
-
-function centerOn(i, smooth) {
-  const view = $('#lyrView');
-  const list = $('#lyrList');
-  const el = list.children[i];
-  if (!el || !view) return;
-  const target = Math.max(0, el.offsetTop + el.offsetHeight / 2 - view.clientHeight / 2);
-  if (!smooth) { anim = null; view.scrollTop = target; fade(); return; }
-  const from = view.scrollTop;
-  const distance = target - from;
-  if (Math.abs(distance) < 0.5) { anim = null; view.scrollTop = target; fade(); return; }
-  const dur = Math.min(480, Math.max(260, Math.abs(distance) * 1.25));
-  anim = { from, to: target, t0: performance.now(), dur };
-  if (!raf) animate();
-}
-
-// distance from the middle decides how loud a line is
-function fade() {
-  const view = $('#lyrView');
-  const list = $('#lyrList');
-  if (!view || !list || view.classList.contains('is-plain')) return;
-  const cy = view.scrollTop + view.clientHeight / 2;
-  const reach = view.clientHeight * 0.55;
-  for (const el of list.children) {
-    const c = el.offsetTop + el.offsetHeight / 2;
-    const d = Math.abs(c - cy);
-    const k = Math.min(1, d / reach);
-    const o = Math.max(0.1, 1 - k * 0.95);
-    const scale = 1 - k * 0.16;
-    const blur = k > 0.55 ? (k - 0.55) * 5 : 0;
-    el.style.opacity = o.toFixed(3);
-    el.style.transform = `scale(${scale.toFixed(3)})`;
-    el.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : 'none';
+  view.addEventListener('pointerdown', () => { activePointer = true; pauseFollow(); });
+  const release = () => { if (activePointer) { activePointer = false; pauseFollow(); } };
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  view.addEventListener('wheel', pauseFollow, { passive: true });
+  view.addEventListener('scroll', () => {
+    if (!activePointer && Date.now() < holdUntil) pauseFollow();
+  }, { passive: true });
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      if (lyricsPageOpen() && record?.lines?.length && !activePointer && Date.now() >= holdUntil) {
+        centerOn(Math.max(0, lastIdx), false);
+      }
+    }).observe(view);
   }
+}
+
+function stopMove() {
+  if (frame !== null) cancelAnimationFrame(frame);
+  frame = null;
+}
+
+// Fixed row geometry: highlighting changes only colour and opacity, so the
+// target never moves as a line becomes active. Only this function moves it.
+function centerOn(index, smooth) {
+  const view = $('#lyrView');
+  const el = $('#lyrList')?.children[index];
+  if (!el || !view) return;
+  stopMove();
+  const from = view.scrollTop;
+  const to = Math.min(view.scrollHeight - view.clientHeight,
+    Math.max(0, el.offsetTop + el.offsetHeight / 2 - view.clientHeight / 2));
+  if (!smooth || Math.abs(to - from) < 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    view.scrollTop = to;
+    return;
+  }
+  const start = performance.now();
+  const duration = 320;
+  const step = (now) => {
+    const t = Math.max(0, Math.min(1, (now - start) / duration));
+    const eased = t * t * (3 - 2 * t);
+    view.scrollTop = from + (to - from) * eased;
+    frame = t < 1 ? requestAnimationFrame(step) : null;
+  };
+  frame = requestAnimationFrame(step);
 }

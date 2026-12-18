@@ -197,15 +197,18 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
   <div class="lyr-bg" id="lyrBg" aria-hidden="true"></div>
   <header class="lyr-head">
     <button class="iconbtn" id="lyrClose" aria-label="Close lyrics"><svg class="ico"><use href="#i-x"/></svg></button>
+    <button class="lyr-off-btn" id="lyrTransBtn" hidden aria-pressed="false"></button>
   </header>
+  <div id="lyrTranslatePrompt" class="lyr-translate-prompt" hidden>
+    <p id="lyrTranslateMessage" role="status"></p>
+    <button class="lyr-off-btn" id="lyrTranslateCancel" type="button"></button>
+    <button class="lyr-off-btn" id="lyrTranslateGo" type="button"></button>
+  </div>
   <div class="lyr-view" id="lyrView"><div class="lyr-list" id="lyrList"></div></div>
-  <div class="lyr-tools" id="lyrTools" hidden>
-    <button class="lyr-off-btn" id="lyrTransBtn">عربي</button>
-    <div class="lyr-offset" id="lyrOffset" hidden>
-      <button class="lyr-off-btn" id="lyrOffMinus" aria-label="Earlier">−0.2</button>
-      <span class="lyr-off-val" id="lyrOffVal">0.0s</span>
-      <button class="lyr-off-btn" id="lyrOffPlus" aria-label="Later">+0.2</button>
-    </div>
+  <div class="lyr-offset" id="lyrOffset" hidden>
+    <button class="lyr-off-btn" id="lyrOffMinus" aria-label="Earlier">−0.2</button>
+    <span class="lyr-off-val" id="lyrOffVal">0.0s</span>
+    <button class="lyr-off-btn" id="lyrOffPlus" aria-label="Later">+0.2</button>
   </div>
   <div class="lyr-none" id="lyrNone" hidden>
     <p id="lyrNoneText">مفيش كلام متسجل للأغنية دي</p>

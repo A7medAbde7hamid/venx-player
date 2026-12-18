@@ -696,3 +696,18 @@ Object.assign(STR.ar, {
 
 Object.assign(STR.en, { lookupCountOne: '1 track is missing its title, artist, album or year' });
 Object.assign(STR.ar, { lookupCountOne: 'أغنية واحدة ناقصها اسم أو فنان أو ألبوم أو سنة' });
+
+Object.assign(STR.en, {
+  lyrTranslation: 'Arabic',
+  lyrTranslating: 'Translating…',
+  lyrTranslationNotice: 'Send these lyrics to Google Translate for an Arabic translation? No audio is sent.',
+  lyrTranslationFailed: 'Could not translate the lyrics. Try again later.',
+  lyrTranslationClose: 'Close',
+});
+Object.assign(STR.ar, {
+  lyrTranslation: 'عربي',
+  lyrTranslating: 'بيترجم…',
+  lyrTranslationNotice: 'تبعت الكلمات دي لترجمة Google عشان تترجمها للعربي؟ الصوت مش هيتبعت.',
+  lyrTranslationFailed: 'الترجمة ما اشتغلتش. جرب تاني بعدين.',
+  lyrTranslationClose: 'اقفل',
+});

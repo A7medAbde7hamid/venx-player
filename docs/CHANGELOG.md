@@ -15,6 +15,14 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.99
+- Rebuilt full-screen lyrics follow. The active line changes brightness without
+  changing row height, and each new line gets one scroll to a fixed target.
+  Manual scrolling pauses follow; reduced-motion mode snaps to the active line.
+- Arabic lyric translation is in the header. Venx asks before sending lyrics
+  to Google Translate. It sends no audio, stores complete translations on the
+  device, and keeps the original lyrics visible if translation fails.
+
 ## 0.2.98
 - Lyric translation into Arabic, on the lyrics screen: one button beside the
   timing controls, the Arabic under each line, remembered per track so it is
