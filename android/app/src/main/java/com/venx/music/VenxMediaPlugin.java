@@ -52,6 +52,7 @@ import java.util.List;
  * playback survives the app going to the background.
  */
 @CapacitorPlugin(name = "VenxMedia")
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public class VenxMediaPlugin extends Plugin {
 
     private static final int REQ_PERMISSIONS = 7101;

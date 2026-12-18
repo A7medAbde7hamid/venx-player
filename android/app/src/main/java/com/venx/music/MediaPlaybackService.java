@@ -18,6 +18,7 @@ import androidx.media3.session.MediaSessionService;
  * the background, and it is what publishes the media notification, the lock
  * screen controls and the Bluetooth/AVRCP session.
  */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public class MediaPlaybackService extends MediaSessionService {
 
     private static MediaPlaybackService instance;

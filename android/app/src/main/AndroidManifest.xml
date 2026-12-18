@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:name=".VenxApp"
@@ -84,7 +85,12 @@
     </application>
 
     <!-- Permissions -->
-    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- Setting a track as the ringtone goes through the system settings screen,
+         where the person grants this themselves. Lint reads the protection level
+         and calls it system-only; the user grant is the path this app uses. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

@@ -38,22 +38,36 @@ function tx(store, mode = 'readonly') {
 
 const wrap = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
+// A write is only done when its transaction commits. Resolving on the request
+// alone reports success for a write the database can still abort.
+function write(store, work) {
+  return openDB().then((database) => new Promise((resolve, reject) => {
+    const transaction = database.transaction(store, 'readwrite');
+    let result;
+    transaction.oncomplete = () => resolve(result);
+    transaction.onabort = () => reject(transaction.error || new Error('write aborted'));
+    transaction.onerror = () => reject(transaction.error);
+    try {
+      const request = work(transaction.objectStore(store));
+      if (request) request.onsuccess = () => { result = request.result; };
+    } catch (error) {
+      try { transaction.abort(); } catch { /* already finishing */ }
+      reject(error);
+    }
+  }));
+}
+
 export const db = {
   get: (store, key) => tx(store).then((s) => wrap(s.get(key))),
   getAll: (store) => tx(store).then((s) => wrap(s.getAll())),
-  put: (store, value) => tx(store, 'readwrite').then((s) => wrap(s.put(value))),
-  del: (store, key) => tx(store, 'readwrite').then((s) => wrap(s.delete(key))),
-  clear: (store) => tx(store, 'readwrite').then((s) => wrap(s.clear())),
+  put: (store, value) => write(store, (s) => s.put(value)),
+  del: (store, key) => write(store, (s) => s.delete(key)),
+  clear: (store) => write(store, (s) => s.clear()),
   count: (store) => tx(store).then((s) => wrap(s.count())),
 
-  async bulkPut(store, values) {
-    if (!values.length) return;
-    const s = await tx(store, 'readwrite');
-    for (const v of values) s.put(v);
-    return new Promise((res, rej) => {
-      s.transaction.oncomplete = () => res(true);
-      s.transaction.onerror = () => rej(s.transaction.error);
-    });
+  bulkPut(store, values) {
+    if (!values.length) return Promise.resolve(true);
+    return write(store, (s) => { for (const v of values) s.put(v); return null; }).then(() => true);
   },
 
   async byIndex(store, index, value) {
