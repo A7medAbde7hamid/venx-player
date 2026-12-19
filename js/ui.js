@@ -271,7 +271,12 @@ export function openSheet({ title = '', body = '', onMount, onClose } = {}) {
   // a toast from the last action must not sit over the sheet's own words
   const tst = $('#toast');
   if (tst) { tst.classList.remove('is-on'); clearTimeout(toastTimer); }
-  requestAnimationFrame(() => host.classList.add('is-open'));
+  requestAnimationFrame(() => {
+    host.classList.add('is-open');
+    // again after layout: a restored scroll position from the last sheet can be
+    // applied by the browser after the first assignment
+    $('#sheetBody').scrollTop = 0;
+  });
   sheetOnClose = onClose || null;
   onMount?.($('#sheetBody'));
   document.body.classList.add('no-scroll');

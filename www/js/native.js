@@ -39,9 +39,12 @@ export const native = {
     }
   },
 
+  // The phone copies a shared file into its own cache before answering, so the
+  // bytes are ours and the sender's permission cannot expire under us.
   async takeIncomingFile() {
-    if (!this.available()) return { uri: '', name: '' };
-    try { return (await plugin().takeIncomingFile()) || { uri: '', name: '' }; } catch { return { uri: '', name: '' }; }
+    if (!this.available()) return { uri: '', name: '', path: '' };
+    try { return (await plugin().takeIncomingFile()) || { uri: '', name: '', path: '' }; }
+    catch { return { uri: '', name: '', path: '' }; }
   },
 
   // A download goes straight into the folder he picked, under Music.

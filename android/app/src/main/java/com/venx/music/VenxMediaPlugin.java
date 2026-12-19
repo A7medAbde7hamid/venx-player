@@ -1035,17 +1035,122 @@ public class VenxMediaPlugin extends Plugin {
     // The file another app handed over, taken once and then forgotten.
     @PluginMethod
     public void takeIncomingFile(PluginCall call) {
-        JSObject ret = new JSObject();
-        String uri = MainActivity.pendingUri;
-        String name = MainActivity.pendingName;
-        // Only content: URIs carry the sender's grant. A file: URI would be a
-        // raw path from another app, so it is refused rather than read.
-        if (uri != null && uri.startsWith("file:")) uri = null;
+        final String uri = MainActivity.pendingUri;
+        final String name = MainActivity.pendingName;
         MainActivity.pendingUri = null;
         MainActivity.pendingName = null;
-        ret.put("uri", uri == null ? "" : uri);
-        ret.put("name", name == null ? "" : name);
-        call.resolve(ret);
+        // Only content: URIs carry the sender's grant. A file: URI would be a
+        // raw path from another app, so it is refused rather than read.
+        if (uri == null || uri.startsWith("file:")) {
+            JSObject none = new JSObject();
+            none.put("uri", "");
+            none.put("name", "");
+            none.put("path", "");
+            call.resolve(none);
+            return;
+        }
+        // The file is copied now, not later: the sender's permission to read it
+        // belongs to the intent that delivered it, and the page may ask for the
+        // bytes after the app has been through a pause, when that permission is
+        // gone. A copy in our own cache cannot expire.
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            ret.put("uri", uri);
+            String display = name == null ? "" : name;
+            try {
+                Uri u = Uri.parse(uri);
+                String real = displayName(u);
+                if (real != null && !real.isEmpty()) display = real;
+                String path = stageContent(u, display.isEmpty() ? "shared-audio.bin" : display);
+                String mime = getContext().getContentResolver().getType(u);
+                ret.put("path", path);
+                ret.put("name", display);
+                ret.put("mime", mime == null ? "" : mime);
+            } catch (Throwable e) {
+                ret.put("path", "");
+                ret.put("name", display);
+                ret.put("error", String.valueOf(e.getMessage()));
+            }
+            call.resolve(ret);
+        }).start();
+    }
+
+    // ---------- staging: a content:// handle the page can actually read ----------
+    // The WebView cannot read a media-library URI, so a copy is made in the app's
+    // own cache. Copies are swept, keeping only the newest few: this is a bridge,
+    // not a second library.
+    private static final int STAGE_KEEP = 4;
+
+    private String stageContent(Uri uri, String name) throws java.io.IOException {
+        String safe = name == null ? "" : name.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (safe.isEmpty() || safe.startsWith(".")) safe = "audio.bin";
+        java.io.File out = new java.io.File(getContext().getCacheDir(),
+                "venx-stage-" + System.currentTimeMillis() + "-" + safe);
+        java.io.InputStream in = getContext().getContentResolver().openInputStream(uri);
+        if (in == null) throw new java.io.IOException("this file cannot be read");
+        java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+        byte[] buf = new byte[64 * 1024];
+        int n;
+        while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+        fos.flush();
+        fos.close();
+        in.close();
+        sweepStaged(out);
+        return out.getAbsolutePath();
+    }
+
+    private void sweepStaged(java.io.File keep) {
+        try {
+            java.io.File[] all = getContext().getCacheDir().listFiles((d, f) -> f.startsWith("venx-stage-"));
+            if (all == null) return;
+            java.util.Arrays.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+            for (int i = STAGE_KEEP; i < all.length; i++) if (!all[i].equals(keep)) all[i].delete();
+        } catch (Throwable ignored) { /* a cache that will not tidy is not a failure */ }
+    }
+
+    private String displayName(Uri uri) {
+        try {
+            Cursor c = getContext().getContentResolver().query(uri,
+                    new String[]{ android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null);
+            if (c != null) {
+                try { if (c.moveToFirst()) return c.getString(0); } finally { c.close(); }
+            }
+        } catch (Throwable ignored) { /* the sender may not offer a name */ }
+        return null;
+    }
+
+    @PluginMethod
+    public void stageFile(PluginCall call) {
+        final String uriStr = call.getString("uri");
+        if (uriStr == null) { call.reject("missing uri"); return; }
+        new Thread(() -> {
+            try {
+                String path = stageContent(Uri.parse(uriStr), "track.bin");
+                JSObject ret = new JSObject();
+                ret.put("path", path);
+                call.resolve(ret);
+            } catch (Throwable e) {
+                call.reject("could not stage this file: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void prepareTrack(PluginCall call) {
+        final String id = call.getString("id");
+        if (id == null) { call.reject("missing id"); return; }
+        new Thread(() -> {
+            try {
+                Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, Long.parseLong(id));
+                String name = displayName(uri);
+                String path = stageContent(uri, name == null || name.isEmpty() ? "track.bin" : name);
+                JSObject ret = new JSObject();
+                ret.put("url", path);
+                call.resolve(ret);
+            } catch (Throwable e) {
+                call.reject("could not prepare this track: " + e.getMessage());
+            }
+        }).start();
     }
 
     @PluginMethod

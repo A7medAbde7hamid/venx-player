@@ -1397,11 +1397,16 @@ async function boot() {
       const inc = await native.takeIncomingFile();
       if (!inc?.uri) return;
       toast(t('incomingImporting'), 3000);
-      const path = await native.stageFile(inc.uri);
+      // the phone already copied it into its own cache when it took the share,
+      // so there is no second copy and no permission to lose
+      const path = inc.path || await native.stageFile(inc.uri);
       if (!path) { toast(t('incomingFailed'), 4000); return; }
       const src = window.Capacitor?.convertFileSrc ? window.Capacitor.convertFileSrc(path) : path;
       const blob = await (await fetch(src)).blob();
-      const name = inc.name && /\.[a-z0-9]{2,4}$/i.test(inc.name) ? inc.name : 'shared-audio.mp3';
+      const mime = String(inc.mime || '').toLowerCase();
+      const fallbackExt = mime.includes('flac') ? 'flac' : mime.includes('wav') ? 'wav'
+        : mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'mp3';
+      const name = inc.name && /\.[a-z0-9]{2,4}$/i.test(inc.name) ? inc.name : `shared-audio.${fallbackExt}`;
       const file = new File([blob], name, { type: blob.type || 'audio/mpeg' });
       const n = await importFiles([file], { label: 'Shared' });
       if (n) { toast(t('tLinkDone')(n)); await loadLibrary(); await render(); }

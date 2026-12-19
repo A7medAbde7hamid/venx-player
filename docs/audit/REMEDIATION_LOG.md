@@ -210,3 +210,31 @@ dialog, the read-back verification and the restore-on-corruption branch are all
 written and compiled, and none of them has run on hardware. That is the honest
 state of this build: the writer is proven against a real decoder, the phone half
 is not proven at all.
+
+## 0.2.133 - the sheet's first field, and the dead bridge calls
+Two things from the last report, both real.
+
+- `js/ui.js` - the edit sheet's first field could open clipped. The sheet body
+  keeps one scroll position between sheets, and resetting it once on open was
+  not enough: the browser can re-apply a restored position after the first
+  assignment, so the reset is now done again inside the opening animation
+  frame. Verified the way it failed: open a sheet, scroll it 220px, close it,
+  open the edit sheet, and the body reports `scrollTop 0` with the Title field
+  28px below the body's top, at 412x900 and at 360x640.
+- `android/.../VenxMediaPlugin.java` - B13 closed by implementing the missing
+  pair instead of deleting the callers. `stageFile` copies a content URI into
+  the app cache and returns the path, sweeping all but the newest four;
+  `prepareTrack` resolves a media id through `ContentUris` and stages the same
+  way. `takeIncomingFile` now copies a shared file at the moment the intent
+  arrives and resolves its real name through `OpenableColumns`, because the
+  sender's read grant belongs to that intent and `EXTRA_TITLE` is usually
+  absent.
+- `js/main.js` - the share flow uses the copy the phone already made, and picks
+  the fallback extension from the mime type rather than always naming it `.mp3`.
+- `js/library.js` - the duration probe no longer resolves native tracks: the
+  scan already knows their length, and the only way to read one is to copy the
+  whole song into cache.
+
+Not verified: the staging, the sweep, the share copy and the consent-free read
+have not run on a phone. They compile, and the code is a file copy with a
+cleanup rule, but that is all that can be said from here.

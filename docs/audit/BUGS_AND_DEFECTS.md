@@ -63,3 +63,16 @@ real reason to exist.
   pair. Fix is to implement both methods or delete the callers; deleting the
   fallback without replacing it would remove the only recovery path, so this
   needs a build of its own.
+
+  FIXED in 0.2.133, by implementing both rather than deleting them:
+  `stageFile` copies a content URI into the app's own cache and returns the
+  path (newest four kept, older swept), and `prepareTrack` resolves a media id
+  to the same copy. The share flow was the reason to choose implementing over
+  deleting: `takeIncomingFile` now copies the shared file the moment the intent
+  arrives, because the sender's read permission belongs to that intent and is
+  gone if the app pauses first. It also resolves the real display name from the
+  content resolver instead of trusting `EXTRA_TITLE`, which most senders never
+  set, so a shared FLAC no longer arrives named `shared-audio.mp3`. One guard
+  came with it: `resolveUrl(track, {forProbe})` returns nothing for a native
+  track, because measuring a length by copying a whole song into cache is a
+  waste the media scan already made unnecessary.

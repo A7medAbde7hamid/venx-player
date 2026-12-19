@@ -384,6 +384,9 @@ export async function resolveUrl(track, { forProbe = false } = {}) {
   if (cached) return cached.url;
   if (sessionFiles.has(track.id)) return rememberUrl(track.id, URL.createObjectURL(sessionFiles.get(track.id)));
   if (track.src === 'native') {
+    // measuring a native track would mean copying the whole song into cache just
+    // to read its length, and the media scan already knows it
+    if (forProbe) return null;
     return native.prepareTrack(track, { forProbe });
   }
   const source = lib.sources.find((s) => s.id === track.sourceId);
