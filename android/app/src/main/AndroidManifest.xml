@@ -24,8 +24,10 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <!-- content: only. A file: URI would let another app point the
+                     player at any path this app can read, which is a read
+                     gadget; a FileProvider hands over content: instead. -->
                 <data android:scheme="content" android:mimeType="audio/*" />
-                <data android:scheme="file" android:mimeType="audio/*" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

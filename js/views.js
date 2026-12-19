@@ -1050,7 +1050,7 @@ export async function renderSettings() {
         </div>
         <button class="set-row" data-act="seek-chooser">
           <svg class="ico"><use href="#i-speed"/></svg>
-          <span class="set-row-text"><b>${t('seekControl')}</b><span>${t('seekHint')}</span></span>
+          <span class="set-row-text"><b>${t('seekControl')}</b><span>${tf('seekHint', { n: STYLES.length })}</span></span>
           <span class="val">${t((STYLES.find((x) => x.id === (s.seek || 'bar')) || STYLES[0]).label)}</span>
         </button>
         <div class="set-row" style="display:block">

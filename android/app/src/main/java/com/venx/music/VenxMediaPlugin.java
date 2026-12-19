@@ -1007,6 +1007,9 @@ public class VenxMediaPlugin extends Plugin {
         JSObject ret = new JSObject();
         String uri = MainActivity.pendingUri;
         String name = MainActivity.pendingName;
+        // Only content: URIs carry the sender's grant. A file: URI would be a
+        // raw path from another app, so it is refused rather than read.
+        if (uri != null && uri.startsWith("file:")) uri = null;
         MainActivity.pendingUri = null;
         MainActivity.pendingName = null;
         ret.put("uri", uri == null ? "" : uri);
