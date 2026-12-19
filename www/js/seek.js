@@ -15,6 +15,9 @@ export const seekUI = {
   async mount() {
     const s = await getSettings();
     const saved = isStyle(s.seek) ? s.seek : 'bar';
+    // a style that no longer exists is not left in the settings: the stored
+    // value becomes bar, so what is saved is what is on screen
+    if (s.seek && !isStyle(s.seek)) setSettings({ seek: 'bar' }).catch(() => {});
     state.kind = saved;
     build();
   },

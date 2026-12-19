@@ -40,4 +40,7 @@ Ahmed removed two seek styles ("امسحهم مش عايزهم").
   seekSplit, seekBubble, seekGhost, seekDial, seekEdge, seekPlayring, seekSide).
 - Saved styles fall back to `bar` automatically: `seekUI.mount()` already ran
   `isStyle(s.seek) ? s.seek : 'bar'`, so an install saved on dial or bigtime
-  opens on bar. Verified by the table lookup, not only by reading the code.
+  opens on bar, and the stored value is rewritten to bar on mount so what is
+  saved matches what is on screen. Verified by driving the app: seeding dial and
+  bigtime both land on `seek-host is-bar`, the settings label resolves to Bar,
+  and no page errors fire.
