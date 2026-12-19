@@ -1702,3 +1702,16 @@ html[dir="rtl"] .scroller{
 .smart-presets{ display:flex; gap:8px; flex-wrap:wrap; margin:2px 0 6px; }
 .smart-presets .chip{ font:inherit; font-size:12.5px; padding:8px 12px; border-radius:999px; border:1px solid var(--line-strong); background:var(--glass); color:var(--text); }
 .smart-presets .chip.is-on{ border-color:var(--accent); color:var(--accent); }
+
+/* find lyrics by a line: the search box, the plain sentences it answers with,
+   and one row per result so a wrong match is easy to skip past */
+.lyr-byline{ display:flex; flex-direction:column; gap:10px; padding:4px 0 2px; }
+.lyr-byline .ef-in{ height:44px; }
+.lyr-note{ font-size:12.5px; color:var(--muted); line-height:1.45; margin:2px 0; }
+.lyr-hit{ display:flex; flex-direction:column; gap:3px; text-align:start; width:100%;
+  padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:transparent; color:inherit; }
+.lyr-hit:active{ background:var(--press, rgba(255,255,255,.06)); }
+.lyr-hit-title{ font-size:14px; font-weight:600; }
+.lyr-hit-sub{ font-size:11.5px; color:var(--muted); }
+.lyr-hit-flag{ font-size:10.5px; color:var(--muted); letter-spacing:.02em; }
+.lyr-line-results{ display:flex; flex-direction:column; gap:8px; }

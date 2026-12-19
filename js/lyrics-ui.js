@@ -1,9 +1,9 @@
 // Venx — the lyrics surface: a three-line preview under the artwork, a full
-import { t } from './i18n.js';
+import { t, tf } from './i18n.js';
 // sheet with tap-to-seek, and the tap-to-sync screen that turns a plain text
 // lyric into a timed one by hand.
 import { player, seekTo, toggle, play, position } from './player.js';
-import { ensureLyrics, put, getCached, linesAt, saveManual, saveTiming, setOffset, plainToLines } from './lyrics.js';
+import { ensureLyrics, put, getCached, linesAt, saveManual, saveTiming, setOffset, plainToLines, searchByLine, recordFromResult } from './lyrics.js';
 import { $, $$, escapeHtml as esc, openSheet, closeSheet, toast, fmtTime, isSheetOpen } from './ui.js';
 
 let current = null;      // the lyrics record on screen
@@ -130,8 +130,9 @@ function lyrTools(record) {
       <button class="chip-btn" data-lyr="retry"><svg class="ico"><use href="#i-refresh"/></svg>Search again</button>
       <button class="chip-btn" data-lyr="lrcfile"><svg class="ico"><use href="#i-folder-plus"/></svg>${esc(t('loadLrc'))}</button>
       <button class="chip-btn" data-lyr="byname"><svg class="ico"><use href="#i-search"/></svg>Search by name</button>
+      <button class="chip-btn" data-lyr="byline"><svg class="ico"><use href="#i-search"/></svg>${esc(t('lyrByLine'))}</button>
     </div>
-    ${record.source ? `<div class="lyr-src">${record.timedByHand ? 'Timing set by you' : `Source: ${esc(record.source)}`}${record.offset ? ` · offset ${record.offset > 0 ? '+' : ''}${record.offset.toFixed(1)}s` : ''}</div>` : ''}
+    ${record.source ? `<div class="lyr-src">${record.timedByHand ? 'Timing set by you' : `Source: ${esc(record.source)}${record.how === 'by line' ? ` · ${esc(t('lyrLineFoundBy'))}` : ''}`}${record.offset ? ` · offset ${record.offset > 0 ? '+' : ''}${record.offset.toFixed(1)}s` : ''}</div>` : ''}
   </div>`;
 }
 
@@ -179,6 +180,7 @@ function wireLyricsSheet(host, track) {
       input.click();
       return;
     }
+    if (what === 'byline') { closeSheet(); openByLineSheet(track); return; }
     if (what === 'byname') {
       // a file called "1" has nothing to search for, so ask what to look up
       const tools = host.querySelector('.lyr-tools');
@@ -222,6 +224,64 @@ function wireLyricsSheet(host, track) {
     const { index } = linesAt(current, position());
     rows.forEach((r, i) => r.classList.toggle('is-now', i === index));
   }, 500);
+}
+
+// ---------- find by a line ----------
+// He remembers a line, not a title. Every answer here is a sentence: nothing
+// found, lookups off, search unreachable - never an empty box.
+export function openByLineSheet(track) {
+  openSheet({
+    title: t('lyrLineTitle'),
+    body: `<div class="lyr-byline">
+      <input id="lyrLine" class="ef-in" dir="auto" autocomplete="off" placeholder="${esc(t('lyrLinePlaceholder'))}">
+      <button class="btn btn-primary" data-linego="1">${esc(t('lyrLineSearch'))}</button>
+      <div class="lyr-line-results" id="lyrLineResults"></div>
+    </div>`,
+    onMount: (host) => wireByLine(host, track),
+  });
+}
+
+function wireByLine(host, track) {
+  const input = host.querySelector('#lyrLine');
+  const out = host.querySelector('#lyrLineResults');
+  const say = (sentence) => { if (out) out.innerHTML = `<p class="lyr-note">${esc(sentence)}</p>`; };
+  let results = [];
+
+  const attach = async (result) => {
+    const record = recordFromResult(result, track);
+    if (!record) { say(t('lyrLineNoUse')); return; }
+    current = await put(record);
+    renderPreview();
+    closeSheet();
+    openLyricsSheet();
+    toast(t('lyrLineSaved'), 1800);
+  };
+
+  const run = async () => {
+    const line = (input?.value || '').trim();
+    const btn = host.querySelector('[data-linego]');
+    if (btn) { btn.textContent = t('lyrLineSearching'); btn.disabled = true; }
+    say(t('lyrLineSearching'));
+    const res = await searchByLine(line);
+    if (btn) { btn.textContent = t('lyrLineSearch'); btn.disabled = false; }
+    if (res.state === 'tooShort') { say(t('lyrLineTooShort')); return; }
+    if (res.state === 'off') { say(t('lyrLineOff')); return; }
+    if (res.state === 'failed') { say(t('lyrLineFailed')); return; }
+    if (res.state === 'none') { say(t('lyrLineNone')); return; }
+    results = res.results || [];
+    out.innerHTML = `<p class="lyr-note">${esc(tf('lyrLineCount', { n: res.total }))}</p>` +
+      results.map((r, i) => `<button class="lyr-hit" data-hit="${i}">
+        <span class="lyr-hit-title" dir="auto">${esc(r.title)}</span>
+        <span class="lyr-hit-sub" dir="auto">${esc([r.artist, r.album].filter(Boolean).join(' · '))}</span>
+        <span class="lyr-hit-flag">${r.synced ? esc(t('lyrLineTimed')) : esc(t('lyrLinePlain'))} · ${esc(r.lineHit ? t('lyrLineHit') : t('lyrLineMaybe'))}</span>
+      </button>`).join('');
+    out.querySelectorAll('[data-hit]').forEach((b) => {
+      b.addEventListener('click', () => attach(results[Number(b.dataset.hit)]));
+    });
+  };
+
+  host.querySelector('[data-linego]')?.addEventListener('click', run);
+  input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
 }
 
 // ---------- paste ----------

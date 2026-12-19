@@ -518,3 +518,29 @@ sheet wrapper, the preconditions - was.
 Measured in a browser: a throwing handler now shows "Shuffle did not work." with
 a Details action; tapping it opens "What went wrong" with the plain sentence, the
 internal detail ("internal detail here"), Cancel and Copy the details.
+
+## 0.2.142 - lyrics by a line, and the switch now covers the phone too
+- `js/lyrics.js` - `searchByLine(line)` asks lrclib for the words, then
+  `rankResults()` marks each answer: a row whose words really contain the line
+  comes first, a timed row beats a plain one, and a row that does not contain the
+  line is kept but marked as a maybe. Matching ignores case, punctuation and
+  apostrophes. `recordFromResult(result, track)` turns a hit into the same
+  record the player already uses, keyed to the track.
+- `js/lyrics.js` - the online-lookups switch was only checked on the browser
+  request path. On the phone, `fetchText` went straight to the bridge, so a
+  track title could leave the phone after he had turned lookups off. The check
+  now runs before both paths.
+- `js/lyrics-ui.js` - "Find by a line" on the lyrics sheet: a search box, then
+  one plain sentence per outcome (too short, lookups off, unreachable, nothing
+  found) and one row per result with its artist, album, timed-or-plain and
+  whether it contains the line. Tapping a row saves it and reopens the lyrics.
+  The source line reads "Source: lrclib - found by a line".
+- `css/familiar.css` - the search box, the sentence, and the result rows.
+- `js/i18n.js` - the new strings in both languages (578 each side).
+
+Measured in a browser: a line search returns 3 rows in the right order with the
+right marks; picking the timed one opens the lyrics sheet with 2 timed rows and
+the by-line source; a search that matches nothing says "Nothing found for that
+line. Try a shorter line, or different words."; with lookups off it says so and
+makes no request at all. On a simulated phone bridge, lookups on sends the
+request and lookups off sends nothing.

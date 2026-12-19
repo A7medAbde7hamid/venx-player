@@ -82,14 +82,18 @@ export async function put(record) {
 const inflight = new Map();
 
 // ---------- network ----------
+// Every request in this file goes through here, and the switch is checked
+// before the request is built, on both paths. The native one used to go out
+// without asking, which meant a track title could leave the phone after he had
+// turned online lookups off.
 async function fetchText(url, { json = false } = {}) {
+  const { lookupsEnabled } = await import('./db.js');
+  if (!(await lookupsEnabled())) throw new Error('lookups off');
   if (native.available() && native.httpGet) {
     const res = await native.httpGet(url);
     if (!res?.ok) throw new Error(`HTTP ${res?.status}`);
     return json ? JSON.parse(res.data) : res.data;
   }
-  const { lookupsEnabled } = await import('./db.js');
-  if (!(await lookupsEnabled())) throw new Error('lookups off');
   const res = await fetch(url, { headers: { Accept: json ? 'application/json' : 'text/html' } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return json ? res.json() : res.text();
@@ -308,6 +312,73 @@ async function sidecar(track) {
 
 // A file the person hands over themselves beats anything we could look up. It is
 // parsed the same way as a sidecar .lrc and cached for good.
+// ---------- searching by a line ----------
+// He remembers a line, not a title. lrclib's free-text search matches loosely,
+// so every result is checked against the words that actually came back: one that
+// does not contain the line is offered as a maybe, never as a match.
+export async function searchByLine(line, { limit = 12 } = {}) {
+  const q = String(line || '').trim();
+  if (norm(q).length < 3) return { state: 'tooShort', results: [] };
+  const { lookupsEnabled } = await import('./db.js');
+  if (!(await lookupsEnabled())) return { state: 'off', results: [] };
+  let list;
+  try {
+    list = await fetchText(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { json: true });
+  } catch (err) {
+    return { state: 'failed', results: [], error: String(err?.message || err) };
+  }
+  const results = rankResults(list, q);
+  if (!results.length) return { state: 'none', results: [] };
+  return { state: 'found', results: results.slice(0, limit), total: results.length };
+}
+
+// The loose search answer, put in order and marked. A result that does not
+// contain the line is kept, because the words may still be in a translation or
+// a different verse, but it is marked as a maybe rather than a match.
+// Search matching ignores punctuation and apostrophes too, because a line he
+// half-remembers is rarely typed with the same commas as the lyric sheet.
+function loose(s) {
+  return String(s || '').toLowerCase().replace(/['\u2019]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+export function rankResults(list, line) {
+  if (!Array.isArray(list)) return [];
+  const want = loose(line);
+  const out = [];
+  for (const r of list.slice(0, 40)) {
+    const title = r?.trackName || r?.name || '';
+    if (!title) continue;
+    const body = `${r.plainLyrics || ''} ${String(r.syncedLyrics || '').replace(/\[[^\]]*\]/g, ' ')}`;
+    out.push({
+      id: r.id,
+      title,
+      artist: r.artistName || '',
+      album: r.albumName || '',
+      duration: Number(r.duration) || 0,
+      synced: !!r.syncedLyrics,
+      instrumental: !!r.instrumental,
+      lineHit: want ? loose(body).includes(want) : false,
+      plain: r.plainLyrics || null,
+      syncedText: r.syncedLyrics || null,
+    });
+  }
+  out.sort((a, b) => (Number(b.lineHit) - Number(a.lineHit)) || (Number(b.synced) - Number(a.synced)));
+  return out;
+}
+
+// A search hit becomes the same record the player already understands, so a
+// lyric found by a line behaves exactly like one found by title.
+export function recordFromResult(result, track) {
+  if (!result) return null;
+  const id = track?.id ?? result.id ?? null;
+  const base = { id, source: 'lrclib', how: 'by line', fetchedAt: Date.now() };
+  if (result.instrumental) return { ...base, state: 'instrumental' };
+  const synced = result.syncedText ? parseLrc(result.syncedText) : null;
+  if (synced) return { ...base, state: 'synced', lines: synced.lines, wordLevel: synced.wordLevel, plain: result.plain || null };
+  if (result.plain) return { ...base, state: 'plain', plain: result.plain };
+  return null;
+}
+
 export async function importLrcFile(track, text) {
   if (!track || !text) return null;
   const synced = parseLrc(text);
