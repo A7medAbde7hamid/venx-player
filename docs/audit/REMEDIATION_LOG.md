@@ -146,3 +146,67 @@ hardware. The mechanism has one known limit worth saying out loud: ExoPlayer
 reuses one audio track across items only while the format matches, so a queue
 that changes sample rate or channel count between files still pays a rebuild at
 that join, a few tens of milliseconds.
+
+## 0.2.132 - library tools: editing that reaches the file, and duplicates
+Two things were missing to make the library his: a change that survives, and a
+way to see the same recording twice. Editing existed, but it only ever wrote
+into the app's own index.
+
+- `js/tags-write.js` (new) - the writer. MP3 (ID3v2.3), FLAC (Vorbis comments
+  plus a PICTURE block) and WAV (RIFF INFO). Frames and comment keys the edit
+  does not touch are copied through, so editing a title cannot drop a lyrics
+  frame or a ReplayGain key. The audio bytes are never rewritten. M4A and OGG
+  are refused with a reason rather than half-written: `canWrite()` answers
+  before the screen offers the option.
+- `js/library.js` - `canWriteTrack`, `writeTrackTags`. In a browser the file is
+  written through `createWritable()`, which writes beside the file and swaps it
+  in on close; on the phone the new file is built in cache, the original is
+  copied aside, the write is done, and the tags are read back from the file with
+  Android's own reader before success is reported. A file that no longer reads
+  as audio gets the copy put back.
+- `android/.../VenxMediaPlugin.java` - `readFile` (the page needs the old bytes
+  to build the new file; capped at 24 MB) and `writeTags` (temp file, backup,
+  write, verify, restore-on-corruption, media rescan). Writing a file the app
+  did not create needs the owner's approval on Android 11+: the refusal is
+  caught and `MediaStore.createWriteRequest` is launched, then the write is
+  retried once.
+- `js/views.js`, `js/i18n.js`, `css/familiar.css` - the edit sheet says what the
+  format can hold before he commits ("This file is MP3 (ID3v2.3): title, artist,
+  album and the cover are written into the file itself"), with a toggle, and a
+  result sheet that names each file that refused and why.
+- `js/dupes.js` (new) - the finder. Same title and artist, with remaster and
+  "official audio" noise folded in, live and acoustic kept apart, an artist-less
+  file falling back to the title, and a length difference over five seconds
+  keeping two recordings apart. Copies are listed by size, rough bitrate,
+  length, album and path. It removes nothing.
+- `js/views.js` - the duplicates screen now reads from the finder and shows the
+  bitrate next to each copy; the existing action still only hides a copy from
+  the library, with Undo.
+- `js/ui.js` - a sheet opened after a scrolled one started partway down, because
+  the sheet body kept the last scroll position. Found in a screenshot of the
+  duplicates screen: the first line of the safety note was missing. Fixed by
+  resetting the body's scroll on open.
+- `css/familiar.css` - `.dup-remove` had no horizontal padding, so its label
+  touched the border.
+
+Measured, in headless Chrome, with ffprobe as an independent reader:
+- the writer: MP3, FLAC and WAV each written from `demo/audio/red01.mp3`, and
+  ffprobe reports the new title, artist and album, the same duration to within
+  50 ms, the audio still decoding, and the cover still attached. A second edit
+  keeps the first edit's other fields. `tools/fixtures/tags-write.test.mjs`.
+- the browser write path, end to end: a real `FileSystemFileHandle` (in the
+  browser's own storage), the app's own `writeTrackTags()`, then the resulting
+  file handed to ffprobe, which reports `title=Red Room (browser edit)`,
+  `artist=Ahmed Test`, `album=Written From Chrome` and the cover still attached.
+  The edited file is `venx-0.2.132-browser-tag-write.mp3`.
+- `tools/fixtures/dupes.test.mjs` - 21 checks: remaster folds in, live stays
+  apart, two artists do not merge, an unknown artist still groups, a 30 s
+  "Interlude" is not a duplicate of a 240 s one, identical copies are named as
+  such, and three copies report the two smaller sizes as savings.
+- `tools/fixtures/i18n.test.mjs` 505/505, `backup.test.mjs` 9/9.
+
+Not verified: nothing on a phone. The Android read/write path, the consent
+dialog, the read-back verification and the restore-on-corruption branch are all
+written and compiled, and none of them has run on hardware. That is the honest
+state of this build: the writer is proven against a real decoder, the phone half
+is not proven at all.

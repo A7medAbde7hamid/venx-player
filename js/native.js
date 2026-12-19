@@ -197,6 +197,29 @@ export const native = {
   // timers stop the moment Android throttles it, which is exactly when a fade
   // with the screen off has to keep going
   async setCrossfade(seconds) { try { await plugin().setCrossfade({ seconds: Number(seconds) || 0 }); } catch {} },
+
+  // Reading a media-library file for a tag edit. The phone hands over the bytes
+  // itself; nothing is written until the whole new file has been built and
+  // checked in the page.
+  async readBytes(uri) {
+    if (!this.available()) return null;
+    try {
+      const res = await plugin().readFile({ uri });
+      if (!res?.data) return null;
+      const bin = atob(res.data);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    } catch { return null; }
+  },
+
+  // The phone builds the new file, copies the original aside, writes, then reads
+  // the tags back from the file with Android's own reader before answering.
+  async writeTags(uri, data, expect) {
+    if (!this.available()) return { ok: false, reason: 'Not running on Android' };
+    try { return (await plugin().writeTags({ uri, data, expect: expect || {} })) || { ok: false }; }
+    catch (e) { return { ok: false, reason: String(e?.message || e) }; }
+  },
   async setRate(rate) { try { await plugin().setRate({ rate }); } catch {} },
   onProgress(cb) {
     if (!this.available()) return;

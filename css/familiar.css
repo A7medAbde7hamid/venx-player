@@ -824,7 +824,7 @@ body.select-on #view{ padding-bottom:96px; }
 .dup-copy-text{ display:flex; flex-direction:column; gap:2px; min-width:0; }
 .dup-copy-text b{ font-size:13.5px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dup-copy-text span{ font-size:11.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dup-remove{ align-self:flex-start; margin-top:2px; }
+.dup-remove{ align-self:flex-start; margin-top:2px; padding:0 16px; }
 .dup-row{ display:flex; align-items:center; gap:12px; padding:10px 16px; border-top:1px solid var(--line); }
 .dup-text{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
 .dup-text b{ font-size:14px; }
@@ -1673,3 +1673,13 @@ html[dir="rtl"] .scroller{
 /* the progress belongs inside the card and stops before the button */
 .pb-progress{ left:12px; right:64px; bottom:6px; height:2px; border-radius:2px; }
 .pb-progress i{ border-radius:2px; }
+
+/* The file-write block in the edit sheet: what this file can hold, said before
+   he commits. A read-only format is stated plainly rather than failing later. */
+.ef-write{ margin:14px 0 4px; padding:12px 14px; border-radius:14px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07); }
+.ef-write-head{ font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin:0 0 6px; }
+.ef-write-note{ font-size:12.5px; line-height:1.5; color:var(--muted); margin:0; }
+.ef-write .ef-check{ margin-top:10px; }
+.ef-results p{ display:flex; flex-direction:column; gap:2px; padding:10px 14px; margin:0; border-bottom:1px solid rgba(255,255,255,.06); }
+.ef-results p b{ font-size:14px; }
+.ef-results p span{ font-size:12.5px; color:var(--muted); }

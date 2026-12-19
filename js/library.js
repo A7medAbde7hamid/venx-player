@@ -3,6 +3,7 @@
 // Access API) or the Android media id, never a copy of the audio.
 import { db, getSettings, setSettings, getMeta, setMeta, commitLibraryRestore } from './db.js';
 import { parseTags, shrinkArt, isAudioName, extOf } from './tags.js';
+import { canWrite, writeTags, describeWrite } from './tags-write.js';
 import { bus, hash, toast } from './ui.js';
 import { native } from './native.js';
 import { t } from './i18n.js';
@@ -402,6 +403,25 @@ export async function resolveUrl(track, { forProbe = false } = {}) {
     }
   }
   return null;
+}
+
+// The handle itself, not just the File it gives: writing a tag needs the
+// handle, because only the handle can be asked for permission to write.
+async function handleFromDir(root, relPath) {
+  const parts = relPath.split('/');
+  const name = parts.pop();
+  let dir = root;
+  let key = `${root.name}`;
+  for (const part of parts) {
+    key += `/${part}`;
+    let cached = dirHandles.get(key);
+    if (!cached) {
+      cached = await dir.getDirectoryHandle(part);
+      dirHandles.set(key, cached);
+    }
+    dir = cached;
+  }
+  try { return await dir.getFileHandle(name); } catch { return null; }
 }
 
 async function fileFromDir(root, relPath) {
@@ -1507,4 +1527,125 @@ export async function coverBlobFromUrl(url) {
     if (!r.ok) return null;
     return await r.blob();
   } catch { return null; }
+}
+
+// ---------- writing tags back into the file ----------
+// A change that only lives in this app is lost the moment the file is rescanned
+// or opened anywhere else, so an edit is written into the file itself. The
+// format decides what is possible, and the answer is shown before he commits
+// rather than after.
+const WRITE_LIMIT = 48 * 1024 * 1024;      // beyond this the bridge copy is the problem, not the tag
+
+export function canWriteTrack(track) {
+  const name = track?.relPath || track?.fileName || track?.title || '';
+  return canWrite(extOf(String(name)));
+}
+
+async function bytesForTrack(track) {
+  if (native.available() && track.src === 'native') {
+    const uri = track.uri || `content://media/external/audio/media/${track.nativeId}`;
+    const bytes = await native.readBytes(uri);
+    return bytes && bytes.length ? { bytes, uri } : null;
+  }
+  const source = lib.sources.find((s) => s.id === track.sourceId);
+  if (!source) return null;
+  if (source.kind === 'dir' && source.handle) {
+    const h = await handleFromDir(source.handle, track.relPath);
+    if (!h) return null;
+    const f = await h.getFile();
+    return { bytes: new Uint8Array(await f.arrayBuffer()), handle: h };
+  }
+  if (source.kind === 'files') {
+    const h = fileHandles.get(track.relPath);
+    if (!h) return null;
+    const f = await h.getFile();
+    return { bytes: new Uint8Array(await f.arrayBuffer()), handle: h };
+  }
+  return null;
+}
+
+function toBase64(bytes) {
+  let out = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    out += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(bytes.length, i + chunk)));
+  }
+  return btoa(out);
+}
+
+// The one door an edit goes through. Every path returns the same shape so the
+// screen can say exactly what happened: what was written, whether the file
+// itself was read back and agreed, and anything the format could not carry.
+export async function writeTrackTags(track, patch) {
+  const cap = canWriteTrack(track);
+  if (!cap.ok) return { ok: false, code: cap.note || 'formatReadOnly', format: cap.format };
+  let src = null;
+  try { src = await bytesForTrack(track); } catch { src = null; }
+  if (!src || !src.bytes || !src.bytes.length) return { ok: false, code: 'unreadable', format: cap.format };
+  if (src.bytes.length > WRITE_LIMIT) return { ok: false, code: 'tooLarge', format: cap.format };
+
+  let built = null;
+  try { built = writeTags(src.bytes, extOf(String(track.relPath || track.fileName || '')), patch); }
+  catch (e) { return { ok: false, code: e.code || 'writeFailed', format: cap.format, detail: String(e?.message || e) }; }
+
+  if (src.handle) {
+    try {
+      const perm = src.handle.requestPermission ? await src.handle.requestPermission({ mode: 'readwrite' }) : 'granted';
+      if (perm && perm !== 'granted') return { ok: false, code: 'noPermission', format: cap.format };
+      // createWritable writes beside the file and swaps it in when it closes,
+      // so a half-written file never replaces a good one
+      const w = await src.handle.createWritable();
+      await w.write(built.bytes);
+      await w.close();
+    } catch (e) {
+      return { ok: false, code: 'writeFailed', format: cap.format, detail: String(e?.message || e) };
+    }
+    let readBack = null;
+    try {
+      const f = await src.handle.getFile();
+      const head = await f.slice(0, Math.min(262144, f.size)).arrayBuffer();
+      const tail = await f.slice(Math.max(0, f.size - 262144)).arrayBuffer();
+      readBack = parseTags(head, tail, String(track.relPath || ''));
+    } catch { readBack = null; }
+    return finishWrite(track, patch, built, { readBack }, cap);
+  }
+
+  if (src.uri) {
+    const res = await native.writeTags(src.uri, toBase64(built.bytes), {
+      title: patch.title != null ? String(patch.title) : null,
+      artist: patch.artist != null ? String(patch.artist) : null,
+      album: patch.album != null ? String(patch.album) : null,
+    });
+    if (!res?.ok) return { ok: false, code: 'writeFailed', format: cap.format, detail: res?.reason || 'failed' };
+    return finishWrite(track, patch, built, { readBack: res.readBack, verified: res.verified }, cap);
+  }
+  return { ok: false, code: 'noFile', format: cap.format };
+}
+
+async function finishWrite(track, patch, built, extra, cap) {
+  const rb = extra.readBack || null;
+  let verified = !!extra.verified;
+  if (extra.verified === undefined) {
+    verified = !!rb
+      && (patch.title == null || rb.title === patch.title)
+      && (patch.artist == null || rb.artist === patch.artist)
+      && (patch.album == null || rb.album === patch.album);
+  }
+  // the index follows the file: whatever the file now says is what the app shows
+  if (rb) {
+    const back = {};
+    if (rb.title) back.title = rb.title;
+    if (rb.artist) back.artist = rb.artist;
+    if (rb.album != null) back.album = rb.album || '';
+    if (Object.keys(back).length) await updateTrackInfo([track.id], back).catch(() => {});
+  }
+  return {
+    ok: true,
+    verified,
+    readBack: rb,
+    written: describeWrite(built),
+    notes: built.notes || [],
+    format: cap.format,
+    coverPossible: cap.cover,
+  };
 }

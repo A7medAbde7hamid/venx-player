@@ -47,3 +47,19 @@
 
 Neither is worth a build on its own; both go in with the next change that has a
 real reason to exist.
+
+## Found while building the library tools (0.2.132)
+
+- B13 HIGH - three bridge calls in `js/native.js` have no method behind them on
+  the Java side: `stageFile` and `prepareTrack` do not exist in
+  `VenxMediaPlugin`. Every caller swallows the failure, so nothing crashes, and
+  that is exactly the problem: the "last resort" path in `js/player.js` that
+  stages a file into cache and plays it through the web view can never run, an
+  incoming shared file (`js/main.js`, `takeIncomingFile`) is handed a null path,
+  and `js/library.js:resolveUrl()` returns null for a native track in the
+  browser path. The fallback reads as a safety net in the code and is not one.
+  Not fixed in 0.2.132: the tag editor needed a way to read a file and got its
+  own `readFile` method instead, so the writer does not depend on the broken
+  pair. Fix is to implement both methods or delete the callers; deleting the
+  fallback without replacing it would remove the only recovery path, so this
+  needs a build of its own.

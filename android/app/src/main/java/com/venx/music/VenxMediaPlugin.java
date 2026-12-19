@@ -1853,6 +1853,247 @@ public class VenxMediaPlugin extends Plugin {
         handler.post(ticker);
     }
 
+    // ---------- writing tags back into the file ----------
+    // A tag edit that only lived in this app would be a lie the moment the file
+    // was rescanned, so the file itself is rewritten. Three rules, in order:
+    // the new file is built in cache first, the original is copied aside before
+    // anything is written, and what the file says afterwards is read back from
+    // the file before this reports success. If the write leaves a file that no
+    // longer decodes, the copy is put back.
+    private String pendingTagTemp = null;
+    private String pendingTagBackup = null;
+    private String pendingTagUri = null;
+    private JSObject pendingTagExpect = null;
+    private PluginCall pendingTagCall = null;
+    private androidx.activity.result.ActivityResultLauncher<androidx.activity.result.IntentSenderRequest> tagConsentLauncher = null;
+
+    @Override
+    public void load() {
+        try {
+            tagConsentLauncher = getActivity().getActivityResultRegistry().register(
+                    "venx-tag-write-consent",
+                    new androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
+                    result -> {
+                        PluginCall call = pendingTagCall;
+                        pendingTagCall = null;
+                        if (call == null) return;
+                        if (result == null || result.getResultCode() != android.app.Activity.RESULT_OK) {
+                            finishTagWrite(call, false, "cancelled");
+                            return;
+                        }
+                        if (pendingTagUri == null) { call.reject("nothing to write"); return; }
+                        performTagWrite(call, Uri.parse(pendingTagUri));
+                    });
+        } catch (Throwable e) {
+            tagConsentLauncher = null;
+        }
+    }
+
+    // Reading a media-library file into the page. A tag edit is built in the
+    // page, so the page needs the old bytes first. Capped: a whole song crossing
+    // the bridge as text is real memory on both sides.
+    private static final long MAX_READ_BYTES = 24L * 1024 * 1024;
+
+    @PluginMethod
+    public void readFile(PluginCall call) {
+        final String uriStr = call.getString("uri");
+        if (uriStr == null) { call.reject("missing uri"); return; }
+        new Thread(() -> {
+            try {
+                java.io.InputStream in = getContext().getContentResolver().openInputStream(Uri.parse(uriStr));
+                if (in == null) { call.reject("this file cannot be read"); return; }
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                long total = 0;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (total > MAX_READ_BYTES) { in.close(); call.reject("too large"); return; }
+                    bos.write(buf, 0, n);
+                }
+                in.close();
+                JSObject ret = new JSObject();
+                ret.put("data", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP));
+                ret.put("size", total);
+                call.resolve(ret);
+            } catch (Throwable e) {
+                call.reject("read failed: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void writeTags(PluginCall call) {
+        final String uriStr = call.getString("uri");
+        final String b64 = call.getString("data");
+        if (uriStr == null || b64 == null) { call.reject("missing uri or data"); return; }
+        final JSObject expect = call.getObject("expect", new JSObject());
+        final byte[] bytes;
+        try { bytes = Base64.decode(b64, Base64.DEFAULT); }
+        catch (Throwable e) { call.reject("bad data"); return; }
+        if (bytes == null || bytes.length == 0) { call.reject("empty file"); return; }
+        final Uri uri = Uri.parse(uriStr);
+        onMain(() -> {
+            try {
+                java.io.File temp = new java.io.File(getContext().getCacheDir(), "venx-tag-edit.bin");
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(temp);
+                fos.write(bytes);
+                fos.flush();
+                fos.close();
+                java.io.File backup = new java.io.File(getContext().getCacheDir(), "venx-tag-backup.bin");
+                copyFromUri(uri, backup);
+                pendingTagTemp = temp.getAbsolutePath();
+                pendingTagBackup = backup.getAbsolutePath();
+                pendingTagUri = uriStr;
+                pendingTagExpect = expect;
+                performTagWrite(call, uri);
+            } catch (Throwable e) {
+                call.reject("could not prepare the write: " + e.getMessage());
+            }
+        });
+    }
+
+    private void copyFromUri(Uri uri, java.io.File out) throws java.io.IOException {
+        java.io.InputStream in = getContext().getContentResolver().openInputStream(uri);
+        if (in == null) throw new java.io.IOException("the file cannot be read");
+        java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+        byte[] buf = new byte[64 * 1024];
+        int n;
+        while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+        fos.flush();
+        fos.close();
+        in.close();
+    }
+
+    private void performTagWrite(PluginCall call, Uri uri) {
+        try {
+            java.io.OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt");
+            if (os == null) throw new java.io.IOException("the phone gave no way to write this file");
+            java.io.FileInputStream in = new java.io.FileInputStream(pendingTagTemp);
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            in.close();
+            os.flush();
+            os.close();
+        } catch (SecurityException se) {
+            // Android 11 and up makes the owner of the file approve a change to
+            // it. The approval is asked once, and the write is retried after it.
+            if (Build.VERSION.SDK_INT >= 30 && tagConsentLauncher != null) {
+                try {
+                    android.app.PendingIntent pi = MediaStore.createWriteRequest(
+                            getContext().getContentResolver(), java.util.Collections.singletonList(uri));
+                    pendingTagCall = call;
+                    tagConsentLauncher.launch(new androidx.activity.result.IntentSenderRequest.Builder(pi.getIntentSender()).build());
+                    return;
+                } catch (Throwable e) {
+                    finishTagWrite(call, false, "the phone would not ask for permission to write this file");
+                    return;
+                }
+            }
+            finishTagWrite(call, false, "the phone refused to let the app change this file");
+            return;
+        } catch (Throwable e) {
+            finishTagWrite(call, false, "write failed: " + e.getMessage());
+            return;
+        }
+        verifyTagWrite(call);
+    }
+
+    private void verifyTagWrite(PluginCall call) {
+        String title = null, artist = null, album = null;
+        long duration = -1;
+        try {
+            MediaMetadataRetriever r = new MediaMetadataRetriever();
+            r.setDataSource(getContext(), Uri.parse(pendingTagUri));
+            title = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);
+            artist = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST);
+            album = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM);
+            String d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+            if (d != null) duration = Long.parseLong(d);
+            r.release();
+        } catch (Throwable e) { duration = -1; }
+
+        if (duration <= 0) {
+            // the file no longer reads as audio: put the copy back rather than
+            // leave him with a broken song
+            boolean restored = false;
+            try {
+                if (pendingTagBackup != null) {
+                    java.io.FileInputStream in = new java.io.FileInputStream(pendingTagBackup);
+                    java.io.OutputStream os = getContext().getContentResolver().openOutputStream(Uri.parse(pendingTagUri), "wt");
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                    in.close();
+                    os.flush();
+                    os.close();
+                    restored = true;
+                }
+            } catch (Throwable ignored) { restored = false; }
+            finishTagWrite(call, false, restored
+                    ? "the file did not read back as audio, the original was put back"
+                    : "the file did not read back as audio and the original could not be put back");
+            return;
+        }
+
+        boolean match = true;
+        if (pendingTagExpect != null) {
+            String et = pendingTagExpect.getString("title", null);
+            String ea = pendingTagExpect.getString("artist", null);
+            String eb = pendingTagExpect.getString("album", null);
+            if (et != null) match = match && et.equals(title == null ? "" : title);
+            if (ea != null) match = match && ea.equals(artist == null ? "" : artist);
+            if (eb != null) match = match && eb.equals(album == null ? "" : album);
+        }
+        rescanMedia(Uri.parse(pendingTagUri));
+        JSObject back = new JSObject();
+        back.put("title", title == null ? "" : title);
+        back.put("artist", artist == null ? "" : artist);
+        back.put("album", album == null ? "" : album);
+        back.put("durationMs", duration);
+        JSObject result = new JSObject();
+        result.put("ok", true);
+        result.put("verified", match);
+        result.put("readBack", back);
+        cleanupTagFiles();
+        call.resolve(result);
+    }
+
+    // Other players read the media database, not the file, so it is asked to
+    // look at the file again.
+    private void rescanMedia(Uri uri) {
+        try {
+            String[] proj = { MediaStore.Audio.Media.DATA };
+            Cursor c = getContext().getContentResolver().query(uri, proj, null, null, null);
+            if (c != null) {
+                if (c.moveToFirst()) {
+                    String path = c.getString(0);
+                    if (path != null) android.media.MediaScannerConnection.scanFile(getContext(), new String[]{ path }, null, null);
+                }
+                c.close();
+            }
+        } catch (Throwable ignored) { /* the write itself already happened */ }
+    }
+
+    private void finishTagWrite(PluginCall call, boolean ok, String reason) {
+        cleanupTagFiles();
+        JSObject result = new JSObject();
+        result.put("ok", ok);
+        if (!ok) result.put("reason", reason == null ? "failed" : reason);
+        call.resolve(result);
+    }
+
+    private void cleanupTagFiles() {
+        try { if (pendingTagTemp != null) new java.io.File(pendingTagTemp).delete(); } catch (Throwable ignored) {}
+        try { if (pendingTagBackup != null) new java.io.File(pendingTagBackup).delete(); } catch (Throwable ignored) {}
+        pendingTagTemp = null;
+        pendingTagBackup = null;
+        pendingTagUri = null;
+        pendingTagExpect = null;
+        pendingTagCall = null;
+    }
+
     // ---------- app folders on the phone ----------
     // A folder made in the app has to be a folder on the phone: it appears in
     // the file manager under Music, and a track he puts in it is really in it.

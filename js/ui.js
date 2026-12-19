@@ -264,6 +264,9 @@ export function openSheet({ title = '', body = '', onMount, onClose } = {}) {
   const host = $('#sheetHost');
   $('#sheetTitle').textContent = title;
   $('#sheetBody').innerHTML = body;
+  // a sheet opened after a scrolled one must start at its own top, not at the
+  // scroll position the last sheet was left in
+  $('#sheetBody').scrollTop = 0;
   host.hidden = false;
   // a toast from the last action must not sit over the sheet's own words
   const tst = $('#toast');

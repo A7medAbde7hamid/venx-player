@@ -8,6 +8,8 @@ import { t, tf, tracksLabel, t as tr } from './i18n.js';
 import { describe as describeRules } from './smart.js';
 import { lib as libState } from './library.js';
 import { STYLES } from './seekstyles.js';
+import { findDuplicates, rowFacts } from './dupes.js';
+import { canWriteTrack, albumKeyOf } from './library.js';
 // a native bridge that is missing or unhappy must never take a screen with it
 const canNative = () => { try { return native.available(); } catch { return false; } };
 import { searchCatalog, searchAllSources, SOURCES, playPreview, stopPreview, previewing } from './catalog.js';
@@ -1076,7 +1078,7 @@ export async function renderSettings() {
         <button class="set-row" data-act="duplicates">
           <svg class="ico"><use href="#i-note"/></svg>
           <span class="set-row-text"><b>${t('duplicates')}</b><span>${t('duplicatesHint')}</span></span>
-          <span class="set-row-end">${duplicateGroups().length || ''}</span>
+          <span class="set-row-end">${findDuplicates(lib.tracks).groups.length || ''}</span>
         </button>
         <button class="set-row" data-act="backup">
           <svg class="ico"><use href="#i-folder-plus"/></svg>
@@ -2006,8 +2008,46 @@ export function openAlbumMenu(a) {
 
 
 // ---------- edit info sheet ----------
+// What this file can really hold, said before he commits rather than after.
+function writeCapNote(cap) {
+  if (!cap.ok) return tf('efWriteNo', { format: cap.format });
+  if (!cap.cover) return tf('efWriteWav', { format: cap.format });
+  return tf('efWriteOkCover', { format: cap.format });
+}
+
+// A cover for a tag has to be a real image type: JPEG is what every player
+// expects in an ID3 frame, so anything else is drawn through a canvas first.
+async function coverForTag(blob) {
+  try {
+    if (/^image\/(jpeg|png)$/.test(blob.type || '')) {
+      return { mime: blob.type, data: new Uint8Array(await blob.arrayBuffer()) };
+    }
+    const bmp = await createImageBitmap(blob);
+    const scale = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    bmp.close?.();
+    const out = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.9));
+    if (!out) return null;
+    return { mime: 'image/jpeg', data: new Uint8Array(await out.arrayBuffer()) };
+  } catch { return null; }
+}
+
+function writeReason(t, bad) {
+  if (bad.code === 'unverified') return tf('efWriteUnverified', { got: bad.got || '' });
+  if (bad.code === 'm4aReadOnly' || bad.code === 'oggReadOnly' || bad.code === 'formatReadOnly') return t('efReadOnly');
+  if (bad.code === 'noPermission') return t('efNoPermission');
+  if (bad.code === 'tooLarge') return t('efTooLarge');
+  if (bad.code === 'noFile' || bad.code === 'unreadable') return t('efNoFile');
+  return tf('efWriteFailed', { reason: bad.detail || bad.code || '' });
+}
+
 export function openEditInfo(track) {
   const inAlbum = !!track.album || !!folderName(track);
+  const cap = canWriteTrack(track);
   const field = (id, label, value, ph = '') => `
     <label class="ef">
       <span>${label}</span>
@@ -2030,6 +2070,11 @@ export function openEditInfo(track) {
         </div>
         <div id="efResults"></div>
         ${inAlbum ? `<label class="ef-check"><input type="checkbox" id="efAll" checked><span>Apply to the whole album (${esc(albumTitleOf(track))})</span></label>` : ''}
+        <div class="ef-write">
+          <p class="ef-write-head">${t('efWriteTitle')}</p>
+          <p class="ef-write-note">${writeCapNote(cap)}</p>
+          ${cap.ok ? `<label class="ef-check"><input type="checkbox" id="efWriteFile" checked><span>${t('efWriteToggle')}</span></label>` : ''}
+        </div>
         <div class="ef-actions">
           <button class="btn-ghost" data-ef="cancel">Cancel</button>
           <button class="btn-primary" data-ef="save">Save</button>
@@ -2065,11 +2110,40 @@ export function openEditInfo(track) {
             album: body.querySelector('#efAlbum')?.value.trim() || '',
             year: body.querySelector('#efYear')?.value.trim() || '',
           };
-          const n = await updateTrackInfo([track.id], patch, { wholeAlbum: all() });
-          if (pendingCover) await setCoverFor([track.id], pendingCover, { wholeAlbum: all() });
-          closeSheet();
-          toast(n === 1 ? 'Saved 1 track' : `Saved ${n} tracks`);
+          const whole = all();
+          const writeFile = cap.ok && !!body.querySelector('#efWriteFile')?.checked;
+          // the screen answers immediately; the file write is the slow half
+          btn.disabled = true;
+          if (writeFile) btn.textContent = t('saving');
+          const n = await updateTrackInfo([track.id], patch, { wholeAlbum: whole });
+          if (pendingCover) await setCoverFor([track.id], pendingCover, { wholeAlbum: whole });
           if (player.current) { renderPlayerBar(); syncButtons(); }
+          if (!writeFile) {
+            closeSheet();
+            toast(n === 1 ? 'Saved 1 track' : `Saved ${n} tracks`);
+            return;
+          }
+          const key = track.albumKey || albumKeyOf(track);
+          const targets = whole
+            ? lib.tracks.filter((x) => (x.albumKey || albumKeyOf(x)) === key)
+            : [lib.tracks.find((x) => x.id === track.id) || track];
+          const cover = pendingCover ? await coverForTag(pendingCover) : null;
+          const { writeTrackTags } = await import('./library.js');
+          const bad = [];
+          let wrote = 0;
+          for (const target of targets) {
+            const res = await writeTrackTags(target, { ...patch, ...(cover ? { cover } : {}) });
+            if (!res.ok) { bad.push({ title: target.title, code: res.code, detail: res.detail }); continue; }
+            wrote += 1;
+            if (!res.verified) bad.push({ title: target.title, code: 'unverified', got: res.readBack?.title || '' });
+          }
+          closeSheet();
+          if (!bad.length) { toast(tf('efSavedPartial', { n: wrote, total: targets.length }), 3200); return; }
+          openSheet({
+            title: t('efWriteTitle'),
+            body: `<div class="ef-results">${bad.map((b) => `<p><b dir="auto">${esc(b.title)}</b><span>${esc(writeReason(t, b))}</span></p>`).join('')}</div>
+              <p class="ef-note">${wrote ? esc(tf('efSavedPartial', { n: wrote, total: targets.length })) : ''}</p>`,
+          });
         }
       });
       body.querySelector('#efAlbum')?.addEventListener('input', (e) => {
@@ -2349,17 +2423,27 @@ export async function openBulkEditSheet() {
 
 
 export async function openDuplicatesSheet() {
-  const groups = duplicateGroups();
+  // The finder decides what counts as the same recording; this screen only
+  // shows what it found. A remaster folds into its original, a live take does
+  // not, and the same title by two artists stays two songs.
+  const found = findDuplicates(lib.tracks);
+  const groups = found.groups.map((g) => g.rows);
   if (!groups.length) { toast(t('dupNone')); return; }
   const score = (tr) => (tr.artId ? 4 : 0) + (tr.fav ? 3 : 0) + Math.min(3, (tr.playCount || 0)) + (tr.title && !/^\d+$/.test(tr.title) ? 2 : 0);
   const best = (group) => [...group].sort((x, y) => score(y) - score(x))[0]?.id;
   const keep = new Map(groups.map((g) => [g[0].id, best(g)]));
-  const detail = (tr) => [
-    tr.album || folderName(tr) || '',
-    tr.duration ? fmtTime(tr.duration) : '',
-    tr.size ? `${Math.max(1, Math.round(tr.size / 1048576))} MB` : '',
-    tr.src === 'native' ? t('dupOnDevice') : (tr.relPath || tr.name || ''),
-  ].filter(Boolean).join(' · ');
+  // size, a rough bitrate and the length: the three numbers that settle which
+  // copy is worth keeping, next to where each one actually lives
+  const detail = (tr) => {
+    const f = rowFacts(tr);
+    return [
+      f.mb,
+      f.bitrate,
+      f.length,
+      tr.album || folderName(tr) || '',
+      tr.src === 'native' ? t('dupOnDevice') : (tr.relPath || tr.name || ''),
+    ].filter(Boolean).join(' · ');
+  };
   const groupHtml = (g, i) => `
     <div class="dup-group" data-dup-group="${i}">
       <div class="dup-head">
