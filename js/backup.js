@@ -78,6 +78,14 @@ export function validateBackup(data) {
     const m = {};
     if (text(data.meta.appVersion, 32)) m.appVersion = data.meta.appVersion;
     for (const k of ['tracks', 'playlists', 'withArt']) if (count(data.meta[k])) m[k] = data.meta[k];
+    if (text(data.meta.note, 512)) m.note = data.meta.note;
+    if (object(data.meta.includes)) {
+      const inc = {};
+      for (const k of ['trackInfo', 'playlists', 'settings', 'audio', 'covers']) {
+        if (typeof data.meta.includes[k] === 'boolean') inc[k] = data.meta.includes[k];
+      }
+      m.includes = inc;
+    }
     meta = m;
   }
   return { tracks, playlists, settings, meta };

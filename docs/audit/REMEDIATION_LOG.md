@@ -339,3 +339,33 @@ row was changed directly in the database behind the restore's back, and
 
 Still open in this stage: covers are rebuilt rather than carried, and none of it
 has run on a phone.
+
+## 0.2.137 - a copy that leaves the phone
+- `js/library.js` - the exported file now says what it is (`schema:
+  "venx-library"`, `app`, `version`, `exportedAt`) and what it holds
+  (`meta.includes`: track info, playlists, settings true; audio and covers
+  false, with a one-line note in the file itself). A restore that matches
+  nothing is no longer silent: `prepareLibraryRestore` returns
+  `guidance: 'addFolderFirst'` with the number of tracks the file wanted, which
+  is the normal state of a fresh install before the music folder is added back.
+- `js/backup.js` - the validator carries the header through, including the
+  includes flags, and still accepts a file written before the header existed.
+- `js/main.js`, `js/views.js`, `js/i18n.js` - both restore paths show the
+  fresh-install message instead of "0 tracks", and both say afterwards that
+  settings and playlists were applied and the tracks will match once the folder
+  is back. The backup hint no longer promises covers, which a backup never
+  carried.
+- `tools/fixtures/portable.test.mjs` (new) - 19 checks: the file validates, the
+  header round-trips, keys are relative, no absolute path, no `content://`, no
+  handle or device id, an older file with no header still restores, a foreign
+  file is refused, and the exporter is scanned so it cannot start writing a
+  URI, a native id, a source id, a handle or an mtime into a track.
+
+Measured in a browser, end to end:
+- the exported file for the demo library is 2,777 bytes and contains zero
+  absolute paths, zero `content://` or `file://` URIs, and no `handle`,
+  `nativeId`, `sourceId` or `artId` field.
+- a fresh install (library emptied) importing that file: 11 tracks wanted, 0
+  matched, `addFolderFirst`, settings still carried, 0 applied.
+- the same file after the music folder is added back: 11 wanted, 11 matched, 11
+  applied, and the restore check reports `match`.

@@ -1507,6 +1507,9 @@ export async function exportLibrary() {
     return byKey.get(key) === track ? key : null;
   };
   return {
+    // self-describing on purpose: a file he keeps for two years has to be
+    // readable by a version that did not exist when it was written
+    schema: 'venx-library',
     app: 'venx', version: 1, exportedAt: new Date().toISOString(),
     // what made this file and what it holds, so a restore can say what it is
     // looking at instead of only how many rows it found
@@ -1515,6 +1518,10 @@ export async function exportLibrary() {
       tracks: byKey.size,
       playlists: playlists.length,
       withArt: lib.tracks.filter((t) => t.artId).length,
+      // what travels and what does not, written into the file so the answer
+      // does not depend on remembering this conversation
+      includes: { trackInfo: true, playlists: true, settings: true, audio: false, covers: false },
+      note: 'Audio files and cover pictures are not in this file. Tracks are matched by their path inside the folder you added.',
     },
     settings: Object.fromEntries(['theme','accent','layout','lang','seek','normalise','hideCalls','sort'].map((k) => [k,settings[k]])),
     tracks: [...byKey.entries()].filter(([, tr]) => tr).map(([key, tr]) => ({
@@ -1566,7 +1573,16 @@ export async function prepareLibraryRestore(data) {
     const sig = signature(playlist);
     if (!seen.has(sig)) { seen.add(sig); playlists.push(playlist); }
   }
-  return { tracks, playlists, settings:backup.settings, missing:backup.tracks.length - tracks.length, updated, unchanged, meta:backup.meta || null };
+  // nothing matching is not a failure, it is the normal state of a fresh
+  // install before the music folder is added back: say so instead of applying
+  // nothing and calling it done
+  const guidance = (!tracks.length && backup.tracks.length) ? 'addFolderFirst' : null;
+  return {
+    tracks, playlists, settings:backup.settings,
+    missing: backup.tracks.length - tracks.length,
+    updated, unchanged, meta: backup.meta || null, guidance,
+    wanted: backup.tracks.length,
+  };
 }
 
 export async function applyLibraryRestore(plan) {

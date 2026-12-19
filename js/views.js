@@ -2476,7 +2476,9 @@ export async function openBackupsSheet() {
         if (!data) { toast(t('restoreBad'), 4000); return; }
         const plan = await prepareLibraryRestore(data);
         if (!plan) { toast(t('restoreBad'), 4000); return; }
-        const summary = tf('restoreChanges', { updated: plan.updated, unchanged: plan.unchanged, missing: plan.missing });
+        const summary = plan.guidance === 'addFolderFirst'
+          ? tf('restoreNoMatch', { wanted: plan.wanted })
+          : tf('restoreChanges', { updated: plan.updated, unchanged: plan.unchanged, missing: plan.missing });
         const yes = await new Promise((resolve) => openSheet({
           title: t('backupsRestore'),
           body: `<div class="bulk-edit"><p>${esc(summary)}</p>
@@ -2490,7 +2492,8 @@ export async function openBackupsSheet() {
         await main?.render?.().catch?.(() => {});
         // what the database says now, not what the plan hoped for
         const check = result.check || {};
-        if (check.verdict === 'match') toast(tf('restoreChecked', { matched: check.matched }), 5000);
+        if (!result.applied && plan.guidance === 'addFolderFirst') toast(t('restoreAppliedNoTracks'), 6000);
+        else if (check.verdict === 'match') toast(tf('restoreChecked', { matched: check.matched }), 5000);
         else if (check.verdict === 'partial') toast(tf('restorePartial', { matched: check.matched, bad: check.mismatchedCount }), 6000);
         else toast(tf('restoreSummary', { tracks: result.applied, playlists: result.playlists }), 4500);
       });

@@ -882,7 +882,7 @@ async function handleAction(act, el) {
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
       }
-      toast(t('backupDone'), 3500);
+      toast(t('backupPortable'), 4500);
       break;
     }
     case 'restore': {
@@ -898,7 +898,9 @@ async function handleAction(act, el) {
           const { prepareLibraryRestore, applyLibraryRestore } = await import('./library.js');
           const plan = await prepareLibraryRestore(JSON.parse(await file.text()));
           if (!plan) { toast(t('restoreBad'), 4000); return; }
-          const summary = tf('restorePreview', { tracks:plan.tracks.length, playlists:plan.playlists.length, missing:plan.missing });
+          const summary = plan.guidance === 'addFolderFirst'
+            ? tf('restoreNoMatch', { wanted: plan.wanted })
+            : tf('restorePreview', { tracks:plan.tracks.length, playlists:plan.playlists.length, missing:plan.missing });
           const yes = await new Promise((resolve) => openSheet({
             title: t('restore'),
             body: `<div class="bulk-edit"><p>${esc(summary)}</p><button class="btn btn-primary" id="restoreYes">${esc(t('restore'))}</button></div>`,
@@ -912,7 +914,8 @@ async function handleAction(act, el) {
           await applyTheme();
           await render();
           const check = result.check || {};
-          if (check.verdict === 'match') toast(tf('restoreChecked', { matched: check.matched }), 5000);
+          if (!result.applied && plan.guidance === 'addFolderFirst') toast(t('restoreAppliedNoTracks'), 6000);
+          else if (check.verdict === 'match') toast(tf('restoreChecked', { matched: check.matched }), 5000);
           else if (check.verdict === 'partial') toast(tf('restorePartial', { matched: check.matched, bad: check.mismatchedCount }), 6000);
           else toast(tf('restoreSummary', { tracks:result.applied, playlists:result.playlists }), 4500);
         } catch { toast(t('restoreFailed'), 4000); }
