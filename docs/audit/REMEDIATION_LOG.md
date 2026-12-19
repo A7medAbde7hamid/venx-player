@@ -623,3 +623,14 @@ switch off the same track made no request and stayed untouched.
 Measured in a browser with a simulated phone bridge: a file handed over while
 the app was open added one track and said so; the story image renders with the
 cover, title, artist and the app's name.
+
+## 0.2.146 (in progress) - casting, the dependency first
+- `android/app/build.gradle` - added
+  `com.google.android.gms:play-services-cast-framework:21.5.0`, with the default
+  media receiver (`CC1AD845`) so no receiver app has to be registered.
+- Measured cost in the debug APK: 16,828,352 -> 20,104,787 bytes, +3,276,435
+  bytes (+3.13 MB, +19.5%). The build compiles and links with it.
+- Still to do: the options provider and its manifest entry, the cast plugin
+  (state, device chooser, load, stop), a read route on the Wi-Fi server that
+  serves the staged track with range support so a TV can play and seek it, and
+  the button itself with a plain sentence when no device is on the network.
