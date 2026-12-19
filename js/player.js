@@ -734,21 +734,10 @@ function persist() {
     at: Date.now(),
   });
 }
-export async function restoreQueue(tracksById) {
-  // A cold start is not a resumed session. What was saved is where he stopped
-  // last time, and showing it as the current track is a lie: he opens the app,
-  // has played nothing, and sees a song sitting mid-way in the bar.
-  // So nothing is put on screen and nothing is started. The saved point is kept
-  // only as an offer he can accept by pressing play on that track himself.
-  const last = await getMeta('lastPlayback');
-  if (!last || !last.ids?.length) return false;
-  const tracks = last.ids.map((id) => tracksById.get(id)).filter(Boolean);
-  if (!tracks.length) return false;
-  player._resume = {
-    ids: tracks.map((t) => t.id),
-    index: clamp(last.index || 0, 0, tracks.length - 1),
-    position: last.position || 0,
-    context: last.context || 'Library',
-  };
+export async function restoreQueue() {
+  // He chose a clean open: the app comes up on the library with nothing loaded,
+  // no current track, no mini player and no restored position. The saved
+  // session is not offered back in any form, dormant or otherwise, so no path
+  // can bring a stale track into a fresh start.
   return false;
 }
