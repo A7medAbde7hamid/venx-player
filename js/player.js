@@ -735,32 +735,20 @@ function persist() {
   });
 }
 export async function restoreQueue(tracksById) {
+  // A cold start is not a resumed session. What was saved is where he stopped
+  // last time, and showing it as the current track is a lie: he opens the app,
+  // has played nothing, and sees a song sitting mid-way in the bar.
+  // So nothing is put on screen and nothing is started. The saved point is kept
+  // only as an offer he can accept by pressing play on that track himself.
   const last = await getMeta('lastPlayback');
   if (!last || !last.ids?.length) return false;
   const tracks = last.ids.map((id) => tracksById.get(id)).filter(Boolean);
   if (!tracks.length) return false;
-  player.queue = tracks;
-  player.index = clamp(last.index || 0, 0, tracks.length - 1);
-  player.context = last.context || 'Library';
-  player.current = tracks[player.index];
-  bus.emit('track', player.current);
-  bus.emit('state', player);
-  // do not autoplay on boot; just show it in the bar, ready to resume
-  if (isNative()) {
-    // Do not start the playback service at boot: Android restricts foreground
-    // service starts outside a user gesture. We only restore the position and
-    // let the service come up when he actually presses play.
-    player._pos = last.position || 0;
-    player._dur = player.current.duration || 0;
-    player.playing = false;
-    syncPlayState();
-    bus.emit('time', { t: player._pos, d: player._dur });
-    return true;
-  }
-  const a = audio();
-  try {
-    const url = await player._resolve(player.current);
-    if (url) { a.src = url; a.load(); a.currentTime = last.position || 0; }
-  } catch { /* noop */ }
-  return true;
+  player._resume = {
+    ids: tracks.map((t) => t.id),
+    index: clamp(last.index || 0, 0, tracks.length - 1),
+    position: last.position || 0,
+    context: last.context || 'Library',
+  };
+  return false;
 }
