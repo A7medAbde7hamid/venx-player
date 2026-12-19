@@ -193,6 +193,10 @@ export const native = {
   async pause() { try { await plugin().pause(); } catch {} },
   async seek(position) { try { await plugin().seek({ position }); } catch {} },
   async setVolume(volume) { try { await plugin().setVolume({ volume }); } catch {} },
+  // the fade at the join is applied on the phone, not in the page: the page's
+  // timers stop the moment Android throttles it, which is exactly when a fade
+  // with the screen off has to keep going
+  async setCrossfade(seconds) { try { await plugin().setCrossfade({ seconds: Number(seconds) || 0 }); } catch {} },
   async setRate(rate) { try { await plugin().setRate({ rate }); } catch {} },
   onProgress(cb) {
     if (!this.available()) return;

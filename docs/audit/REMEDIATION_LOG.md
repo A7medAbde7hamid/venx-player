@@ -78,3 +78,71 @@ H1 and H2, both approved by Ahmed on 2026-12-19 12:29.
   gate first; with it off no request is made and no negative cache is written.
 - `js/views.js`, `js/main.js`, `js/i18n.js`, `index.html` - the Settings row,
   its toggle, the toast, the cloud icon and the four strings in both languages.
+
+## 0.2.126 – 0.2.130 (backfilled)
+These five builds were shipped to Ahmed before this log caught up, so the
+entries are short and name only what changed. All of them are playback-feel
+work he reported from his own phone.
+- 0.2.126 – superseded before delivery; widget layout experiment, no shipped
+  change of its own.
+- 0.2.127 – `js/player.js`, `js/library.js`, `js/views.js`: the screen switches
+  on the tap instead of waiting for the bridge, an honest `loading` state, and
+  a bounded object-URL cache (`MAX_RESOLVED`) replacing the leak recorded as
+  B10. `VenxWidgetProvider.java` and the two widget layouts rebuilt as a short
+  wide card.
+- 0.2.128 – widget control order (previous, play, next) at both sizes; the
+  `/v1/hello` handshake; `docs/protocol/pairing-v1.md`.
+- 0.2.129 – `css/familiar.css`, `js/views.js`: the transport row is five light
+  icons at one weight with no filled disc, and the loading ring sits at icon
+  weight.
+- 0.2.130 – `css/familiar.css`: the mini player's play button is a light icon
+  instead of an accent-filled disc, its progress bar is inset inside the card
+  and stops clear of the button, and the cover is rounded and inset. Measured:
+  with a red cover the accent resolves to `204 45 30` and the mini player's
+  progress fill computes to `rgb(204, 45, 30)`.
+
+## 0.2.131 - playback continuity
+The audio-depth stage starts here. Gapless was already the mechanism on the
+phone (one ExoPlayer, the whole queue handed to it, `pauseAtEndOfMediaItems`
+false); what was missing was any evidence for it, and a fade that survived the
+screen going off.
+
+- `android/app/src/main/java/com/venx/music/MediaPlaybackService.java` - the
+  join is now counted instead of assumed: `transitions`, `rebufferJoins` (a
+  join that had to refill the buffer) and `audioUnderruns` (the audio track ran
+  dry, from an `AnalyticsListener`). The fade moved here: `crossfadeMs` is a
+  static the page sets, `baseVolume` is the level the page asked for, and a
+  50 ms ramp applies `baseVolume * fadeGain` from the player's own clock. The
+  ramp only runs while sound is coming out and a fade is on, so a fade that is
+  off costs nothing. A page timer cannot do this job: Android throttles the
+  WebView the moment the screen goes off, which is exactly when a fade matters.
+- `android/app/src/main/java/com/venx/music/VenxMediaPlugin.java` - `setVolume`
+  now sets the base level through the service, new `setCrossfade`, and the three
+  join counters plus `crossfadeMs` added to `diagnostics`.
+- `js/player.js` - `fadeCurve()` is the one pure definition of the curve (the
+  service draws the same one). The page sends the un-faded level on the phone
+  and applies the fade itself in a browser tab, from a 50 ms loop that only runs
+  while a fade is on. The next track's source is warmed in a tab, where opening
+  a file is the slow part of a join.
+- `js/native.js` - `setCrossfade`.
+- `js/diag-lines.js`, `js/i18n.js` - Device check says how many joins happened,
+  how many refilled the buffer and how many dropped audio, and what the fade is
+  set to. The old "transition: N ms" line is gone: a wall-clock delta across a
+  gapless join measures the wrong thing.
+- `tools/fixtures/fade.test.mjs` (new) - 12 checks on the curve: off is off, the
+  middle of a track is untouched, the two windows take the lower of the two, a
+  track shorter than the fade eases from its first second, and a missing
+  duration still fades in.
+
+Measured in a desktop Chrome tab (local demo files, 40 s and 38 s tracks): the
+join between two tracks is 49 ms from `ended` to `playing`. With a 4 s fade on
+the page's own level ran 0.53 -> 0.43 -> 0.30 -> 0.18 -> 0.05 -> 0 over the last
+3.6 s, and returned to 1.00 the moment the fade was switched off.
+`tools/fixtures/i18n.test.mjs` 482/482, `tools/fixtures/backup.test.mjs` 9/9.
+
+Not verified: nothing on a phone. There is no device and no emulator, so the
+service-side fade, the counters and the gapless claim itself are unmeasured on
+hardware. The mechanism has one known limit worth saying out loud: ExoPlayer
+reuses one audio track across items only while the format matches, so a queue
+that changes sample rate or channel count between files still pays a rebuild at
+that join, a few tens of milliseconds.

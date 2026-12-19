@@ -122,8 +122,8 @@ export function initPlayer({ resolve }) {
     }
     applyRate();
   });
-  a.addEventListener('play', () => { player.playing = true; syncPlayState(); });
-  a.addEventListener('pause', () => { player.playing = false; flushListen(); syncPlayState(); });
+  a.addEventListener('play', () => { player.playing = true; syncPlayState(); startFadeLoop(); });
+  a.addEventListener('pause', () => { player.playing = false; flushListen(); syncPlayState(); stopFadeLoop(); });
   a.addEventListener('ended', onEnded);
   a.addEventListener('error', () => {
     if (!player.current) return;
@@ -146,7 +146,6 @@ export function initPlayer({ resolve }) {
           import('./diag.js').then((d2) => d2.playback('started', { ms, track: player.current?.title || '' })).catch(() => {});
         }
       }
-      if (player.crossfade) applyGain(player.current);
       bus.emit('time', { t: player._pos, d: player._dur });
       listenSample(player._pos, player._dur);
       schedulePersist();
@@ -202,6 +201,7 @@ async function restore() {
   player.volume = typeof s.volume === 'number' ? s.volume : 1;
   player.rate = s.rate || 1;
   player.crossfade = Number(s.crossfade) || 0;
+  if (isNative()) native.setCrossfade(player.crossfade);
   const a = audio();
   a.volume = player.volume;
   a.playbackRate = player.rate;
@@ -385,6 +385,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
         player._pressAt = 0;
         import('./diag.js').then((d2) => d2.playback('started', { ms, track: player.current?.title || '' })).catch(() => {});
       }
+      prefetchSourceForNext();
     } else {
       setLoading(false);
     }
@@ -397,6 +398,35 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   }
   bus.emit('state', player);
   schedulePersist();
+}
+
+// In a tab the next file has to be opened before the current one ends, or the
+// join is silent for as long as that file takes to read. The phone does not
+// need this: it already holds the whole queue. This warms the same URL cache
+// the player reads from, so the join only pays for the decoder, not the file.
+let prefetchSrc = null;
+function prefetchSourceForNext() {
+  if (isNative() || prefetchSrc || !player._resolve) return;
+  const n = player.queue.length;
+  if (!n) return;
+  let nextIndex;
+  if (player.shuffle) {
+    nextIndex = player._order[player._orderPos + 1];
+    if (nextIndex == null && player.repeat === 'all') nextIndex = player._order[0];
+  } else {
+    nextIndex = player.index + 1 < n ? player.index + 1 : (player.repeat === 'all' ? 0 : -1);
+  }
+  const track = player.queue[nextIndex];
+  if (!track || track.id === player.current?.id) return;
+  prefetchSrc = (async () => {
+    try {
+      const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
+      await new Promise((r) => idle(r, { timeout: 1500 }));
+      if (player.current?.id === track.id) return;   // already there
+      await player._resolve(track);
+    } catch { /* a prefetch that fails changes nothing */ }
+    finally { prefetchSrc = null; }
+  })();
 }
 
 let prefetching = null;
@@ -557,18 +587,41 @@ export function seekBy(delta) {
 // A fade at the join: the outgoing track eases down over the last N seconds and
 // the incoming one eases up over the first N. The decoder still joins tracks
 // without a hole, so this changes loudness, not timing. It is not an overlap -
-// that needs two decoders playing at once and a mixer between them.
-function fadeFactor() {
-  const ms = (Number(player.crossfade) || 0) * 1000;
+// that needs two decoders playing at once and a mixer between them, which is
+// why the setting is called a fade and not a crossfade.
+//
+// The phone applies this itself, from the same curve, in the playback service;
+// this copy is what a browser tab uses.
+export function fadeCurve({ pos = 0, dur = 0, ms = 0, since = Infinity } = {}) {
   if (!ms) return 1;
   let f = 1;
-  // position and duration are seconds here; the window is milliseconds
-  const remainMs = Math.max(0, ((player._dur || 0) - (player._pos || 0)) * 1000);
-  if (remainMs > 0 && remainMs < ms) f = Math.min(f, remainMs / ms);
-  const since = player._trackStartAt ? performance.now() - player._trackStartAt : Infinity;
+  const remainMs = Math.max(0, (dur - pos) * 1000);
+  if (dur > 0 && remainMs < ms) f = Math.min(f, remainMs / ms);
   if (since < ms) f = Math.min(f, since / ms);
   return Math.max(0, Math.min(1, f));
 }
+
+function fadeFactor() {
+  return fadeCurve({
+    pos: position(),
+    dur: duration(),
+    ms: (Number(player.crossfade) || 0) * 1000,
+    since: player._trackStartAt ? performance.now() - player._trackStartAt : Infinity,
+  });
+}
+
+// In a browser tab there is no service to do the fading, so a small loop does
+// it here. It runs only while a fade is switched on and sound is coming out.
+let fadeTimer = null;
+function startFadeLoop() {
+  if (fadeTimer || isNative()) return;
+  if (!(Number(player.crossfade) > 0)) return;
+  fadeTimer = setInterval(() => {
+    if (!player.playing || !(Number(player.crossfade) > 0)) { stopFadeLoop(); return; }
+    applyGain(player.current);
+  }, 50);
+}
+function stopFadeLoop() { clearInterval(fadeTimer); fadeTimer = null; }
 
 // what the fade is doing right now, 1 = full volume: used by the tests and by
 // anything that wants to show the fade working
@@ -576,7 +629,9 @@ export function fadeNow() { return fadeFactor(); }
 
 export function setCrossfade(sec) {
   player.crossfade = Math.max(0, Math.min(12, Number(sec) || 0));
+  if (isNative()) native.setCrossfade(player.crossfade);
   applyGain(player.current);
+  if (player.crossfade && player.playing) startFadeLoop(); else stopFadeLoop();
 }
 
 function applyGain(track) {
@@ -584,8 +639,11 @@ function applyGain(track) {
   try { settings = player._settings || null; } catch { settings = null; }
   const g = gainFor(track, settings || { normalise: player.normalise !== false });
   const effective = clamp(player.volume * g, 0, 1);
-  const withFade = effective * fadeFactor();
-  if (isNative()) native.setVolume(withFade); else { try { audio().volume = withFade; } catch { /* noop */ } }
+  // On the phone the service multiplies its own fade on top of this level, so
+  // the fade and the volume slider never overwrite each other. In a tab the
+  // page applies the fade itself.
+  if (isNative()) native.setVolume(effective);
+  else { try { audio().volume = effective * fadeFactor(); } catch { /* noop */ } }
 }
 
 export function gainFor(track, settings) {

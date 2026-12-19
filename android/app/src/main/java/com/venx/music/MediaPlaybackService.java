@@ -86,6 +86,24 @@ public class MediaPlaybackService extends MediaSessionService {
     private volatile long lastFocusAtMs = 0;
     private volatile int lastTransitionIndex = -1;
 
+    // The join is what a listener hears as a hole, so it is counted instead of
+    // assumed: how many track changes happened, how many of them had to refill
+    // the buffer, and how many times the audio track itself ran dry.
+    private volatile int transitions = 0;
+    private volatile int rebufferJoins = 0;
+    private volatile int audioUnderruns = 0;
+    private boolean sawBuffering = false;
+
+    // Crossfade. The page used to fade by sending a volume every half second,
+    // which stepped audibly and stopped the moment Android throttled the page.
+    // Now the page owns the level it asked for and this service owns the fade on
+    // top of it, so the fade keeps working with the screen off.
+    private static volatile long crossfadeMs = 0;
+    private volatile float baseVolume = 1f;
+    private volatile float fadeGain = 1f;
+    private final android.os.Handler fadeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable fadeTick = null;
+
     public static MediaPlaybackService get() {
         return instance;
     }
@@ -166,6 +184,66 @@ public class MediaPlaybackService extends MediaSessionService {
         } catch (Throwable ignored) {}
     }
 
+    /** The fade length the page has chosen, in ms. 0 turns it off. */
+    public static void setCrossfadeMs(long ms) {
+        crossfadeMs = Math.max(0, Math.min(12000, ms));
+        MediaPlaybackService svc = instance;
+        if (svc != null) svc.startFadeLoop();
+    }
+
+    /** The level the page wants, before any fade. The fade is applied on top. */
+    public void setBaseVolume(float v) {
+        baseVolume = Math.max(0f, Math.min(1f, v));
+        applyVolume();
+    }
+
+    private void applyVolume() {
+        ExoPlayer p = player;
+        if (p == null) return;
+        try { p.setVolume(baseVolume * fadeGain); } catch (Throwable ignored) {}
+    }
+
+    // Where the fade should be right now, read from the player's own clock: down
+    // over the last N ms of a track, up over the first N ms of the next. Same
+    // curve the page draws in a browser tab, so both surfaces fade alike.
+    private float fadeFor(ExoPlayer p) {
+        long ms = crossfadeMs;
+        if (ms <= 0) return 1f;
+        long dur;
+        long pos;
+        try { dur = p.getDuration(); pos = p.getCurrentPosition(); }
+        catch (Throwable e) { return fadeGain; }
+        float f = 1f;
+        if (dur > 0) {
+            long remain = dur - pos;
+            if (remain < ms) f = Math.min(f, Math.max(0f, remain / (float) ms));
+        }
+        if (pos < ms) f = Math.min(f, Math.max(0f, pos / (float) ms));
+        return Math.max(0f, Math.min(1f, f));
+    }
+
+    // Runs only while sound is coming out and a fade is switched on, so a fade
+    // that is off costs nothing at all.
+    private void startFadeLoop() {
+        if (fadeTick != null) return;
+        fadeTick = new Runnable() {
+            @Override public void run() {
+                ExoPlayer p = player;
+                if (p == null) { fadeTick = null; fadeGain = 1f; return; }
+                if (crossfadeMs <= 0) {
+                    if (fadeGain != 1f) { fadeGain = 1f; applyVolume(); }
+                    fadeTick = null;
+                    return;
+                }
+                if (!p.isPlaying()) { fadeTick = null; return; }   // restarts on the next play
+                float f = fadeFor(p);
+                if (Math.abs(f - fadeGain) > 0.004f) { fadeGain = f; applyVolume(); }
+                fadeHandler.postDelayed(this, 50);
+            }
+        };
+        fadeHandler.post(fadeTick);
+    }
+
     private void buildPlayer() {
         // The notification is the app's face on the lock screen and in the shade.
         // It gets an explicit channel, an explicit small icon and an explicit id,
@@ -217,6 +295,12 @@ public class MediaPlaybackService extends MediaSessionService {
                 lastTransitionGapMs = nearEndAtMs > 0 ? lastTransitionAtMs - nearEndAtMs : -1;
                 nearEndAtMs = 0;
                 lastTransitionIndex = player == null ? -1 : player.getCurrentMediaItemIndex();
+                // A hole between tracks shows up right here: either the player had
+                // to stop and refill between the two items, or it never did.
+                transitions++;
+                if (sawBuffering) rebufferJoins++;
+                sawBuffering = false;
+                if (crossfadeMs > 0) { fadeGain = 0f; applyVolume(); startFadeLoop(); }
                 snapshot();
             }
             @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
@@ -229,13 +313,27 @@ public class MediaPlaybackService extends MediaSessionService {
                 }
                 snapshot();
             }
-            @Override public void onPlaybackStateChanged(int playbackState) { snapshot(); }
+            @Override public void onPlaybackStateChanged(int playbackState) {
+                if (playbackState == androidx.media3.common.Player.STATE_BUFFERING) sawBuffering = true;
+                snapshot();
+            }
             @Override public void onIsPlayingChanged(boolean isPlaying) {
                 if (isPlaying && loadStartedAt > 0 && firstAudioAt == 0) {
                     firstAudioAt = System.currentTimeMillis();
                     loadLatencyMs = firstAudioAt - loadStartedAt;
                 }
+                if (isPlaying) startFadeLoop();
                 snapshot();
+            }
+        });
+
+        // An audio underrun is the phone's own word for "the sound ran dry".
+        // Counted here, so a hole at a join is a number on Device check rather
+        // than something a listener has to describe from memory.
+        player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
+            @Override public void onAudioUnderrun(androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime eventTime,
+                                                  int bufferSize, long bufferSizeMs, long elapsedSinceLastFeedMs) {
+                audioUnderruns++;
             }
         });
         snapshot();
@@ -261,6 +359,8 @@ public class MediaPlaybackService extends MediaSessionService {
     @Override
     public void onDestroy() {
         try { if (routeReceiver != null) unregisterReceiver(routeReceiver); } catch (Throwable ignored) {}
+        try { fadeHandler.removeCallbacksAndMessages(null); } catch (Throwable ignored) {}
+        fadeTick = null;
         if (session != null) {
             session.release();
             session = null;
@@ -320,6 +420,12 @@ public class MediaPlaybackService extends MediaSessionService {
     public void markLoadStart() { loadStartedAt = System.currentTimeMillis(); firstAudioAt = 0; loadLatencyMs = -1; }
     public long loadLatency() { return loadLatencyMs; }
     public boolean hasPrev() { return stateHasPrev; }
+
+    /** Track changes since the service started, and how many of them refilled the buffer. */
+    public int transitions() { return transitions; }
+    public int rebufferJoins() { return rebufferJoins; }
+    public int audioUnderruns() { return audioUnderruns; }
+    public long crossfadeMs() { return crossfadeMs; }
 
     /** The measured gap across the last track change, in ms, or -1 if unknown. */
     public long lastTransitionGap() { return lastTransitionGapMs; }

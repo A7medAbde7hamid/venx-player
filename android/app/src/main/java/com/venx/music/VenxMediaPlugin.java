@@ -381,6 +381,12 @@ public class VenxMediaPlugin extends Plugin {
         ret.put("hasNext", svc != null && svc.hasNext());
         ret.put("hasPrev", svc != null && svc.hasPrev());
         ret.put("transitionGapMs", svc == null ? -1 : svc.lastTransitionGap());
+        // the join, counted: changes, how many refilled the buffer, and how many
+        // times the audio track ran dry
+        ret.put("transitions", svc == null ? 0 : svc.transitions());
+        ret.put("rebufferJoins", svc == null ? 0 : svc.rebufferJoins());
+        ret.put("audioUnderruns", svc == null ? 0 : svc.audioUnderruns());
+        ret.put("crossfadeMs", svc == null ? 0 : svc.crossfadeMs());
         ret.put("transitionTo", svc == null ? -1 : svc.lastTransitionTo());
         ret.put("focusPauses", svc == null ? 0 : svc.focusPauses());
         ret.put("focusResumes", svc == null ? 0 : svc.focusResumes());
@@ -917,8 +923,27 @@ public class VenxMediaPlugin extends Plugin {
     public void setVolume(PluginCall call) {
         final double v = call.getDouble("volume", 1d);
         onMain(() -> {
-            ExoPlayer p = player();
-            if (p != null) p.setVolume((float) v);
+            // The level the page asked for. The service multiplies its own fade
+            // on top, so a crossfade and the volume slider cannot overwrite
+            // each other.
+            MediaPlaybackService svc = MediaPlaybackService.get();
+            if (svc != null) svc.setBaseVolume((float) v);
+            else {
+                ExoPlayer p = player();
+                if (p != null) p.setVolume((float) v);
+            }
+            call.resolve();
+        });
+    }
+
+    // Fade length in seconds at the join between two tracks. 0 is off. The
+    // service keeps this and applies it itself, so the fade still happens when
+    // the screen is off and the page's timers are throttled.
+    @PluginMethod
+    public void setCrossfade(PluginCall call) {
+        final double sec = call.getDouble("seconds", 0d);
+        onMain(() -> {
+            MediaPlaybackService.setCrossfadeMs(Math.round(Math.max(0d, Math.min(12d, sec)) * 1000));
             call.resolve();
         });
     }

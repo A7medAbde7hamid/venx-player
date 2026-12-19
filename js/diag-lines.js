@@ -81,10 +81,15 @@ export async function diagLines(d, sum) {
     push(tf('diagLibraryLoad', { ms: sum.load.ms, tracks: sum.load.tracks }));
   }
 
-  // gapless handover
-  const gap = typeof d.transitionGapMs === 'number' ? d.transitionGapMs : -1;
-  if (gap >= 0) push(tf('diagGap', { ms: gap }) + (gap < 120 ? t('diagGapGapless') : ''));
-  else push(t('diagGapNone'));
+  // the join between tracks: counted by the phone, not claimed by us
+  const joins = typeof d.transitions === 'number' ? d.transitions : 0;
+  if (joins > 0) {
+    const rebuffers = d.rebufferJoins || 0;
+    const dropouts = d.audioUnderruns || 0;
+    let s = tf('diagJoin', { joins, rebuffers, dropouts });
+    if (!rebuffers && !dropouts) s += t('diagJoinClean');
+    push(s);
+  } else push(t('diagJoinNone'));
 
   // calls and other apps taking the audio
   const fp = typeof d.focusPauses === 'number' ? d.focusPauses : 0;
@@ -98,6 +103,7 @@ export async function diagLines(d, sum) {
     hidden: lib.hiddenCalls || 0,
     norm: st.normalise === false ? t('diagOff') : t('diagOpen'),
   }));
+  push(st.crossfade ? tf('diagFadeOn', { sec: st.crossfade }) : t('diagFadeOff'));
 
   const hiddenList = (lib.hiddenFolders || []).slice(0, 4).map((h) => `${h.folder} (${h.n})`).join(', ');
   push(hiddenList ? tf('diagHiddenList', { list: hiddenList }) : t('diagNoHidden'));
