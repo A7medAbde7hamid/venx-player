@@ -140,25 +140,34 @@ export async function colorsFromUrl(url) {
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(img, 0, 0, 36, 36);
     const data = ctx.getImageData(0, 0, 36, 36).data;
+    // The accent is the colour the cover is actually made of, not its loudest
+    // pixel: buckets are counted by area, so a small bright logo cannot win
+    // over the field behind it.
     const buckets = new Array(24).fill(0).map(() => ({ n: 0, r: 0, g: 0, b: 0, s: 0 }));
+    let total = 0;
     for (let i = 0; i < data.length; i += 4) {
       const a = data[i + 3];
       if (a < 200) continue;
       const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
-      if (l < 0.12 || l > 0.93) continue;
+      if (l < 0.10 || l > 0.94) continue;
+      if (s < 0.10) continue;
       const idx = Math.floor(h * 24) % 24;
-      const w = 0.25 + s * (1 - Math.abs(l - 0.55));
-      buckets[idx].n += w; buckets[idx].r += data[i] * w; buckets[idx].g += data[i + 1] * w; buckets[idx].b += data[i + 2] * w; buckets[idx].s += s * w;
+      const b = buckets[idx];
+      b.n += 1; b.r += data[i]; b.g += data[i + 1]; b.b += data[i + 2]; b.s += s;
+      total += 1;
     }
-    const ranked = buckets.filter((b) => b.n > 0).sort((a, b) => b.n - a.n);
+    if (!total) return null;
+    const ranked = buckets.filter((b) => b.n > total * 0.04).sort((a, b) => b.n - a.n);
     if (!ranked.length) return null;
     const top = ranked[0];
     const avg = [top.r / top.n, top.g / top.n, top.b / top.n];
     let [h, s, l] = rgbToHsl(...avg);
-    s = clamp(s * 1.25 + 0.16, 0.3, 0.82);
-    l = clamp(l, 0.42, 0.66);
+    // floor and ceiling: a near-black or near-white cover must still give a
+    // colour you can see, and a neon cover must not give a garish one
+    s = clamp(s * 1.15 + 0.12, 0.36, 0.74);
+    l = clamp(l, 0.46, 0.62);
     const primary = hslToRgb(h, s, l);
-    const second = hslToRgb(h + 0.07, clamp(s * 0.9, 0.2, 0.7), clamp(l * 0.62, 0.2, 0.44));
+    const second = hslToRgb(h + 0.06, clamp(s * 0.9, 0.22, 0.66), clamp(l * 0.6, 0.22, 0.42));
     return { primary, second };
   } catch {
     return null;

@@ -24,16 +24,11 @@ async function applyTheme() {
   root.classList.toggle('light', theme === 'porcelain');
   root.style.removeProperty('--a1');
   root.style.removeProperty('--a2');
-  if (s.accentFromArt) {
-    root.dataset.accent = 'art';
-    accentForTrack(player.current);
-  } else {
-    // the theme's own accent preset wins: writing the fallback gold here beat
-    // every [data-accent] rule and made the play button gold in every theme
-    root.dataset.accent = !s.accent || s.accent === 'auto' ? '' : s.accent;
-    root.style.removeProperty('--a1');
-    root.style.removeProperty('--a2');
-  }
+  // The cover is the accent unless he picked a preset himself. Nothing is
+  // written inline here: the inline fallback used to beat every theme rule.
+  const fromArt = !s.accent || s.accent === 'art';
+  root.dataset.accent = fromArt ? 'art' : (s.accent === 'theme' || s.accent === 'auto' ? '' : s.accent);
+  if (fromArt) accentForTrack(player.current);
   root.dataset.motion = s.npMotion === false ? 'off' : 'on';
   const np = document.getElementById('np');
   if (np) {
@@ -54,9 +49,10 @@ async function accentForTrack(track) {
   const s = await getSettings();
   const token = ++state.accentToken;
   const dark = document.documentElement.dataset.theme !== 'light';
+  const fromArt = !s.accent || s.accent === 'art';
   if (!track?.artId) {
     applyTint(null, { dark });
-    if (s.accentFromArt) {
+    if (fromArt) {
       // no cover, no derived accent: fall back to the theme, not to gold
       const r = document.documentElement;
       r.style.removeProperty('--a1');
@@ -78,7 +74,7 @@ async function accentForTrack(track) {
     if (chroma < 0.12 || lum < 0.1) usable = null;
   }
   applyTint(usable, { dark });
-  if (s.accentFromArt) applyAccent(usable, { dark });
+  if (fromArt) applyAccent(usable, { dark });
 }
 
 // ---------- routing ----------
@@ -829,11 +825,10 @@ async function handleAction(act, el) {
       if (t) V.openTrackMenu(t);
       break;
     }
-    case 'toggle-accent': {
-      const s = await getSettings();
-      await setSettings({ accentFromArt: !s.accentFromArt });
+    case 'set-accent': {
+      const pick = el.dataset.accentSet;
+      await setSettings({ accent: pick, accentFromArt: pick === 'art' });
       await applyTheme();
-      if (!s.accentFromArt) accentForTrack(player.current);
       V.renderSettings();
       break;
     }

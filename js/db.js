@@ -107,8 +107,8 @@ export const DEFAULTS = {
   theme: 'ink',             // ink | amoled | porcelain | dune | tide | system
   layout: 'cover',          // cover | console
   seek: 'bar',              // bar | ring | arc | wave | segments | playring | side
-  accent: 'blue',           // blue | auto | brass | rose | moss | ice | clay
-  accentFromArt: false,
+  accent: 'art',            // art | theme | blue | brass | rose | moss | ice | clay
+  accentFromArt: true,      // kept in sync with accent === 'art'
   npMotion: true,
   lang: 'en',              // en | ar - English is the app's own language
   autoPlay: { wired: false, bluetooth: false },  // start on connect: off by default

@@ -1035,9 +1035,12 @@ export async function renderSettings() {
         </div>
         <div class="accent-row">
           <span class="accent-label">${t('accent')}</span>
-          ${[['auto', 'Theme'], ['blue', 'Blue'], ['brass', 'Brass'], ['rose', 'Rose'], ['moss', 'Moss'], ['ice', 'Ice'], ['clay', 'Clay'], ['art', 'Artwork']]
-            .map(([k, label]) => `<button class="accent-chip ${(k === 'art' && s.accentFromArt) || (!s.accentFromArt && (s.accent === k || (k === 'auto' && (!s.accent || s.accent === 'auto')))) ? 'is-on' : ''}"
-              data-accent-set="${k}" title="${label}"><i class="ac-${k}"></i></button>`).join('')}
+          ${[['art', t('accentArt')], ['theme', t('accentTheme')], ['blue', 'Blue'], ['brass', 'Brass'], ['rose', 'Rose'], ['moss', 'Moss'], ['ice', 'Ice'], ['clay', 'Clay']]
+            .map(([k, label]) => {
+              const cur = s.accent || 'art';
+              const on = k === 'art' ? (cur === 'art') : (k === 'theme' ? (cur === 'theme' || cur === 'auto') : cur === k);
+              return `<button class="accent-chip ${on ? 'is-on' : ''}" data-act="set-accent" data-accent-set="${k}" title="${label}"><i class="ac-${k}"></i><span class="ac-name">${label}</span></button>`;
+            }).join('')}
         </div>
         <button class="set-row" data-act="seek-chooser">
           <svg class="ico"><use href="#i-speed"/></svg>
@@ -1055,11 +1058,6 @@ export async function renderSettings() {
               <span>${t('layoutConsole')}</span></button>
           </div>
         </div>
-        <button class="set-row" data-act="toggle-accent">
-          <svg class="ico"><use href="#i-palette"/></svg>
-          <span class="set-row-text"><b>${t('accentArt')}</b><span>${t('accentArtHint')}</span></span>
-          <span class="switch ${s.accentFromArt ? 'is-on' : ''}"></span>
-        </button>
         <button class="set-row" data-act="wifi-transfer">
           <svg class="ico"><use href="#i-folder-plus"/></svg>
           <span class="set-row-text"><b>${t('wifiTitle')}</b><span>${t('wifiHint')}</span></span>
