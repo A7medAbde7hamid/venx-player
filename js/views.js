@@ -900,50 +900,9 @@ function currentMonthReport() {
 
 export async function renderRecap(month) {
   const view = $('#view');
-  const { listenReports } = await import('./library.js');
-  let report = null;
-  if (month) report = (await listenReports()).find((r) => r.month === month) || null;
-  else report = currentMonthReport();
-  if (!report) {
-    view.innerHTML = `<div class="empty"><h3>${esc(t('recapMissing'))}</h3><p>${esc(t('recapMissingHint'))}</p></div>`;
-    return;
-  }
-  const mins = Math.round((report.listenMs || 0) / 60000);
-  const timeText = mins < 60 ? `${mins} ${t('recapMinute')}` : `${Math.floor(mins / 60)} ${t('recapHour')} ${mins % 60} ${t('recapMinute')}`;
-  const thin = (report.plays || 0) < 5 || (report.tracks || 0) < 3;
-  view.innerHTML = `
-    <div class="recap">
-      <div class="recap-card">
-        <span class="recap-kicker">${esc(tf('recapKicker', { month: monthLabel(report.month) }))}</span>
-        <div class="recap-hero">${esc(timeText)}</div>
-        <p class="recap-sub">${esc(t('recapSub'))}</p>
-        <div class="recap-line">
-          <span><b>${report.plays || 0}</b> ${esc(t('recapPlays'))}</span>
-          <span><b>${report.tracks || 0}</b> ${esc(t('recapTracks'))}</span>
-        </div>
-        ${(report.topTracks || []).length ? `
-        <div class="recap-block">
-          <h3>${esc(t('recapTopTracks'))}</h3>
-          ${report.topTracks.slice(0, 3).map((tr, i) => `
-            <div class="recap-row"><span class="recap-rank">${i + 1}</span>
-              <span class="recap-name" dir="auto">${esc(tr.title)}${tr.artist ? ` <i>${esc(tr.artist)}</i>` : ''}</span>
-              <span class="recap-count">${tr.plays}</span></div>`).join('')}
-        </div>` : ''}
-        ${(report.topArtists || []).length ? `
-        <div class="recap-block">
-          <h3>${esc(t('recapTopArtists'))}</h3>
-          ${report.topArtists.slice(0, 3).map((a, i) => `
-            <div class="recap-row"><span class="recap-rank">${i + 1}</span>
-              <span class="recap-name" dir="auto">${esc(a.name)}</span>
-              <span class="recap-count">${a.plays}</span></div>`).join('')}
-        </div>` : ''}
-        <p class="recap-foot">${esc(t('recapFoot'))}</p>
-      </div>
-      ${thin ? `<p class="stat-note">${esc(t('recapThin'))}</p>` : ''}
-      ${report.live ? `<p class="stat-note">${esc(tf('recapLive', { month: monthLabel(report.month) }))}</p>` : ''}
-      <button class="btn btn-ghost recap-copy" data-act="recap-copy">${esc(t('recapCopy'))}</button>
-    </div>
-    <div style="height:20px"></div>`;
+  view.innerHTML = '<div id="recapMount"></div>';
+  const { renderStory } = await import('./recap.js');
+  await renderStory(document.querySelector('#recapMount'), month, { onClose: () => { location.hash = '#/stats'; } });
 }
 
 // ---------- settings ----------
