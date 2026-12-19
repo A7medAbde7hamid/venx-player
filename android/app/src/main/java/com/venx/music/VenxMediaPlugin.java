@@ -1843,6 +1843,100 @@ public class VenxMediaPlugin extends Plugin {
      * loud master from a quiet one, and it keeps a long file from holding the
      * decoder and its buffers for minutes.
      */
+    /**
+     * The update check, on the phone's own HTTP stack. A WebView fetch of a
+     * release asset is blocked by the host's CORS policy, so the check has to
+     * happen here; the body is capped because this endpoint is a small file.
+     */
+    @PluginMethod
+    public void updateFetch(PluginCall call) {
+        final String url = call.getString("url", "");
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            java.net.HttpURLConnection c = null;
+            try {
+                c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                c.setInstanceFollowRedirects(true);
+                c.setRequestProperty("Accept", "application/json");
+                int status = c.getResponseCode();
+                ret.put("status", status);
+                if (status < 200 || status >= 400) { ret.put("ok", false); call.resolve(ret); return; }
+                java.io.InputStream in = c.getInputStream();
+                java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                byte[] chunk = new byte[8192];
+                int n, total = 0;
+                while ((n = in.read(chunk)) > 0) {
+                    total += n;
+                    if (total > 64 * 1024) break;
+                    buf.write(chunk, 0, n);
+                }
+                in.close();
+                ret.put("ok", true);
+                ret.put("body", buf.toString("UTF-8"));
+            } catch (Throwable t) {
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+            } finally {
+                if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
+            }
+            call.resolve(ret);
+        }).start();
+    }
+
+    /**
+     * Download the APK itself into the app's cache and report what actually
+     * arrived: its byte count and its SHA-256, computed while writing. The web
+     * layer compares those with what the version file announced before anything
+     * is handed to the installer.
+     */
+    @PluginMethod
+    public void updateDownload(PluginCall call) {
+        final String url = call.getString("url", "");
+        final String name = call.getString("name", "venx-update.apk");
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            java.net.HttpURLConnection c = null;
+            try {
+                java.io.File dir = new java.io.File(getContext().getCacheDir(), "updates");
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new java.io.IOException("no dir");
+                String safe = String.valueOf(name).replaceAll("[^A-Za-z0-9._-]", "_");
+                java.io.File out = new java.io.File(dir, safe);
+                c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setInstanceFollowRedirects(true);
+                int status = c.getResponseCode();
+                if (status < 200 || status >= 400) { ret.put("ok", false); ret.put("status", status); call.resolve(ret); return; }
+                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                long total = 0;
+                try (java.io.InputStream in = c.getInputStream();
+                     java.io.OutputStream fos = new java.io.FileOutputStream(out)) {
+                    byte[] chunk = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(chunk)) > 0) {
+                        fos.write(chunk, 0, n);
+                        md.update(chunk, 0, n);
+                        total += n;
+                    }
+                }
+                StringBuilder hex = new StringBuilder();
+                for (byte b : md.digest()) hex.append(String.format(java.util.Locale.ROOT, "%02x", b));
+                ret.put("ok", true);
+                ret.put("path", out.getAbsolutePath());
+                ret.put("size", total);
+                ret.put("sha256", hex.toString());
+            } catch (Throwable t) {
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+            } finally {
+                if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
+            }
+            call.resolve(ret);
+        }).start();
+    }
+
     /** Write a verified update into the app's cache, where the installer can read it. */
     @PluginMethod
     public void saveUpdate(PluginCall call) {

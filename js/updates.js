@@ -52,9 +52,18 @@ export async function checkForUpdate({ url = VERSION_URL, timeout = 8000 } = {})
   if (checking) return current;
   checking = true;
   try {
-    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(timeout) });
-    if (!res.ok) return null;
-    const info = await res.json();
+    // On the phone the request goes through the app's own HTTP stack: a release
+    // asset does not send CORS headers, so a WebView fetch of it is refused.
+    let info = null;
+    const viaPhone = await native.updateFetch?.(url).catch(() => null);
+    if (viaPhone) {
+      if (!viaPhone.ok || !viaPhone.body) return null;
+      try { info = JSON.parse(viaPhone.body); } catch { return null; }
+    } else {
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(timeout) });
+      if (!res.ok) return null;
+      info = await res.json();
+    }
     if (!info || !info.apk) return null;
     // the APK is named next to the version file it came from, so a build
     // published anywhere (a release, a mirror) resolves without a second setting
@@ -80,6 +89,22 @@ export async function downloadAndInstall(info, { onProgress = null } = {}) {
   if (!info?.apk) return { ok: false, reason: 'empty' };
   const base = info.baseUrl || UPDATE_BASE;
   const url = /^https?:\/\//i.test(info.apk) ? info.apk : `${base}/${String(info.apk).replace(/^\/+/, '')}`;
+  const name = `venx-${info.versionName || info.versionCode || 'update'}.apk`;
+  // On the phone the download happens natively, which also means the hash is
+  // computed over the bytes as they arrive instead of holding the whole file in
+  // the web layer twice.
+  if (native.available() && typeof native.updateDownload === 'function') {
+    if (onProgress) onProgress(0);
+    const got = await native.updateDownload(url, name);
+    if (!got?.ok) return { ok: false, reason: 'offline' };
+    if (info.size && Number(info.size) !== Number(got.size)) return { ok: false, reason: 'size', got: got.size };
+    if (info.sha256 && String(got.sha256).toLowerCase() !== String(info.sha256).toLowerCase()) {
+      return { ok: false, reason: 'hash', got: got.sha256 };
+    }
+    if (onProgress) onProgress(1);
+    const opened = await native.installApk(got.path);
+    return { ok: !!opened?.ok, verified: true, path: got.path, opened: !!opened?.ok, reason: opened?.ok ? null : 'install' };
+  }
   let buffer;
   try {
     const res = await fetch(url, { cache: 'no-store' });
@@ -112,7 +137,6 @@ export async function downloadAndInstall(info, { onProgress = null } = {}) {
     if (got !== String(info.sha256).toLowerCase()) return { ok: false, reason: 'hash', got };
   }
   // A verified file. The phone writes it where the installer can read it.
-  const name = `venx-${info.versionName || info.versionCode || 'update'}.apk`;
   if (!native.available()) return { ok: true, verified: true, bytes: buffer.byteLength, name, browser: true };
   const saved = await native.saveUpdate(name, buffer);
   if (!saved?.path) return { ok: false, reason: 'install' };

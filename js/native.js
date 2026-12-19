@@ -152,6 +152,16 @@ export const native = {
     try { return await plugin().equalizerInfo(); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
 
+  async updateFetch(url) {
+    if (!this.available()) return null;
+    try { return await plugin().updateFetch({ url: String(url) }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
+  async updateDownload(url, name) {
+    if (!this.available()) return null;
+    try { return await plugin().updateDownload({ url: String(url), name: String(name) }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
   async saveUpdate(name, buffer) {
     if (!this.available()) return null;
     try {

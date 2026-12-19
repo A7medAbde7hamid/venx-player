@@ -784,3 +784,22 @@ tap downloads, verifies, and calls saveUpdate then installApk with the cache
 path; a file whose hash does not match reports "The download did not match its
 checksum. Nothing was installed." and calls neither; a wrong size reports its own
 sentence; an unreachable page is silent.
+
+## 0.2.152 - the update check goes through the phone, not the WebView
+- `VenxMediaPlugin.java` - `updateFetch` reads the version file on the phone's own
+  HTTP stack, and `updateDownload` streams the APK into the app cache while
+  computing its SHA-256. A WebView fetch of a GitHub release asset is refused by
+  CORS: measured against the real published URL, the browser path returns
+  nothing at all, which would have been a check that silently never worked on the
+  phone.
+- `js/updates.js` - the check and the download use those two methods when the app
+  is running on the phone, and keep the fetch path for a browser tab. The size and
+  hash comparisons are unchanged, so a file that arrives wrong is still refused
+  before the installer sees it.
+
+Measured with the published release in place: the app at 0.2.151 reads the real
+version file and says nothing (same version); a 0.2.152 version file makes it
+offer the update; accepting it calls the native download and then the installer
+with the cache path; a download whose hash does not match reports "The download
+did not match its checksum. Nothing was installed." and never calls the
+installer.
