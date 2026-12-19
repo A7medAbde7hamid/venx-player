@@ -755,3 +755,32 @@ one keystroke 24 ms worst.
 Unchanged and still fast: scrolling the library is 60 fps (median, p95 and worst
 frame 17 ms) because the list is virtualised, opening a 2500 track playlist is
 40-56 ms, and a first search on a cold index is 35 ms.
+
+## 0.2.151 - the app updates itself
+- `js/updates.js` - asks one static `version.json` over HTTPS what the newest
+  build is and compares its `versionCode` with the one generated into the app at
+  build time. A newer build downloads, is checked against the announced size and
+  SHA-256, and only then goes to the phone's installer. One sentence per failure
+  and nothing else happens.
+- `js/updates-ui.js` - a sheet that only appears when there really is a newer
+  build ("Venx 0.2.151 is out. You have 0.2.150."), with Not now and Download and
+  install; and a Settings row that says what it knows and can check again.
+- `js/native.js`, `VenxMediaPlugin.java` - `saveUpdate` writes the verified file
+  into the app cache, `installApk` opens it through a FileProvider with the
+  package-archive type. Nothing is installed by the app: the system prompt is his
+  to answer.
+- `AndroidManifest.xml` - `REQUEST_INSTALL_PACKAGES`.
+- `scripts-copy.sh` - generates `js/version.js` from `build.gradle`, so the web
+  layer can never report a version other than the APK it ships in. The stale
+  "Venx 0.2.102" label in Settings now shows the real one.
+- `tools/make-update-json.sh` - writes `version.json` (code, name, apk, size,
+  sha256, notes) beside an APK, so publishing a build is one command.
+- `js/main.js` - the check is scheduled after boot, on an idle callback, never
+  during it.
+
+Measured in a browser against local version files: an older file says nothing at
+all (no sheet, no toast); a newer one shows the sheet with the right words; the
+tap downloads, verifies, and calls saveUpdate then installApk with the cache
+path; a file whose hash does not match reports "The download did not match its
+checksum. Nothing was installed." and calls neither; a wrong size reports its own
+sentence; an unreachable page is silent.
