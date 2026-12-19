@@ -28,7 +28,16 @@ export function matches(track, rules = {}) {
   return true;
 }
 
+// A rule set that says nothing must not quietly mean "everything": an empty
+// playlist is a visible answer, a playlist holding the whole library is a lie.
+export function hasRules(rules) {
+  const r = { ...SMART_DEFAULTS, ...(rules || {}) };
+  return Boolean(r.genre) || r.yearMin != null || r.yearMax != null
+    || r.minPlays != null || r.addedWithinDays != null || r.favOnly === true;
+}
+
 export function evaluate(tracks, rules) {
+  if (!hasRules(rules)) return [];
   return tracks.filter((t) => matches(t, rules));
 }
 
@@ -43,5 +52,5 @@ export function describe(rules) {
   if (r.minPlays != null) bits.push(`${t('rulePlays')} ${r.minPlays}`);
   if (r.addedWithinDays != null) bits.push(`${t('ruleAdded')} ≤ ${r.addedWithinDays} ${t('days')}`);
   if (r.favOnly) bits.push(t('ruleFav'));
-  return bits.length ? bits.join(' · ') : t('ruleEverything');
+  return bits.length ? bits.join(' · ') : t('ruleNoRules');
 }

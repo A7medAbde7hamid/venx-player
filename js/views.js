@@ -1561,14 +1561,22 @@ export function askName(title, value = '', label = 'Name') {
 // Rules, not a list of ids: the playlist fills itself from the library every
 // time it is opened, so it cannot go stale.
 export function openSmartSheet() {
+  // one sheet at a time: a second one would save a second playlist
+  if (document.querySelector('#smGenre') || document.querySelector('#smPlays')) return;
   const years = lib.tracks.map((x) => Number(x.year)).filter((y) => Number.isFinite(y) && y > 1800);
   const minYear = years.length ? Math.min(...years) : '';
   const maxYear = years.length ? Math.max(...years) : '';
+  // Genre is a controlled value from his own library: a typed number can never
+  // silently match nothing.
+  const genres = [...new Set(lib.tracks.map((x) => String(x.genre || '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b)).slice(0, 80);
   openSheet({
     title: t('newSmart'),
     body: `<div class="name-sheet">
       <label class="smart-field"><span>${t('ruleGenre')}</span>
-        <input class="name-input" id="smGenre" type="text" placeholder="${t('ruleGenreAny')}" autocomplete="off"></label>
+        ${genres.length
+          ? `<select class="name-input" id="smGenre"><option value="">${t('ruleGenreAny')}</option>${genres.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select>`
+          : `<input class="name-input" id="smGenre" type="text" placeholder="${t('ruleGenreAny')}" autocomplete="off"></label>`}
       <div class="smart-pair">
         <label class="smart-field"><span>${t('ruleYearFrom')}</span>
           <input class="name-input" id="smYearMin" type="number" inputmode="numeric" placeholder="${minYear}"></label>
@@ -1586,23 +1594,34 @@ export function openSmartSheet() {
       </div></div>`,
     onMount: (body) => {
       const num = (id) => { const v = body.querySelector(id)?.value?.trim(); return v === '' || v == null ? null : Number(v); };
+      // One Save is one playlist. The values are read once, at the moment of
+      // the tap, and a second run of this handler cannot create a second entry.
+      let saving = false;
       body.addEventListener('click', async (e) => {
         if (e.target.closest('[data-smart-cancel]')) { closeSheet(); return; }
         if (!e.target.closest('[data-smart-save]')) return;
+        if (saving) return;
+        saving = true;
         const rules = {
           genre: body.querySelector('#smGenre')?.value?.trim() || '',
           yearMin: num('#smYearMin'), yearMax: num('#smYearMax'),
           minPlays: num('#smPlays'), addedWithinDays: num('#smDays'),
           favOnly: !!body.querySelector('#smFav')?.checked,
         };
+        const { hasRules } = await import('./smart.js');
+        if (!hasRules(rules)) {
+          saving = false;
+          toast(t('smartNeedsRule'), 4000);
+          return;
+        }
         const name = await askName(t('newSmart'), tf('smartName', { genre: rules.genre || t('ruleEverything') }), t('playlistName'));
-        if (!name) return;
+        if (!name) { saving = false; return; }
         const { db } = await import('./db.js');
         const pl = { id: `pl_${Date.now().toString(36)}`, name, smart: rules, updated: Date.now(), trackIds: [] };
         await db.put('playlists', pl);
         closeSheet();
         toast(t('tSmartCreated'));
-        renderLibrary();
+        await renderLibrary();
       });
     },
   });
