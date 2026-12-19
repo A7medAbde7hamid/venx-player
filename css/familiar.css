@@ -1658,3 +1658,18 @@ html[dir="rtl"] .scroller{
 @media (prefers-reduced-motion:reduce){
   #np .np-controls .playbtn.is-loading::after{ animation:none; border-top-color:var(--accent); }
 }
+
+/* ---------- mini player: quiet row, accent proved by the progress ----------
+   The filled disc is gone here too, so the row matches the now-playing
+   transport: one light icon among light icons. The accent shows in the progress
+   fill, which is drawn from the same --accent the rest of the app uses. */
+.pb{ padding-left:6px; padding-right:8px; }
+.pb-art{ border-radius:12px; }
+.pb-controls .playbtn.small{
+  width:36px; height:36px; background:none; box-shadow:none; color:var(--text);
+}
+.pb-controls .playbtn.small .ico{ width:20px; height:20px; opacity:.92; }
+.pb-controls .playbtn.small:hover{ transform:scale(1.04); }
+/* the progress belongs inside the card and stops before the button */
+.pb-progress{ left:12px; right:64px; bottom:6px; height:2px; border-radius:2px; }
+.pb-progress i{ border-radius:2px; }
