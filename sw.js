@@ -2,14 +2,14 @@
 // Nothing from the user's library is ever cached here: audio is read from disk
 // through file handles, and lyrics live in IndexedDB.
 const PREFIX = 'venx-' + encodeURIComponent(self.registration.scope) + '-';
-const VERSION = PREFIX + 'v6';
+const VERSION = PREFIX + 'v7';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css', './css/themes.css', './css/lyrics.css', './css/familiar.css',
   './js/main.js', './js/db.js', './js/ui.js', './js/tags.js', './js/library.js',
   './js/player.js', './js/views.js', './js/backup.js', './js/smart.js', './js/diag-lines.js', './js/meta.js', './js/translate.js', './js/vendor/qrcode.js', './js/vendor/qrcode_UTF8.js', './js/native.js', './js/playlists-import.js', './js/lyrics.js', './js/lyrics-ui.js', './js/seek.js', './js/coverjob.js', './js/lyrics-page.js', './js/loudjob.js', './js/catalog.js', './js/story.js', './js/diag.js',
   './fonts/inter-tight.woff2', './fonts/instrument-serif.woff2', './fonts/instrument-serif-italic.woff2',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/favicon.svg',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png',
 ];
 
 self.addEventListener('install', (e) => {
