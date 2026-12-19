@@ -1334,6 +1334,13 @@ public class VenxMediaPlugin extends Plugin {
                 wifiResponse(out, "200 OK", "text/html", wifiPage(session.code));
                 return;
             }
+            // v1 of the pairing protocol: what this phone is, what it can do, and
+            // what the limits are, so a client does not have to guess or scrape
+            // the transfer page. See docs/protocol/pairing-v1.md.
+            if (method.equals("GET") && "/v1/hello".equals(path)) {
+                wifiResponse(out, "200 OK", "application/json", helloJson(session));
+                return;
+            }
             if (!method.equals("POST") || !"/upload".equals(path)) {
                 wifiResponse(out, "404 Not Found", "text/plain", "Not found");
                 return;
@@ -1393,6 +1400,34 @@ public class VenxMediaPlugin extends Plugin {
         // one write path for a download and a transfer, so the two cannot drift
         publishAudioToMusic(source, name, size, session.folder);
     }
+    /** The v1 handshake: identity, protocol version, capabilities and limits. */
+    private String helloJson(WifiSession session) {
+        String version = "";
+        try {
+            version = getContext().getPackageManager()
+                .getPackageInfo(getContext().getPackageName(), 0).versionName;
+        } catch (Throwable ignored) { /* a missing version is not a failed handshake */ }
+        org.json.JSONObject out = new org.json.JSONObject();
+        try {
+            out.put("app", "venx");
+            out.put("protocol", 1);
+            out.put("device", Build.MODEL == null ? "" : Build.MODEL);
+            out.put("android", Build.VERSION.SDK_INT);
+            out.put("appVersion", version == null ? "" : version);
+            out.put("sessionId", session.id);
+            out.put("capabilities", new org.json.JSONArray().put("hello").put("upload"));
+            org.json.JSONObject limits = new org.json.JSONObject();
+            limits.put("maxFileBytes", WifiTransferPolicy.MAX_FILE);
+            limits.put("maxSessionBytes", WifiTransferPolicy.MAX_SESSION);
+            limits.put("maxFiles", 32);
+            limits.put("sessionWindowMs", WifiTransferPolicy.WINDOW_MS);
+            limits.put("extensions", new org.json.JSONArray()
+                .put("mp3").put("m4a").put("aac").put("flac").put("ogg").put("wav").put("opus"));
+            out.put("limits", limits);
+        } catch (Throwable ignored) { /* JSONObject.put does not throw in practice */ }
+        return out.toString();
+    }
+
     private String wifiPage(String code) {
         return "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             + "<title>Venx</title><style>body{font-family:system-ui;background:#0b0b0f;color:#eee;display:grid;place-items:center;height:100vh;margin:0}"

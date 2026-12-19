@@ -147,10 +147,13 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         if (sArt != null) views.setImageViewBitmap(R.id.widget_art, rounded(context, sArt));
         else views.setImageViewResource(R.id.widget_art, R.drawable.ic_stat_venx);
 
+        // Every glyph is wired to the action it draws: previous goes back, next
+        // advances, the middle one plays or pauses. The compact card carries
+        // previous, play and next, so all three are wired at both sizes.
+        views.setOnClickPendingIntent(R.id.widget_prev, pending(context, ACTION_PREV, 3));
         views.setOnClickPendingIntent(R.id.widget_play, pending(context, ACTION_PLAY_PAUSE, 1));
         views.setOnClickPendingIntent(R.id.widget_next, pending(context, ACTION_NEXT, 2));
         if (!compact) {
-            views.setOnClickPendingIntent(R.id.widget_prev, pending(context, ACTION_PREV, 3));
             views.setOnClickPendingIntent(R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4));
             views.setOnClickPendingIntent(R.id.widget_repeat, pending(context, ACTION_REPEAT, 5));
         }
