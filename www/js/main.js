@@ -2,7 +2,7 @@
 import { openDB, getSettings, setSettings, db } from './db.js';
 import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, backfillArt, resolveUrl, toggleFavourite, requestAccess, permissionState, stats, listPlaylists, createPlaylist, clearLibrary, forgetSource } from './library.js';
 import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFraction, seekTo, setVolume, toggleMute, setRate, setSleep, stopSleep, toggleShuffle, cycleRepeat, restoreQueue } from './player.js';
-import { $, $$, bus, toast, reportFailure, toastAction, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
+import { $, $$, bus, toast, reportFailure, reportProblem, toastAction, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
 import * as V from './views.js';
 import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-ui.js';
 import { openLyricsPage, closeLyricsPage, lyricsPageOpen, lyricsTick as pageTick } from './lyrics-page.js';
@@ -511,7 +511,7 @@ function wire() {
       try {
         await setQueue(list, idx < 0 ? 0 : idx, ctx);
       } catch (err) {
-        toast(tf('playFailed', { reason: String(err?.message || err) }), 6000);
+        reportFailure(t('playWord'), err);
         return;
       }
       haptic();
@@ -824,7 +824,7 @@ async function handleAction(act, el) {
       const card = document.querySelector('.recap-card');
       const text = (card?.innerText || '').replace(/\n{2,}/g, '\n').trim();
       try { await navigator.clipboard.writeText(text); toast(t('recapCopied')); }
-      catch (err) { reportFailure(t('copyFailed'), err); }
+      catch (err) { reportProblem(t('copyFailed'), err); }
       break;
     }
     case 'eq-sheet': V.openEqualizerSheet(); break;
@@ -838,7 +838,7 @@ async function handleAction(act, el) {
       try {
         await setQueue(list, 0, V.viewState.context);
       } catch (err) {
-        toast(tf('playFailed', { reason: String(err?.message || err) }), 6000);
+        reportFailure(t('playWord'), err);
       }
       break;
     }
@@ -1452,7 +1452,7 @@ async function boot() {
     } catch (err) {
       // nothing shared is normal; a share that arrived and could not be read is
       // not, and he is standing there waiting for it
-      if (inc?.uri) reportFailure(t('shareFailed'), err);
+      if (inc?.uri) reportProblem(t('shareFailed'), err);
     }
   };
   takeIncoming();

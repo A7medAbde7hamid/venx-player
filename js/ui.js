@@ -228,22 +228,55 @@ export function applyTint(colors, { dark = true } = {}) {
 
 // ---------- toast ----------
 let toastTimer;
-// One voice for anything that fails while he is waiting. A handler that dies
-// silently is worse than one that errors: the button looks broken and he has no
-// way to tell whether it was him. Rate-limited, because one failure often fires
-// several times (a rejected promise and the error event that follows it).
+// One voice for anything that fails while he is waiting. The bubble says what
+// failed in his words; the technical detail goes to the diagnostics, and the
+// bubble carries a Details action for the times he wants it. A sentence like
+// "Cannot read properties of null" on his screen is our internals leaking, and
+// it tells him nothing he can act on.
 let lastFailureAt = 0;
-export function reportFailure(what, err) {
+let lastFailure = null;
+
+export function reportFailure(label, err) {
+  const what = String(label || '').trim().slice(0, 40);
+  return reportProblem(what ? tf('actionFailed', { what }) : t('somethingFailed'), err);
+}
+
+export function reportProblem(sentence, err) {
   const message = String(err?.message || err || 'unknown');
-  import('./diag.js').then((d) => d.log('failure', { where: String(what || ''), message: message.slice(0, 200) })).catch(() => {});
+  lastFailure = { at: Date.now(), what: String(sentence || ''), message: message.slice(0, 400) };
+  import('./diag.js').then((d) => d.log('failure', { where: lastFailure.what, message: lastFailure.message })).catch(() => {});
   const now = Date.now();
   if (now - lastFailureAt < 3500) return false;
   lastFailureAt = now;
-  const label = String(what || '').trim().slice(0, 40);
   try {
-    toast(label ? tf('actionFailed', { what: label, reason: message.slice(0, 90) }) : tf('somethingFailed', { reason: message.slice(0, 90) }), 6000);
+    toastAction(String(sentence || t('somethingFailed')), t('details'), () => openFailureDetails(), 6000);
   } catch { /* the report itself must never throw */ }
   return true;
+}
+
+// What he sees if he asks: the sentence, then the technical line, and a way to
+// carry it somewhere useful.
+export function openFailureDetails() {
+  const f = lastFailure || { at: Date.now(), what: '', message: '' };
+  const text = `${new Date(f.at).toISOString()}\n${f.what}\n${f.message}`;
+  openSheet({
+    title: t('failureDetails'),
+    body: `<div class="name-sheet">
+      <p class="confirm-msg">${escapeHtml(f.what || t('somethingFailed'))}</p>
+      <pre class="diag">${escapeHtml(f.message || '')}</pre>
+      <div class="name-actions">
+        <button class="btn btn-ghost" data-fail-close>${escapeHtml(t('cancel'))}</button>
+        <button class="btn btn-primary" data-fail-copy>${escapeHtml(t('copyDetails'))}</button>
+      </div></div>`,
+    onMount: (host) => {
+      host.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-fail-close]')) { closeSheet(); return; }
+        if (!e.target.closest('[data-fail-copy]')) return;
+        try { await navigator.clipboard.writeText(text); closeSheet(); toast(t('copyDetailsDone')); }
+        catch (err) { reportProblem(t('copyFailed'), err); }
+      });
+    },
+  });
 }
 
 export function toast(msg, ms = 2200) {

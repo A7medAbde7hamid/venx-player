@@ -501,3 +501,20 @@ blank page (measured: zero fires), while the same rejection reaches the protocol
 as an uncaught exception. So that net is installed and reasoned about, not
 observed. Everything that could be proven structurally - the dispatcher, the
 sheet wrapper, the preconditions - was.
+
+## 0.2.141 - failure messages in his words
+- `js/ui.js` - `reportFailure(label, err)` now shows a plain sentence about the
+  action ("Shuffle did not work.") and nothing else. `reportProblem(sentence,
+  err)` does the same for a sentence that is already complete ("That shared file
+  could not be read."). Both keep the technical message in the diagnostics and
+  both attach a Details action to the bubble; `openFailureDetails()` opens what
+  went wrong, the technical line, and a copy action. The internals no longer
+  reach the bubble.
+- `js/main.js` - the play handlers and the share/copy failures use the new
+  shapes.
+- `js/i18n.js` - `actionFailed` and `somethingFailed` lose the `{reason}`
+  placeholder, and the details sheet's four strings are added.
+
+Measured in a browser: a throwing handler now shows "Shuffle did not work." with
+a Details action; tapping it opens "What went wrong" with the plain sentence, the
+internal detail ("internal detail here"), Cancel and Copy the details.
