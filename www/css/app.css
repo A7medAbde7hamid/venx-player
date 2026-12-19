@@ -564,6 +564,10 @@ input[type=range].seek.big::-webkit-slider-thumb{width:14px;height:14px;margin-t
   max-width:80vw;text-align:center;
 }
 .toast.is-on{opacity:1;transform:none}
+/* The toast is click-through so it never blocks the list under it, but its own
+   action must still take a tap: a Details button that cannot be pressed is a
+   dead control. Only the button re-enables pointer events, not the bubble. */
+.toast .toast-act{pointer-events:auto}
 
 /* drop hint */
 .drop-hint{

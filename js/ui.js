@@ -335,6 +335,12 @@ export function openSheet({ title = '', body = '', onMount, onClose } = {}) {
   if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
   const host = $('#sheetHost');
   $('#sheetTitle').textContent = title;
+  // A fresh body element per open. #sheetBody is the same node every time, so
+  // listeners from the last open stayed attached: after opening the lyrics
+  // sheet twice, one tap ran two handlers and they fought each other (the
+  // translate toggle turned the translation off and straight back on).
+  const stale = $('#sheetBody');
+  if (stale) { const fresh = stale.cloneNode(false); stale.replaceWith(fresh); }
   $('#sheetBody').innerHTML = body;
   // a sheet opened after a scrolled one must start at its own top, not at the
   // scroll position the last sheet was left in

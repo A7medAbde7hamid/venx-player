@@ -1453,6 +1453,9 @@ export async function setCoverFor(trackIds, blob, { wholeAlbum = false } = {}) {
 export async function searchCovers(query) {
   const q = String(query || '').trim();
   if (!q) return [];
+  // with online lookups off, not one album or artist name leaves the phone
+  const { lookupsEnabled } = await import('./db.js');
+  if (!(await lookupsEnabled())) return [];
   const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=album&limit=12`;
   let text = '';
   try {

@@ -990,6 +990,7 @@ async function handleAction(act, el) {
       const missing = lib.tracks.filter((x) => !x.artId).length;
       if (!missing) { toast(t('coverJobNone')); break; }
       job.startCoverJob().then(async (r) => {
+        if (r && r.error === 'lookups off') { toast(t('lookupOff'), 4000); return; }
         const st = r.state || {};
         toast(t('coverJobDone')(st.found || 0, st.failed || 0), 6000);
         await render();

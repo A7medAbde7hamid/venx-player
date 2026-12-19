@@ -927,6 +927,7 @@ Object.assign(STR.en, {
   lookupGo: 'Look up the first {n}',
   lookupProgress: 'Looking up {i} of {n}',
   lookupNothing: 'Nothing found for these. Try again later or edit one by hand.',
+  lookupOff: 'Online lookups are off, so nothing can be looked up. Turn them on in Settings first.',
   lookupNone: 'Every track already has its title, artist, album and year',
   lookupDone: 'Filled in {n} tracks',
 });
@@ -942,6 +943,7 @@ Object.assign(STR.ar, {
   lookupGo: 'دوّر على أول {n}',
   lookupProgress: 'بيدوّر على {i} من {n}',
   lookupNothing: 'مفيش نتيجة ليهم. جرب تاني بعدين أو ظبطها بإيدك.',
+  lookupOff: 'البحث أونلاين مقفول، فمفيش حاجة تتدوّر. شغّله من الإعدادات الأول.',
   lookupNone: 'كل الأغاني عندها اسم وفنان وألبوم وسنة',
   lookupDone: 'اتظبطت {n} أغنية',
 });

@@ -41,6 +41,8 @@ function query(t) {
 
 export async function startCoverJob({ batch = Infinity } = {}) {
   if (running) return { ok: false, error: 'already running' };
+  const { lookupsEnabled } = await import('./db.js');
+  if (!(await lookupsEnabled())) return { ok: false, error: 'lookups off' };
   const pending = lib.tracks.filter((t) => !t.artId);
   if (!pending.length) return { ok: true, finished: true, state: await coverJobState() };
   running = true;

@@ -9,6 +9,9 @@ const ENDPOINT = 'https://itunes.apple.com/search';
 // A provider that cannot be reached must say so instead of quietly returning
 // nothing: an empty answer and a broken source are different facts.
 async function getJson(url, { strict = false } = {}) {
+  // the switch covers the phone path too: with lookups off nothing is sent
+  const { lookupsEnabled } = await import('./db.js');
+  if (!(await lookupsEnabled())) { if (strict) throw new Error('lookups off'); return null; }
   let text = '';
   try {
     if (native.available()) {

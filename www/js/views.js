@@ -1780,6 +1780,8 @@ export async function openLookupSheet() {
   const weak = lib.tracks.filter(needsInfo);
   if (!weak.length) { toast(t('lookupNone')); return; }
   const batch = weak.slice(0, 20);
+  const { lookupsEnabled } = await import('./db.js');
+  const online = await lookupsEnabled().catch(() => true);
   const missingOf = (tr) => {
     const fields = [];
     if (!tr.title || /^\d+$/.test(String(tr.title).trim())) fields.push(t('lookupFieldTitle'));
@@ -1801,8 +1803,8 @@ export async function openLookupSheet() {
         </div>`).join('')}</div>
       <p class="dup-safe">${t('lookupSafety')}</p>
       <div class="name-actions"><button class="btn btn-ghost" data-lookup-cancel>${t('cancel')}</button>
-      <button class="btn btn-primary" data-lookup-go>${tf('lookupGo', { n: Math.min(20, weak.length) })}</button></div>
-      <p class="dup-safe" id="lookupProgress" style="padding:8px 0 0"></p>`,
+      ${online ? `<button class="btn btn-primary" data-lookup-go>${tf('lookupGo', { n: Math.min(20, weak.length) })}</button>` : ''}</div>
+      ${online ? '' : `<p class="dup-safe" id="lookupProgress" style="padding:8px 0 0">${t('lookupOff')}</p>`}`,
     onMount: (body) => {
       body.addEventListener('click', async (e) => {
         if (e.target.closest('[data-lookup-cancel]')) { closeSheet(); return; }

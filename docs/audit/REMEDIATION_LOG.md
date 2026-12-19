@@ -559,3 +559,29 @@ the requests carry only lyric lines; an unreachable translator shows the
 sentence and leaves the lyrics alone. KNOWN DEFECT, not shipped: the "Show
 original" toggle does not put the translation away again - the second tap does
 nothing. Fix the toggle before this goes into an APK.
+
+## 0.2.143 - translation, and the switch now really covers the phone
+- `js/lyrics-ui.js` - Translate chip on the lyrics sheet, with the translation
+  under each line and "Show original" to put it away (the earlier toggle defect
+  is fixed: a second tap now clears it).
+- `js/ui.js` - `#sheetBody` is replaced with a fresh element on every open.
+  It was the same node each time, so every sheet's listeners piled up: after
+  opening a sheet twice, one tap ran two handlers, and the translate toggle
+  turned the translation off and straight back on. This affected every sheet.
+- `css/app.css` - the toast is click-through, so its Details action could not be
+  tapped at all. `.toast .toast-act` now takes pointer events. This shipped dead
+  in 0.2.141 and is fixed here.
+- `js/catalog.js`, `js/library.js`, `js/coverjob.js` - the catalog search, the
+  cover search and the cover job did not check the online-lookups switch on
+  either path, so with lookups off the cover job would have sent artist and album
+  names for the whole library. All three now check first; the cover job refuses
+  with "lookups off".
+- `js/views.js` - the lookup sheet says "Online lookups are off, so nothing can
+  be looked up..." and offers no Go button, instead of claiming nothing was found.
+- `js/i18n.js` - the new strings (584 each side).
+
+Measured in a browser: translation appears under every line and the toggle puts
+it away; an unreachable translator says so; the Details action opens by a real
+tap; with lookups off, catalog search, cover search, cover job and metadata
+lookup make zero requests through either path (simulated phone bridge and
+browser fetch both counted).
