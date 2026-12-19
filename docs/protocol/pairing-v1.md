@@ -1,46 +1,53 @@
 # Venx device pairing, protocol v1
 
 Status: the phone side of the handshake and the pairing code exist in 0.2.128.
-The paired-device record, the session endpoints and the desktop client do not
-exist yet. This document separates what is built from what is designed, so a
-desktop author can see both.
+The sync engine, the paired-device record and the desktop client do not exist.
+This document separates what is built from what is designed.
 
-Pairing here means one thing: **two instances of Venx on the same network
-recognising each other**, so that later work (playback state, transport commands,
-the library, audio streaming, sending files) has a session to ride on. File
-transfer is one use of a paired session, not the definition of it.
+## 1. What pairing is for
 
-The phone is the authority in this model. It hosts the session, holds the
-library and the playback state, and issues what happens; the desktop is a client
-that connects, draws, and plays what the phone tells it to. The phone is not a
-remote for a desktop player.
+Pairing means one thing: **two instances of Venx on the same network recognising
+each other so the same library can be kept in step on both.**
 
-## 1. What exists today
+The person already has the same music on the phone and on the computer. What he
+adds on the phone should appear on the computer once the two are linked. So this
+is not one app serving another, and it is not a remote control: it is **two
+copies of one library being kept in sync over a paired session**, with the phone
+hosting and initiating.
+
+Two consequences shape everything below:
+
+- Each side holds its own copy. Pairing exchanges *changes*, not a listing. A
+  desktop app that asks the phone for the library is the wrong shape.
+- Changes carry an identity and a revision, so the same track added on both
+  sides, or a change made on both sides while unpaired, resolves instead of
+  duplicating.
+
+## 2. What exists today
 
 - A phone-side listener that runs only while the person has the transfer screen
   open, bound to the phone's Wi-Fi IPv4 address on an ephemeral port.
 - An eight-digit code, `SecureRandom`, shown on the phone, sent as `?c=`, compared
   in constant time, twenty wrong guesses ending the session.
 - `GET /v1/hello?c=CODE`: a JSON handshake naming the protocol version, the
-  device, the app version, the session id and the capabilities this phone can
-  serve, with the limits attached.
+  device, the app version, the session id, the capabilities this phone can serve
+  and the limits.
 - `GET /?c=CODE`: the human page.
 - `POST /upload?c=CODE&name=FILE`: the file transfer, unchanged.
 
-Everything below section 3 is design, not code. It is written down now so the
-handshake does not have to change shape later.
+Everything from section 4 on is design, not code.
 
-## 2. Discovery and the code
+## 3. Discovery and the code
 
 No mDNS, no broadcast, no SSDP. The phone shows `http://<ipv4>:<port>` and an
-eight-digit code; the desktop is told the address by the person, or scans the QR
+eight-digit code; the computer is told the address by the person, or scans the QR
 code the phone draws. Pairing starts when the person starts it, on a network they
 chose to be on.
 
 The code is a capability for one session, not an identity. It is short-lived by
 design: ten minutes, twenty guesses, dead when the screen closes.
 
-## 3. The handshake
+## 4. The handshake
 
 `GET /v1/hello?c=CODE` returns:
 
@@ -78,133 +85,109 @@ Rules a client can rely on:
 | --- | --- | --- |
 | `hello` | the handshake itself | built |
 | `upload` | send a file into the library | built |
-| `state` | what is playing, position, queue - read from the phone, which owns it | designed |
+| `pair` | exchange a code for a device record | designed |
+| `sync` | exchange library changes since a revision | designed |
+| `state` | what is playing, position, queue | designed |
 | `control` | transport commands the phone executes | designed |
-| `library` | the phone's library, listed by the phone | designed, needs the bridge below |
-| `stream` | audio for a track id, range-capable | designed |
-| `pair` | exchange a code for a device token | designed |
 
-Each is a separate flag on purpose. What the desktop side is allowed to do once
-paired is a decision for the person, per device, and the phone grants only the
-capabilities they chose. Nothing here is granted by default.
+Each is a separate flag on purpose. What a paired computer may do is the
+person's decision, per device, and the phone grants only what they chose.
 
-## 4. Pairing, and the device record (designed)
+## 5. The sync model (designed, not built)
 
-The eight-digit code proves someone is in the room with the phone. It is too
-weak and too short-lived to be the only thing a desktop app ever shows, so the
-first pairing exchanges it for a long-lived device token:
+### 5.1 Identity
 
-1. Desktop calls `GET /v1/hello?c=CODE` and checks `pair` is offered.
-2. Desktop `POST /v1/pair?c=CODE` with its name and a public key (or, before TLS
-   exists, a generated device secret).
-3. The phone asks the person to confirm the device by name, on the phone. The
-   pairing is not completed by the code alone.
-4. The phone stores a **paired-device record**: device id, name, the secret or
-   public key, the granted capability set, the first and last seen time, and the
-   last address it was seen at.
-5. Later sessions present the device id and prove possession of the secret; no
-   code is read out again. The person can revoke a device from Settings, which
-   deletes its record and its capabilities with it.
+A track's identity is its content, not its row id: the same file added on both
+sides must land on one entry. The app already computes a fingerprint per track
+(`fp`, used by the duplicate finder); that fingerprint is the sync identity, and
+the row id stays local.
 
-Stored on the phone, in the app's private storage, never uploaded anywhere. The
-record is what makes pairing persist; the code is only what starts it.
+### 5.2 Revision
 
-## 5. Session endpoints (designed)
+Every library record carries a monotonically increasing revision per device:
+`(deviceId, revision)`. A change is a record plus the revision that produced it.
+A session asks "what changed after revision N" and gets changes, not a library.
 
-All of them sit behind a paired device, not behind the code:
+### 5.3 Change records
 
-| Method | Path | Capability | Purpose |
-| --- | --- | --- | --- |
-| `GET` | `/v1/hello` | — | handshake, as above |
-| `POST` | `/v1/pair` | `pair` | exchange a code for a device record |
-| `GET` | `/v1/state` | `state` | what is playing, position, queue summary |
-| `POST` | `/v1/control` | `control` | play, pause, next, previous, seek, volume |
-| `GET` | `/v1/library` | `library` | paged track and album listing |
-| `GET` | `/v1/stream/{trackId}` | `stream` | the audio bytes, range-capable |
-| `POST` | `/upload` | `upload` | the existing transfer, unchanged |
+Each change is a small object: the fingerprint, the fields that changed, a
+timestamp, the originating device and its revision, and a deletion marker rather
+than a silent absence. Deletions have to be explicit or a sync will resurrect
+them.
 
-`/v1/stream` must support `Range`, or a desktop player will download whole files
-to seek — the same mistake the phone's own Next button made before 0.2.127.
+### 5.4 The first sync after pairing
 
-## 6. Security properties, and their limits
+This is the hard case and it must be designed first, not bolted on:
+
+- Both libraries already exist and already differ. The first sync is a full
+  comparison by fingerprint, not an incremental one.
+- A track present on both sides is not a conflict: it is the same track, and its
+  metadata merges field by field with the newer revision winning per field.
+- A track present on one side only is added to the other, unless its fingerprint
+  appears in the other side's deletion tombstones.
+- The result is recorded as a baseline revision on both sides, so the next sync
+  is incremental.
+
+### 5.5 What is still open
+
+Whether changes on the computer flow back to the phone, or whether the phone is
+the only source and the computer only receives. That single answer decides
+whether this is **one-way publishing** (simple: a change log the phone serves and
+the computer applies) or **a two-way merge** (a shared revision space, per-field
+conflict resolution, and tombstones that must survive a long offline period).
+
+The sync engine is not being built until that is answered, because the wrong one
+is thrown away rather than adjusted.
+
+## 6. The gate before any of it carries real data
+
+Two things land before `sync`, `state` or `control` is served to anything:
+
+1. **TLS with a pinned certificate.** Self-signed on the phone, pinned by the
+   computer at pairing. Without it, a library diff is readable by any device on
+   the same network, and the code protects only against use, not against reading.
+2. **The paired-device record and its revocation.** Pairing persists, the person
+   can see every paired device, and removing one removes its capabilities with
+   it.
+
+Until both exist, the only capabilities served are `hello` and `upload`.
+
+## 7. Security properties, and their limits
 
 What the design provides:
 
-- The listener exists only while the person has the screen open and only for ten
+- The listener exists only while the person has the screen open, only for ten
   minutes per session, and only on the Wi-Fi interface.
-- The code is compared in constant time with twenty guesses allowed.
+- The code is compared in constant time, with twenty guesses allowed.
 - Pairing needs a confirmation on the phone, so a code alone cannot silently
-  enrol a device.
-- Capabilities are per device and revocable, and default to nothing.
+  enrol a computer.
+- Capabilities are per device, revocable, and default to nothing.
 - Uploads cannot escape their folder: names are sanitised and never paths.
 
-What it does not provide yet, and a client author must know:
+What it does not provide yet:
 
 - **Confidentiality on the network.** Plain HTTP. On a network the person does
-  not control, another device can read traffic. The phone warns on open Wi-Fi
-  and with a VPN up, and the person can continue anyway.
-- **Server authentication.** The desktop cannot prove the phone is the phone; it
-  trusts the address it was given.
+  not control, another device can read the diff. The phone warns on open Wi-Fi
+  and with a VPN up.
+- **Server authentication.** The computer cannot prove the phone is the phone.
 - **Replay protection.** No per-request nonce or timestamp yet.
-- **Any encryption of stored device secrets.** They sit in app-private storage,
-  protected by the OS, not by a key derived from anything the person knows.
+- **Encryption of stored device secrets.** They sit in app-private storage,
+  protected by the OS.
 
-## 7. What has to come before a desktop app is real
+## 8. Order of work
 
-In the order the risk demands:
+1. The one-way or two-way answer, from the person.
+2. TLS with a pinned certificate, and the device record with revocation.
+3. The first-sync comparison and the revision baseline.
+4. Incremental change exchange.
+5. Only then: state and control, if a desktop player still wants them.
 
-1. **TLS with a pinned certificate**, self-signed on the phone, pinned by the
-   desktop at pairing, so the code is never the only secret and a shared network
-   cannot read the session. This is the change that makes pairing usable outside
-   a home network, and it should land before any `library` or `stream` endpoint
-   carries real data.
-2. **The device record and revocation UI**, so pairing persists and the person
-   can always see and remove a device.
-3. **Per-request authentication** of paired sessions (signature or token plus
-   nonce), replacing the code on every later call.
-4. **Range-capable streaming**, so seeking does not mean downloading.
-5. **Capability negotiation in the handshake**, already started by
-   `capabilities`, extended to say which are granted to this device rather than
-   which the phone can serve.
+## 9. One constraint worth stating once
 
-None of that is built. What is built is the handshake, the code, and the
-transfer, and they are what a client can rely on today.
-
-## 8. One constraint that shapes the library and stream endpoints
-
-The library is not in native storage. It lives in the WebView's IndexedDB: the
-track rows, playlists, artwork and lyrics are written by the app's JavaScript,
-and the native side only knows a track id and a MediaStore URI. So a native HTTP
-server cannot answer `/v1/library` on its own. It needs one of two things:
-
-- the app publishing a snapshot of the library to native storage on every change
-  (cheap to serve, but a second copy of the truth), or
-- a bridge call from the HTTP handler into the WebView, which only works while
-  the app is running - and the session only exists while it is.
-
-**Chosen direction: the bridge.** The HTTP handler asks the running app for the
-library, and the app answers from the state it already holds. The consequence is
-part of the design, not a limitation to work around: **a paired session exists
-only while the app is running.** A desktop client that connects while the app is
-closed gets nothing to talk to, and a client that reconnects when the app comes
-back gets the current state, because the phone is the source of truth.
-
-The snapshot alternative was rejected: a second copy of the library in native
-storage is a second truth that drifts, and the drift would be invisible until a
-track was missing from a listing.
-
-## 8a. The gate before any endpoint carries real data
-
-Two things land before `state`, `control`, `library` or `stream` is served to
-anything:
-
-1. **TLS with a pinned certificate.** Self-signed on the phone, pinned by the
-   desktop on first pairing. Without it, a library listing and an audio stream
-   are readable by any device on the same network, and the eight-digit code
-   protects only against use, not against reading.
-2. **The paired-device record and its revocation.** Pairing persists, the person
-   can see every device that has been paired, and can remove one; removing it
-   removes its capabilities with it.
-
-Until both exist, the only capabilities served are `hello` and `upload`, both of
-which are what the transfer needs.
+The library lives in the WebView's IndexedDB, not in native storage. Whatever
+serves sync has to reach it while the app is running, which means the session
+exists only while the app does. A computer that connects with the app closed
+gets nothing to talk to; a computer that reconnects when the app comes back gets
+the changes since its last revision. The snapshot alternative - a second copy of
+the library in native storage - was rejected: two copies of the truth drift, and
+the drift stays invisible until something is missing.
