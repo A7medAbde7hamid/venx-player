@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Venx mark: our own V, drawn as three rounded strokes so it is the same
-     letterform on the launcher, in the app and in the monochrome themed icon. -->
+<!-- The Venx note: one head, one stem, one flag, built from the same rounded
+     strokes as the V mark. Flat silhouette for themed icons. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.86" android:scaleY="0.86">
-        <path android:pathData="M26.15,31.29 L47.15,82.79 A7.4,7.4 0 0 1 60.85,77.21 L39.85,25.71 A7.4,7.4 0 0 0 26.15,31.29 Z" android:fillColor="#FFFFFF" />
-        <path android:pathData="M60.85,82.79 L81.85,31.29 A7.4,7.4 0 0 0 68.15,25.71 L47.15,77.21 A7.4,7.4 0 0 1 60.85,82.79 Z" android:fillColor="#FFFFFF" />
-        <path android:pathData="M46.6,80 A7.4,7.4 0 1 0 61.4,80 A7.4,7.4 0 1 0 46.6,80 Z" android:fillColor="#FFFFFF" />
+    <group
+        android:translateX="3.389"
+        android:translateY="-4.333"
+        android:scaleX="1.1111"
+        android:scaleY="1.1111">
+        <path android:pathData="M50.815,65.674 A14,10.4 -18 0 1 24.185,74.326 A14,10.4 -18 0 1 50.815,65.674 Z M50,26 L50,26 A3.6,3.6 0 0 1 53.6,29.6 L53.6,65.4 A3.6,3.6 0 0 1 50,69 L50,69 A3.6,3.6 0 0 1 46.4,65.4 L46.4,29.6 A3.6,3.6 0 0 1 50,26 Z M50,24.6 C62.5,27.2 68.4,35.4 67.6,47.8 C64.6,38.6 59.4,33.2 46.4,31.4 Z" android:fillColor="#FFFFFF" />
     </group>
 </vector>
