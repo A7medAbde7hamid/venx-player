@@ -50,6 +50,10 @@ export const native = {
     try { return (await plugin().downloadUrl({ url, name, folder })) || { ok: false }; } catch (e) { return { ok: false, reason: 'network', error: String(e?.message || e) }; }
   },
 
+  async wifiPrivacy() {
+    try { return (await plugin().wifiPrivacy()) || { private: true }; } catch { return { private: true }; }
+  },
+
   async startWifiTransfer(folder) {
     if (!this.available()) return { ok: false, error: 'Not running on Android' };
     try { return (await plugin().startWifiTransfer({ folder: folder || '' })) || { ok: false }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }

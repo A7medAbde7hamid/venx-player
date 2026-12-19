@@ -2457,6 +2457,7 @@ export async function openWifiSheet() {
         <div class="wifi-url" id="wifiUrl"></div>
         <div class="wifi-code" id="wifiCode"></div>
       </div>
+      <p class="wifi-warn" id="wifiWarn" hidden></p>
       <button class="btn btn-primary wifi-btn" id="wifiToggle">${esc(t('wifiStart'))}</button>
       <p class="wifi-note">${esc(t('wifiSafeHint'))}</p>
       <p class="wifi-note" id="wifiCount"></p>
@@ -2483,12 +2484,26 @@ export async function openWifiSheet() {
           }).catch(() => { if (!closed) state.textContent = t('wifiScanFailed'); });
         }),
       ]);
+      // The transfer is plain HTTP on the local network. If that network is not
+      // one he controls, say so once; the next press starts it anyway.
+      let warned = false;
+      const warnBox = find('#wifiWarn');
       btn.onclick = async () => {
         btn.disabled = true;
         try {
           await ready;
           if (closed) return;
           if (id) { await native.stopWifiTransfer(id); if (!closed) reset(); return; }
+          if (!warned) {
+            const priv = await native.wifiPrivacy();
+            if (!priv?.private) {
+              warned = true;
+              warnBox.textContent = t(priv?.open ? 'wifiOpenWarn' : 'wifiVpnWarn');
+              warnBox.hidden = false;
+              btn.textContent = t('wifiStartAnyway');
+              return;
+            }
+          }
           // what arrives by transfer lands in the folder he last chose for downloads
           const { downloadTarget } = await import('./library.js');
           const result = await native.startWifiTransfer(await downloadTarget());

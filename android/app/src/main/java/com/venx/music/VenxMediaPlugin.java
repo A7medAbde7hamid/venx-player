@@ -1192,6 +1192,38 @@ public class VenxMediaPlugin extends Plugin {
         }
     }
 
+    // Is the network we would serve on one he controls? An open network or a
+    // VPN in front of it means someone else may be able to read the traffic.
+    // This never blocks the transfer; the screen warns and he decides.
+    @PluginMethod
+    public void wifiPrivacy(PluginCall call) {
+        JSObject r = new JSObject();
+        boolean open = false, vpn = false;
+        try {
+            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager)
+                getContext().getApplicationContext().getSystemService(android.content.Context.WIFI_SERVICE);
+            android.net.wifi.WifiInfo info = wm == null ? null : wm.getConnectionInfo();
+            if (info != null && Build.VERSION.SDK_INT >= 30) {
+                int sec = info.getCurrentSecurityType();
+                open = sec == android.net.wifi.WifiInfo.SECURITY_TYPE_OPEN
+                    || sec == android.net.wifi.WifiInfo.SECURITY_TYPE_OWE
+                    || sec == android.net.wifi.WifiInfo.SECURITY_TYPE_UNKNOWN;
+            }
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                getContext().getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            if (cm != null && Build.VERSION.SDK_INT >= 23) {
+                for (android.net.Network n : cm.getAllNetworks()) {
+                    android.net.NetworkCapabilities c = cm.getNetworkCapabilities(n);
+                    if (c != null && c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) { vpn = true; break; }
+                }
+            }
+        } catch (Throwable ignored) { /* unknown means we do not warn */ }
+        r.put("private", !open && !vpn);
+        r.put("open", open);
+        r.put("vpn", vpn);
+        call.resolve(r);
+    }
+
     @PluginMethod
     public synchronized void startWifiTransfer(PluginCall call) {
         JSObject result = new JSObject();

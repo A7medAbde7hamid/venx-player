@@ -1,17 +1,25 @@
 # Performance audit
 
-Nothing here is a claim yet. Measurements to run:
+Measured 2026-12-19 in headless Chrome (puppeteer), 360x800, GPU disabled.
+This is a browser render, not a phone.
 
-1. Cold start to first paint and interactive, 4x CPU throttle, browser and (if
-   hardware ever exists) device.
-2. Library scan time at 200 / 1000 / 5000 files; flag any `.find` inside a
-   `.map` over the track list as quadratic.
-3. Artwork decode cost per grid render; thumbnail caching by size.
-4. Scroll cost on a 1000-row library.
-5. Blob URL lifecycle: every `createObjectURL` needs a matching
-   `revokeObjectURL` on unmount (five call sites: `js/library.js` x4,
-   `js/main.js`, `js/ui.js`, `js/views.js`).
+## Cold start
+- first paint: 164 ms
+- first contentful paint: 164 ms
+- DOMContentLoaded: 244 ms
+- load: 244 ms
+Not throttled. A 4x CPU throttle run is still to do, and none of this is a
+phone number.
 
-## Unmeasured observations
-- `js/views.js` (2531 lines) re-renders whole views through `innerHTML`, which
-  rebuilds every node on each state change.
+## IndexedDB writes
+- 1000 synthetic track rows in one transaction: 88-91 ms (two runs).
+
+## Library render at 1000 tracks
+Not measured correctly: after seeding, the library view had 0 `.track` nodes, so
+the render path never ran (the view is built from a scan, not from the store,
+and the synthetic rows carry no file handles). Next step: seed through the real
+scan path or measure the render function directly.
+
+## Blob URL lifecycle
+Still to check: five `createObjectURL` call sites (`js/library.js` x4,
+`js/main.js`, `js/ui.js`, `js/views.js`) against `revokeObjectURL`.

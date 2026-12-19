@@ -141,6 +141,23 @@ export async function setSettings(patch) {
   return settingsCache;
 }
 
+// A library written by a newer build must not be read by an older one: the
+// stores are created additively, so an old build would silently mis-read
+// records it does not know about. The version is recorded on every clean boot
+// and checked before anything is opened.
+export const SCHEMA_VERSION = DB_VERSION;
+
+export async function recordSchemaVersion() {
+  try { await setMeta('schemaVersion', DB_VERSION); } catch { /* a full disk is not a boot failure */ }
+}
+
+export async function newerLibraryVersion() {
+  try {
+    const v = await getMeta('schemaVersion', 0);
+    return Number(v) > DB_VERSION ? Number(v) : 0;
+  } catch { return 0; }
+}
+
 export async function getMeta(k, fallback = null) {
   const row = await db.get('meta', k);
   return row ? row.v : fallback;

@@ -1279,6 +1279,19 @@ async function boot() {
     });
   } catch { /* a missing device event is not a reason to fail startup */ }
   await openDB();
+  // Installing an older build over a newer one would leave records this build
+  // does not understand. Say so plainly and touch nothing.
+  const newer = await (await import('./db.js')).newerLibraryVersion();
+  if (newer) {
+    const host = document.getElementById('view') || document.body;
+    host.innerHTML = `<div class="empty" style="padding:32px 20px">
+      <h3>This library was made with a newer Venx</h3>
+      <p>Your music, playlists and history are all still here. Install the newer
+      version again and everything opens as it was. Nothing has been deleted.</p>
+    </div>`;
+    return;
+  }
+  (await import('./db.js')).recordSchemaVersion().catch(() => {});
   await initLang();
   // an error that kills a screen must leave a trace the app can show, because a
   // silent failure is indistinguishable from "the button does nothing"
