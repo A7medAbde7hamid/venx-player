@@ -2,7 +2,9 @@
 
 Status: the phone side of the handshake and the pairing code exist in 0.2.128.
 The sync engine, the paired-device record and the desktop client do not exist.
-This document separates what is built from what is designed.
+This document separates what is built from what is designed. The model is
+settled - two-way merge, newest wins per field - and nothing is built on top of
+it yet.
 
 ## 1. What pairing is for
 
@@ -128,16 +130,25 @@ This is the hard case and it must be designed first, not bolted on:
 - The result is recorded as a baseline revision on both sides, so the next sync
   is incremental.
 
-### 5.5 What is still open
+### 5.5 Direction: two-way merge (decided)
 
-Whether changes on the computer flow back to the phone, or whether the phone is
-the only source and the computer only receives. That single answer decides
-whether this is **one-way publishing** (simple: a change log the phone serves and
-the computer applies) or **a two-way merge** (a shared revision space, per-field
-conflict resolution, and tombstones that must survive a long offline period).
+Changes on the computer flow back to the phone, so this is a **two-way merge**,
+not one-way publishing. That decision fixes the shape of the engine:
 
-The sync engine is not being built until that is answered, because the wrong one
-is thrown away rather than adjusted.
+- **Newest wins, per field.** When the same item changed on both sides, the newer
+  change wins field by field. A track whose title was corrected on the computer
+  and whose album was corrected on the phone ends with both corrections, not with
+  one side's whole row overwriting the other.
+- **Tombstones on both sides.** A deletion on either side is recorded and
+  exchanged like any other change, so the other side cannot resurrect it.
+- **A device id on every change, and echo suppression.** A change that comes back
+  to the device that made it is recognised by its device id and its revision and
+  is not applied again. Without this, two devices hand the same change back and
+  forth forever.
+
+The engine is still not built: the desktop app does not exist, and the gate in
+section 6 comes first. What is settled is the model, so it will not be designed
+twice.
 
 ## 6. The gate before any of it carries real data
 
@@ -176,7 +187,7 @@ What it does not provide yet:
 
 ## 8. Order of work
 
-1. The one-way or two-way answer, from the person.
+1. ~~One-way or two-way.~~ Decided: two-way merge, newest wins per field.
 2. TLS with a pinned certificate, and the device record with revocation.
 3. The first-sync comparison and the revision baseline.
 4. Incremental change exchange.

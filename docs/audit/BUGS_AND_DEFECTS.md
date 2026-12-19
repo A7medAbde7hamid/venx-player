@@ -31,3 +31,19 @@
 - B8 LOW - artwork store has no ceiling (see D3).
 - B9 MEDIUM - the app's module entry does not boot in headless Chrome, so the
   whole UI has no automated end-to-end path. Cause to be found.
+
+## The LOW list, waiting for a build with a reason
+
+- B11 LOW - the artwork store has no size ceiling. `js/ui.js` caps the in-memory
+  blob URL cache at 400 entries, but the `art` object store in IndexedDB grows
+  with every cover ever fetched and nothing evicts it. Proposed fix: keep a byte
+  budget, drop the least recently used covers over it, and re-fetch on demand.
+- B12 LOW - the Wi-Fi transfer code rides in the page URL (`wifiPage(code)` puts
+  it in the query string and in inline JS), so the address lands in the
+  computer's browser history. The code dies with the session, so the exposure is
+  small. Proposed fix: pass the code in a header or a form field after the first
+  load, or set `Referrer-Policy: no-referrer` on the page and keep the code out
+  of the address bar.
+
+Neither is worth a build on its own; both go in with the next change that has a
+real reason to exist.
