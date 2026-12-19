@@ -1693,3 +1693,12 @@ html[dir="rtl"] .scroller{
 .bk-when span{ font-size:12px; color:var(--muted); }
 .bk-restore{ margin-left:auto; height:38px; padding:0 14px; font-size:13px; flex:none; }
 .bk-now{ width:100%; height:46px; }
+
+/* A smart playlist says which rules made it, on its own screen. */
+.smart-line{ display:flex; align-items:center; gap:8px; margin-top:10px; font-size:12.5px; color:var(--muted); }
+.smart-line .ico{ width:16px; height:16px; flex:none; color:var(--accent); }
+.smart-line span{ min-width:0; }
+.smart-line .linkbtn{ margin-left:auto; flex:none; }
+.smart-presets{ display:flex; gap:8px; flex-wrap:wrap; margin:2px 0 6px; }
+.smart-presets .chip{ font:inherit; font-size:12.5px; padding:8px 12px; border-radius:999px; border:1px solid var(--line-strong); background:var(--glass); color:var(--text); }
+.smart-presets .chip.is-on{ border-color:var(--accent); color:var(--accent); }

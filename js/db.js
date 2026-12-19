@@ -105,7 +105,7 @@ export const db = {
 };
 
 // Commit restore as one transaction, or leave all three stores unchanged.
-export async function commitLibraryRestore({ tracks, playlists, settings }) {
+export async function commitLibraryRestore({ tracks, playlists, settings, months }) {
   const database = await openDB();
   const stores = ['tracks', 'playlists', 'meta'];
   return new Promise((resolve, reject) => {
@@ -118,6 +118,23 @@ export async function commitLibraryRestore({ tracks, playlists, settings }) {
       const meta = transaction.objectStore('meta');
       const current = meta.get('settings');
       current.onsuccess = () => meta.put({ k:'settings', v:{ ...(current.result?.v || {}), ...settings } });
+      // the month history is merged, never lowered: a restore must not erase a
+      // month that happened on this phone after the copy was made
+      if (months && typeof months === 'object') {
+        const readMonths = meta.get('listenMonths');
+        readMonths.onsuccess = () => {
+          const now = readMonths.result?.v && typeof readMonths.result.v === 'object' ? readMonths.result.v : {};
+          const merged = { ...now };
+          for (const [month, v] of Object.entries(months)) {
+            const have = merged[month] || { plays: 0, ms: 0 };
+            merged[month] = {
+              plays: Math.max(Number(have.plays) || 0, Number(v.plays) || 0),
+              ms: Math.max(Number(have.ms) || 0, Number(v.ms) || 0),
+            };
+          }
+          meta.put({ k: 'listenMonths', v: merged });
+        };
+      }
     } catch (error) {
       transaction.abort();
       reject(error);

@@ -761,6 +761,9 @@ export async function recordListening(trackId, ms, countPlay = false) {
   if (countPlay) { t.playCount = (t.playCount || 0) + 1; t.playedAt = Date.now(); }
   if (ms <= 0 && !countPlay) return;
   await db.put('tracks', t);
+  // the same event goes into the month it happened in, so the month view and
+  // the per-track counters are two readings of one fact
+  import('./history.js').then((h) => h.recordMonth(cairoMonth(), { plays: countPlay ? 1 : 0, ms: Math.max(0, Math.round(ms || 0)) })).catch(() => {});
   bus.emit('library', lib, { reason: 'play' });
 }
 
@@ -935,6 +938,17 @@ export function listeningStats() {
     }
   }
   const topArtists = [...byArtist.values()].sort((a, b) => b.plays - a.plays).slice(0, 10);
+  const byAlbum = new Map();
+  for (const t of played) {
+    const name = t.album || albumTitleOf(t);
+    const key = t.albumKey || albumKeyOf(t);
+    const e = byAlbum.get(key) || { key, name, artist: t.albumArtist || t.artist || '', plays: 0, tracks: 0, artId: t.artId };
+    e.plays += t.playCount || 0;
+    e.tracks += 1;
+    if (!e.artId && t.artId) e.artId = t.artId;
+    byAlbum.set(key, e);
+  }
+  const topAlbums = [...byAlbum.values()].sort((a, b) => b.plays - a.plays).slice(0, 10);
   // Time listened is what the player measured, never the library's length and
   // never a play count times a duration. The library's own length is reported
   // separately so the two numbers cannot be mistaken for each other.
@@ -950,7 +964,7 @@ export function listeningStats() {
     untimed,
     librarySeconds,
     libraryTracks: lib.tracks.length,
-    topTracks, topArtists, lastPlayed,
+    topTracks, topArtists, topAlbums, lastPlayed,
   };
 }
 
@@ -1500,6 +1514,7 @@ export async function fillMissingCovers({ limit = 25, onProgress = null } = {}) 
 export async function exportLibrary() {
   const settings = await getSettings();
   const playlists = await db.getAll('playlists');
+  const months = await (await import('./history.js')).getMonths();
   const byKey = uniqueTrackKeys(lib.tracks);
   const backupKey = (id) => {
     const track = lib.byId.get(id);
@@ -1529,6 +1544,8 @@ export async function exportLibrary() {
       trackNo:tr.trackNo, discNo:tr.discNo, year:tr.year, genre:tr.genre, composer:tr.composer,
       fav:!!tr.fav, playCount:tr.playCount || 0, loudDb:tr.loudDb,
     })),
+    // listening by month, so a new phone does not start the history at zero
+    months,
     playlists: playlists.map((p) => ({
       name:p.name, trackKeys:p.smart ? [] : (p.trackIds || []).map(backupKey).filter(Boolean),
       ...(p.smart ? { smart:p.smart } : {}),
@@ -1578,7 +1595,7 @@ export async function prepareLibraryRestore(data) {
   // nothing and calling it done
   const guidance = (!tracks.length && backup.tracks.length) ? 'addFolderFirst' : null;
   return {
-    tracks, playlists, settings:backup.settings,
+    tracks, playlists, settings:backup.settings, months: backup.months || null,
     missing: backup.tracks.length - tracks.length,
     updated, unchanged, meta: backup.meta || null, guidance,
     wanted: backup.tracks.length,

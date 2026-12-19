@@ -6,6 +6,7 @@ import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSh
 import { getSettings, setSettings } from './db.js';
 import { t, tf, tracksLabel, t as tr } from './i18n.js';
 import { describe as describeRules } from './smart.js';
+import * as SMART from './smart.js';
 import { lib as libState } from './library.js';
 import { STYLES } from './seekstyles.js';
 import { findDuplicates, rowFacts } from './dupes.js';
@@ -798,7 +799,9 @@ export async function renderPlaylist(id) {
   viewState.context = p.name;
   view.innerHTML = `<div class="hero"><div>
       <h2 style="font-size:40px">${esc(p.name)}</h2>
-      <div class="hero-meta">${fmtCount(list.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(list.reduce((n, t) => n + (t.duration || 0), 0))}<span style="opacity:.4">·</span>${t('playlistOnlyInApp')}</div>
+      <div class="hero-meta">${fmtCount(list.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(list.reduce((n, t) => n + (t.duration || 0), 0))}<span style="opacity:.4">·</span>${p.smart ? t('smartFillsItself') : t('playlistOnlyInApp')}</div>
+      ${p.smart ? `<div class="smart-line"><svg class="ico"><use href="#i-spark"/></svg><span dir="auto">${esc(describeRules(p.smart))}</span>
+        <button class="linkbtn" data-act="playlist-menu" data-id="${esc(p.id)}">${esc(t('smartEdit'))}</button></div>` : ''}
       <div class="hero-actions">
         <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
         <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button>
@@ -863,6 +866,22 @@ export function renderStats() {
         </button>`).join('')}
       </div>
     </section>
+    <section class="section">
+      <div class="section-head"><h2 class="section-title">${t('statsTopAlbums')}</h2></div>
+      <div class="stat-list">
+        ${(st.topAlbums || []).map((a, i) => `<button class="stat-row" data-album-key="${esc(a.key)}">
+          <span class="stat-num">${i + 1}</span>
+          <span class="track-meta"><span class="track-name" dir="auto">${esc(a.name)}</span>
+            <span class="track-sub" dir="auto">${esc(a.artist || '')} · ${tracksLabel(a.tracks)}</span></span>
+          <span class="stat-count">${a.plays}</span>
+        </button>`).join('')}
+      </div>
+    </section>
+    <section class="section" id="statMonths">
+      <div class="section-head"><h2 class="section-title">${t('statsByMonth')}</h2></div>
+      <div class="stat-list" id="statMonthList"></div>
+      <p class="stat-note" id="statMonthNote"></p>
+    </section>
     <section class="section" id="statReports"></section>
     <section class="section">
       <button class="settings-row" data-act="clear-history">
@@ -871,6 +890,34 @@ export function renderStats() {
     </section>
     <div style="height:20px"></div>`;
   drawListenReports();
+  drawMonths();
+}
+
+// Listening by month, from the buckets the player writes as it plays. The note
+// under it says where the history starts, because a chart that silently begins
+// three weeks ago would read as "you listened to nothing before that".
+export async function drawMonths() {
+  const list = document.querySelector('#statMonthList');
+  const note = document.querySelector('#statMonthNote');
+  if (!list) return;
+  try {
+    const { getMonths, monthRows } = await import('./history.js');
+    const rows = monthRows(await getMonths());
+    if (!rows.length) {
+      list.innerHTML = `<p class="ef-note">${esc(t('statsMonthEmpty'))}</p>`;
+    } else {
+      const span = (ms) => {
+        const mins = Math.round((Number(ms) || 0) / 60000);
+        return mins < 60 ? `${mins} ${t('spanMinShort')}` : `${Math.floor(mins / 60)} ${t('spanHourShort')} ${mins % 60} ${t('spanMinShort')}`;
+      };
+      list.innerHTML = rows.slice(0, 12).map((r) => `<div class="stat-row">
+        <span class="track-meta"><span class="track-name">${esc(r.month)}</span>
+          <span class="track-sub">${esc(tf('statsMonthRow', { plays: r.plays, span: span(r.ms) }))}</span></span>
+        <span class="stat-count">${r.plays}</span>
+      </div>`).join('');
+    }
+    if (note) note.textContent = t('statsMonthGap');
+  } catch { /* a history that cannot be read changes nothing else on the screen */ }
 }
 
 // Saved months are the record of listening that has already been cleared, so
@@ -1601,9 +1648,12 @@ export function askName(title, value = '', label = 'Name') {
 
 // Rules, not a list of ids: the playlist fills itself from the library every
 // time it is opened, so it cannot go stale.
-export function openSmartSheet() {
+export function openSmartSheet(existing = null) {
   // one sheet at a time: a second one would save a second playlist
   if (document.querySelector('#smGenre') || document.querySelector('#smPlays')) return;
+  const r = { ...(existing?.smart || {}) };
+  const artists = [...new Set(lib.tracks.flatMap((x) => splitArtists(x.artist)))].filter(Boolean)
+    .sort((a, b) => a.localeCompare(b)).slice(0, 120);
   const years = lib.tracks.map((x) => Number(x.year)).filter((y) => Number.isFinite(y) && y > 1800);
   const minYear = years.length ? Math.min(...years) : '';
   const maxYear = years.length ? Math.max(...years) : '';
@@ -1611,9 +1661,17 @@ export function openSmartSheet() {
   // silently match nothing.
   const genres = [...new Set(lib.tracks.map((x) => String(x.genre || '').trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b)).slice(0, 80);
+  const { PRESETS } = SMART;
+  const presetRow = existing ? '' : `<div class="smart-presets">${PRESETS.map((p) => `<button class="chip" data-preset="${p.id}">${esc(t('preset_' + p.id))}</button>`).join('')}</div>`;
   openSheet({
-    title: t('newSmart'),
+    title: existing ? t('smartEdit') : t('newSmart'),
     body: `<div class="name-sheet">
+      ${presetRow}
+      <label class="smart-field"><span>${t('ruleArtist')}</span>
+        <input class="name-input" id="smArtist" type="text" list="smArtists" value="${esc(r.artist || '')}" placeholder="${esc(t('ruleAnyArtist'))}" autocomplete="off" dir="auto">
+        <datalist id="smArtists">${artists.map((a) => `<option value="${esc(a)}"></option>`).join('')}</datalist></label>
+      <label class="smart-field"><span>${t('ruleAlbum')}</span>
+        <input class="name-input" id="smAlbum" type="text" value="${esc(r.album || '')}" placeholder="${esc(t('ruleAnyAlbum'))}" autocomplete="off" dir="auto"></label>
       <label class="smart-field"><span>${t('ruleGenre')}</span>
         ${genres.length
           ? `<select class="name-input" id="smGenre"><option value="">${t('ruleGenreAny')}</option>${genres.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select>`
@@ -1628,13 +1686,46 @@ export function openSmartSheet() {
         <input class="name-input" id="smPlays" type="number" inputmode="numeric" placeholder="0"></label>
       <label class="smart-field"><span>${t('ruleAdded')}</span>
         <input class="name-input" id="smDays" type="number" inputmode="numeric" placeholder="30"></label>
+      <label class="smart-field"><span>${t('ruleNotPlayed')}</span>
+        <input class="name-input" id="smNotPlayed" type="number" inputmode="numeric" placeholder="90"></label>
+      <label class="smart-field"><span>${t('rulePlayedWithin')}</span>
+        <input class="name-input" id="smPlayedWithin" type="number" inputmode="numeric" placeholder="14"></label>
       <label class="smart-check"><input type="checkbox" id="smFav"><span>${t('ruleFav')}</span></label>
+      <label class="smart-field"><span>${t('ruleOrder')}</span>
+        <select class="name-input" id="smSort">
+          <option value="">${t('sortLibrary')}</option>
+          <option value="plays">${t('sortByPlays')}</option>
+          <option value="recent">${t('sortByRecent')}</option>
+          <option value="added">${t('sortByAdded')}</option>
+          <option value="title">${t('sortByTitle')}</option>
+        </select></label>
       <div class="name-actions">
         <button class="btn btn-ghost" data-smart-cancel>${t('cancel')}</button>
         <button class="btn btn-primary" data-smart-save>${t('save')}</button>
       </div></div>`,
     onMount: (body) => {
       const num = (id) => { const v = body.querySelector(id)?.value?.trim(); return v === '' || v == null ? null : Number(v); };
+      const fill = (id, value) => { const el = body.querySelector(id); if (el && value != null) el.value = String(value); };
+      fill('#smYearMin', r.yearMin); fill('#smYearMax', r.yearMax);
+      fill('#smPlays', r.minPlays); fill('#smDays', r.addedWithinDays); fill('#smNotPlayed', r.notPlayedDays);
+      fill('#smPlayedWithin', r.playedWithinDays);
+      const fav = body.querySelector('#smFav'); if (fav) fav.checked = !!r.favOnly;
+      const sortSel = body.querySelector('#smSort'); if (sortSel && r.sort) sortSel.value = r.sort;
+      // a preset fills the form and stops there: he can change any of it before
+      // saving, and the result is an ordinary rule set he can edit later
+      body.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = PRESETS.find((x) => x.id === btn.dataset.preset);
+          if (!preset) return;
+          for (const id of ['#smArtist', '#smAlbum', '#smGenre', '#smYearMin', '#smYearMax', '#smPlays', '#smDays', '#smNotPlayed', '#smPlayedWithin']) fill(id, '');
+          if (body.querySelector('#smFav')) body.querySelector('#smFav').checked = false;
+          const q = preset.rules;
+          fill('#smPlays', q.minPlays); fill('#smDays', q.addedWithinDays);
+          fill('#smNotPlayed', q.notPlayedDays); fill('#smPlayedWithin', q.playedWithinDays);
+          if (body.querySelector('#smSort')) body.querySelector('#smSort').value = q.sort || '';
+          body.querySelectorAll('[data-preset]').forEach((x) => x.classList.toggle('is-on', x === btn));
+        });
+      });
       // One Save is one playlist. The values are read once, at the moment of
       // the tap, and a second run of this handler cannot create a second entry.
       let saving = false;
@@ -1645,9 +1736,13 @@ export function openSmartSheet() {
         saving = true;
         const rules = {
           genre: body.querySelector('#smGenre')?.value?.trim() || '',
+          artist: body.querySelector('#smArtist')?.value?.trim() || '',
+          album: body.querySelector('#smAlbum')?.value?.trim() || '',
           yearMin: num('#smYearMin'), yearMax: num('#smYearMax'),
           minPlays: num('#smPlays'), addedWithinDays: num('#smDays'),
+          playedWithinDays: num('#smPlayedWithin'), notPlayedDays: num('#smNotPlayed'),
           favOnly: !!body.querySelector('#smFav')?.checked,
+          sort: body.querySelector('#smSort')?.value || '',
         };
         const { hasRules } = await import('./smart.js');
         if (!hasRules(rules)) {
@@ -1655,9 +1750,18 @@ export function openSmartSheet() {
           toast(t('smartNeedsRule'), 4000);
           return;
         }
-        const name = await askName(t('newSmart'), tf('smartName', { genre: rules.genre || t('ruleEverything') }), t('playlistName'));
-        if (!name) { saving = false; return; }
         const { db } = await import('./db.js');
+        if (existing) {
+          // editing keeps the playlist, its name and its place in the list
+          const pl = { ...existing, smart: rules, updated: Date.now() };
+          await db.put('playlists', pl);
+          closeSheet();
+          toast(t('smartUpdated'));
+          await renderLibrary();
+          return;
+        }
+        const name = await askName(t('newSmart'), tf('smartName', { genre: rules.artist || rules.genre || t('ruleEverything') }), t('playlistName'));
+        if (!name) { saving = false; return; }
         const pl = { id: `pl_${Date.now().toString(36)}`, name, smart: rules, updated: Date.now(), trackIds: [] };
         await db.put('playlists', pl);
         closeSheet();
@@ -1960,7 +2064,8 @@ export function openPlaylistMenu(p) {
   openSheet({
     title: p.name,
     body: `<button class="opt" data-pm="rename"><svg class="ico"><use href="#i-settings"/></svg>Rename</button>
-      <button class="opt" data-pm="reorder"><svg class="ico"><use href="#i-queue"/></svg>Reorder tracks</button>
+      ${p.smart ? `<button class="opt" data-pm="rules"><svg class="ico"><use href="#i-spark"/></svg>${t('smartEdit')}</button>` : ''}
+      ${p.smart ? '' : `<button class="opt" data-pm="reorder"><svg class="ico"><use href="#i-queue"/></svg>Reorder tracks</button>`}
       <button class="opt" data-pm="delete" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Delete playlist</button>`,
     onMount: (body) => {
       body.addEventListener('click', async (e) => {
@@ -1968,6 +2073,7 @@ export function openPlaylistMenu(p) {
         if (!btn) return;
         const { updatePlaylist, deletePlaylist } = await import('./library.js');
         if (btn.dataset.pm === 'reorder') { closeSheet(); openReorderSheet(p); return; }
+        if (btn.dataset.pm === 'rules') { closeSheet(); openSmartSheet(p); return; }
         if (btn.dataset.pm === 'rename') {
           const name = await askName(t('playlistRename'), p.name, t('playlistName'));
           if (name) { p.name = name.trim(); await updatePlaylist(p); renderPlaylist(p.id); }

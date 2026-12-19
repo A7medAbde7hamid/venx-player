@@ -64,8 +64,11 @@ export function validateBackup(data) {
         if (!object(r)) return null;
         const rules = {};
         if (text(r.genre)) rules.genre = r.genre;
+        if (text(r.artist)) rules.artist = r.artist;
+        if (text(r.album)) rules.album = r.album;
+        if (text(r.sort, 12) && ['plays', 'recent', 'added', 'title'].includes(r.sort)) rules.sort = r.sort;
         if (typeof r.favOnly === 'boolean') rules.favOnly = r.favOnly;
-        for (const k of ['yearMin','yearMax','minPlays','addedWithinDays']) if (count(r[k])) rules[k] = r[k];
+        for (const k of ['yearMin','yearMax','minPlays','addedWithinDays','playedWithinDays','notPlayedDays']) if (count(r[k])) rules[k] = r[k];
         if (rules.yearMin != null && rules.yearMax != null && rules.yearMin > rules.yearMax) return null;
         playlist.smart = rules;
       }
@@ -88,7 +91,20 @@ export function validateBackup(data) {
     }
     meta = m;
   }
-  return { tracks, playlists, settings, meta };
+  // listening by month travels with the copy: it is a reading of his own plays,
+  // and losing it on a new phone would reset a year of history
+  let months = null;
+  if (data.months != null) {
+    if (!object(data.months)) return null;
+    const clean = {};
+    for (const [month, v] of Object.entries(data.months)) {
+      if (!/^\d{4}-\d{2}$/.test(month) || !object(v)) continue;
+      if (!count(v.plays) || !count(v.ms)) continue;
+      clean[month] = { plays: v.plays, ms: v.ms };
+    }
+    months = clean;
+  }
+  return { tracks, playlists, settings, meta, months };
 }
 
 export function uniqueTrackKeys(tracks) {

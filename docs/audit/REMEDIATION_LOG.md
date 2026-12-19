@@ -369,3 +369,53 @@ Measured in a browser, end to end:
   matched, `addFolderFirst`, settings still carried, 0 applied.
 - the same file after the music folder is added back: 11 wanted, 11 matched, 11
   applied, and the restore check reports `match`.
+
+## 0.2.138 - smart playlists and listening stats
+- `js/smart.js` - the rule set gains `album`, `playedWithinDays` and `sort`
+  (plays, recent, added, title), and four presets: Recently played, Most played,
+  Not played in a while, Recently added. A preset fills the form and nothing
+  else, so the result is an ordinary rule set he can open and change. `evaluate`
+  sorts as well as filters, because "most played" that lists alphabetically is
+  not what the name says.
+- `js/views.js` - the sheet gets presets, an album field, "played in the last"
+  and an order picker; the playlist menu gets "Edit the rules", which reopens
+  the same sheet filled in; and a smart playlist's own screen now says which
+  rules made it, with the edit link beside them. It still fills itself: the list
+  is computed from the rules every time it is read.
+- `js/history.js` (new) - listening by month, one small bucket per month (plays
+  and measured milliseconds), written from the same place the per-track
+  counters are written, so the two readings cannot disagree. 36 months kept.
+  `foldMonth` and `monthRows` are pure and tested.
+- `js/library.js` - `listeningStats` gains `topAlbums`; `exportLibrary` carries
+  the month history; a restore merges it by taking the larger of the two values
+  per month, so a copy can never lower a month that happened after it was made.
+- `js/backup.js` - the new rule fields travel (`artist`, `album`, `sort`,
+  `playedWithinDays`), and `months` is validated rather than trusted.
+- `js/db.js` - the restore transaction writes the merged month history.
+- `js/views.js` - the Listening screen gains Most played albums and By month,
+  with a note under the months saying where the history starts.
+
+Data gaps found and stated rather than estimated:
+- There is no per-month history before this build. The app kept a total per
+  track and the last time it was played, which cannot be turned into a month
+  view; the screen says so under the months instead of drawing a line over a
+  gap.
+- A play is counted only after roughly half the track was heard (at least 5 s,
+  at most 30 s), so a skipped track is heard but not counted. That is by
+  design, and it is why the play count and the measured time can disagree.
+- A play count does survive a rescan: the importer matches an existing file by
+  fingerprint and only updates the source and path, leaving the counters alone.
+  Checked by reading the import path, not assumed.
+
+Measured in a browser:
+- a preset built "Most played" in one tap (`minPlays 2`, `sort plays`), the
+  saved rules read back as "Played at least 2 · most plays first", and changing a
+  play count changed the playlist's contents without re-saving anything (0 to 1
+  tracks).
+- the Listening screen: Most played albums rendered, two month rows from two
+  recorded months (2026-12: 2 plays / 2 m, 2026-11: 3 plays / 5 m), and the gap
+  note present.
+- a smart playlist's own screen shows "2020-2026 · Not played in 90 days · last
+  played first" with an Edit the rules link.
+- `tools/fixtures/smart.test.mjs` and `tools/fixtures/history.test.mjs` added;
+  i18n 546/546.
