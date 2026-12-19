@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The smallest size the widget supports: the cover, the words, and the two
-     controls that still make sense when there is no room for five. Same
-     proportions as the wide card so it reads as the same widget, smaller. -->
+<!-- The smallest size the widget supports: cover, words, previous, play, next.
+     The cover is sized by the card height, the same way as the wide card, so the
+     two sizes read as one widget. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -12,19 +12,21 @@
 
     <ImageView
         android:id="@+id/widget_art"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:adjustViewBounds="true"
         android:background="@drawable/venx_widget_art_bg"
-        android:scaleType="centerCrop"
+        android:scaleType="fitCenter"
         android:contentDescription="@string/app_name" />
 
     <LinearLayout
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_weight="1"
         android:layout_marginStart="8dp"
         android:layout_marginEnd="4dp"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:gravity="center_vertical">
 
         <TextView
             android:id="@+id/widget_title"
@@ -52,8 +54,8 @@
 
     <ImageButton
         android:id="@+id/widget_prev"
-        android:layout_width="26dp"
-        android:layout_height="40dp"
+        android:layout_width="28dp"
+        android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_prev"
         android:scaleType="centerInside"
@@ -61,8 +63,8 @@
 
     <ImageButton
         android:id="@+id/widget_play"
-        android:layout_width="30dp"
-        android:layout_height="40dp"
+        android:layout_width="34dp"
+        android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_play"
         android:scaleType="centerInside"
@@ -70,8 +72,8 @@
 
     <ImageButton
         android:id="@+id/widget_next"
-        android:layout_width="26dp"
-        android:layout_height="40dp"
+        android:layout_width="28dp"
+        android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_next"
         android:scaleType="centerInside"

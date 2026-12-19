@@ -1585,3 +1585,76 @@ html[dir="rtl"] .scroller{
 }
 @keyframes venx-open-spin{ to{ transform:rotate(360deg) } }
 @media (prefers-reduced-motion:reduce){ .playbtn.is-loading::after{ animation:none; } }
+/* ---------- now playing: the same parts, on Samsung's rhythm ----------
+   He pointed at Samsung Music's player and said it feels premium. What makes it
+   read that way is not colour: it is a big cover with room around it, a wide
+   empty band under the words, a hairline seek line, and controls drawn light
+   with space between them. The parts here are unchanged - only spacing, weight
+   and alignment. */
+#np .np-art-wrap{ padding:0 11%; }
+#np .np-art-wrap .np-art{ border-radius:22px; }
+#np .np-titles{ margin-top:18px; text-align:center; }
+#np .np-title{ font-size:20px; font-weight:600; letter-spacing:-.01em; }
+#np .np-artist{ font-size:13px; margin-top:6px; }
+/* the emptiness is the effect: real space between the words and the seek */
+#np .np-body{ display:flex; flex-direction:column; }
+#np .np-titles + .np-timeline{ margin-top:clamp(28px, 12vh, 96px); }
+/* a hairline seek with small times at its ends, not a second row of numbers */
+#np .np-times{ font-size:10.5px; color:var(--muted); opacity:.75; margin-top:4px; }
+/* transport: light strokes, generous gaps */
+#np .np-controls{ gap:26px; margin-top:22px; }
+#np .np-controls .iconbtn .ico{ width:22px; height:22px; opacity:.88; }
+#np .np-controls .playbtn{ box-shadow:0 6px 22px rgba(0,0,0,.35); }
+/* queue and lyrics stay, but as quiet text with a small icon, not chips */
+#np .np-row{ margin-top:14px; gap:26px; }
+#np .np-tool{
+  background:none; border:0; box-shadow:none; padding:4px 2px;
+  color:var(--muted); font-size:12px; letter-spacing:.02em; opacity:.85;
+}
+#np .np-tool .ico{ width:16px; height:16px; }
+#np .np-tool:hover{ color:var(--text); opacity:1; }
+/* the cover answers the state: full when playing, smaller when paused, with the
+   words following it down. The transport is pinned by the timeline's auto
+   margin, so it never moves - only the space above it changes. */
+#np .np-timeline{ margin-top:auto; }
+#np .np-art-wrap{ transition:padding .3s cubic-bezier(.22,.61,.36,1); }
+#np.is-paused .np-art-wrap{ padding:0 24%; }
+#np .np-titles, #np .np-art{ transition:transform .3s cubic-bezier(.22,.61,.36,1); }
+@media (prefers-reduced-motion:reduce){
+  #np .np-art-wrap, #np .np-titles, #np .np-art{ transition:none; }
+}
+#np .np-title-row{ justify-content:center; padding:0 12px; }
+#np .np-titles-text{ text-align:center; margin:0 auto; }
+#np .np-title, #np .np-artist{ text-align:center; }
+
+/* ---------- transport: five light icons, no disc ----------
+   He wants the row to read the way Samsung's does: no filled circle, five icons
+   at one weight spread edge to edge, the play/pause only distinguishable by
+   being the middle one and by changing shape. The accent lives in the seek fill
+   and in the toggles that are on, not in a heavy disc behind the row. */
+#np .np-controls{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 14px; gap:0; margin-top:26px;
+}
+#np .np-controls > *{ flex:0 0 auto; }
+#np .np-controls .iconbtn,
+#np .np-controls .playbtn{
+  width:44px; height:44px; background:none; border:0; box-shadow:none;
+  display:grid; place-items:center; color:var(--text); padding:0;
+}
+#np .np-controls .iconbtn .ico,
+#np .np-controls .playbtn .ico{ width:23px; height:23px; opacity:.9; }
+#np .np-controls .playbtn .ico{ width:24px; height:24px; }
+#np .np-controls .iconbtn.is-on{ color:var(--accent); }
+#np .np-controls .playbtn:active,
+#np .np-controls .iconbtn:active{ transform:scale(.94); }
+/* the wait for a track: a ring the weight of the other icons, not a button */
+#np .np-controls .playbtn.is-loading svg{ opacity:0; }
+#np .np-controls .playbtn.is-loading::after{
+  inset:auto; width:22px; height:22px; border-radius:50%;
+  border:2px solid rgba(255,255,255,.18); border-top-color:var(--text);
+  animation:venx-open-spin .75s linear infinite;
+}
+@media (prefers-reduced-motion:reduce){
+  #np .np-controls .playbtn.is-loading::after{ animation:none; border-top-color:var(--accent); }
+}

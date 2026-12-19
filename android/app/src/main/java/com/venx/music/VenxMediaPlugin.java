@@ -608,6 +608,8 @@ public class VenxMediaPlugin extends Plugin {
             call.resolve(ret);
             return;
         }
+        // the card draws the same string the app does, not a second read of it
+        VenxWidgetProvider.noteTitle(title);
         onMain(() -> {
             try {
                 ExoPlayer p = player();
@@ -806,6 +808,10 @@ public class VenxMediaPlugin extends Plugin {
                     list.add(new MediaItem.Builder().setUri(Uri.parse(uri)).setMediaMetadata(meta.build()).build());
                 }
                 if (list.isEmpty()) { ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return; }
+                if (at >= 0 && at < items.length()) {
+                    VenxWidgetProvider.noteTitle(items.optJSONObject(at) == null ? null
+                        : items.optJSONObject(at).optString("title", ""));
+                }
                 int n = p.getMediaItemCount();
                 int index = at < 0 ? n : Math.min(at, n);
                 p.addMediaItems(index, list);

@@ -38,9 +38,23 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_REPEAT = "com.venx.music.WIDGET_REPEAT";
 
     /** Below this width the five-control row does not fit, so the compact card is used. */
-    private static final int COMPACT_WIDTH_DP = 250;
+    private static final int COMPACT_WIDTH_DP = 210;
     /** The artwork corner, in dp; matches venx_widget_art_bg. */
     private static final int ART_RADIUS_DP = 10;
+
+    /**
+     * The title the app itself is showing, handed over on every load and queue
+     * hand-off. The widget draws this rather than a second read of the same
+     * metadata through ExoPlayer, so the card and the app can never disagree -
+     * and an Arabic title cannot arrive here through a different path than the
+     * one that renders correctly in the app.
+     */
+    private static volatile String sAppTitle = "";
+
+    /** Called from the plugin whenever the app starts a track or hands over a queue. */
+    public static void noteTitle(String title) {
+        if (title != null && !title.trim().isEmpty()) sAppTitle = title;
+    }
 
     private static volatile String sTitle = "";
     private static volatile String sArtist = "";
@@ -110,7 +124,8 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     /** Called by the service whenever what is playing changes. */
     public static void refresh(Context context, MediaMetadata meta, boolean playing, Bitmap art) {
         if (meta != null) {
-            sTitle = meta.title == null ? "" : meta.title.toString();
+            String fromMeta = meta.title == null ? "" : meta.title.toString();
+            sTitle = sAppTitle.isEmpty() ? fromMeta : sAppTitle;
             sArtist = meta.artist == null ? "" : meta.artist.toString();
             // a track with no artwork must clear the previous cover rather than
             // keep showing the last song's picture on this song's card

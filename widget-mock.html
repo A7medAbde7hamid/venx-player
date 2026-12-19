@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  /* The card drawn at the sizes a launcher actually gives it: a 4x1 cell on a
+     1080p phone is about 350x110dp, and the small size is 180x70dp. The cover is
+     square and sized by the card height (height minus 8dp padding each side),
+     which is what the real layout does with match_parent + adjustViewBounds. */
+  body{margin:0;background:#5a5f66;font-family:'Inter Tight',system-ui,sans-serif;padding:24px}
+  .label{color:#e8e8ea;font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 6px}
+  .card{display:flex;align-items:center;background:rgba(11,11,15,.90);border-radius:20px;
+    padding:8px;box-sizing:border-box;margin-bottom:22px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+  .art{border-radius:10px;flex:none;background:
+    radial-gradient(circle at 50% 45%, #ffd08a 0%, #7d6a3a 40%, #12324a 100%);
+    height:100%;aspect-ratio:1/1}
+  .words{flex:1;min-width:0;margin:0 4px 0 10px}
+  .title{font-size:14px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+  .artist{font-size:12px;color:#a8a8b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;line-height:1.25}
+  .ctl{width:28px;height:100%;display:grid;place-items:center;color:#fff;flex:none}
+  .ctl.play{width:34px}
+  .ctl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .ctl svg.solid{fill:currentColor;stroke:none}
+  .wide{width:350px;height:110px}
+  .small{width:180px;height:70px}
+  .small .title{font-size:13px}
+  .small .artist{font-size:11px}
+</style></head><body>
+  <p class="label">wide — 350 x 110dp (one launcher cell, five controls)</p>
+  <div class="card wide">
+    <div class="art"></div>
+    <div class="words"><div class="title">زلام كدابة</div><div class="artist">Lege-Cy</div></div>
+    <div class="ctl"><svg viewBox="0 0 24 24"><path d="M4 7h3l10 10h3M4 17h3l10-10h3M17 4l3 3-3 3M17 14l3 3-3 3"/></svg></div>
+    <div class="ctl"><svg class="solid" viewBox="0 0 24 24"><rect x="5" y="5" width="2.2" height="14" rx="1"/><path d="M18 5.6v12.8L8.4 12z"/></svg></div>
+    <div class="ctl play"><svg class="solid" viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z"/></svg></div>
+    <div class="ctl"><svg class="solid" viewBox="0 0 24 24"><path d="M6 5.6v12.8L15.6 12z"/><rect x="16.8" y="5" width="2.2" height="14" rx="1"/></svg></div>
+    <div class="ctl"><svg viewBox="0 0 24 24"><path d="M7 6h9a4 4 0 0 1 4 4M17 18H8a4 4 0 0 1-4-4M16 3l3 3-3 3M8 15l-3 3 3 3"/></svg></div>
+  </div>
+
+  <p class="label">small — 180 x 70dp (compact: previous, play, next)</p>
+  <div class="card small">
+    <div class="art"></div>
+    <div class="words"><div class="title">زلام كدابة</div><div class="artist">Lege-Cy</div></div>
+    <div class="ctl"><svg class="solid" viewBox="0 0 24 24"><rect x="5" y="5" width="2.2" height="14" rx="1"/><path d="M18 5.6v12.8L8.4 12z"/></svg></div>
+    <div class="ctl play"><svg class="solid" viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z"/></svg></div>
+    <div class="ctl"><svg class="solid" viewBox="0 0 24 24"><path d="M6 5.6v12.8L15.6 12z"/><rect x="16.8" y="5" width="2.2" height="14" rx="1"/></svg></div>
+  </div>
+</body></html>

@@ -1238,6 +1238,9 @@ export function syncButtons() {
   $('#pbPlay')?.setAttribute('aria-label', loading ? 'Loading' : playing ? 'Pause' : 'Play');
   $('#npPlay')?.setAttribute('aria-label', loading ? 'Loading' : playing ? 'Pause' : 'Play');
 
+  // the cover shrinks when paused, the way the player he pointed at does
+  $('#np')?.classList.toggle('is-paused', !playing && !loading);
+
   $('#pbShuffle')?.classList.toggle('is-on', player.shuffle);
   $('#npShuffle')?.classList.toggle('is-on', player.shuffle);
   $('#pbRepeat')?.classList.toggle('is-on', player.repeat !== 'off');

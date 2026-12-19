@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The home-screen card, built to the proportions of the Samsung Music card he
-     pointed at: one short wide row. The cover sits on the leading edge and is
-     square, the words take whatever room is left and truncate, and the five
-     controls sit on one line at the trailing edge. Nothing else is on the card.
-     Every child is fixed or weighted so no part of it can push another part out
-     of the card, which is what happened when the cover was given a share of the
-     width instead of its own size. -->
+     pointed at: one short wide row that fills whatever height the launcher
+     gives it.
+
+     The cover is sized by the card, not by a number: height match_parent with
+     adjustViewBounds, over an already square bitmap, so it is square at any
+     card height. That is what removes the dead band under the row - the card's
+     height comes from the launcher's grid, and content that does not fill it
+     leaves a gap no dp value can fix.
+
+     Every child fills the height, so nothing can be pinned to the top of a tall
+     card. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -16,16 +21,16 @@
 
     <ImageView
         android:id="@+id/widget_art"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_gravity="center_vertical"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:adjustViewBounds="true"
         android:background="@drawable/venx_widget_art_bg"
-        android:scaleType="centerCrop"
+        android:scaleType="fitCenter"
         android:contentDescription="@string/app_name" />
 
     <LinearLayout
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_weight="1"
         android:layout_marginStart="10dp"
         android:layout_marginEnd="4dp"
@@ -59,8 +64,8 @@
 
     <ImageButton
         android:id="@+id/widget_shuffle"
-        android:layout_width="26dp"
-        android:layout_height="40dp"
+        android:layout_width="28dp"
+        android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_shuffle"
         android:scaleType="centerInside"
@@ -68,8 +73,8 @@
 
     <ImageButton
         android:id="@+id/widget_prev"
-        android:layout_width="26dp"
-        android:layout_height="40dp"
+        android:layout_width="28dp"
+        android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_prev"
         android:scaleType="centerInside"
@@ -77,8 +82,8 @@
 
     <ImageButton
         android:id="@+id/widget_play"
-        android:layout_width="30dp"
-        android:layout_height="40dp"
+        android:layout_width="34dp"
+        android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_play"
         android:scaleType="centerInside"
@@ -86,8 +91,8 @@
 
     <ImageButton
         android:id="@+id/widget_next"
-        android:layout_width="26dp"
-        android:layout_height="40dp"
+        android:layout_width="28dp"
+        android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_next"
         android:scaleType="centerInside"
@@ -95,8 +100,8 @@
 
     <ImageButton
         android:id="@+id/widget_repeat"
-        android:layout_width="26dp"
-        android:layout_height="40dp"
+        android:layout_width="28dp"
+        android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_repeat"
         android:scaleType="centerInside"
