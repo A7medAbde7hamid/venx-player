@@ -39,11 +39,12 @@ function query(t) {
   return [who, what].filter(Boolean).join(' ').trim();
 }
 
-export async function startCoverJob({ batch = Infinity } = {}) {
+export async function startCoverJob({ batch = Infinity, ids = null } = {}) {
   if (running) return { ok: false, error: 'already running' };
   const { lookupsEnabled } = await import('./db.js');
   if (!(await lookupsEnabled())) return { ok: false, error: 'lookups off' };
-  const pending = lib.tracks.filter((t) => !t.artId);
+  const only = ids ? new Set(ids) : null;
+  const pending = lib.tracks.filter((t) => !t.artId && (!only || only.has(t.id)));
   if (!pending.length) return { ok: true, finished: true, state: await coverJobState() };
   running = true;
   paused = false;

@@ -585,3 +585,26 @@ it away; an unreachable translator says so; the Details action opens by a real
 tap; with lookups off, catalog search, cover search, cover job and metadata
 lookup make zero requests through either path (simulated phone bridge and
 browser fetch both counted).
+
+## 0.2.144 - new music fills in its own details
+- `js/main.js` - every import path (folder, files, drop, phone scan, shared file,
+  playlist) now goes through `withAutoFill`, which records the track ids that
+  existed before and hands the new ones to `runAutoFill`. Nothing to remember at
+  the call site, so no path can forget. The run shows one toast with Undo and
+  starts the cover job for the same new tracks.
+- `js/meta.js` - `autoFill(tracks)`: switch first, then only tracks that really
+  lack something, one lookup each, and only the blank fields are written. A
+  track is not retried for seven days. A file called "03" has no title to match,
+  so the artist or the folder decides, and the title comes from the answer.
+- `js/library.js` - `applyTagFills` records where each filled value came from
+  (`autoFilled: {source, at, fields}`), `undoTags` puts that mark back with the
+  values, and "Unknown artist" is now treated as a placeholder, not a value.
+- `js/views.js` - the track's own menu says the details were filled in
+  automatically from the iTunes catalogue and offers "Undo the filled details".
+- `js/coverjob.js` - `startCoverJob({ ids })` can be limited to the new tracks.
+- `js/i18n.js` - the new strings (588 each side).
+
+Measured in a browser: a track called "03" with "Unknown artist" filled in its
+title, artist, album and year on its own, showed the toast with Undo, and the
+menu said where the values came from; Undo by tap put every field back; with the
+switch off the same track made no request and stayed untouched.

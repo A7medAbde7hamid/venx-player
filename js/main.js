@@ -277,10 +277,47 @@ function closeNP() {
 }
 
 // ---------- import ----------
+// New music fills in its own missing details. Every import goes through here so
+// no path can forget: the tracks that were not there before are the ones
+// looked up, once, and only their blank fields are written.
+export async function withAutoFill(importFn) {
+  const before = new Set(lib.tracks.map((x) => x.id));
+  const result = await importFn();
+  const fresh = lib.tracks.filter((x) => !before.has(x.id));
+  if (fresh.length) scheduleAutoFill(fresh);
+  return result;
+}
+
+let autoFillTimer = null;
+export function scheduleAutoFill(fresh, delay = 1500) {
+  clearTimeout(autoFillTimer);
+  autoFillTimer = setTimeout(() => runAutoFill(fresh), delay);
+}
+
+export async function runAutoFill(fresh) {
+  const { autoFill } = await import('./meta.js');
+  const res = await autoFill(fresh).catch(() => null);
+  if (!res || !res.filled) return res || null;
+  await render();
+  const done = res.filled === 1 ? t('autoFillOne') : tf('autoFillDone', { n: res.filled });
+  toastAction(done, t('undo'), async () => {
+    const { undoTags } = await import('./library.js');
+    const back = await undoTags();
+    await render();
+    toast(tf('tRestoredCount', { n: back }));
+  });
+  // covers for the same new tracks, only while the switch is on
+  try {
+    const job = await import('./coverjob.js');
+    job.startCoverJob({ ids: fresh.map((x) => x.id) }).catch(() => {});
+  } catch { /* the cover job is a bonus, not the fill */ }
+  return res;
+}
+
 async function pickFolder() {
   if (native.available()) {
     toast(t('tScanning'));
-    await importNativeLibrary();
+    await withAutoFill(() => importNativeLibrary());
     await render();
     return;
   }
@@ -288,7 +325,7 @@ async function pickFolder() {
     try {
       const handle = await window.showDirectoryPicker({ mode: 'read', id: 'venx-music' });
       toast(t('tReadingFolder'), 4000);
-      const n = await importDirectory(handle);
+      const n = await withAutoFill(() => importDirectory(handle));
       await render();
       if (!n) toast(t('tNoAudioFolder'));
       return;
@@ -305,7 +342,7 @@ async function pickFiles() {
     try {
       const handles = await window.showOpenFilePicker({ multiple: true, types: [{ description: 'Audio', accept: { 'audio/*': ['.mp3', '.m4a', '.flac', '.ogg', '.opus', '.wav', '.aac'] } }] });
       const files = await Promise.all(handles.map((h) => h.getFile()));
-      await importFiles(files, { label: 'Picked files' });
+      await withAutoFill(() => importFiles(files, { label: 'Picked files' }));
       await render();
       return;
     } catch (err) {
@@ -750,7 +787,7 @@ function wire() {
   $('#filePicker').addEventListener('change', async (e) => {
     if (!e.target.files?.length) return;
     toast(t('tReadingFiles'), 4000);
-    await importFiles(e.target.files, { label: 'Picked files' });
+    await withAutoFill(() => importFiles(e.target.files, { label: 'Picked files' }));
     await render();
     e.target.value = '';
   });
@@ -795,7 +832,7 @@ function wire() {
         return;
       }
     }
-    if (files.length) { await importFiles(files, { label: 'Dropped files' }); await render(); }
+    if (files.length) { await withAutoFill(() => importFiles(files, { label: 'Dropped files' })); await render(); }
   });
 
   // scroll state for the frosted topbar
@@ -1118,7 +1155,7 @@ async function handleAction(act, el) {
       break;
     }
     case 'import-native': {
-      const n = await importNativeLibrary();
+      const n = await withAutoFill(() => importNativeLibrary());
       await render();
       if (!n) toast(t('tNothingImported'), 3200);
       break;
@@ -1447,7 +1484,7 @@ async function boot() {
         : mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'mp3';
       const name = inc.name && /\.[a-z0-9]{2,4}$/i.test(inc.name) ? inc.name : `shared-audio.${fallbackExt}`;
       const file = new File([blob], name, { type: blob.type || 'audio/mpeg' });
-      const n = await importFiles([file], { label: 'Shared' });
+      const n = await withAutoFill(() => importFiles([file], { label: 'Shared' }));
       if (n) { toast(t('tLinkDone')(n)); await loadLibrary(); await render(); }
       else toast(t('incomingFailed'), 4000);
     } catch (err) {

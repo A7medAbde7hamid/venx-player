@@ -131,7 +131,7 @@ export async function loadLibrary() {
   return lib;
 }
 
-function saveTracks(list) {
+export function saveTracks(list) {
   return db.bulkPut('tracks', list);
 }
 
@@ -1355,17 +1355,22 @@ export async function applyTagFills(proposals) {
     const before = {};
     let changed = false;
     for (const [k, v] of Object.entries(p.patch || {})) {
-      if (!blank(t[k])) continue;            // never overwrite something real
+      // never overwrite something real; "Unknown artist" is a placeholder, not a value
+      const placeholder = k === 'artist' && /^unknown artist$/i.test(String(t[k] || '').trim());
+      if (!blank(t[k]) && !placeholder) continue;
       before[k] = t[k] === undefined ? null : t[k];
       t[k] = v;
       changed = true;
     }
     if (!changed) continue;
+    // where the filled values came from, so the track's own menu can say it and
+    // offer the way back
+    undo.push({ id: t.id, before, autoBefore: t.autoFilled ?? null });
+    t.autoFilled = { source: p.source || 'itunes', at: Date.now(), fields: Object.keys(before) };
     if (t.artist) t.artistKey = String(t.artist).toLowerCase();
     t.albumKey = albumKeyOf(t);
     t.hay = normaliseArabic(`${t.title} ${t.artist} ${t.album} ${t.folder || ''}`);
     t.hayV = 2;
-    undo.push({ id: t.id, before });
     touched.push(t);
   }
   if (touched.length) {
@@ -1389,6 +1394,7 @@ export async function undoTags() {
     const t = lib.byId.get(item.id);
     if (!t) continue;
     for (const [k, v] of Object.entries(item.before || {})) t[k] = v === null ? '' : v;
+    if ('autoBefore' in item) { if (item.autoBefore) t.autoFilled = item.autoBefore; else delete t.autoFilled; }
     t.artistKey = String(t.artist || '').toLowerCase();
     t.albumKey = albumKeyOf(t);
     t.hay = normaliseArabic(`${t.title} ${t.artist} ${t.album} ${t.folder || ''}`);

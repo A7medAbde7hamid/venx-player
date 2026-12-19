@@ -49,9 +49,16 @@ export async function lookup(t) {
   const folder = norm(t.folder);
   let best = null;
   let bestScore = 0;
+  // A file called "03" has no title to match: the artist or the folder is the
+  // only signal, so that is what decides, and the title comes from the answer.
+  const weakTitle = !t.title || FILENAME.test(String(t.title)) || /^\d+$/.test(String(t.title).trim());
   for (const r of rows) {
     const titleScore = similarity(title, r.trackName);
-    if (titleScore < 0.6) continue;                 // a different song
+    if (!weakTitle && titleScore < 0.6) continue;    // a different song
+    if (weakTitle) {
+      const who = artist && !/^unknown artist$/.test(artist) ? similarity(artist, r.artistName) : similarity(folder, r.artistName);
+      if (who < 0.5) continue;                       // not this artist at all
+    }
     let score = titleScore * 2;
     if (norm(r.trackName) === title) score += 1;    // the same song, not a cover
     if (artist && !/^unknown artist$/.test(artist)) {
@@ -87,4 +94,46 @@ export function patchFor(t, found) {
   if (blank(t.album) && found.album) patch.album = found.album;
   if (!t.year && found.year) patch.year = found.year;
   return Object.keys(patch).length ? patch : null;
+}
+
+// The automatic pass. New music should not wait for him to find a sheet and
+// press a button: every track that arrives with a blank field or a file name
+// for a title is looked up once, and only the blank fields are written. It runs
+// only with the switch on, it never touches something he typed, and each track
+// it fills records where the values came from so its menu can say so.
+export async function autoFill(tracks, { limit = 25 } = {}) {
+  const { lookupsEnabled } = await import('./db.js');
+  if (!(await lookupsEnabled())) return { skipped: 'lookups off', filled: 0, tried: 0 };
+  const { lib } = await import('./library.js');
+  const seen = new Set();
+  const targets = [];
+  for (const given of tracks || []) {
+    const t = (given && lib.byId.get(given.id)) || given;
+    if (!t || seen.has(t.id) || !needsInfo(t)) continue;
+    if (t.autoFillTriedAt && Date.now() - t.autoFillTriedAt < 7 * 864e5) continue;
+    seen.add(t.id);
+    targets.push(t);
+    if (targets.length >= limit) break;
+  }
+  if (!targets.length) return { filled: 0, tried: 0 };
+  const proposals = [];
+  const tried = [];
+  for (const tr of targets) {
+    tried.push(tr);
+    try {
+      const found = await lookup(tr);
+      const patch = patchFor(tr, found);
+      if (patch) proposals.push({ id: tr.id, patch, source: 'itunes' });
+    } catch { /* one track that cannot be looked up is not a failed run */ }
+  }
+  const stamp = Date.now();
+  for (const tr of tried) tr.autoFillTriedAt = stamp;
+  if (tried.length) {
+    const { saveTracks } = await import('./library.js');
+    await saveTracks(tried);
+  }
+  if (!proposals.length) return { filled: 0, tried: targets.length };
+  const { applyTagFills } = await import('./library.js');
+  const filled = await applyTagFills(proposals);
+  return { filled, tried: targets.length };
 }

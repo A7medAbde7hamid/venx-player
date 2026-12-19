@@ -1489,6 +1489,8 @@ export function openTrackMenu(track) {
     title: track.title,
     body: `
       <button class="opt" data-sheet-act="fav"><svg class="ico"><use href="#${inFav ? 'i-heart-fill' : 'i-heart'}"/></svg>${inFav ? 'Remove from favourites' : 'Add to favourites'}</button>
+      ${track.autoFilled ? `<p class="dup-safe">${esc(t('autoFilledNote'))}</p>
+      <button class="opt" data-sheet-act="undo-fill"><svg class="ico"><use href="#i-refresh"/></svg>${esc(t('undoFill'))}</button>` : ''}
       <button class="opt" data-sheet-act="edit"><svg class="ico"><use href="#i-spark"/></svg>Edit info &amp; cover</button>
       <button class="opt" data-sheet-act="lyrics"><svg class="ico"><use href="#i-note"/></svg>Lyrics &amp; timing</button>
       <button class="opt" data-sheet-act="story"><svg class="ico"><use href="#i-share"/></svg>${t('shareStory')}</button>
@@ -1505,6 +1507,12 @@ export function openTrackMenu(track) {
         closeSheet();
         if (act === 'fav') { const { toggleFavourite } = await import('./library.js'); await toggleFavourite(track.id); renderPlayerBar(); syncButtons(); }
         if (act === 'edit') openEditInfo(track);
+        if (act === 'undo-fill') {
+          const { undoTags } = await import('./library.js');
+          const back = await undoTags();
+          await renderLibrary();
+          toast(tf('tRestoredCount', { n: back }));
+        }
         if (act === 'lyrics') {
           const { openLyricsSheet } = await import('./lyrics-ui.js');
           if (player.current?.id !== track.id) { const list = V_list(); const i = list.findIndex((t) => t.id === track.id); await (await import('./player.js')).setQueue(list, i < 0 ? 0 : i, 'Library'); }
