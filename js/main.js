@@ -28,8 +28,11 @@ async function applyTheme() {
     root.dataset.accent = 'art';
     accentForTrack(player.current);
   } else {
+    // the theme's own accent preset wins: writing the fallback gold here beat
+    // every [data-accent] rule and made the play button gold in every theme
     root.dataset.accent = !s.accent || s.accent === 'auto' ? '' : s.accent;
-    applyAccent(null, { dark: theme !== 'porcelain' });
+    root.style.removeProperty('--a1');
+    root.style.removeProperty('--a2');
   }
   root.dataset.motion = s.npMotion === false ? 'off' : 'on';
   const np = document.getElementById('np');
@@ -53,7 +56,12 @@ async function accentForTrack(track) {
   const dark = document.documentElement.dataset.theme !== 'light';
   if (!track?.artId) {
     applyTint(null, { dark });
-    if (s.accentFromArt) applyAccent(null, { dark });
+    if (s.accentFromArt) {
+      // no cover, no derived accent: fall back to the theme, not to gold
+      const r = document.documentElement;
+      r.style.removeProperty('--a1');
+      r.style.removeProperty('--a2');
+    }
     return;
   }
   const url = await ensureArt(track.artId);

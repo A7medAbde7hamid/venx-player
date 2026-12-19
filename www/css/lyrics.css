@@ -19,7 +19,7 @@
   transition:color .3s,opacity .3s,font-size .3s;
   padding:2px 0;letter-spacing:0;
 }
-.lyr-line.is-now{color:var(--text);opacity:1;font-size:16px;font-weight:500}
+.lyr-line.is-now{color:var(--accent);opacity:1;font-size:16px;font-weight:500}
 .lyr-plain p{
   font-size:13px;line-height:1.65;color:var(--text-dim);opacity:.85;
   display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;
