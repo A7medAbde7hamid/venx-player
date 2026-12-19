@@ -608,3 +608,18 @@ Measured in a browser: a track called "03" with "Unknown artist" filled in its
 title, artist, album and year on its own, showed the toast with Undo, and the
 menu said where the values came from; Undo by tap put every field back; with the
 switch off the same track made no request and stayed untouched.
+
+## 0.2.145 - a share that arrives while the app is open
+- `js/main.js` - the incoming-file import ran once at boot. A file shared into
+  an already-running app arrives as a new intent, so nothing imported it and the
+  share was silently dropped until the next cold start. The import is now also
+  reachable from the phone (`window.__venxShared`) and runs again when the app
+  comes back to the front.
+- `android/.../MainActivity.java` - the new-intent push calls the share hook as
+  well as opening the player.
+- The story image was checked by tap: the track's own menu, then "Share as a
+  story image", produced a 1080x1920 PNG through the share bridge.
+
+Measured in a browser with a simulated phone bridge: a file handed over while
+the app was open added one track and said so; the story image renders with the
+cover, title, artist and the app's name.

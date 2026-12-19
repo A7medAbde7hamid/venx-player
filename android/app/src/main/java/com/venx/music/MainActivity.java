@@ -79,7 +79,8 @@ public class MainActivity extends BridgeActivity {
         try {
             if (bridge != null && bridge.getWebView() != null) {
                 bridge.getWebView().evaluateJavascript(
-                        "(function(){try{if(window.__venxOpenPlayer)window.__venxOpenPlayer();}catch(e){}})()", null);
+                        "(function(){try{if(window.__venxOpenPlayer)window.__venxOpenPlayer();"
+                        + "if(window.__venxShared)window.__venxShared();}catch(e){}})()", null);
             }
         } catch (Throwable ignored) { /* the web layer will ask instead */ }
     }

@@ -1494,6 +1494,11 @@ async function boot() {
     }
   };
   takeIncoming();
+  // A file shared into the app while it is already open arrives as a new
+  // intent, not as a launch: the phone calls this, and the same import runs.
+  // Without it the share was silently dropped until the next cold start.
+  window.__venxShared = () => { takeIncoming(); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) takeIncoming(); });
 
 
 
