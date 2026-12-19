@@ -1156,6 +1156,11 @@ export async function renderSettings() {
           <span class="set-row-text"><b>${t('onlineLookups')}</b><span>${t('onlineLookupsHint')}</span></span>
           <span class="switch ${s.onlineLookups === false ? '' : 'is-on'}"></span>
         </button>
+        <button class="set-row" data-act="toggle-normalise">
+          <svg class="ico"><use href="#i-eq"/></svg>
+          <span class="set-row-text"><b>${t('normalise')}</b><span>${t('normaliseHint')}</span></span>
+          <span class="switch ${s.normalise === false ? '' : 'is-on'}"></span>
+        </button>
         <button class="set-row" data-act="fill-tags">
           <svg class="ico"><use href="#i-note"/></svg>
           <span class="set-row-text"><b>${t('fillTags')}</b><span>${t('fillTagsHint')}</span></span>
@@ -2399,9 +2404,13 @@ export async function openEqualizerSheet() {
   const eq = st.eq || { enabled: false, bands: [0, 0, 0, 0, 0], preset: 'flat' };
   const info = await native.equalizerInfo();
   const bands = (eq.bands && eq.bands.length ? eq.bands : [0, 0, 0, 0, 0]).slice(0, 5);
-  const support = canNative() && info?.ok === false
-    ? `<p class="ef-note">This phone did not give Venx an audio session to shape, so the sliders will move but the sound will not change.</p>`
-    : '';
+  // The sliders must never be a control that does nothing without saying so:
+  // either the audio session is shaped, or the screen says plainly that it is not.
+  const support = !canNative()
+    ? `<p class="ef-note">The equaliser shapes the phone's own audio, so it works in the app rather than in a browser tab. In this browser the sliders will move and the sound will not change.</p>`
+    : (info?.ok === false
+      ? `<p class="ef-note">This phone did not give Venx an audio session to shape, so the sliders will move but the sound will not change.</p>`
+      : '');
   openSheet({
     title: t('sheetEqualiser'),
     body: `

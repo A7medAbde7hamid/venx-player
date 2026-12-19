@@ -681,3 +681,31 @@ after two real touch swipes:
   after the swipes the same numbers, and the document did not scroll.
 Before the fix, at 412: the artwork wrapper was 425px wide inside a 360px body
 and the cover ended exactly at x=412, the screen edge.
+
+## 0.2.148 - one loudness for the whole library
+- `js/loudness.js` - a track is measured once (RMS in dBFS), the measurement is
+  kept with the track, and a gain is applied on the real output: the phone's
+  loudness enhancer for a boost, the player's own volume for a cut, the element's
+  volume in the browser. The gain is clamped to -12 / +8 dB so a crushed master
+  is not pulled to nothing and a quiet one is not pushed into distortion.
+- `js/player.js`, `js/main.js` - the gain is applied on every track change, next
+  to the equaliser, so a new track cannot start at the previous track's gain.
+- `VenxMediaPlugin.java` - `measureLoudness` decodes the file with MediaCodec
+  (first two minutes) and returns its RMS; `setLoudness` uses a LoudnessEnhancer
+  attached to the player's audio session for a boost and the player's volume for
+  a cut, and reports which path it took.
+- `js/views.js`, `js/i18n.js` - a "Same loudness for every track" switch, and the
+  equaliser now says plainly in a browser tab that it shapes the phone's audio
+  rather than leaving sliders that move and do nothing.
+
+Measured in a browser on the real decode-and-output path, three synthetic
+masters twenty decibels apart:
+  loud master measured -3.9 dBFS, gain -10.1 dB, element volume 0.313,
+  effective -14.0 dBFS, which is the target exactly;
+  quiet master -23.9 dBFS, gain +8 dB (the cap), and the browser cannot boost
+  past its own volume, so it stays at -23.9 and the call reports boostCapped;
+  very quiet -37 dBFS, same cap.
+  With the switch off the output is untouched.
+On the phone a boost goes through the loudness enhancer, which has the headroom
+the browser element does not. That path is compiled and reasoned about, not
+observed.

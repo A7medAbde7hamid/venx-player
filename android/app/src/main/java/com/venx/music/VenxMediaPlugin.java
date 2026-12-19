@@ -64,6 +64,9 @@ public class VenxMediaPlugin extends Plugin {
     private boolean endedSent = false;
     private static String lastError = null;
     private Equalizer equalizer = null;
+    private android.media.audiofx.LoudnessEnhancer loudness = null;
+    private int loudnessSession = -1;
+    private float baseVolume = 1f;
     private int equalizerSession = -1;
     private static boolean errorListenerAttached = false;
 
@@ -1832,6 +1835,133 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }).start();
+    }
+
+    /**
+     * The level of a track, measured from the decoded audio rather than guessed
+     * from the file. Bounded to the first two minutes: that is enough to tell a
+     * loud master from a quiet one, and it keeps a long file from holding the
+     * decoder and its buffers for minutes.
+     */
+    @PluginMethod
+    public void measureLoudness(PluginCall call) {
+        final String path = call.getString("path", "");
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            android.media.MediaExtractor ex = new android.media.MediaExtractor();
+            android.media.MediaCodec codec = null;
+            try {
+                ex.setDataSource(path);
+                int track = -1;
+                android.media.MediaFormat format = null;
+                for (int i = 0; i < ex.getTrackCount(); i++) {
+                    android.media.MediaFormat f = ex.getTrackFormat(i);
+                    String mime = f.getString(android.media.MediaFormat.KEY_MIME);
+                    if (mime != null && mime.startsWith("audio/")) { track = i; format = f; break; }
+                }
+                if (track < 0 || format == null) { ret.put("ok", false); ret.put("error", "no audio track"); call.resolve(ret); return; }
+                ex.selectTrack(track);
+                String mime = format.getString(android.media.MediaFormat.KEY_MIME);
+                codec = android.media.MediaCodec.createDecoderByType(mime);
+                codec.configure(format, null, null, 0);
+                codec.start();
+                android.media.MediaCodec.BufferInfo info = new android.media.MediaCodec.BufferInfo();
+                long limitUs = 120_000_000L;
+                double sum = 0;
+                long count = 0;
+                boolean done = false;
+                while (!done) {
+                    int inIndex = codec.dequeueInputBuffer(10_000);
+                    if (inIndex >= 0) {
+                        java.nio.ByteBuffer in = codec.getInputBuffer(inIndex);
+                        int size = ex.readSampleData(in, 0);
+                        if (size < 0) {
+                            codec.queueInputBuffer(inIndex, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                            done = true;
+                        } else {
+                            long t = ex.getSampleTime();
+                            codec.queueInputBuffer(inIndex, 0, size, t, 0);
+                            ex.advance();
+                            if (t > limitUs) { codec.queueInputBuffer(inIndex, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM); done = true; }
+                        }
+                    }
+                    int outIndex = codec.dequeueOutputBuffer(info, 10_000);
+                    if (outIndex >= 0) {
+                        java.nio.ByteBuffer out = codec.getOutputBuffer(outIndex);
+                        if (out != null && info.size > 0) {
+                            out.position(info.offset);
+                            out.limit(info.offset + info.size);
+                            java.nio.ShortBuffer shorts = out.order(java.nio.ByteOrder.nativeOrder()).asShortBuffer();
+                            while (shorts.hasRemaining()) {
+                                double v = shorts.get() / 32768.0;
+                                sum += v * v;
+                                count++;
+                            }
+                        }
+                        codec.releaseOutputBuffer(outIndex, false);
+                    }
+                    if ((info.flags & android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) done = true;
+                }
+                if (count == 0) { ret.put("ok", false); ret.put("error", "no samples"); call.resolve(ret); return; }
+                double rms = Math.sqrt(sum / count);
+                ret.put("ok", true);
+                ret.put("rmsDb", rms <= 0 ? -120 : Math.round(20 * Math.log10(rms) * 10) / 10.0);
+                ret.put("samples", count);
+                call.resolve(ret);
+            } catch (Throwable t) {
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+                call.resolve(ret);
+            } finally {
+                try { if (codec != null) { codec.stop(); codec.release(); } } catch (Throwable ignored) {}
+                try { ex.release(); } catch (Throwable ignored) {}
+            }
+        }).start();
+    }
+
+    /**
+     * The gain for the track that is playing. A boost goes through the phone's
+     * loudness enhancer, which has the headroom for it; a cut is the player's own
+     * volume, because turning something down needs no effect at all. The readback
+     * says what the phone actually holds.
+     */
+    @PluginMethod
+    public void setLoudness(PluginCall call) {
+        final double gainDb = call.getDouble("gainDb", 0.0);
+        onMain(() -> {
+            JSObject ret = new JSObject();
+            try {
+                ExoPlayer p = player();
+                if (p == null) { ret.put("ok", false); ret.put("error", "no player"); call.resolve(ret); return; }
+                int session = p.getAudioSessionId();
+                if (loudness == null || loudnessSession != session) {
+                    if (loudness != null) { try { loudness.release(); } catch (Throwable ignored) {} }
+                    loudness = new android.media.audiofx.LoudnessEnhancer(session);
+                    loudnessSession = session;
+                }
+                if (gainDb > 0.05) {
+                    loudness.setTargetGain((int) Math.round(gainDb * 100));
+                    loudness.setEnabled(true);
+                    p.setVolume(1f);
+                    ret.put("path", "enhancer");
+                    ret.put("applied", gainDb);
+                } else {
+                    loudness.setEnabled(false);
+                    double factor = Math.pow(10, gainDb / 20.0);
+                    float v = (float) Math.max(0, Math.min(1, factor));
+                    p.setVolume(v);
+                    ret.put("path", "volume");
+                    ret.put("applied", gainDb);
+                    ret.put("volume", v);
+                }
+                ret.put("ok", true);
+                ret.put("session", session);
+            } catch (Throwable t) {
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+            }
+            call.resolve(ret);
+        });
     }
 
     @PluginMethod

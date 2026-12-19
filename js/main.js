@@ -1111,6 +1111,15 @@ async function handleAction(act, el) {
     }
     case 'new-smart': { await V.openSmartSheet(); break; }
     case 'lookup-info': { await V.openLookupSheet(); break; }
+    case 'toggle-normalise': {
+      const { normaliseEnabled, setNormalise, normaliseTrack } = await import('./loudness.js');
+      const on = await normaliseEnabled();
+      await setNormalise(!on);
+      await render();
+      toast(!on ? t('normaliseOn') : t('normaliseOff'));
+      if (!on && player.current) normaliseTrack(player.current).catch(() => {});
+      break;
+    }
     case 'new-folder': {
       const name = await V.askName(t('newFolder'), '', t('folderName'));
       if (!name) break;
@@ -1234,6 +1243,7 @@ function wirePlayer() {
   bus.on('track', async (t) => {
     V.updateNowPlaying(t);
     import('./player.js').then((m) => m.applyEqualizer());
+    import('./loudness.js').then((m) => m.normaliseTrack(t)).catch(() => {});
     seekUI.mount();
     refreshLyrics(t);
     accentForTrack(t);

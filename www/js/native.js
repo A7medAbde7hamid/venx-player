@@ -152,6 +152,16 @@ export const native = {
     try { return await plugin().equalizerInfo(); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
 
+  async measureLoudness(path) {
+    if (!this.available()) return null;
+    try { return await plugin().measureLoudness({ path: String(path) }); } catch { return null; }
+  },
+
+  async setLoudness(gainDb) {
+    if (!this.available()) return null;
+    try { return await plugin().setLoudness({ gainDb: Number(gainDb) || 0 }); } catch { return null; }
+  },
+
   async setEqualizer(enabled, bands) {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().setEqualizer({ enabled: !!enabled, bands }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
