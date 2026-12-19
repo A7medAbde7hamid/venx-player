@@ -1400,6 +1400,7 @@ export function openNpMoreSheet() {
         <input type="range" class="vol-slider" id="npVolSheet" min="0" max="100" value="${Math.round((player.volume ?? 1) * 100)}" aria-label="Volume">
       </div>
       <button class="opt" data-np="eq"><svg class="ico"><use href="#i-eq"/></svg>Equaliser</button>
+      ${canNative() ? `<button class="opt" data-np="cast"><svg class="ico"><use href="#i-laptop"/></svg>${t('castRow')}</button>` : ''}
       ${track?.albumKey ? `<button class="opt" data-np="album"><svg class="ico"><use href="#i-disc"/></svg>Go to album</button>` : ''}
       ${track?.artistKey ? `<button class="opt" data-np="artist"><svg class="ico"><use href="#i-person"/></svg>Go to artist</button>` : ''}
       ${canNative() && track?.nativeId ? `<button class="opt" data-np="ringtone"><svg class="ico"><use href="#i-phone"/></svg>${t('ringtoneSet')}</button>` : ''}
@@ -1422,6 +1423,20 @@ export function openNpMoreSheet() {
         if (what === 'artist' && track) location.hash = `#/artist/${encodeURIComponent(track.artistKey)}`;
         if (what === 'edit' && track) openEditInfo(track);
         if (what === 'ringtone' && track?.nativeId) openRingtoneSheet(track);
+        if (what === 'cast' && track) {
+          // the phone serves the file, so it has to be staged first; a staged
+          // path is what the server hands to the TV
+          (async () => {
+            const cast = await import('./cast.js');
+            const { native } = await import('./native.js');
+            let path = '';
+            try {
+              const uri = track.uri || (track.nativeId ? `content://media/external/audio/media/${track.nativeId}` : '');
+              if (uri) path = await native.stageFile(uri);
+            } catch { path = ''; }
+            await cast.castCurrent(track, path);
+          })();
+        }
       });
       const vol = body.querySelector('#npVolSheet');
       vol?.addEventListener('input', (e) => setVolume(Number(e.target.value) / 100));

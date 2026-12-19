@@ -61,6 +61,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         current = this;
         registerPlugin(VenxMediaPlugin.class);
+        registerPlugin(VenxCastPlugin.class);
         super.onCreate(savedInstanceState);
         capture(getIntent());
     }

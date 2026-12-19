@@ -634,3 +634,29 @@ cover, title, artist and the app's name.
   (state, device chooser, load, stop), a read route on the Wi-Fi server that
   serves the staged track with range support so a TV can play and seek it, and
   the button itself with a plain sentence when no device is on the network.
+
+## 0.2.146 - casting
+- `CastOptionsProvider.java` - the default media receiver (CC1AD845), so no
+  receiver app has to be registered or kept in sync.
+- `VenxCastPlugin.java` - state (with a Play Services check), the system device
+  chooser, loading a track on the connected device, and stopping. It also runs a
+  small HTTP server for the duration of a cast: one file, one random address,
+  GET and HEAD, byte ranges answered with 206 and Content-Range so the TV can
+  seek, everything else 404, and the socket closes when casting stops.
+- `js/cast.js` - the app's side: the state, the chooser, sending a track, and one
+  plain sentence per state (no Play Services, no device on the network,
+  connecting, sent, failed).
+- `js/views.js` - "Play on a TV" in the now-playing menu, only where the phone
+  side exists, which stages the track and hands its path to the server.
+- `js/i18n.js` - the cast strings (596 each side).
+
+Measured cost: 0.2.145 was 16,828,352 bytes; 0.2.146 is 18,848,053 bytes, so
++2,019,701 bytes (+12.0%). An earlier incremental build read 20.1 MB; the number
+above is the one from a full rebuild and is the one to trust.
+
+Observed in a browser with a simulated phone bridge: no Play Services gives the
+plain sentence and no call; no device on the network gives its sentence and
+opens the chooser; connected sends the staged path with the right content type
+and title and says "Playing on the TV"; the menu row is reached by tapping.
+Compiled and reasoned about, never observed: the Cast session itself, the chooser
+against real devices, and a TV actually playing and seeking the served file.
