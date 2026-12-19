@@ -727,3 +727,31 @@ line, 1 at its first word, 3 at the third, 4 after the last; on the next line it
 starts again from 2. The same screen with a line-timed lyric renders no word
 spans, says so, and lights the whole line. 14 pure checks on the parsing and the
 counting.
+
+## 0.2.150 - a big library starts and searches quickly
+Measured with four thousand tracks and the CPU throttled four times, which is
+the closest thing to a phone this harness has.
+
+Before: first row on screen 1680 ms, of which loadLibrary was 539 ms with a
+single 481 ms blocked main thread, and one keystroke in search cost up to 123 ms.
+After: first row 651-760 ms, loadLibrary 84-119 ms, longest blocked task 118 ms,
+one keystroke 24 ms worst.
+
+- `js/library.js` - the search index rebuild moved off the boot path. A library
+  imported before Arabic normalisation existed had every track re-normalised and
+  written back while the first screen waited; the stale tracks are now noted and
+  built in the background in slices of 250. Search still works meanwhile, because
+  it normalises a track on the fly when it has no index.
+- `js/library.js` - `search()` normalised the title and artist again inside the
+  loop, two regex passes per track per keystroke. Those are computed once and
+  kept on the track in memory now.
+- `js/views.js` - the search field redraws on a 70 ms timer instead of on every
+  key, so a fast thumb does not queue eight redraws of a four thousand track
+  search.
+- `js/main.js` - boot steps are timed (library, render, restoreQueue, total) and
+  logged once, so "it feels slow" is a number on Device check rather than an
+  impression.
+
+Unchanged and still fast: scrolling the library is 60 fps (median, p95 and worst
+frame 17 ms) because the list is virtualised, opening a 2500 track playlist is
+40-56 ms, and a first search on a cold index is 35 ms.

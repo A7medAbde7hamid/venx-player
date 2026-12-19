@@ -1409,6 +1409,11 @@ async function boot() {
 
   applyStatic();
   await applyTheme();
+  // Boot timing, kept because "it feels slow" is a question about numbers, not
+  // impressions: each step is marked, and the whole set is logged once.
+  const boot = { startedAt: Math.round(performance.now()), steps: {} };
+  window.__venxBoot = boot;
+  const mark = (name, from) => { boot.steps[name] = Math.round(performance.now() - from); };
   {
     const t0 = performance.now();
     await loadLibrary();
@@ -1416,6 +1421,7 @@ async function boot() {
     import('./diag.js').then((d) => d.log('library-load', {
       ms: Math.round(performance.now() - t0), tracks: lib.tracks.length,
     })).catch(() => {});
+    mark('library', t0);
   }
   // came up from the lock screen card or the widget: show the player, whatever
   // tab was open last time.
@@ -1447,9 +1453,30 @@ async function boot() {
     setTimeout(() => openNP(), 300);
   }
 
-  await render();
-  await restoreQueue(lib.byId);
-  V.renderPlayerBar();
+  {
+    const t0 = performance.now();
+    await render();
+    mark('render', t0);
+  }
+  {
+    const t0 = performance.now();
+    await restoreQueue(lib.byId);
+    V.renderPlayerBar();
+    mark('restoreQueue', t0);
+  }
+  boot.steps.total = Math.round(performance.now() - boot.startedAt);
+  // The search index for an older library is built here, one slice at a time,
+  // when the app is otherwise idle: it used to hold up the first paint.
+  {
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 400));
+    const step = async () => {
+      const libm = await import('./library.js');
+      const left = libm.buildHayChunk(250);
+      if (left > 0) idle(step, { timeout: 2000 });
+    };
+    idle(step, { timeout: 2000 });
+  }
+  import('./diag.js').then((d) => d.log('boot', boot.steps)).catch(() => {});
   // Fill in covers that were missing at import time, without blocking the UI.
   if (native.available()) setTimeout(() => { backfillArt(); }, 1200);
   // the cover store gets a ceiling, checked once per launch when the app is idle

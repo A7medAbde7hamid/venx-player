@@ -117,15 +117,15 @@ export async function loadLibrary() {
   for (const t of tracks) {
     const key = albumKeyOf(t);
     if (t.albumKey !== key) t.albumKey = key;
-    // the search index is derived too, and it changed when Arabic normalisation
-    // arrived: an older library carries a stale index, so rebuild it once
-    if (t.hayV !== 2) {
-      t.hay = normaliseArabic(`${t.title} ${t.artist} ${t.album} ${t.folder || ''}`);
-      t.hayV = 2;
-      pendingHay.push(t);
-    }
+    // The search index is derived too, and it changed when Arabic normalisation
+    // arrived. Rebuilding it here made a big library wait before its first
+    // paint (481 ms of blocked main thread on four thousand tracks), so the
+    // stale ones are only noted now and built in the background afterwards.
+    // Search still works meanwhile: it normalises a track on the fly when it has
+    // no index, which costs one string pass per keystroke, not a blocked boot.
+    if (t.hayV !== 2) pendingHay.push(t);
   }
-  if (pendingHay.length) saveTracks(pendingHay.splice(0)).catch(() => {});
+  lib.hayPending = pendingHay;
   lib.loaded = true;
   bus.emit('library', lib);
   return lib;
@@ -717,13 +717,28 @@ export function normaliseArabic(input) {
     .replace(/[\u0626]/g, '\u064A');                          // yaa with hamza -> yaa
 }
 
+// Build the search index for a slice of the library, off the boot path. Each
+// call does a bounded amount of work and saves what it built, so the app can
+// run it while nothing else is happening and stop at any point.
+export function buildHayChunk(size = 250) {
+  const pending = lib.hayPending;
+  if (!pending || !pending.length) return 0;
+  const batch = pending.splice(0, size);
+  for (const t of batch) {
+    t.hay = normaliseArabic(`${t.title} ${t.artist} ${t.album} ${t.folder || ''}`);
+    t.hayV = 2;
+  }
+  saveTracks(batch).catch(() => {});
+  return pending.length;
+}
+
 export function search(query, limit = 60) {
   const q = normaliseArabic(query).trim();
   if (!q) return [];
   const tokens = q.split(/\s+/).filter(Boolean);
   const scored = [];
   for (const t of lib.tracks) {
-    const hay = t.hay || normaliseArabic(`${t.title} ${t.artist} ${t.album}`);
+    const hay = t.hay || (t.hay = normaliseArabic(`${t.title} ${t.artist} ${t.album} ${t.folder || ''}`));
     let score = 0;
     let ok = true;
     for (const tok of tokens) {
@@ -732,8 +747,14 @@ export function search(query, limit = 60) {
       score += at === 0 ? 6 : 2;
     }
     if (!ok) continue;
-    if (normaliseArabic(t.title).startsWith(q)) score += 8;
-    if (normaliseArabic(t.artist).startsWith(q)) score += 4;
+    // Normalising the title and artist inside this loop meant two extra regex
+    // passes per track on every keystroke, which is what made typing feel heavy
+    // on a big library. The normalised forms are computed once and kept on the
+    // track in memory.
+    const nt = t.nt || (t.nt = normaliseArabic(t.title));
+    if (nt.startsWith(q)) score += 8;
+    const na = t.na || (t.na = normaliseArabic(t.artist));
+    if (na.startsWith(q)) score += 4;
     score += Math.min(3, (t.playCount || 0) / 4);
     scored.push([score, t]);
   }

@@ -581,9 +581,14 @@ export function renderSearch() {
     </div>
     <div id="searchResults"></div>`;
   const input = $('#searchInput');
+  // Typing redraws the whole result list, so it runs on a short timer rather
+  // than on every key: the list still feels immediate, and a fast thumb does not
+  // queue eight redraws of a four thousand track search.
+  let searchTimer = null;
   input.addEventListener('input', () => {
     viewState.query = input.value;
-    drawSearchResults();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { searchTimer = null; drawSearchResults(); }, 70);
   });
   if (window.matchMedia('(min-width:920px)').matches) input.focus();
   drawSearchResults();
