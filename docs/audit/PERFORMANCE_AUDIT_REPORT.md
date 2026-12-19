@@ -21,5 +21,7 @@ and the synthetic rows carry no file handles). Next step: seed through the real
 scan path or measure the render function directly.
 
 ## Blob URL lifecycle
-Still to check: five `createObjectURL` call sites (`js/library.js` x4,
-`js/main.js`, `js/ui.js`, `js/views.js`) against `revokeObjectURL`.
+Checked. Five call sites: `js/library.js` x3 (never revoked - see B10, one live
+blob per track played), `js/views.js` x1 (cover preview, leaks one per pick,
+sheet-scoped), `js/main.js` x1 (revoked after 4 s), `js/ui.js` x1 (revoked on
+replace).

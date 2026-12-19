@@ -15,6 +15,18 @@
   style table (committed, ships next build).
 
 ## Open
+
+- B10 MEDIUM - object URLs are created per playback and never revoked.
+  `js/library.js:resolveUrl()` returns `URL.createObjectURL(file)` on every call
+  (three paths: session files, directory handles, file handles) and nothing
+  calls `revokeObjectURL`. A blob URL pins the underlying file bytes in memory,
+  so playing through a session leaves one live URL, and one file's data, behind
+  per track. The other four call sites are fine: `js/ui.js` revokes on replace,
+  `js/main.js` revokes the backup download after 4 s, `js/views.js` leaks one
+  per cover preview but only inside a sheet.
+  Fix to design carefully: revoke when the player replaces its source, not when
+  the next URL is created, or preloading the next track would revoke the URL
+  the current one is still playing. Not attempted yet.
 - B7 MEDIUM - no downgrade guard (see D2).
 - B8 LOW - artwork store has no ceiling (see D3).
 - B9 MEDIUM - the app's module entry does not boot in headless Chrome, so the
