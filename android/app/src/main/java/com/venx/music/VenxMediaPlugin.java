@@ -1084,6 +1084,17 @@ public class VenxMediaPlugin extends Plugin {
                 ret.put("bytes", total);
                 ret.put("type", type);
                 if (total <= 1024) { out.delete(); ret.put("reason", "empty"); }
+                else if (safe.matches("(?iu).+\\.(mp3|m4a|aac|flac|ogg|opus|wav)$") && android.os.Build.VERSION.SDK_INT >= 29) {
+                    // A downloaded song belongs with the rest of the music, not in
+                    // a private folder the media scanner never looks at.
+                    try {
+                        publishAudioToMusic(out, safe, total);
+                        out.delete();
+                        ret.put("saved", true);
+                    } catch (Throwable failed) {
+                        ret.put("saved", false);
+                    }
+                }
             } catch (Throwable t) {
                 ret.put("ok", false);
                 ret.put("reason", "network");
@@ -1093,6 +1104,40 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }).start();
+    }
+
+    /** Publish a finished audio file into Music/Venx through MediaStore. */
+    private void publishAudioToMusic(java.io.File source, String name, long size) throws java.io.IOException {
+        String ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
+        String mime;
+        switch (ext) {
+            case "m4a": mime = "audio/mp4"; break;
+            case "opus": case "ogg": mime = "audio/ogg"; break;
+            case "mp3": mime = "audio/mpeg"; break;
+            default: mime = "audio/" + ext;
+        }
+        android.content.ContentResolver resolver = getContext().getContentResolver();
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put(MediaStore.Audio.Media.DISPLAY_NAME, name);
+        values.put(MediaStore.Audio.Media.MIME_TYPE, mime);
+        values.put(MediaStore.Audio.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_MUSIC + "/Venx");
+        values.put(MediaStore.Audio.Media.IS_PENDING, 1);
+        android.net.Uri entry = resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        if (entry == null) throw new java.io.IOException();
+        boolean published = false;
+        try {
+            try (java.io.InputStream in = new java.io.FileInputStream(source);
+                 java.io.OutputStream out = resolver.openOutputStream(entry, "w")) {
+                if (out == null) throw new java.io.IOException();
+                WifiTransferPolicy.copyExactly(in, out, size);
+            }
+            values.clear();
+            values.put(MediaStore.Audio.Media.IS_PENDING, 0);
+            published = resolver.update(entry, values, null, null) == 1;
+            if (!published) throw new java.io.IOException();
+        } finally {
+            if (!published) resolver.delete(entry, null, null);
+        }
     }
 
     // ---------- Wi-Fi transfer ----------

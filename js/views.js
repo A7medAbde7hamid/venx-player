@@ -9,7 +9,7 @@ import { describe as describeRules } from './smart.js';
 import { lib as libState } from './library.js';
 // a native bridge that is missing or unhappy must never take a screen with it
 const canNative = () => { try { return native.available(); } catch { return false; } };
-import { searchCatalog, searchArchive, archiveFileUrl, playPreview, stopPreview, previewing } from './catalog.js';
+import { searchCatalog, searchAllSources, SOURCES, playPreview, stopPreview, previewing } from './catalog.js';
 import { seekUI } from './seek.js';
 import { native } from './native.js';
 
@@ -473,12 +473,12 @@ export function renderCatalog() {
         <input id="catInput" type="search" placeholder="${esc(t('catalogPlaceholder'))}" autocomplete="off">
         <button class="btn btn-ghost" id="catGo">${esc(t('catalogSearch'))}</button>
       </div>
-      <div id="catResults" class="cat-results"><div class="empty"><p>${esc(t('catalogEmpty'))}</p></div></div>
-      <div class="section" style="margin-top:16px">
-        <div class="section-head"><h2 class="section-title">${esc(t('archiveTitle'))}</h2></div>
-        <p style="color:var(--muted);font-size:12px;margin:0 0 8px">${esc(t('archiveHint'))}</p>
-        <div id="arcResults" class="cat-results"></div>
+      <div class="cat-filters">
+        <button class="cat-chip is-on" data-cat-filter="all" aria-pressed="true">${esc(t('catFilterAll'))}</button>
+        <button class="cat-chip" data-cat-filter="full" aria-pressed="false">${esc(t('catFilterFull'))}</button>
       </div>
+      <p class="cat-fails" id="catFails"></p>
+      <div id="catResults" class="cat-results"><div class="empty"><p>${esc(t('catalogEmpty'))}</p></div></div>
       <div class="link-add">
         <b>${esc(t('addFromLink'))}</b>
         <span>${esc(t('addFromLinkHint'))}</span>
@@ -490,39 +490,64 @@ export function renderCatalog() {
     </div>`;
 }
 
+function catalogRow(r) {
+  const src = SOURCES[r.source] || { short: r.source, label: r.source };
+  const meta = [r.artist, r.album].filter(Boolean).join(' · ');
+  const extra = [r.seconds ? `${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')}` : '', r.license || '']
+    .filter(Boolean).join(' · ');
+  return `
+    <div class="cat-row" data-cat-id="${esc(r.id)}">
+      <div class="cat-art">${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : '<span class="cat-art-none"></span>'}</div>
+      <div class="cat-text">
+        <b dir="auto">${esc(r.title)}</b>
+        <span dir="auto">${esc(meta)}</span>
+        <i class="cat-badge ${r.full ? 'is-dl' : ''}">${esc(r.full ? t('catFullFile') : t('previewOnly'))}</i>
+        <i class="cat-src">${esc(t('catFrom'))} ${esc(src.label)}${extra ? ` · ${esc(extra)}` : ''}</i>
+      </div>
+      ${r.full
+        ? `<button class="cat-play" data-dl="${esc(r.id)}">${esc(t('archiveDownload'))}</button>`
+        : `<button class="cat-play" data-cat-play="${esc(r.id)}">${previewing() === r.id ? esc(t('previewStop')) : esc(t('previewPlay'))}</button>`}
+    </div>`;
+}
+
+export function renderCatalogRows() {
+  const box = $('#catResults');
+  if (!box) return;
+  const all = viewState.catalogResults || [];
+  const onlyFull = viewState.catalogFilter === 'full';
+  const list = onlyFull ? all.filter((r) => r.full) : all;
+  const fullCount = all.filter((r) => r.full).length;
+  document.querySelectorAll('[data-cat-filter]').forEach((chip) => {
+    const on = (chip.dataset.catFilter === 'full') === onlyFull;
+    chip.classList.toggle('is-on', on);
+    chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const fullChip = document.querySelector('[data-cat-filter="full"]');
+  if (fullChip) fullChip.textContent = `${t('catFilterFull')}${fullCount ? ` (${fullCount})` : ''}`;
+  if (!list.length) {
+    box.innerHTML = `<div class="empty"><p>${esc(onlyFull ? t('catNoFull') : t('catalogNoResults'))}</p></div>`;
+    return;
+  }
+  box.innerHTML = list.map(catalogRow).join('');
+}
+
 export async function runCatalogSearch(query) {
   const box = $('#catResults');
   if (!box) return;
   const q = String(query || '').trim();
   if (!q) { box.innerHTML = `<div class="empty"><p>${esc(t('catalogEmpty'))}</p></div>`; return; }
   box.innerHTML = `<div class="empty"><p>${esc(t('catalogSearch'))}…</p></div>`;
-  const results = await searchCatalog(q);
-  viewState.catalogResults = results;
-  if (!results.length) { box.innerHTML = `<div class="empty"><p>${esc(t('catalogNoResults'))}</p></div>`; return; }
-  const arc = await searchArchive(q);
-  const arcBox = $('#arcResults');
-  if (arcBox) {
-    arcBox.innerHTML = arc.length ? arc.map((r) => `
-      <div class="cat-row">
-        <div class="cat-art">${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : ''}</div>
-        <div class="cat-text">
-          <b dir="auto">${esc(r.title)}</b>
-          <span dir="auto">${esc(r.artist)}</span>
-          <i class="cat-badge is-dl">${esc(t('archiveTitle'))}</i>
-        </div>
-        <button class="cat-play" data-arc-dl="${esc(r.id)}">${esc(t('archiveDownload'))}</button>
-      </div>`).join('') : `<div class="empty"><p>${esc(t('catalogNoResults'))}</p></div>`;
+  const fails = $('#catFails');
+  if (fails) fails.textContent = '';
+  const { items, failed } = await searchAllSources(q);
+  viewState.catalogResults = items;
+  viewState.archiveResults = items.filter((r) => r.full);
+  if (fails) {
+    fails.textContent = failed.length
+      ? t('catSourceDown').replace('{sources}', failed.map((id) => (SOURCES[id] || { short: id }).short).join(', '))
+      : '';
   }
-  box.innerHTML = results.map((r) => `
-    <div class="cat-row" data-cat-id="${esc(r.id)}">
-      <div class="cat-art">${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : ''}</div>
-      <div class="cat-text">
-        <b dir="auto">${esc(r.title)}</b>
-        <span dir="auto">${esc(r.artist)}${r.album ? ` · ${esc(r.album)}` : ''}</span>
-        <i class="cat-badge">${esc(t('previewOnly'))}</i>
-      </div>
-      <button class="cat-play" data-cat-play="${esc(r.id)}">${previewing() === r.id ? esc(t('previewStop')) : esc(t('previewPlay'))}</button>
-    </div>`).join('');
+  renderCatalogRows();
 }
 
 export function renderSearch() {

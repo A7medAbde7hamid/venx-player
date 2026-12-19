@@ -547,19 +547,47 @@ function wire() {
       const id = catPlay.dataset.catPlay;
       const item = (V.viewState.catalogResults || []).find((r) => r.id === id);
       if (previewing() === id) { stopPreview(); } else if (item) { await playPreview(item); }
-      V.runCatalogSearch($('#catInput')?.value || '');
+      V.renderCatalogRows();
+      return;
+    }
+    const catFilter = e.target.closest('[data-cat-filter]');
+    if (catFilter) {
+      V.viewState.catalogFilter = catFilter.dataset.catFilter === 'full' ? 'full' : 'all';
+      V.renderCatalogRows();
       return;
     }
     if (e.target.closest('#catGo')) { V.runCatalogSearch($('#catInput')?.value || ''); return; }
-    const arcDl = e.target.closest('[data-arc-dl]');
-    if (arcDl) {
-      arcDl.textContent = '…';
-      const { archiveFileUrl } = await import('./catalog.js');
-      const url = await archiveFileUrl(arcDl.dataset.arcDl);
-      if (!url) { toast(t('archiveNone'), 4000); arcDl.textContent = t('archiveDownload'); return; }
+    const dl = e.target.closest('[data-dl]');
+    if (dl) {
+      const label = dl.textContent;
+      dl.textContent = '…';
+      const { downloadUrlFor } = await import('./catalog.js');
+      const item = (V.viewState.catalogResults || []).find((r) => r.id === dl.dataset.dl);
+      const url = await downloadUrlFor(item);
+      if (!url) { toast(t('archiveNone'), 4000); dl.textContent = label; return; }
+      const ext = /\.[a-z0-9]{2,4}(?:$|\?)/i.exec(url);
+      const safe = `${item.artist ? item.artist + ' - ' : ''}${item.title || 'download'}`.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90);
+      // On the phone the download goes through Android so the file lands in
+      // Music/Venx and stays in the library after a restart. In a browser there
+      // is no media store, so the in-page path is the fallback.
+      if (native.available()) {
+        const res = await native.downloadUrl(url, safe + (ext ? ext[0].toLowerCase() : '.mp3'));
+        dl.textContent = label;
+        if (res?.ok && res.saved) {
+          toast(t('archiveSaved'), 5000);
+          await import('./library.js').then((m) => m.importNativeLibrary()).catch(() => {});
+          await loadLibrary();
+          await render();
+        } else if (res?.ok) {
+          toast(t('archiveSavedPrivate'), 6000);
+        } else {
+          toast(t('tLinkFail')(res?.reason || 'error'), 5000);
+        }
+        return;
+      }
       const { addFromUrl } = await import('./library.js');
       const res = await addFromUrl(url);
-      arcDl.textContent = t('archiveDownload');
+      dl.textContent = label;
       if (res.ok) { toast(t('tLinkDone')(res.added)); await loadLibrary(); await render(); }
       else toast(t('tLinkFail')(res.error || 'error'), 5000);
       return;

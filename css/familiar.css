@@ -709,6 +709,22 @@ body[data-playing="false"] #np .np-bg{ animation:none !important; }
   color:var(--text); font-size:12.5px; background:transparent;
 }
 
+
+/* source and kind must be readable at a glance: a clip is never a file */
+.cat-badge.is-dl{ color:var(--accent); opacity:1; font-weight:600; }
+.cat-src{ font-style:normal; font-size:11px; color:var(--muted); opacity:.75;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cat-art-none{ display:block; width:100%; height:100%; background:
+  linear-gradient(135deg, var(--bg-2), var(--line)); }
+.cat-filters{ display:flex; gap:8px; margin:2px 0 10px; flex-wrap:wrap; }
+.cat-chip{
+  height:32px; padding:0 13px; border-radius:999px; border:1px solid var(--line-strong);
+  background:transparent; color:var(--muted); font-size:12.5px; font-family:inherit;
+}
+.cat-chip.is-on{ color:var(--bg); background:var(--text); border-color:var(--text); font-weight:600; }
+.cat-fails{ margin:0 0 8px; font-size:11.5px; color:var(--muted); }
+.cat-fails:empty{ display:none; }
+
 /* the search row must fit inside the screen in either direction */
 .cat-search{ display:flex; gap:8px; width:100%; box-sizing:border-box; align-items:center; }
 .cat-search input{ flex:1 1 auto; min-width:0; }

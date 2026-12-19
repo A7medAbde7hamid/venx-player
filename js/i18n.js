@@ -82,12 +82,13 @@ const STR = {
     bulkCover: 'الغلاف', bulkCoverSearch: 'دوّر على غلاف', bulkCoverUse: 'استخدم الغلاف ده',
     bulkCoverDone: (n) => `الغلاف اتغيّر لـ ${n} أغنية`, selectAll: 'اختار الكل',
 
-    archiveTitle: 'من الأرشيف', archiveHint: 'مجموعات مجانية مسموح تنزيلها.',
+    archiveTitle: 'ملفات كاملة مجانية · إنترنت أرشيف', archiveHint: 'مجموعات مجانية مسموح تنزيلها كملفات كاملة.',
     archiveDownload: 'نزّل', archiveNone: 'مفيش ملف صوت في الحتة دي',
-    catalogTitle: 'دوّر في الكتالوج', catalogHint: 'نتايج من كتالوج عام.',
+    catalogTitle: 'دوّر في الكتالوج', catalogHint: 'بحث واحد في أكتر من مصدر. كل نتيجة مكتوب جاية منين، وهل هي بريفيو ٣٠ ثانية ولا ملف كامل ينفع تنزيله.',
     catalogPlaceholder: 'اسم الأغنية أو الفنان', catalogSearch: 'دوّر', catalogEmpty: 'اكتب اسم حاجة وابدأ البحث.',
     catalogNoResults: 'مفيش نتايج للاسم ده', previewPlay: 'اسمع ٣٠ ثانية', previewStop: 'وقف',
-    previewOnly: 'بريفيو بس', catalogSource: 'من كتالوج عام',
+    previewOnly: 'بريفيو ٣٠ ثانية بس', catalogSource: 'من كتالوج عام',
+    catFullFile: 'ملف كامل', catFrom: 'من', catFilterAll: 'كل النتايج', catFilterFull: 'تنزيل كامل بس', catNoFull: 'مفيش ملف كامل للبحث ده. كل النتايج هنا بريفيو ٣٠ ثانية.', catSourceDown: 'مصدر مش رد: {sources}. الباقي ظاهر.',
     wifiImported: (n) => `اتضافت ${n} أغنية من الكمبيوتر`, wifiCode: 'الكود',
     wifiTitle: 'نقل من الكمبيوتر', wifiHint: 'افتح العنوان ده في متصفح الكمبيوتر، والملفات تدخل مكتبتك على طول.',
     wifiStart: 'ابدأ', wifiStop: 'أوقف', wifiRunning: 'شغال', wifiStopped: 'متوقف',
@@ -369,12 +370,13 @@ const STR = {
     bulkCover: 'Cover', bulkCoverSearch: 'Search a cover', bulkCoverUse: 'Use this cover',
     bulkCoverDone: (n) => `Cover changed on ${n} tracks`, selectAll: 'Select all',
 
-    archiveTitle: 'From the archive', archiveHint: 'Free collections you are allowed to download.',
+    archiveTitle: 'Free full files · Internet Archive', archiveHint: 'Public collections you are allowed to download as whole files.',
     archiveDownload: 'Download', archiveNone: 'No audio file in that item',
-    catalogTitle: 'Search the catalog', catalogHint: 'Results from a public catalog.',
+    catalogTitle: 'Search the catalog', catalogHint: 'One search across several sources. Every result says where it came from and whether it is a 30-second preview or a whole file you can download.',
     catalogPlaceholder: 'Song or artist', catalogSearch: 'Search', catalogEmpty: 'Type something and search.',
     catalogNoResults: 'No results for that', previewPlay: 'Play 30s', previewStop: 'Stop',
-    previewOnly: 'Preview only', catalogSource: 'Public catalog',
+    previewOnly: 'Preview only · 30 seconds', catalogSource: 'Public catalog',
+    catFullFile: 'Full file', catFrom: 'from', catFilterAll: 'All results', catFilterFull: 'Full downloads only', catNoFull: 'No full file for this search. Every result here is a 30-second preview.', catSourceDown: 'No answer from {sources}. The rest are shown.',
     themeInk: 'Ink', themeAmoled: 'AMOLED', themePorcelain: 'Porcelain', themeDune: 'Dune', themeTide: 'Tide', themeAuto: 'Auto',
     layoutLabel: 'Now playing layout', layoutCover: 'Cover', layoutConsole: 'Console',
     seekRing: 'Ring', seekArc: 'Arc', seekWave: 'Wave', seekSegments: 'Blocks', seekPlayring: 'Play ring', seekSide: 'Side bar', seekBar: 'Bar',
@@ -955,4 +957,17 @@ Object.assign(STR.ar, {
   lookupFieldArtist: 'الفنان',
   lookupFieldAlbum: 'الألبوم',
   lookupFieldYear: 'السنة',
+});
+
+Object.assign(STR.en, {
+  archiveBadge: 'Free full file',
+  archiveNoFree: 'No free full file for this search. Everything above is a 30-second preview.',
+  archiveSaved: 'Saved to Music/Venx and added to your library.',
+  archiveSavedPrivate: 'Downloaded, but Android could not file it with your music. It is kept inside Venx.',
+});
+Object.assign(STR.ar, {
+  archiveBadge: 'ملف كامل مجاني',
+  archiveNoFree: 'مفيش ملف كامل مجاني للبحث ده. كل اللي فوق بريفيو ٣٠ ثانية.',
+  archiveSaved: 'اتحفظ في Music/Venx واتضاف لمكتبتك.',
+  archiveSavedPrivate: 'اتنزل، بس أندرويد ما قدرش يحطه مع موسيقاك. محفوظ جوه Venx.',
 });
