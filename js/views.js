@@ -1098,6 +1098,11 @@ export async function renderSettings() {
         </button>
         <button class="set-row" data-act="lookup-info"><svg class="ico"><use href="#i-search"/></svg>
           <span class="set-row-text"><b>${t('lookupInfo')}</b><span>${t('lookupHint')}</span></span></button>
+        <button class="set-row" data-act="toggle-lookups">
+          <svg class="ico"><use href="#i-cloud"/></svg>
+          <span class="set-row-text"><b>${t('onlineLookups')}</b><span>${t('onlineLookupsHint')}</span></span>
+          <span class="switch ${s.onlineLookups === false ? '' : 'is-on'}"></span>
+        </button>
         <button class="set-row" data-act="fill-tags">
           <svg class="ico"><use href="#i-note"/></svg>
           <span class="set-row-text"><b>${t('fillTags')}</b><span>${t('fillTagsHint')}</span></span>

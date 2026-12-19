@@ -974,6 +974,14 @@ async function handleAction(act, el) {
       toast(t('tCoversCleared')(n));
       break;
     }
+    case 'toggle-lookups': {
+      const s = await getSettings();
+      const on = s.onlineLookups !== false;
+      await setSettings({ onlineLookups: !on });
+      toast(on ? t('lookupsOff') : t('lookupsOn'));
+      await render();
+      break;
+    }
     case 'toggle-calls': {
       const s = await getSettings();
       await setSettings({ hideCalls: s.hideCalls === false });

@@ -63,3 +63,18 @@ should be glass.
   `(prefers-reduced-transparency: reduce)` both return the opaque panel. The
   media query is recognised by the engine but cannot be emulated in this
   Chrome, so that branch is written and not rendered.
+
+## 0.2.125
+H1 and H2, both approved by Ahmed on 2026-12-19 12:29.
+- `android/app/src/main/res/xml/data_extraction_rules.xml` (new) - cloud backup
+  and device transfer exclude `root/app_webview`, the `database` domain,
+  `file/downloads` and the caches.
+- `android/app/src/main/res/xml/backup_rules.xml` (new) - the same rules for
+  API 30 and below.
+- `AndroidManifest.xml` - `fullBackupContent` and `dataExtractionRules` added;
+  `allowBackup` stays true so settings still restore.
+- `js/db.js` - `onlineLookups: true` default and `lookupsEnabled()`.
+- `js/meta.js`, `js/lyrics.js`, `js/translate.js` - every remote lookup asks the
+  gate first; with it off no request is made and no negative cache is written.
+- `js/views.js`, `js/main.js`, `js/i18n.js`, `index.html` - the Settings row,
+  its toggle, the toast, the cloud icon and the four strings in both languages.

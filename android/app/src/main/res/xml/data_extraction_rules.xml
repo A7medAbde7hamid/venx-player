@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android may take off this phone, for Android 12 and later (API 31+).
+     The library index stays: it holds the paths of his music, the playlists and
+     the listening history, and "your library stays on your device" has to be
+     true at the OS level too, not only inside the app. Settings are harmless
+     and are kept, so a new phone starts with his theme, accent and language
+     rather than the defaults. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- the WebView's own storage: IndexedDB (the track index, playlists,
+             lyrics, artwork) and localStorage (settings and diagnostics) -->
+        <exclude domain="root" path="app_webview" />
+        <!-- anything the native side keeps in a database -->
+        <exclude domain="database" path="." />
+        <!-- audio downloaded through the app -->
+        <exclude domain="file" path="downloads" />
+        <!-- caches are rebuilt, never restored -->
+        <exclude domain="root" path="cache" />
+        <exclude domain="root" path="code_cache" />
+    </cloud-backup>
+    <device-transfer>
+        <!-- a cable transfer to a new phone is the same disclosure as a cloud
+             backup, so it follows the same rules -->
+        <exclude domain="root" path="app_webview" />
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="downloads" />
+        <exclude domain="root" path="cache" />
+        <exclude domain="root" path="code_cache" />
+    </device-transfer>
+</data-extraction-rules>

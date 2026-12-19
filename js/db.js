@@ -114,7 +114,8 @@ export const DEFAULTS = {
   autoPlay: { wired: false, bluetooth: false },  // start on connect: off by default
   normalise: true,         // even out loudness between tracks
   crossfade: 0,            // seconds of fade at the join; 0 is off
-  hideCalls: true,         // keep phone call recordings out of the library           // a slow drift on the player while a track plays
+  hideCalls: true,         // keep phone call recordings out of the library
+  onlineLookups: true,     // covers, lyrics and translation may use the internet           // a slow drift on the player while a track plays
   volume: 1,
   rate: 1,
   sort: 'title',            // title | artist | album | added | duration
@@ -156,6 +157,13 @@ export async function newerLibraryVersion() {
     const v = await getMeta('schemaVersion', 0);
     return Number(v) > DB_VERSION ? Number(v) : 0;
   } catch { return 0; }
+}
+
+// One switch for everything that leaves the phone: artwork lookup, lyrics
+// lookup and lyric translation. Every one of them asks here first, so turning
+// it off is one condition in one place rather than a promise.
+export async function lookupsEnabled() {
+  try { const s = await getSettings(); return s.onlineLookups !== false; } catch { return true; }
 }
 
 export async function getMeta(k, fallback = null) {

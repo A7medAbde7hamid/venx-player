@@ -705,6 +705,10 @@ Object.assign(STR.ar, {
 
 Object.assign(STR.en, {
   lookupInfo: 'Look up missing info',
+  onlineLookups: 'Online lookups',
+  onlineLookupsHint: 'Covers, lyrics and translation ask the internet. Turned off, nothing leaves the phone, and only the covers and lyrics already saved will show.',
+  lookupsOff: 'Online lookups off - nothing leaves the phone',
+  lookupsOn: 'Online lookups on',
   lookupHint: 'Title, artist, album and year for tracks that are missing them',
   lookupCount: '{n} tracks have a missing title, artist, album or year',
   lookupSafety: 'Only blank fields are written. Anything you typed is left alone, and one Undo puts every value back.',
@@ -716,6 +720,10 @@ Object.assign(STR.en, {
 });
 Object.assign(STR.ar, {
   lookupInfo: 'دوّر على الناقص',
+  onlineLookups: 'بحث أونلاين',
+  onlineLookupsHint: 'الأغلفة والكلمات والترجمة بتطلب من النت. لو قفلتها، مفيش حاجة بتطلع من التليفون، وهتشوف بس الأغلفة والكلمات المحفوظة عندك.',
+  lookupsOff: 'البحث الأونلاين مقفول - مفيش حاجة بتطلع من التليفون',
+  lookupsOn: 'البحث الأونلاين شغّال',
   lookupHint: 'الاسم والفنان والألبوم والسنة للأغاني اللي ناقصاها',
   lookupCount: '{n} أغنية ناقصها اسم أو فنان أو ألبوم أو سنة',
   lookupSafety: 'بيكتب في الخانات الفاضية بس. اللي كتبته بإيدك مش هيتغير، وزرار رجّع واحد بيرجع كل حاجة.',

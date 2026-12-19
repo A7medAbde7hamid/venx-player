@@ -1,6 +1,8 @@
 const endpoint = 'https://translate.googleapis.com/translate_a/single';
 
 export async function translateLines(lines, to = 'ar', { active = () => true } = {}) {
+  const { lookupsEnabled } = await import('./db.js');
+  if (!(await lookupsEnabled())) return Array(lines.length).fill(null);
   const translated = Array(lines.length).fill(null);
   const pending = new Map();
   let next = 0;

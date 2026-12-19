@@ -88,6 +88,8 @@ async function fetchText(url, { json = false } = {}) {
     if (!res?.ok) throw new Error(`HTTP ${res?.status}`);
     return json ? JSON.parse(res.data) : res.data;
   }
+  const { lookupsEnabled } = await import('./db.js');
+  if (!(await lookupsEnabled())) throw new Error('lookups off');
   const res = await fetch(url, { headers: { Accept: json ? 'application/json' : 'text/html' } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return json ? res.json() : res.text();
@@ -330,6 +332,10 @@ async function firstOf(steps) {
 // ---------- public ----------
 export async function ensureLyrics(track, { force = false, query = null } = {}) {
   if (!track) return null;
+  // with online lookups off a lookup never starts: nothing is requested, and no
+  // "not found" is written, so turning it back on searches normally
+  const gate = await import('./db.js');
+  if (!(await gate.lookupsEnabled())) return (await getCached(track.id)) || null;
   if (inflight.has(track.id)) return inflight.get(track.id);
   const run = (async () => {
     const cached = await getCached(track.id);

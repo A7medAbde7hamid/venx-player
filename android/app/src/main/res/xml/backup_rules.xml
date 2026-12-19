@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same rules for Android 11 and older (API 30 and below), which read
+     full-backup-content instead of data-extraction-rules. -->
+<full-backup-content>
+    <exclude domain="root" path="app_webview" />
+    <exclude domain="database" path="." />
+    <exclude domain="file" path="downloads" />
+    <exclude domain="root" path="cache" />
+    <exclude domain="root" path="code_cache" />
+</full-backup-content>

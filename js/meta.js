@@ -35,6 +35,8 @@ function similarity(a, b) {
 // The search itself. A candidate only wins if its title really is this track's
 // title; a wrong artist on a right song is worse than an empty field.
 export async function lookup(t) {
+  const { lookupsEnabled } = await import('./db.js');
+  if (!(await lookupsEnabled())) return null;
   const title = norm(t.title);
   const artist = norm(t.artist);
   const term = [artist && !/^unknown artist$/.test(artist) ? t.artist : '', t.title].filter(Boolean).join(' ').trim();
