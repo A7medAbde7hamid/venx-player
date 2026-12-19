@@ -2,6 +2,8 @@
 // one fact at a time and ends on a card worth screenshotting. Every number is
 // measured listening; nothing here is padded to look fuller.
 import { t, tf, lang } from './i18n.js';
+import { artUrl, ensureArt } from './ui.js';
+import { lib } from './library.js';
 import { listeningStats, listenReports, cairoMonth } from './library.js';
 
 const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -53,7 +55,16 @@ export function buildScreens(report) {
 
 const big = (n) => Number(n || 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB');
 
-function body(screen, report, total) {
+async function artFor(report) {
+  const top = (report.topTracks || [])[0];
+  if (!top) return null;
+  const track = lib.tracks.find((x) => x.title === top.title && (x.artist || '') === (top.artist || ''))
+    || lib.tracks.find((x) => x.title === top.title);
+  if (!track?.artId) return null;
+  try { return artUrl(track.artId) || await ensureArt(track.artId); } catch { return null; }
+}
+
+function body(screen, report, total, art) {
   const month = monthWords(report.month);
   if (screen.kind === 'open') {
     return `<div class="st-open">
@@ -87,11 +98,14 @@ function body(screen, report, total) {
     </div>`;
   }
   if (screen.kind === 'track') {
-    return `<div class="st-track">
+    // the song owns the screen: its artwork is the ground, the title sits on it
+    return `<div class="st-track${art ? ' has-art' : ''}"${art ? ` style="--art:url('${art}')"` : ''}>
       <span class="st-kicker">${esc(t('stTrackKicker'))}</span>
-      <h2 class="st-song" dir="auto">${esc(screen.track.title)}</h2>
-      <p class="st-artist" dir="auto">${esc(screen.track.artist || '')}</p>
-      <span class="st-count">${big(screen.track.plays)} ${esc(t('recapPlays'))}</span>
+      <div class="st-track-body">
+        <h2 class="st-song" dir="auto">${esc(screen.track.title)}</h2>
+        <p class="st-artist" dir="auto">${esc(screen.track.artist || '')}</p>
+        <span class="st-count">${big(screen.track.plays)} ${esc(t('recapPlays'))}</span>
+      </div>
     </div>`;
   }
   if (screen.kind === 'artists') {
@@ -105,7 +119,7 @@ function body(screen, report, total) {
   }
   const time = screen.time;
   const timeText = time.hours ? `${big(time.hours)} ${t('recapHour')} ${big(time.mins)} ${t('recapMinute')}` : `${big(time.mins)} ${t('recapMinute')}`;
-  return `<div class="st-card" id="stCard">
+  return `<div class="st-card${art ? ' has-art' : ''}" id="stCard"${art ? ` style="--art:url('${art}')"` : ''}>
     <span class="st-mark">Venx</span>
     <span class="st-card-month">${esc(month)}</span>
     <div class="st-card-hero">${esc(timeText)}</div>
@@ -127,13 +141,14 @@ export async function renderStory(mount, month, { onClose } = {}) {
     return;
   }
   const screens = buildScreens(report);
+  const art = await artFor(report);
   let index = 0;
   const draw = () => {
     const s = screens[index];
     mount.innerHTML = `
       <div class="story" data-kind="${s.kind}">
         <div class="st-progress">${screens.map((_, i) => `<span class="${i < index ? 'is-done' : i === index ? 'is-now' : ''}"></span>`).join('')}</div>
-        <div class="st-stage">${body(s, report, screens.length)}</div>
+        <div class="st-stage">${body(s, report, screens.length, art)}</div>
         <div class="st-tap" data-st-next aria-hidden="true"></div>
         ${s.kind === 'card'
           ? `<div class="st-actions">

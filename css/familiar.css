@@ -1330,3 +1330,58 @@ html[dir="rtl"] .scroller{
 @keyframes stRing{ from{ stroke-dashoffset:339.3 } }
 .st-orbit-num{ position:absolute; inset:0; display:grid; place-items:center; font-size:26px; font-weight:800; letter-spacing:-.02em; }
 .st-time{ display:flex; flex-direction:column; }
+
+/* ---------- design pass: the frame is the poster, not a box in the middle ---------- */
+.story{ padding:20px 18px 16px; min-height:calc(100dvh - 140px); }
+.st-progress{ margin-bottom:18px; }
+.st-progress span.is-now{ animation:stFill 4s linear forwards; }
+[dir="rtl"] .st-progress span.is-now{ animation-name:stFillRtl; }
+@keyframes stFillRtl{ from{ transform:scaleX(.15); transform-origin:right } to{ transform:scaleX(1); transform-origin:right } }
+.st-stage{ justify-content:flex-end; }
+.st-month{ font-size:clamp(54px, 17vw, 86px); line-height:.94; margin:auto 0 14px; font-weight:800;
+  letter-spacing:-.045em; font-variant-numeric:tabular-nums; }
+.st-hero{ font-size:clamp(54px, 18vw, 92px); letter-spacing:-.05em; font-variant-numeric:tabular-nums;
+  margin:auto 0 10px; display:flex; align-items:baseline; flex-wrap:wrap; gap:0 6px; }
+.st-hero i{ font-size:clamp(15px, 4.4vw, 22px); letter-spacing:0; }
+.st-kicker{ margin-bottom:auto; }
+.st-line{ margin-top:10px; }
+.st-pair{ margin:auto 0 0; }
+.st-pair b{ font-size:clamp(56px, 19vw, 92px); letter-spacing:-.05em; font-variant-numeric:tabular-nums; }
+
+/* the song owns the screen: artwork as the ground, type sitting on it */
+.st-track{ position:relative; display:flex; flex-direction:column; min-height:100%; margin:-20px -18px -16px;
+  padding:20px 18px 18px; border-radius:22px; overflow:hidden; }
+.st-track.has-art::before{ content:''; position:absolute; inset:0; background-image:var(--art);
+  background-size:cover; background-position:center; filter:saturate(1.1) brightness(.72); transform:scale(1.06);
+  animation:stDrift 9s ease-out both; }
+.st-track.has-art::after{ content:''; position:absolute; inset:0;
+  background:linear-gradient(to top, rgba(8,7,6,.94) 12%, rgba(8,7,6,.35) 55%, rgba(8,7,6,.55) 100%); }
+@keyframes stDrift{ from{ transform:scale(1.14) } to{ transform:scale(1.02) } }
+.st-track > *{ position:relative; z-index:1; }
+.st-track-body{ margin-top:auto; }
+.st-song{ font-size:clamp(34px, 11vw, 56px); line-height:1.02; letter-spacing:-.03em; margin:0 0 8px; }
+.st-artist{ font-size:clamp(14px, 4.2vw, 19px); margin:0 0 14px; }
+.st-count{ border-color:rgba(255,255,255,.35); }
+
+/* the closing card carries the same artwork, dimmed, so the month has a face */
+.st-card{ position:relative; overflow:hidden; padding:24px 18px 18px; }
+.st-card.has-art::before{ content:''; position:absolute; inset:0; background-image:var(--art);
+  background-size:cover; background-position:center; filter:brightness(.5) saturate(1.15); }
+.st-card.has-art::after{ content:''; position:absolute; inset:0;
+  background:linear-gradient(to top, rgba(8,7,6,.96), rgba(8,7,6,.62) 60%, rgba(8,7,6,.35)); }
+.st-card > *{ position:relative; z-index:1; }
+.st-card-hero{ font-size:clamp(30px, 9.5vw, 44px); font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
+.st-mark{ letter-spacing:.3em; }
+
+/* motion carries across screens instead of a flat fade */
+.story.is-in .st-stage > *{ animation:stEnter .46s cubic-bezier(.16,.8,.24,1) both; }
+@keyframes stEnter{ from{ opacity:0; transform:translateY(22px) scale(.985) } to{ opacity:1; transform:none } }
+[dir="rtl"] .story.is-in .st-stage > *{ animation-name:stEnterRtl; }
+@keyframes stEnterRtl{ from{ opacity:0; transform:translateX(-22px) scale(.985) } to{ opacity:1; transform:none } }
+
+/* the stage fills the frame so a screen's ground reaches every edge */
+.story{ height:calc(100dvh - 150px); min-height:0; }
+.st-stage{ min-height:0; }
+.st-stage > *{ flex:1 1 auto; display:flex; flex-direction:column; min-height:0; }
+.st-track{ height:auto; }
+.st-open, .st-time, .st-plays, .st-artists{ justify-content:flex-end; }

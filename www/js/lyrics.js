@@ -105,35 +105,54 @@ async function lrclib(track, override = null) {
   // An exact lookup without an artist is not exact: the API answers with
   // something else, so the artist has to be there before it is trusted.
   if (artist) {
-    try {
-      const rec = await fetchText(`https://lrclib.net/api/get?${qs}`, { json: true });
-      const rt = norm(rec?.trackName || '');
-      const want = norm(title);
-      const sameSong = !rt || !want || rt === want || rt.includes(want) || want.includes(rt);
-      if (rec && sameSong && (rec.syncedLyrics || rec.plainLyrics)) return fromLrclib(rec, 'exact');
-    } catch { /* fall through to search */ }
+    const tries = [qs, new URLSearchParams({ artist_name: artist, track_name: title })];
+    if (dur) tries[1].set('duration', String(dur));
+    for (const params of tries) {
+      try {
+        const rec = await fetchText(`https://lrclib.net/api/get?${params}`, { json: true });
+        const rt = norm(rec?.trackName || '');
+        const want = norm(title);
+        const sameSong = !rt || !want || rt === want || rt.includes(want) || want.includes(rt);
+        if (rec && sameSong && (rec.syncedLyrics || rec.plainLyrics)) return fromLrclib(rec, 'exact');
+      } catch { /* try the next shape, then search */ }
+    }
   }
 
-  const q = new URLSearchParams({ track_name: title, artist_name: artist });
-  try {
-    const list = await fetchText(`https://lrclib.net/api/search?${q}`, { json: true });
-    if (Array.isArray(list) && list.length) {
-      // A close duration is not an identity: the title has to match too, or a
-      // different song of the same length gets handed over as these lyrics.
-      const want = norm(title);
-      const scored = list
+  const queries = [
+    new URLSearchParams({ track_name: title, artist_name: artist }),
+    new URLSearchParams({ q: `${title} ${artist}`.trim() }),
+    new URLSearchParams({ q: title }),
+  ];
+  const want = norm(title);
+  const wantArtist = norm(artist);
+  for (const params of queries) {
+    try {
+      const list = await fetchText(`https://lrclib.net/api/search?${params}`, { json: true });
+      if (!Array.isArray(list) || !list.length) continue;
+      const best = list
         .filter((r) => (r.syncedLyrics || r.plainLyrics) && !r.instrumental)
-        .filter((r) => {
+        .map((r) => {
           const rt = norm(r.trackName || r.name || '');
-          if (!rt || !want) return false;
-          return rt === want || rt.includes(want) || want.includes(rt);
+          const ra = norm(r.artistName || '');
+          const titleHit = rt && want && (rt === want || rt.includes(want) || want.includes(rt));
+          if (!titleHit) return null;
+          let score = 3;
+          // "Mond" is how the file tags the artist; the catalogue calls them
+          // "Ilmond". One containing the other is the same act, not a different
+          // song, so the title plus that is enough to accept it.
+          const artistHit = ra && wantArtist && (ra === wantArtist || ra.includes(wantArtist) || wantArtist.includes(ra));
+          if (artistHit) score += 2;
+          const diff = Math.abs((r.duration || 0) - dur);
+          if (dur && diff <= 5) score += 2;
+          else if (dur && diff <= 15) score += 1;
+          return { r, score, artistHit, diff };
         })
-        .map((r) => ({ r, d: Math.abs((r.duration || 0) - dur) }))
-        .filter((x) => !dur || x.d <= 5)
-        .sort((a, b) => a.d - b.d);
-      if (scored.length) return fromLrclib(scored[0].r, 'search');
-    }
-  } catch { /* offline or blocked */ }
+        .filter(Boolean)
+        .filter((x) => x.score >= 5 || (x.artistHit && x.score >= 3))
+        .sort((a, b) => b.score - a.score || a.diff - b.diff);
+      if (best.length) return fromLrclib(best[0].r, best[0].artistHit ? 'search' : 'title+duration');
+    } catch { /* next query shape */ }
+  }
   return null;
 }
 
