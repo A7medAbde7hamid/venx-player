@@ -1,7 +1,7 @@
 // Venx — the lyrics page: its own full screen, the line being sung pinned to
 // the middle of it, everything else fading with distance from that line.
 import { player, position } from './player.js';
-import { ensureLyrics, getCached, linesAt, plainToLines, setOffset } from './lyrics.js';
+import { ensureLyrics, getCached, linesAt, plainToLines, setOffset, sungWords } from './lyrics.js';
 import { getMeta, setMeta } from './db.js';
 import { t as tr } from './i18n.js';
 import { $, escapeHtml as esc } from './ui.js';
@@ -65,7 +65,24 @@ export async function openLyricsPage() {
   }
 
   if (lines.length) {
-    list.innerHTML = lines.map((l, i) => `<p class="lyr-line" data-i="${i}" dir="auto">${esc(l.text)}</p>`).join('');
+    // With word times, each word is its own span so the voice can move through
+    // the line. Without them the line lights up as a whole, and the screen says
+    // which of the two it is doing rather than pretending to be karaoke.
+    const words = lines.some((l) => l.words && l.words.length);
+    list.innerHTML = lines.map((l, i) => {
+      if (words && l.words && l.words.length) {
+        return `<p class="lyr-line has-words" data-i="${i}" dir="auto">${l.words
+          .map((w) => `<span class="lyr-w">${esc(w.text)}</span>`).join('')}</p>`;
+      }
+      return `<p class="lyr-line" data-i="${i}" dir="auto">${esc(l.text)}</p>`;
+    }).join('');
+    const note = document.getElementById('lyrWordNote');
+    if (note) {
+      note.hidden = false;
+      note.textContent = words
+        ? 'This lyric carries a time for every word, so the words follow the voice.'
+        : 'This lyric has a time for each line, not for each word, so the whole line lights up.';
+    }
     wireTranslation(lines.map((l) => l.text), requestId, t.id);
   } else {
     view.classList.add('is-plain');
@@ -210,16 +227,31 @@ export function lyricsPageOpen() {
 export function lyricsTick(t) {
   if (!lyricsPageOpen() || player.current?.id !== track?.id || !record?.lines?.length) return;
   const { index } = linesAt(record, t);
-  if (index === lastIdx) return;
-  lastIdx = index;
-  paintActive(index);
+  if (index !== lastIdx) {
+    lastIdx = index;
+    paintActive(index);
+  }
+  paintWords(index, t);
   if (index >= 0 && !activePointer && Date.now() >= holdUntil) centerOn(index, true);
 }
 
 function paintActive(index) {
   const list = $('#lyrList');
   list.querySelector('.is-now')?.classList.remove('is-now');
-  list.children[index]?.classList.add('is-now');
+  const line = list.children[index];
+  line?.classList.add('is-now');
+  // a new line starts with no words sung yet
+  list.querySelectorAll('.lyr-w.is-sung').forEach((w) => w.classList.remove('is-sung'));
+}
+
+// Inside the line that is playing, light the words that have been reached.
+function paintWords(index, t) {
+  if (!record?.lines?.[index]?.words) return;
+  const line = $('#lyrList')?.children?.[index];
+  if (!line || !line.classList.contains('has-words')) return;
+  const n = sungWords(record.lines[index].words, t);
+  const spans = line.querySelectorAll('.lyr-w');
+  for (let i = 0; i < spans.length; i++) spans[i].classList.toggle('is-sung', i < n);
 }
 
 function bindScroll() {

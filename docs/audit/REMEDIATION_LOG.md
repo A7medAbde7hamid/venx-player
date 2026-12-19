@@ -709,3 +709,21 @@ masters twenty decibels apart:
 On the phone a boost goes through the loudness enhancer, which has the headroom
 the browser element does not. That path is compiled and reasoned about, not
 observed.
+
+## 0.2.149 - karaoke: the words follow the voice
+- `js/lyrics.js` - `parseLrc` used to detect word-level timing and then throw it
+  away, which is why the lyric screen could only ever light up a whole line. The
+  word times are kept now (`parseWords`), and `sungWords(words, time)` says how
+  many of a line's words have been reached.
+- `js/lyrics-page.js` - a line with word times renders one span per word; the
+  line that is playing lights its words one by one and resets when the next line
+  starts. A line with only line timing lights as a whole.
+- `index.html`, `css/lyrics.css` - one small line under the header that says which
+  of the two it is doing ("a time for every word" or "a time for each line, not
+  for each word"), so a line-timed lyric never pretends to be karaoke.
+
+Measured in a browser with a made-up word-timed lyric: 0 words lit before the
+line, 1 at its first word, 3 at the third, 4 after the last; on the next line it
+starts again from 2. The same screen with a line-timed lyric renders no word
+spans, says so, and lights the whole line. 14 pure checks on the parsing and the
+counting.

@@ -40,12 +40,17 @@ export function parseLrc(text) {
     if (!stamps.length) continue;
     const body = raw.replace(TIME_RE, '').trim();
     if (!body) continue;
-    if (/<\d{1,3}:\d{2}[.:]\d{1,3}>/.test(body)) hasWordTags = true;
+    const words = parseWords(body);
+    if (words.length) hasWordTags = true;
     for (const m of stamps) {
       const min = Number(m[1]);
       const sec = Number(m[2]);
       const frac = m[3] ? Number(`0.${m[3].padEnd(3, '0')}`) : 0;
-      lines.push({ t: min * 60 + sec + frac, text: body.replace(/<\d{1,3}:\d{2}[.:]\d{1,3}>/g, '').trim() });
+      lines.push({
+        t: min * 60 + sec + frac,
+        text: body.replace(/<\d{1,3}:\d{2}[.:]\d{1,3}>/g, '').trim(),
+        ...(words.length ? { words } : {}),
+      });
     }
   }
   if (!lines.length) return null;
@@ -54,6 +59,38 @@ export function parseLrc(text) {
   const out = [];
   for (const l of lines) if (!out.length || Math.abs(out[out.length - 1].t - l.t) > 0.01) out.push(l);
   return { lines: out, wordLevel: hasWordTags };
+}
+
+// Enhanced LRC carries a time before each word: "<00:12.34>Night <00:12.90>bus".
+// Those times used to be thrown away here, which is why the lyric screen could
+// only ever light up a whole line. They are kept now, so the words can follow
+// the voice.
+const WORD_RE = /<(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?>/g;
+export function parseWords(body) {
+  const marks = [...String(body || '').matchAll(WORD_RE)];
+  if (!marks.length) return [];
+  const words = [];
+  for (let i = 0; i < marks.length; i++) {
+    const m = marks[i];
+    const start = m.index + m[0].length;
+    const end = i + 1 < marks.length ? marks[i + 1].index : body.length;
+    const text = body.slice(start, end);
+    if (!text) continue;
+    const min = Number(m[1]);
+    const sec = Number(m[2]);
+    const frac = m[3] ? Number(`0.${m[3].padEnd(3, '0')}`) : 0;
+    words.push({ t: min * 60 + sec + frac, text });
+  }
+  return words;
+}
+
+// How many of a line's words have been sung by this moment. Pure, so the answer
+// can be checked against a made-up line instead of trusted.
+export function sungWords(words, time) {
+  if (!Array.isArray(words) || !words.length) return 0;
+  let n = 0;
+  for (const w of words) if (time >= w.t - 0.02) n++; else break;
+  return n;
 }
 
 export function toLrc(lines) {
