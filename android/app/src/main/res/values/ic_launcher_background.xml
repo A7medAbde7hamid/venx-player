@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- Venx warm accent, deepened so the white note stays crisp at 48dp -->
+    <color name="ic_launcher_background">#B07C3C</color>
 </resources>

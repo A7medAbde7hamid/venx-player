@@ -911,10 +911,15 @@ export function stats() {
   return { tracks: lib.tracks.length, albums: albumsCount, seconds: total, art: lib.tracks.filter((t) => t.artId).length };
 }
 
-// ---------- playlists ----------
+// ---------- playlists and folders ----------
+// Two different things, kept apart on purpose: a folder is a real directory on
+// the phone under Music, a playlist is a saved list inside the app. They share a
+// store and `kind` tells them apart, because he was shown one and given the
+// other. A playlist never moves or copies a song; a folder is where a download
+// is put.
 export async function listPlaylists() {
   const { evaluate } = await import('./smart.js');
-  const rows = await db.getAll('playlists');
+  const rows = (await db.getAll('playlists')).filter((p) => p.kind !== 'folder');
   // a smart playlist has rules instead of ids: fill its list here, so every
   // screen that reads a playlist sees the current answer
   for (const p of rows) {
@@ -922,11 +927,45 @@ export async function listPlaylists() {
   }
   return rows.sort((a, b) => (b.updated || 0) - (a.updated || 0));
 }
+
+export async function listFolders() {
+  const rows = (await db.getAll('playlists')).filter((p) => p.kind === 'folder');
+  return rows.sort((a, b) => collator.compare(a.name || '', b.name || ''));
+}
+
 export async function createPlaylist(name) {
   const p = { id: `pl_${hash(name + Date.now())}`, name, trackIds: [], created: Date.now(), updated: Date.now() };
   await db.put('playlists', p);
   return p;
 }
+
+// A folder made here is a folder on the phone: Music/<name>. When Android will
+// not let an app make a directory, it is made by the first song saved into it,
+// and `dir.method` records which way it happened so the app can say so.
+export async function createFolder(name) {
+  const clean = String(name || '').trim();
+  if (!clean) return null;
+  const f = { id: `fd_${hash(clean + Date.now())}`, kind: 'folder', name: clean, trackIds: [], created: Date.now(), updated: Date.now() };
+  await db.put('playlists', f);
+  if (native.available()) {
+    let r = { ok: false };
+    try { r = await native.createMusicFolder(clean); } catch { r = { ok: false }; }
+    f.dir = {
+      name: r?.name || clean,
+      path: r?.path || '',
+      onDisk: !!r?.ok,
+      method: r?.method || '',
+      sdk: r?.sdk || 0,
+      error: r?.error || '',
+      at: Date.now(),
+    };
+    await db.put('playlists', f);
+  }
+  return f;
+}
+export async function updateFolder(f) { f.updated = Date.now(); await db.put('playlists', f); return f; }
+export async function deleteFolder(id) { await db.del('playlists', id); }
+
 export async function updatePlaylist(p) {
   p.updated = Date.now();
   await db.put('playlists', p);
@@ -939,6 +978,15 @@ export async function addToPlaylist(playlistId, trackIds) {
   if (!p) return null;
   for (const id of trackIds) if (!p.trackIds.includes(id)) p.trackIds.push(id);
   return updatePlaylist(p);
+}
+
+// Where a download goes: the folder he last chose, and Music/Venx until he does.
+export async function downloadTarget() {
+  const s = await getSettings();
+  return (s && s.downloadFolder) || 'Venx';
+}
+export async function setDownloadTarget(name) {
+  await setSettings({ downloadFolder: String(name || 'Venx') });
 }
 
 // ---------- native (Android) import ----------

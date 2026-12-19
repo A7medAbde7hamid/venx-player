@@ -578,15 +578,22 @@ function wire() {
       // Where a downloaded song ends up is part of the promise: the phone files
       // it with the rest of his music and the app says so.
       if (native.available()) {
-        const res = await native.downloadUrl(url, safe + (ext ? ext[0].toLowerCase() : '.mp3'));
+        // He picks the folder, and the file is written into it: a download is
+        // what makes a folder he made in the app hold something real.
+        const { downloadTarget, setDownloadTarget, createFolder, listFolders, folders } = await import('./library.js');
+        const chosen = await V.openDownloadTarget(await downloadTarget());
+        if (!chosen) { dl.textContent = label; return; }
+        const known = (await listFolders()).some((f) => String(f.name).toLowerCase() === chosen.toLowerCase())
+          || folders().some((f) => String(f.name).toLowerCase() === chosen.toLowerCase());
+        if (!known) { try { await createFolder(chosen); } catch { /* the write below still tries */ } }
+        await setDownloadTarget(chosen);
+        const res = await native.downloadUrl(url, safe + (ext ? ext[0].toLowerCase() : '.mp3'), chosen);
         dl.textContent = label;
         if (res?.ok && res.saved) {
-          toast(t('downloadedTo').replace('{where}', 'Music/Venx'), 5000);
+          toast(tf('downloadedTo', { where: `Music/${res.folder || chosen}` }), 5000);
           await import('./library.js').then((m) => m.importNativeLibrary()).catch(() => {});
           await loadLibrary();
           await render();
-          const added = lib.tracks.find((x) => !hadIds.has(x.id));
-          if (added) V.openAddToPlaylist([added.id]);
         } else if (res?.ok) {
           toast(t('archiveSavedPrivate'), 6000);
         } else {
@@ -1007,6 +1014,26 @@ async function handleAction(act, el) {
     }
     case 'new-smart': { await V.openSmartSheet(); break; }
     case 'lookup-info': { await V.openLookupSheet(); break; }
+    case 'new-folder': {
+      const name = await V.askName(t('newFolder'), '', t('folderName'));
+      if (!name) break;
+      const { createFolder } = await import('./library.js');
+      const f = await createFolder(name.trim());
+      await render();
+      if (f) toast(f.dir?.onDisk ? tf('tFolderCreated', { where: `Music/${f.name}` }) : tf('tFolderPending', { where: `Music/${f.name}` }), 5000);
+      break;
+    }
+    case 'folder-info': {
+      const { listFolders } = await import('./library.js');
+      const f = (await listFolders()).find((x) => x.id === el.dataset.id);
+      if (!f) break;
+      openSheet({
+        title: f.name,
+        body: `<div class="name-sheet"><p class="confirm-msg" dir="auto">Music/${esc(f.name)}</p>
+          <p>${t('folderEmptyHint')}</p></div>`,
+      });
+      break;
+    }
     case 'new-playlist': {
       const name = await V.askName(t('newPlaylist'), '', t('playlistName'));
       if (name) {

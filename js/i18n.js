@@ -1008,3 +1008,32 @@ export function tracksLabel(n) {
   }
   return num === 1 ? '1 track' : `${num.toLocaleString()} tracks`;
 }
+
+// Folders on the phone and playlists in the app are two different things, and
+// every place that shows one now says which it is.
+Object.assign(STR.ar, {
+  newFolder: 'مجلد جديد',
+  newFolderHint: 'مجلد حقيقي في Music',
+  folderName: 'اسم المجلد',
+  folderOnPhoneEmpty: 'مجلد فاضي',
+  folderEmptyHint: 'لسه فاضي. أول أغنية تحفظها هنا هتنزل في المجلد ده على تليفونك.',
+  playlistOnlyInApp: 'قائمة بس',
+  saveTo: 'تحفظ فين؟',
+  newFolderOption: 'مجلد جديد…',
+  current: 'الحالي',
+  tFolderCreated: 'اتعمل مجلد {where} على تليفونك.',
+  tFolderPending: 'المجلد {where} جاهز. هيتعمل على تليفونك مع أول أغنية تحفظها فيه.',
+});
+Object.assign(STR.en, {
+  newFolder: 'New folder',
+  newFolderHint: 'A real folder in Music',
+  folderName: 'Folder name',
+  folderOnPhoneEmpty: 'Empty folder',
+  folderEmptyHint: 'Nothing in it yet. The first song you save here lands in this folder on your phone.',
+  playlistOnlyInApp: 'Playlist only',
+  saveTo: 'Save to',
+  newFolderOption: 'New folder…',
+  current: 'current',
+  tFolderCreated: 'Made {where} on your phone.',
+  tFolderPending: 'The folder {where} is ready. It appears on your phone with the first song you save into it.',
+});

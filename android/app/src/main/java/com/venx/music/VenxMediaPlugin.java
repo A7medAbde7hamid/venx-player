@@ -1088,7 +1088,7 @@ public class VenxMediaPlugin extends Plugin {
                     // A downloaded song belongs with the rest of the music, not in
                     // a private folder the media scanner never looks at.
                     try {
-                        publishAudioToMusic(out, safe, total);
+                        ret.put("folder", publishAudioToMusic(out, safe, total, call.getString("folder", "")));
                         out.delete();
                         ret.put("saved", true);
                     } catch (Throwable failed) {
@@ -1106,8 +1106,12 @@ public class VenxMediaPlugin extends Plugin {
         }).start();
     }
 
-    /** Publish a finished audio file into Music/Venx through MediaStore. */
-    private void publishAudioToMusic(java.io.File source, String name, long size) throws java.io.IOException {
+    /** Publish a finished audio file into Music/<folder> through MediaStore.
+     *  The folder is what makes a folder made in the app a real one: MediaStore
+     *  builds every directory named in RELATIVE_PATH as it writes the file. */
+    private String publishAudioToMusic(java.io.File source, String name, long size, String folder) throws java.io.IOException {
+        String target = safeFolderName(folder);
+        if (target.isEmpty()) target = "Venx";
         String ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
         String mime;
         switch (ext) {
@@ -1120,7 +1124,7 @@ public class VenxMediaPlugin extends Plugin {
         android.content.ContentValues values = new android.content.ContentValues();
         values.put(MediaStore.Audio.Media.DISPLAY_NAME, name);
         values.put(MediaStore.Audio.Media.MIME_TYPE, mime);
-        values.put(MediaStore.Audio.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_MUSIC + "/Venx");
+        values.put(MediaStore.Audio.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_MUSIC + "/" + target);
         values.put(MediaStore.Audio.Media.IS_PENDING, 1);
         android.net.Uri entry = resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
         if (entry == null) throw new java.io.IOException();
@@ -1138,6 +1142,7 @@ public class VenxMediaPlugin extends Plugin {
         } finally {
             if (!published) resolver.delete(entry, null, null);
         }
+        return target;
     }
 
     // ---------- Wi-Fi transfer ----------
@@ -1149,6 +1154,7 @@ public class VenxMediaPlugin extends Plugin {
     private final class WifiSession implements AutoCloseable {
         final java.net.ServerSocket server;
         final String id = java.util.UUID.randomUUID().toString();
+        final String folder;
         final String code = String.format(java.util.Locale.ROOT, "%08d", WIFI_RANDOM.nextInt(100000000));
         final String url;
         volatile boolean closed;
@@ -1157,7 +1163,8 @@ public class VenxMediaPlugin extends Plugin {
         int files;
         int rejects;
 
-        WifiSession(java.net.Inet4Address address) throws java.io.IOException {
+        WifiSession(java.net.Inet4Address address, String folder) throws java.io.IOException {
+            this.folder = folder == null ? "" : folder;
             server = new java.net.ServerSocket();
             try { server.bind(new java.net.InetSocketAddress(address, 0), 2); }
             catch (java.io.IOException e) { server.close(); throw e; }
@@ -1190,7 +1197,7 @@ public class VenxMediaPlugin extends Plugin {
             if (wifi == null || wifi.closed) {
                 java.net.Inet4Address address = wifiAddress();
                 if (address == null) { result.put("ok", false); result.put("reason", "wifi"); call.resolve(result); return; }
-                final WifiSession newSession = new WifiSession(address);
+                final WifiSession newSession = new WifiSession(address, safeFolderName(call.getString("folder", "")));
                 wifi = newSession;
                 Thread thread = new Thread(newSession::serve, "venx-wifi");
                 thread.setDaemon(true);
@@ -1348,37 +1355,9 @@ public class VenxMediaPlugin extends Plugin {
     private void saveWifiAudio(WifiSession session, java.io.File source, String name, long size)
             throws java.io.IOException {
         if (session.closed) throw new java.io.IOException();
-        String ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
-        String mime;
-        switch (ext) {
-            case "m4a": mime = "audio/mp4"; break;
-            case "mp3": mime = "audio/mpeg"; break;
-            case "opus": case "ogg": mime = "audio/ogg"; break;
-            default: mime = "audio/" + ext;
-        }
-        ContentResolver resolver = getContext().getContentResolver();
-        android.content.ContentValues values = new android.content.ContentValues();
-        values.put(MediaStore.Audio.Media.DISPLAY_NAME, name);
-        values.put(MediaStore.Audio.Media.MIME_TYPE, mime);
-        values.put(MediaStore.Audio.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_MUSIC + "/Venx");
-        values.put(MediaStore.Audio.Media.IS_PENDING, 1);
-        Uri entry = resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
-        if (entry == null) throw new java.io.IOException();
-        boolean published = false;
-        try {
-            try (java.io.InputStream in = new java.io.FileInputStream(source);
-                 java.io.OutputStream out = resolver.openOutputStream(entry, "w")) {
-                if (out == null) throw new java.io.IOException();
-                WifiTransferPolicy.copyExactly(in, out, size);
-            }
-            if (session.closed) throw new java.io.IOException();
-            values.clear();
-            values.put(MediaStore.Audio.Media.IS_PENDING, 0);
-            published = resolver.update(entry, values, null, null) == 1;
-            if (!published) throw new java.io.IOException();
-        } finally { if (!published) resolver.delete(entry, null, null); }
+        // one write path for a download and a transfer, so the two cannot drift
+        publishAudioToMusic(source, name, size, session.folder);
     }
-
     private String wifiPage(String code) {
         return "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             + "<title>Venx</title><style>body{font-family:system-ui;background:#0b0b0f;color:#eee;display:grid;place-items:center;height:100vh;margin:0}"
@@ -1771,6 +1750,112 @@ public class VenxMediaPlugin extends Plugin {
             }
         };
         handler.post(ticker);
+    }
+
+    // ---------- app folders on the phone ----------
+    // A folder made in the app has to be a folder on the phone: it appears in
+    // the file manager under Music, and a track he puts in it is really in it.
+    // Android 11+ does not let an app create a directory in shared storage, so
+    // this tries the path itself (allowed up to Android 10, and on 11+ only
+    // with all-files access) and then asks the media database for a directory
+    // row, which makes MediaProvider build the path. When neither is allowed
+    // the folder is still made the moment the first track is written into it,
+    // because MediaStore creates every directory named in a RELATIVE_PATH as it
+    // writes the file. Either way the app shows one folder, never two.
+
+    static String safeFolderName(String raw) {
+        if (raw == null) return "";
+        String name = raw.trim()
+                .replaceAll("[\\\\/:*?\"<>|]", " ")
+                .replaceAll("\\p{Cntrl}", "")
+                .replaceAll("\\s+", " ")
+                .trim();
+        if (name.isEmpty() || ".".equals(name) || "..".equals(name)) return "";
+        if (name.length() > 48) name = name.substring(0, 48).trim();
+        return name;
+    }
+
+    private static String mimeOf(String name) {
+        String n = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
+        int dot = n.lastIndexOf('.');
+        String ext = dot >= 0 ? n.substring(dot + 1) : "";
+        switch (ext) {
+            case "mp3": return "audio/mpeg";
+            case "m4a": case "mp4": return "audio/mp4";
+            case "aac": return "audio/aac";
+            case "flac": return "audio/flac";
+            case "wav": return "audio/wav";
+            case "ogg": return "audio/ogg";
+            case "opus": return "audio/opus";
+            case "wma": return "audio/x-ms-wma";
+            case "amr": return "audio/amr";
+            default: return "audio/*";
+        }
+    }
+
+    @PluginMethod
+    public void createMusicFolder(final PluginCall call) {
+        final String name = safeFolderName(call.getString("name", ""));
+        if (name.isEmpty()) { call.reject("no name"); return; }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                JSObject ret = new JSObject();
+                String method = "";
+                String error = null;
+                java.io.File dir = new java.io.File(
+                        android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MUSIC), name);
+                boolean ok = dir.isDirectory();
+                if (ok) method = "existing";
+                if (!ok) {
+                    try {
+                        ok = dir.mkdirs();
+                        if (ok) method = "path";
+                    } catch (Throwable t) {
+                        error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    }
+                }
+                if (!ok && Build.VERSION.SDK_INT >= 29) {
+                    android.net.Uri row = null;
+                    try {
+                        ContentResolver cr = getContext().getContentResolver();
+                        android.content.ContentValues values = new android.content.ContentValues();
+                        values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                        values.put(MediaStore.MediaColumns.MIME_TYPE, "vnd.android.document/directory");
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_MUSIC + "/" + name);
+                        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                        row = cr.insert(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+                        if (row != null) {
+                            android.content.ContentValues done = new android.content.ContentValues();
+                            done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                            cr.update(row, done, null, null);
+                        }
+                        ok = dir.isDirectory();
+                        if (ok) {
+                            method = "mediastore";
+                            error = null;
+                        } else {
+                            // a row that is not a directory would sit on the phone
+                            // as a stray file with the folder's name: take it back
+                            if (row != null) {
+                                try { cr.delete(row, null, null); } catch (Throwable ignored) {}
+                            }
+                            error = "media database did not make a directory";
+                        }
+                    } catch (Throwable t) {
+                        error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    }
+                }
+                ret.put("ok", ok);
+                ret.put("name", name);
+                ret.put("path", dir.getAbsolutePath());
+                ret.put("relative", android.os.Environment.DIRECTORY_MUSIC + "/" + name);
+                ret.put("method", method);
+                ret.put("sdk", Build.VERSION.SDK_INT);
+                if (error != null) ret.put("error", error);
+                call.resolve(ret);
+            }
+        }).start();
     }
 
     @Override

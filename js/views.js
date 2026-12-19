@@ -1,6 +1,6 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
-import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listeningStats, cairoMonth, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, hideTracks, unhideTracks } from './library.js';
+import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listeningStats, cairoMonth, listPlaylists, listFolders, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, hideTracks, unhideTracks } from './library.js';
 import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, toastAction, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
@@ -336,6 +336,11 @@ export async function renderLibrary() {
   }
   if (s.view === 'folders') {
     const list = folders();
+    const appFolders = await listFolders().catch(() => []);
+    const onPhone = new Set(list.map((f) => String(f.name || '').toLowerCase()));
+    // a folder made in the app that no song has landed in yet: it is real, it is
+    // just empty, so it still gets a card
+    const waiting = appFolders.filter((f) => !onPhone.has(String(f.name || '').toLowerCase()));
     // The same card the artists grid uses: square picture, then the name and the
     // count underneath. A folder is a thing with a picture, not a row.
     const folderCard = (f, i) => {
@@ -352,18 +357,28 @@ export async function renderLibrary() {
         <span class="card-sub" dir="auto">${f.parent ? `${esc(f.parent)} · ` : ''}${fmtCount(f.tracks.length, 'track')}</span>
       </button></div>`;
     };
-    // Playlists live in the same grid as folders, because that is where he
-    // looks for "things I put together myself".
+    const emptyCard = (f) => `<div><button class="card folder-card" data-act="folder-info" data-id="${esc(f.id)}">
+        <span class="card-art folder-glyph" style="--ph-h:${(phFor(f.id) % 360)}"><svg class="ico"><use href="#i-library"/></svg></span>
+        <span class="card-title" dir="auto">${esc(f.name)}</span>
+        <span class="card-sub">${t('folderOnPhoneEmpty')}</span></button></div>`;
+    // Playlists live in the same grid, because that is where he looks for "things
+    // I put together myself", and each one says it is not a folder on the phone.
     const plCard = (p) => `<div><button class="card folder-card" data-playlist-id="${esc(p.id)}">
         <span class="card-art folder-glyph" style="--ph-h:${(phFor(p.id) % 360)}"><svg class="ico"><use href="#i-queue"/></svg></span>
         <span class="card-title" dir="auto">${esc(p.name)}</span>
-        <span class="card-sub">${fmtCount(p.trackIds.length, 'track')}</span></button></div>`;
+        <span class="card-sub">${fmtCount(p.trackIds.length, 'track')} · ${t('playlistOnlyInApp')}</span></button></div>`;
+    const folderNew = `<div><button class="card folder-card" data-act="new-folder">
+        <span class="card-art folder-glyph is-new"><svg class="ico"><use href="#i-folder-plus"/></svg></span>
+        <span class="card-title">${t('newFolder')}</span>
+        <span class="card-sub">${t('newFolderHint')}</span></button></div>`;
     const plNew = `<div><button class="card folder-card" data-act="new-playlist">
         <span class="card-art folder-glyph is-new"><svg class="ico"><use href="#i-plus"/></svg></span>
         <span class="card-title">${t('newPlaylist')}</span>
         <span class="card-sub">${t('playlistEmptyHint')}</span></button></div>`;
-    const plCards = (playlists || []).map(plCard).join('') + plNew;
-    view.innerHTML = `${head}<div class="grid-albums stagger">${plCards}${list.map(folderCard).join('')}</div>`;
+    // a playlist whose name is also a folder on the phone is the same thing twice:
+    // the folder is the one that shows
+    const plVisible = (playlists || []).filter((p) => !onPhone.has(String(p.name || '').toLowerCase()));
+    view.innerHTML = `${head}<div class="grid-albums stagger">${folderNew}${plNew}${waiting.map(emptyCard).join('')}${list.map(folderCard).join('')}${plVisible.map(plCard).join('')}</div>`;
     attachRail(view, list, (f) => (f.name === '(root)' ? t('rootFolder') : f.name), { selector: '[data-folder-key]' });
     hydrateArt(view);
     wireRailPeek(view);
@@ -777,7 +792,7 @@ export async function renderPlaylist(id) {
   viewState.context = p.name;
   view.innerHTML = `<div class="hero"><div>
       <h2 style="font-size:40px">${esc(p.name)}</h2>
-      <div class="hero-meta">${fmtCount(list.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(list.reduce((n, t) => n + (t.duration || 0), 0))}</div>
+      <div class="hero-meta">${fmtCount(list.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(list.reduce((n, t) => n + (t.duration || 0), 0))}<span style="opacity:.4">·</span>${t('playlistOnlyInApp')}</div>
       <div class="hero-actions">
         <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
         <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button>
@@ -1486,6 +1501,43 @@ export function confirmSheet(title, message) {
         body.addEventListener('click', (e) => {
           if (e.target.closest('[data-confirm-yes]')) finish(true);
           else if (e.target.closest('[data-confirm-no]')) finish(false);
+        });
+      },
+    });
+  });
+}
+
+// A download has to land in a folder he chose, so the choice is his and it is
+// shown as the real place: Music/<name>. The folders he made come first, then the
+// folders the phone already has, then a new one.
+export async function openDownloadTarget(current) {
+  const names = new Set();
+  for (const f of await listFolders().catch(() => [])) if (f.name) names.add(f.name);
+  for (const f of folders()) if (f.name && f.name !== '(root)') names.add(f.name);
+  if (current) names.add(current);
+  const list = Array.from(names).sort((a, b) => String(a).localeCompare(String(b)));
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; closeSheet(); resolve(v); };
+    openSheet({
+      title: t('saveTo'),
+      body: `<div class="opt-list">${list.map((n) => `<button class="opt" data-target="${esc(n)}">
+          <svg class="ico"><use href="#i-folder-plus"/></svg><span dir="auto">Music/${esc(n)}</span>
+          ${n === current ? `<span class="val">${t('current')}</span>` : ''}</button>`).join('')}
+        <button class="opt" data-target="__new"><svg class="ico"><use href="#i-plus"/></svg>${t('newFolderOption')}</button></div>`,
+      onMount: (body) => {
+        body.addEventListener('click', async (e) => {
+          const btn = e.target.closest('[data-target]');
+          if (!btn) return;
+          if (btn.dataset.target === '__new') {
+            if (done) return;
+            done = true;
+            closeSheet();
+            const name = await askName(t('newFolder'), '', t('folderName'));
+            resolve(name ? name.trim() : null);
+            return;
+          }
+          finish(btn.dataset.target);
         });
       },
     });
@@ -2430,7 +2482,9 @@ export async function openWifiSheet() {
           await ready;
           if (closed) return;
           if (id) { await native.stopWifiTransfer(id); if (!closed) reset(); return; }
-          const result = await native.startWifiTransfer();
+          // what arrives by transfer lands in the folder he last chose for downloads
+          const { downloadTarget } = await import('./library.js');
+          const result = await native.startWifiTransfer(await downloadTarget());
           if (closed) { if (result?.id) await native.stopWifiTransfer(result.id); return; }
           if (!result?.ok) {
             state.textContent = t(result?.reason === 'wifi' ? 'wifiNeedsNetwork' : result?.reason === 'version' ? 'wifiNeedsVersion' : 'wifiStartFailed');

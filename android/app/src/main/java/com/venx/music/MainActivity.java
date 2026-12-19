@@ -16,8 +16,50 @@ public class MainActivity extends BridgeActivity {
     // takes it, so it works on a cold start and on a running app alike.
     static volatile String pendingOpen = null;
 
+    // Android 11+ will not let an app remove a file it does not own without his
+    // OK, and the system asks through an IntentSender, which the plugin bridge
+    // has no route for. The dialog is launched from here and the answer goes
+    // back to whoever asked. With no answer, nothing is removed and the track
+    // simply stays where it was.
+    private static final int REQ_CONSENT = 7203;
+    static volatile MainActivity current = null;
+    private static volatile java.util.function.BiConsumer<Integer, Intent> consentAnswer = null;
+
+    static void askConsent(android.content.IntentSender sender, java.util.function.BiConsumer<Integer, Intent> answer) {
+        MainActivity a = current;
+        if (a == null || sender == null) {
+            if (answer != null) answer.accept(android.app.Activity.RESULT_CANCELED, null);
+            return;
+        }
+        consentAnswer = answer;
+        try {
+            a.startIntentSenderForResult(sender, REQ_CONSENT, null, 0, 0, 0);
+        } catch (Throwable t) {
+            consentAnswer = null;
+            if (answer != null) answer.accept(android.app.Activity.RESULT_CANCELED, null);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        java.util.function.BiConsumer<Integer, Intent> answer = consentAnswer;
+        if (answer != null && requestCode == REQ_CONSENT) {
+            consentAnswer = null;
+            answer.accept(resultCode, data);
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    public void onDestroy() {
+        if (current == this) current = null;
+        super.onDestroy();
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        current = this;
         registerPlugin(VenxMediaPlugin.class);
         super.onCreate(savedInstanceState);
         capture(getIntent());

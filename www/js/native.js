@@ -44,14 +44,15 @@ export const native = {
     try { return (await plugin().takeIncomingFile()) || { uri: '', name: '' }; } catch { return { uri: '', name: '' }; }
   },
 
-  async downloadUrl(url, name) {
+  // A download goes straight into the folder he picked, under Music.
+  async downloadUrl(url, name, folder) {
     if (!this.available()) return { ok: false, reason: 'unavailable' };
-    try { return (await plugin().downloadUrl({ url, name })) || { ok: false }; } catch (e) { return { ok: false, reason: 'network', error: String(e?.message || e) }; }
+    try { return (await plugin().downloadUrl({ url, name, folder })) || { ok: false }; } catch (e) { return { ok: false, reason: 'network', error: String(e?.message || e) }; }
   },
 
-  async startWifiTransfer() {
+  async startWifiTransfer(folder) {
     if (!this.available()) return { ok: false, error: 'Not running on Android' };
-    try { return (await plugin().startWifiTransfer()) || { ok: false }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+    try { return (await plugin().startWifiTransfer({ folder: folder || '' })) || { ok: false }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
 
   async stopWifiTransfer(id) {
@@ -284,6 +285,13 @@ export const native = {
       if (bmp.close) bmp.close();
       return canvas.toDataURL('image/jpeg', 0.9);
     } catch { return null; }
+  },
+
+  // A folder made in the app is a folder on the phone, under Music.
+  async createMusicFolder(name) {
+    if (!this.available()) return { ok: false, reason: 'unavailable' };
+    try { return (await plugin().createMusicFolder({ name })) || { ok: false }; }
+    catch (e) { return { ok: false, reason: 'error', error: String(e?.message || e) }; }
   },
 
   async prepareTrack(track) {
