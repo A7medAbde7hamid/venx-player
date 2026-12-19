@@ -102,17 +102,32 @@ async function lrclib(track, override = null) {
   const qs = new URLSearchParams({ artist_name: artist, track_name: title });
   if (album) qs.set('album_name', album);
   if (dur) qs.set('duration', String(dur));
-  try {
-    const rec = await fetchText(`https://lrclib.net/api/get?${qs}`, { json: true });
-    if (rec && (rec.syncedLyrics || rec.plainLyrics)) return fromLrclib(rec, 'exact');
-  } catch { /* fall through to search */ }
+  // An exact lookup without an artist is not exact: the API answers with
+  // something else, so the artist has to be there before it is trusted.
+  if (artist) {
+    try {
+      const rec = await fetchText(`https://lrclib.net/api/get?${qs}`, { json: true });
+      const rt = norm(rec?.trackName || '');
+      const want = norm(title);
+      const sameSong = !rt || !want || rt === want || rt.includes(want) || want.includes(rt);
+      if (rec && sameSong && (rec.syncedLyrics || rec.plainLyrics)) return fromLrclib(rec, 'exact');
+    } catch { /* fall through to search */ }
+  }
 
   const q = new URLSearchParams({ track_name: title, artist_name: artist });
   try {
     const list = await fetchText(`https://lrclib.net/api/search?${q}`, { json: true });
     if (Array.isArray(list) && list.length) {
+      // A close duration is not an identity: the title has to match too, or a
+      // different song of the same length gets handed over as these lyrics.
+      const want = norm(title);
       const scored = list
-        .filter((r) => r.syncedLyrics || r.plainLyrics)
+        .filter((r) => (r.syncedLyrics || r.plainLyrics) && !r.instrumental)
+        .filter((r) => {
+          const rt = norm(r.trackName || r.name || '');
+          if (!rt || !want) return false;
+          return rt === want || rt.includes(want) || want.includes(rt);
+        })
         .map((r) => ({ r, d: Math.abs((r.duration || 0) - dur) }))
         .filter((x) => !dur || x.d <= 5)
         .sort((a, b) => a.d - b.d);
@@ -127,6 +142,56 @@ function fromLrclib(rec, how) {
   const synced = rec.syncedLyrics ? parseLrc(rec.syncedLyrics) : null;
   if (synced) return { state: 'synced', lines: synced.lines, wordLevel: synced.wordLevel, source: 'lrclib', how, plain: rec.plainLyrics || null };
   if (rec.plainLyrics) return { state: 'plain', plain: rec.plainLyrics, source: 'lrclib', how };
+  return null;
+}
+
+// ---------- second global source ----------
+// lrclib's exact lookup needs the tags to be right; a free-text search still
+// finds the song when the artist tag is junk, and lyrics.ovh is a second
+// independent provider so one site's gap does not end the search.
+async function lrclibFreeText(track, override = null) {
+  const title = cleanQuery(override?.title ?? track.title);
+  const artist = cleanQuery(override?.artist ?? track.artist);
+  // A title on its own is not an identity: "Yellow" is also a different song by
+  // a different artist. Without an artist this would be a guess, not lyrics.
+  if (!artist) return null;
+  const q = new URLSearchParams({ q: `${title} ${artist}`.trim() });
+  try {
+    const list = await fetchText(`https://lrclib.net/api/search?${q}`, { json: true });
+    if (!Array.isArray(list)) return null;
+    const wantTitle = norm(title);
+    const wantArtist = norm(artist);
+    const hit = list
+      .filter((r) => (r.syncedLyrics || r.plainLyrics) && !r.instrumental)
+      .map((r) => {
+        const rt = norm(r.trackName || '');
+        const ra = norm(r.artistName || '');
+        let score = 0;
+        if (rt && wantTitle && (rt === wantTitle || rt.includes(wantTitle) || wantTitle.includes(rt))) score += 3;
+        if (ra && wantArtist && (ra.includes(wantArtist) || wantArtist.includes(ra))) score += 2;
+        return { r, score };
+      })
+      .filter((x) => x.score >= 3)
+      .sort((a, b) => b.score - a.score);
+    if (hit.length) return fromLrclib(hit[0].r, 'free-text');
+  } catch { /* try the next provider */ }
+  return null;
+}
+
+async function lyricsOvh(track, override = null) {
+  const title = cleanQuery(override?.title ?? track.title);
+  const artist = cleanQuery(override?.artist ?? track.artist);
+  if (!title) return null;
+  if (!artist) return null;
+  const url = `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`;
+  try {
+    const rec = await fetchText(url, { json: true });
+    const text = String(rec?.lyrics || '').replace(/\r/g, '').trim();
+    // A stub of one or two lines is not lyrics; it is a placeholder page.
+    if (text && text.split('\n').filter((l) => l.trim()).length >= 4) {
+      return { state: 'plain', plain: text, source: 'lyrics.ovh' };
+    }
+  } catch { /* try the next provider */ }
   return null;
 }
 
@@ -232,6 +297,17 @@ export async function importLrcFile(track, text) {
   return record;
 }
 
+// The first provider with a real answer wins; the rest are skipped.
+async function firstOf(steps) {
+  for (const step of steps) {
+    try {
+      const got = await step();
+      if (got) return got;
+    } catch { /* next provider */ }
+  }
+  return null;
+}
+
 // ---------- public ----------
 export async function ensureLyrics(track, { force = false, query = null } = {}) {
   if (!track) return null;
@@ -246,12 +322,17 @@ export async function ensureLyrics(track, { force = false, query = null } = {}) 
     await put({ id: track.id, state: 'searching', startedAt: Date.now() });
     // A file called "1" with artist "<unknown>" cannot be found by its own
     // tags, so the user can hand over the name to search for instead.
+    // Providers are tried in order and the first real answer wins; a miss at
+    // one site never ends the search, and the record says which one answered.
+    const chain = [
+      () => lrclib(track, query),
+      () => lrclibFreeText(track, query),
+      () => lyricsOvh(track, query),
+      () => arabicSites(track, query),
+    ];
     const found = query
-      ? ((await lrclib(track, query)) || (await arabicSites(track, query)))
-      : ((await embedded(track)) ||
-         (await sidecar(track)) ||
-         (await lrclib(track)) ||
-         (await arabicSites(track)));
+      ? await firstOf(chain)
+      : await firstOf([() => embedded(track), () => sidecar(track), ...chain]);
     const record = found
       ? { id: track.id, offset: cached?.offset || 0, fetchedAt: Date.now(), ...found }
       : { id: track.id, state: 'notfound', source: null, fetchedAt: Date.now() };

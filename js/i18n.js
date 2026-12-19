@@ -991,3 +991,16 @@ Object.assign(STR.ar, {
   archiveSaved: 'اتحفظ في Music/Venx واتضاف لمكتبتك.',
   archiveSavedPrivate: 'اتنزل، بس أندرويد ما قدرش يحطه مع موسيقاك. محفوظ جوه Venx.',
 });
+
+// A count of tracks, written the way the current language writes counts.
+// Arabic has its own plural shapes, so "4 tracks" cannot be built by adding s.
+export function tracksLabel(n) {
+  const num = Number(n) || 0;
+  if (lang === 'ar') {
+    if (num === 1) return 'أغنية واحدة';
+    if (num === 2) return 'أغنيتان';
+    if (num >= 3 && num <= 10) return `${num} أغاني`;
+    return `${num} أغنية`;
+  }
+  return num === 1 ? '1 track' : `${num.toLocaleString()} tracks`;
+}

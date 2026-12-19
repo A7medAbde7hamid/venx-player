@@ -4,7 +4,7 @@ import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks
 import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, toastAction, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
-import { t, tf, t as tr } from './i18n.js';
+import { t, tf, tracksLabel, t as tr } from './i18n.js';
 import { describe as describeRules } from './smart.js';
 import { lib as libState } from './library.js';
 // a native bridge that is missing or unhappy must never take a screen with it
@@ -833,7 +833,7 @@ export function renderStats() {
         ${st.topArtists.map((a, i) => `<button class="stat-row" data-artist-key="${esc(a.name.toLowerCase())}">
           <span class="stat-num">${i + 1}</span>
           <span class="track-meta"><span class="track-name" dir="auto">${esc(a.name)}</span>
-            <span class="track-sub">${fmtCount(a.tracks, 'track')}</span></span>
+            <span class="track-sub">${tracksLabel(a.tracks)}</span></span>
           <span class="stat-count">${a.plays}</span>
         </button>`).join('')}
       </div>
