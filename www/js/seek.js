@@ -5,11 +5,11 @@ import { seekFraction, player, position, duration } from './player.js';
 import { getSettings, setSettings, db } from './db.js';
 import { $, fmtTime, clamp, openSheet } from './ui.js';
 import { t } from './i18n.js';
-import { STYLES, controlMarkup, paintControl, paintGhost, paintWave as drawWave, mmss, isStyle } from './seekstyles.js';
+import { STYLES, controlMarkup, paintControl, paintWave as drawWave, mmss, isStyle } from './seekstyles.js';
 
 export const SHAPES = STYLES.map((s) => [s.id, s.label, '']);
 
-const state = { kind: 'bar', drag: false, peaks: [], pct: 0, ghostFrom: 0 };
+const state = { kind: 'bar', drag: false, peaks: [], pct: 0 };
 
 export const seekUI = {
   async mount() {
@@ -24,7 +24,7 @@ export const seekUI = {
     const host = $('#seekHost');
     paintControl(state.kind, host, t, d, state.drag);
     if (state.kind === 'wave') paintWave(pct);
-    if (state.kind === 'playring') paintRing(pct);
+    if (state.kind === 'ring') paintRing(pct);
     const cur = $('#npCur'); const dur = $('#npDur');
     if (cur) cur.textContent = fmtTime(t);
     // elapsed and total, both positive, the same everywhere
@@ -79,12 +79,9 @@ function phoneMarkup(kind) {
   return `<div class="sp-mini" data-kind="${kind}">
     <div class="sp-mini-artwrap"><div class="sp-mini-art">${artHtml}</div></div>
     <div class="sp-mini-titles"><b dir="auto">${escHtml(title)}</b><span dir="auto">${escHtml(artist)}</span></div>
-    ${kind === 'playring' ? '' : `<div class="sp-mini-ctl">${controlMarkup(kind, cur, dur)}</div>`}
+    ${kind === 'ring' ? '' : `<div class="sp-mini-ctl">${controlMarkup(kind, cur, dur)}</div>`}
     <div class="sp-mini-times"><span>${mmss(cur)}</span><span>${mmss(dur)}</span></div>
-    <div class="sp-mini-play">${kind === 'playring'
-      ? `<svg class="ico" viewBox="0 0 100 100" style="overflow:visible"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="6"/><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="3.2" stroke-dasharray="276" stroke-dashoffset="180" transform="rotate(-90 50 50)" stroke-linecap="round"/></svg>`
-      : '<svg class="ico"><use href="#i-play"/></svg>'}</div>
-  </div>`;
+    <div class="sp-mini-play"><svg class="ico"><use href="#i-play"/></svg></div>`;
 }
 
 function escHtml(v) {
@@ -94,32 +91,32 @@ function escHtml(v) {
 function build() {
   const host = $('#seekHost');
   if (!host) return;
-  const play = $('#npPlay');
-  play?.querySelector('.seek-playring')?.remove();
+  const wrap = $('.np-art-wrap');
+  wrap?.querySelector('.seek-ring-cover')?.remove();
   host.innerHTML = '';
   host.className = `seek-host is-${state.kind}`;
   document.documentElement.dataset.seek = state.kind;
+  const np = document.getElementById('np');
+  if (np) np.dataset.art = state.kind === 'ring' ? 'circle' : 'square';
 
   const dur = duration();
   host.innerHTML = controlMarkup(state.kind, position(), dur);
 
-  if (state.kind === 'playring') {
-    if (play) {
+  if (state.kind === 'ring') {
+    if (wrap) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('class', 'seek-playring');
+      svg.setAttribute('class', 'seek-ring-cover');
       svg.setAttribute('viewBox', '0 0 100 100');
-      svg.innerHTML = `<circle class="sk-groove" cx="50" cy="50" r="40" fill="none"/>
-        <circle id="seekPlayProgress" class="sk-prog" cx="50" cy="50" r="40" fill="none" stroke-linecap="round" transform="rotate(-90 50 50)"/>
-        <circle id="seekPlayKnob" class="sk-knob" r="5.5" cx="50" cy="10"/>
-        <circle class="sk-hitring" cx="50" cy="50" r="40" fill="none"/>`;
-      play.appendChild(svg);
+      svg.innerHTML = `<circle class="sk-ring-track" cx="50" cy="50" r="48" fill="none"/>
+        <circle id="seekRingProg" class="sk-ring-prog" cx="50" cy="50" r="48" fill="none" transform="rotate(-90 50 50)" stroke-linecap="round"/>
+        <circle id="seekRingKnob" class="sk-ring-knob" r="2.6"/>
+        <circle class="sk-ring-hit" cx="50" cy="50" r="48" fill="none"/>`;
+      wrap.appendChild(svg);
       wireRing(svg);
     }
   } else if (state.kind === 'wave') {
     loadPeaks();
     wireLinear(host);
-  } else if (state.kind === 'ghost') {
-    wireGhost(host);
   } else {
     wireLinear(host);
   }
@@ -161,33 +158,6 @@ function wireLinear(host) {
   host.addEventListener('touchend', up, { passive: true });
 }
 
-// Ghost: the finger previews where it would land; nothing moves until it lifts.
-function wireGhost(host) {
-  const target = (e) => {
-    const x = e.touches ? e.touches[0].clientX : e.clientX;
-    return fractionFrom(x, host) * duration();
-  };
-  const down = (e) => {
-    state.drag = true;
-    state.ghostFrom = position();
-    host.classList.add('is-dragging');
-    paintGhost(host, state.ghostFrom, target(e), duration());
-  };
-  const move = (e) => { if (state.drag) paintGhost(host, state.ghostFrom, target(e), duration()); };
-  const up = (e) => {
-    if (!state.drag) return;
-    state.drag = false;
-    host.classList.remove('is-dragging');
-    seekFraction(clamp(target(e) / duration(), 0, 1));
-  };
-  host.addEventListener('pointerdown', down);
-  host.addEventListener('pointermove', move);
-  host.addEventListener('pointerup', up);
-  host.addEventListener('touchstart', down, { passive: true });
-  host.addEventListener('touchmove', move, { passive: true });
-  host.addEventListener('touchend', up, { passive: true });
-}
-
 // The ring's hit zone is an invisible 26px band around the stroke, so the
 // button itself still plays and pauses.
 function wireRing(svg) {
@@ -208,17 +178,17 @@ function wireRing(svg) {
 }
 
 function paintRing(pct) {
-  const circle = document.getElementById('seekPlayProgress');
+  const circle = document.getElementById('seekRingProg');
   if (circle) {
-    const C = 2 * Math.PI * 40;
+    const C = 2 * Math.PI * 48;
     circle.style.strokeDasharray = String(C);
     circle.style.strokeDashoffset = String(C * (1 - pct));
   }
-  const knob = document.getElementById('seekPlayKnob');
+  const knob = document.getElementById('seekRingKnob');
   if (knob) {
     const a = -Math.PI / 2 + pct * Math.PI * 2;
-    knob.setAttribute('cx', String(50 + Math.cos(a) * 40));
-    knob.setAttribute('cy', String(50 + Math.sin(a) * 40));
+    knob.setAttribute('cx', String(50 + Math.cos(a) * 48));
+    knob.setAttribute('cy', String(50 + Math.sin(a) * 48));
   }
 }
 

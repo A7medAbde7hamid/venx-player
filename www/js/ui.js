@@ -167,6 +167,11 @@ export async function colorsFromUrl(url) {
     s = clamp(s * 1.15 + 0.12, 0.36, 0.74);
     l = clamp(l, 0.46, 0.62);
     const primary = hslToRgb(h, s, l);
+    // last guard: never hand back something that reads as white or as black.
+    // A pale cover used to leave the accent white, which made the play button
+    // vanish on a dark one. Brass is the app's own colour, so fall back to it.
+    const lum = (0.2126 * primary[0] + 0.7152 * primary[1] + 0.0722 * primary[2]) / 255;
+    if (lum > 0.70 || lum < 0.20) return { primary: [206, 158, 96], second: [138, 106, 66] };
     const second = hslToRgb(h + 0.06, clamp(s * 0.9, 0.22, 0.66), clamp(l * 0.6, 0.22, 0.42));
     return { primary, second };
   } catch {

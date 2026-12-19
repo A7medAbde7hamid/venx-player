@@ -7,6 +7,7 @@ import { getSettings, setSettings } from './db.js';
 import { t, tf, tracksLabel, t as tr } from './i18n.js';
 import { describe as describeRules } from './smart.js';
 import { lib as libState } from './library.js';
+import { STYLES } from './seekstyles.js';
 // a native bridge that is missing or unhappy must never take a screen with it
 const canNative = () => { try { return native.available(); } catch { return false; } };
 import { searchCatalog, searchAllSources, SOURCES, playPreview, stopPreview, previewing } from './catalog.js';
@@ -1033,19 +1034,24 @@ export async function renderSettings() {
           <span class="accent-label">${t('language')}</span>
           ${[['ar', 'العربية'], ['en', 'English']].map(([k, label]) => `<button class="accent-chip ${(s.lang || 'ar') === k ? 'is-on' : ''}" data-act="set-lang" data-lang="${k}" style="width:auto;padding:0 14px;border-radius:999px;font-size:12.5px;color:var(--text-dim)">${label}</button>`).join('')}
         </div>
-        <div class="accent-row">
-          <span class="accent-label">${t('accent')}</span>
-          ${[['art', t('accentArt')], ['theme', t('accentTheme')], ['blue', 'Blue'], ['brass', 'Brass'], ['rose', 'Rose'], ['moss', 'Moss'], ['ice', 'Ice'], ['clay', 'Clay']]
+        <button class="set-row accent-cover" data-act="set-accent" data-accent-set="art">
+          <span class="ac-swatch ac-art"></span>
+          <span class="set-row-text"><b>${t('accentArt')}</b><span>${t('accentArtHint')}</span></span>
+          <span class="switch ${(s.accent || 'art') === 'art' ? 'is-on' : ''}"></span>
+        </button>
+        <div class="accent-row accent-pick">
+          <span class="accent-label">${t('accentFixed')}</span>
+          ${[['theme', t('accentTheme')], ['blue', 'Blue'], ['brass', 'Brass'], ['rose', 'Rose'], ['moss', 'Moss'], ['ice', 'Ice'], ['clay', 'Clay']]
             .map(([k, label]) => {
               const cur = s.accent || 'art';
-              const on = k === 'art' ? (cur === 'art') : (k === 'theme' ? (cur === 'theme' || cur === 'auto') : cur === k);
+              const on = k === 'theme' ? (cur === 'theme' || cur === 'auto') : cur === k;
               return `<button class="accent-chip ${on ? 'is-on' : ''}" data-act="set-accent" data-accent-set="${k}" title="${label}"><i class="ac-${k}"></i><span class="ac-name">${label}</span></button>`;
             }).join('')}
         </div>
         <button class="set-row" data-act="seek-chooser">
           <svg class="ico"><use href="#i-speed"/></svg>
           <span class="set-row-text"><b>${t('seekControl')}</b><span>${t('seekHint')}</span></span>
-          <span class="val">${({ring:t('seekRing'),arc:t('seekArc'),wave:t('seekWave'),segments:t('seekSegments'),playring:t('seekPlayring'),side:t('seekSide'),bar:t('seekBar')})[s.seek || 'ring']}</span>
+          <span class="val">${t((STYLES.find((x) => x.id === (s.seek || 'bar')) || STYLES[0]).label)}</span>
         </button>
         <div class="set-row" style="display:block">
           <b style="font-size:14px;font-weight:500">${t('layoutLabel')}</b>

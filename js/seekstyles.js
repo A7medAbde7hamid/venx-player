@@ -11,20 +11,14 @@
 //   * the times read elapsed / total, both positive, always in that order.
 
 export const STYLES = [
-  { id: 'bar', label: 'seekBar', group: 'base' },
-  { id: 'edge', label: 'seekEdge', group: 'base' },
-  { id: 'arc', label: 'seekArc', group: 'base' },
-  { id: 'wave', label: 'seekWave', group: 'base' },
-  { id: 'segments', label: 'seekSegments', group: 'base' },
-  { id: 'playring', label: 'seekPlayring', group: 'base' },
-  { id: 'ruler', label: 'seekRuler', group: 'new' },
-  { id: 'lens', label: 'seekLens', group: 'new' },
-  { id: 'grip', label: 'seekGrip', group: 'new' },
-  { id: 'split', label: 'seekSplit', group: 'new' },
-  { id: 'bubble', label: 'seekBubble', group: 'new' },
-  { id: 'tape', label: 'seekTape', group: 'new' },
-  { id: 'ghost', label: 'seekGhost', group: 'new' },
-  { id: 'dial', label: 'seekDial', group: 'new' },
+  { id: 'bar', label: 'seekBar' },
+  { id: 'arc', label: 'seekArc' },
+  { id: 'wave', label: 'seekWave' },
+  { id: 'blocks', label: 'seekSegments' },
+  { id: 'ring', label: 'seekRing' },
+  { id: 'tape', label: 'seekTape' },
+  { id: 'dial', label: 'seekDial' },
+  { id: 'bigtime', label: 'seekBigTime' },
 ];
 
 export const STYLE_IDS = STYLES.map((s) => s.id);
@@ -58,9 +52,6 @@ export function controlMarkup(kind, cur = 0, dur = 0) {
     case 'bar':
       return `<div class="sk sk-bar"><i class="sk-t"></i><i class="sk-f" style="width:${P}"></i><span class="sk-h" style="left:${P}"></span></div>`;
 
-    case 'edge':
-      return `<div class="sk sk-edge"><i class="sk-f" style="width:${P}"></i><span class="sk-h" style="left:${P}"></span></div>`;
-
     case 'arc': {
       const y = 38 - 72 * p + 72 * p * p;
       return `<div class="sk sk-arc">
@@ -75,47 +66,15 @@ export function controlMarkup(kind, cur = 0, dur = 0) {
     case 'wave':
       return `<div class="sk sk-wave"><canvas class="sk-wave-c"></canvas></div>`;
 
-    case 'segments': {
-      const n = 40;
-      return `<div class="sk sk-seg">${Array.from({ length: n }, (_, i) =>
-        `<i class="${i < Math.round(p * n) ? 'on' : ''}${i === Math.round(p * n) - 1 ? ' head' : ''}"></i>`).join('')}</div>`;
+    case 'blocks': {
+      const n = 22;
+      const on = Math.round(p * n);
+      return `<div class="sk sk-blocks">${Array.from({ length: n }, (_, i) =>
+        `<i class="${i < on ? 'on' : ''}${i === on - 1 ? ' head' : ''}"></i>`).join('')}</div>`;
     }
 
-    case 'playring':
-      // lives on the play button; the band is empty and collapses
-      return `<div class="sk sk-playring-note" aria-hidden="true"></div>`;
-
-    case 'ruler': {
-      const step = tickStep(dur);
-      const total = Math.max(1, Math.floor(dur / 60));
-      const ticks = [];
-      for (let m = step; m <= total; m += step) {
-        const at = dur > 0 ? (m * 60) / dur : 0;
-        if (at >= 0.97) break;
-        ticks.push(`<b style="left:${(at * 100).toFixed(2)}%"><u></u><s>${m}:00</s></b>`);
-      }
-      return `<div class="sk sk-ruler">
-        <i class="sk-t"></i><i class="sk-f" style="width:${P}"></i>
-        <span class="sk-h" style="left:${P}"></span>
-        <div class="sk-ticks">${ticks.join('')}</div>
-      </div>`;
-    }
-
-    case 'lens':
-      return `<div class="sk sk-lens">
-        <i class="sk-t"></i><i class="sk-f" style="width:${P}"></i>
-        <span class="sk-h" style="left:${P}"></span>
-        <span class="sk-lens-b" style="left:${P}"><b>${mmss(cur)}</b><span class="sk-lens-w"><i></i><i></i><i></i><i></i><i></i></span></span>
-      </div>`;
-
-    case 'grip':
-      return `<div class="sk sk-grip"><i class="sk-t"></i><i class="sk-f" style="width:${P}"></i><span class="sk-h" style="left:${P}"></span></div>`;
-
-    case 'split':
-      return `<div class="sk sk-split"><i class="sk-f" style="width:${P}"></i><i class="sk-r" style="left:${P}"></i><span class="sk-h" style="left:${P}"></span></div>`;
-
-    case 'bubble':
-      return `<div class="sk sk-bubble"><i class="sk-t"></i><i class="sk-f" style="width:${P}"></i><span class="sk-h" style="left:${P}"></span><span class="sk-bub" style="left:${P}">${mmss(cur)}</span></div>`;
+    case 'ring':
+      return `<div class="sk sk-ring-note" aria-hidden="true"></div>`;
 
     case 'tape': {
       const step = tickStep(dur);
@@ -123,21 +82,13 @@ export function controlMarkup(kind, cur = 0, dur = 0) {
       const marks = [];
       for (let m = 0; m <= total; m += step) {
         const at = dur > 0 ? (m * 60) / dur : 0;
-        marks.push(`<b style="left:${(at * 100).toFixed(2)}%"><u></u><s>${m}:00</s></b>`);
+        marks.push(`<b style="left:${(at * 100).toFixed(2)}%"></b>`);
       }
       return `<div class="sk sk-tape">
         <div class="sk-strip"><i class="sk-tape-f" style="width:${P}"></i>${marks.join('')}</div>
         <span class="sk-needle"></span>
       </div>`;
     }
-
-    case 'ghost':
-      return `<div class="sk sk-ghost">
-        <i class="sk-t"></i><i class="sk-f" style="width:${P}"></i>
-        <i class="sk-g" style="left:${P};width:0"></i>
-        <span class="sk-h" style="left:${P}"></span>
-        <span class="sk-g-t" style="left:${P}"></span>
-      </div>`;
 
     case 'dial':
       return `<div class="sk sk-dial">
@@ -146,6 +97,13 @@ export function controlMarkup(kind, cur = 0, dur = 0) {
           <span class="sk-dial-dot" style="transform:rotate(${p * 360}deg)"><u></u></span>
           <b class="sk-dial-t">${mmss(cur)}</b>
         </span>
+      </div>`;
+
+    case 'bigtime':
+      return `<div class="sk sk-bigtime">
+        <b class="bt-cur">${mmss(cur)}</b>
+        <span class="bt-rest">\u2212${mmss(Math.max(0, dur - cur))}</span>
+        <i class="bt-rail"><u style="width:${P}"></u></i>
       </div>`;
 
     default:
@@ -164,33 +122,9 @@ export function paintControl(kind, host, cur, dur, dragging = false) {
 
   switch (kind) {
     case 'bar':
-    case 'edge':
-    case 'grip':
       q('.sk-f')?.style.setProperty('width', P);
       q('.sk-h')?.style.setProperty('left', P);
       break;
-    case 'split':
-      q('.sk-f')?.style.setProperty('width', P);
-      q('.sk-r')?.style.setProperty('left', P);
-      q('.sk-h')?.style.setProperty('left', P);
-      break;
-    case 'bubble':
-      q('.sk-f')?.style.setProperty('width', P);
-      q('.sk-h')?.style.setProperty('left', P);
-      if (q('.sk-bub')) q('.sk-bub').textContent = mmss(cur);
-      q('.sk-bub')?.style.setProperty('left', P);
-      break;
-    case 'lens': {
-      q('.sk-f')?.style.setProperty('width', P);
-      q('.sk-h')?.style.setProperty('left', P);
-      const b = q('.sk-lens-b');
-      if (b) {
-        b.style.setProperty('left', P);
-        const t = b.querySelector('b');
-        if (t) t.textContent = mmss(cur);
-      }
-      break;
-    }
     case 'arc': {
       const f = q('.sk-arc-f');
       if (f) f.style.strokeDashoffset = String(100 - p * 100);
@@ -201,25 +135,19 @@ export function paintControl(kind, host, cur, dur, dragging = false) {
       }
       break;
     }
-    case 'segments': {
-      const blocks = host.querySelectorAll('.sk-seg i');
-      const on = Math.round(p * blocks.length);
-      blocks.forEach((b, i) => {
+    case 'blocks': {
+      const items = host.querySelectorAll('.sk-blocks i');
+      const on = Math.round(p * items.length);
+      items.forEach((b, i) => {
         b.classList.toggle('on', i < on);
         b.classList.toggle('head', i === on - 1);
       });
-      break;
-    }
-    case 'ruler': {
-      q('.sk-f')?.style.setProperty('width', P);
-      q('.sk-h')?.style.setProperty('left', P);
       break;
     }
     case 'tape': {
       const strip = q('.sk-strip');
       const needle = q('.sk-needle');
       if (strip) {
-        // the strip slides so the current time sits under the fixed needle
         const w = host.clientWidth || 320;
         const sw = strip.offsetWidth || w * 3;
         strip.style.transform = `translateX(${(w / 2 - p * sw).toFixed(2)}px)`;
@@ -228,24 +156,20 @@ export function paintControl(kind, host, cur, dur, dragging = false) {
       q('.sk-tape-f')?.style.setProperty('width', P);
       break;
     }
-    case 'ghost': {
-      q('.sk-f')?.style.setProperty('width', P);
-      q('.sk-h')?.style.setProperty('left', P);
-      if (!dragging) {
-        const g = q('.sk-g'); const gt = q('.sk-g-t');
-        if (g) { g.style.left = P; g.style.width = '0'; }
-        if (gt) { gt.style.left = P; gt.textContent = ''; }
-      }
-      break;
-    }
     case 'dial': {
       q('.sk-dial-dot')?.style.setProperty('transform', `rotate(${p * 360}deg)`);
       const t = q('.sk-dial-t');
       if (t) t.textContent = mmss(cur);
       break;
     }
-    case 'playring':
+    case 'bigtime': {
+      const c = q('.bt-cur');
+      if (c) c.textContent = mmss(cur);
+      const r = q('.bt-rest');
+      if (r) r.textContent = `\u2212${mmss(Math.max(0, dur - cur))}`;
+      q('.bt-rail u')?.style.setProperty('width', P);
       break;
+    }
     default:
       break;
   }
@@ -285,9 +209,15 @@ export function paintWave(canvas, pct, peaks) {
     else ctx.rect(x + bw * 0.18, y, Math.max(1.6, bw * 0.64), bh);
     ctx.fill();
   }
-  const px = Math.max(1, Math.min(w - 1, w * pct));
-  ctx.fillStyle = 'rgba(255,255,255,.92)';
-  ctx.fillRect(px - 1, 6, 2, h - 12);
+  // the head is a bar of the wave, taller and lit, so it belongs to the shape
+  const head = Math.max(0, Math.min(n - 1, Math.floor(pct * n)));
+  const hx = head * bw;
+  ctx.fillStyle = `rgba(${rgb}, 1)`;
+  const hh = h - 8;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(hx + bw * 0.18, mid - hh / 2, Math.max(2, bw * 0.64), hh, Math.min(2, bw / 3));
+  else ctx.rect(hx + bw * 0.18, mid - hh / 2, Math.max(2, bw * 0.64), hh);
+  ctx.fill();
 }
 
 // The ghost style's preview: called while a finger is down, before it commits.

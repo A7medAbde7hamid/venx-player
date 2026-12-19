@@ -14,7 +14,13 @@ const state = { route: { name: 'library' }, lastAccent: null, accentToken: 0 };
 
 // ---------- theme ----------
 async function applyTheme() {
-  const s = await getSettings();
+  let s = await getSettings();
+  // One-time: every accent preset stored before 0.2.121 came from a default,
+  // not from him - the chips had no handler - so it is not a choice to keep.
+  if (s.accentModel !== 2) {
+    await setSettings({ accent: 'art', accentFromArt: true, accentModel: 2 });
+    s = await getSettings();
+  }
   let theme = s.theme || 'ink';
   if (theme === 'system') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'porcelain' : 'ink';
   if (theme === 'dark') theme = 'ink';

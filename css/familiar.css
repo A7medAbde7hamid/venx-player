@@ -1443,3 +1443,42 @@ html[dir="rtl"] .scroller{
 /* The Venx mark stands in where a folder has no cover: the letter, not a note,
    because the thing it is standing for is the app itself. */
 .folder-glyph .venx-mark{width:54%;height:54%;color:transparent}
+
+/* ---------- accent row: one swatch, one name, no overlap ---------- */
+.accent-row.accent-pick{
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px 8px; padding:14px 16px; border-bottom:1px solid var(--line);
+}
+.accent-row.accent-pick .accent-label{
+  grid-column:1 / -1; margin:0 0 2px; font-size:12px; color:var(--text-dim);
+}
+.accent-pick .accent-chip{
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  width:100%; min-width:0; height:auto; padding:0; background:none; border:0;
+}
+.accent-pick .accent-chip i{
+  width:28px; height:28px; border-radius:50%; border:1px solid var(--line);
+  transition:box-shadow .18s, transform .15s;
+}
+.accent-pick .accent-chip .ac-name{
+  font-size:9.5px; line-height:1.2; color:var(--muted);
+  max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  text-align:center;
+}
+.accent-pick .accent-chip.is-on i{ box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.accent-pick .accent-chip.is-on .ac-name{ color:var(--text); font-weight:600; }
+.accent-pick .ac-art{ background:conic-gradient(from 210deg, #3d5a45, #8a6f2f, #2f5c74, #3d5a45); }
+.accent-pick .ac-auto{ background:linear-gradient(135deg, #2a2a31 50%, #dcd8cf 50%); }
+.accent-pick .ac-theme{ background:rgb(var(--a1)); }
+.accent-pick .ac-blue{ background:rgb(78 132 214); }
+
+.pb-controls .playbtn.small{ background:var(--accent); color:#0b0b10; }
+.theme-tile.is-on{ border-color:rgb(var(--a1)); box-shadow:0 0 0 1px rgb(var(--a1)); }
+.theme-tile.is-on .theme-name::after{ color:rgb(var(--a1)); }
+.accent-cover .ac-swatch{
+  width:26px; height:26px; border-radius:50%; flex:none;
+  border:1px solid var(--line);
+}
+.accent-cover .set-row-text{ min-width:0; }
+.accent-cover .set-row-text b{ display:block; }
+.accent-cover .set-row-text span{ display:block; font-size:12px; color:var(--muted); line-height:1.35; }
