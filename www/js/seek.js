@@ -7,22 +7,24 @@ import { $, fmtTime, clamp, openSheet, closeSheet } from './ui.js';
 import { t } from './i18n.js';
 
 export const SHAPES = [
-  ['ring', 'seekRing', 'A ring around the artwork that fills as it plays'],
-  ['arc', 'seekArc', 'A wide arc under the artwork'],
-  ['wave', 'seekWave', 'A waveform you can drag through'],
-  ['segments', 'seekSegments', 'A rail of blocks that fill one at a time'],
-  ['playring', 'seekPlayring', 'A thin ring around the play button'],
-  ['side', 'seekSide', 'A vertical bar down the edge of the screen'],
+  ['edge', 'seekEdge', 'A hairline that hugs the bottom of the cover'],
   ['bar', 'seekBar', 'The plain straight line'],
+  ['arc', 'seekArc', 'A shallow arc under the cover'],
+  ['wave', 'seekWave', 'A waveform band you drag through'],
+  ['segments', 'seekSegments', 'A rail of blocks that fill one by one'],
+  ['playring', 'seekPlayring', 'Progress on the play button itself'],
+  ['side', 'seekSide', 'A vertical rail inside the cover edge'],
 ];
 
-const state = { kind: 'ring', drag: false, peaks: [], pct: 0 };
+const state = { kind: 'edge', drag: false, peaks: [], pct: 0 };
 
 export const seekUI = {
   async mount() {
     const s = await getSettings();
     const layout = document.getElementById('np')?.dataset.layout;
-    state.kind = (layout === 'console' && (s.seek || 'ring') === 'ring') ? 'bar' : (s.seek || 'ring');
+    // 'ring' was the old spinner-around-the-cover style; it is gone
+    const saved = (s.seek || 'edge') === 'ring' ? 'edge' : (s.seek || 'edge');
+    state.kind = (layout === 'console' && saved === 'edge') ? 'bar' : saved;
     build();
   },
   set(t, d) {
@@ -31,25 +33,17 @@ export const seekUI = {
     const host = $('#seekHost');
     if (host) host.style.setProperty('--p', `${pct * 100}%`);
     if (state.kind === 'playring') {
-      const knob = $('#seekPlayKnob');
-      if (knob) {
-        const a = -Math.PI / 2 + pct * Math.PI * 2;
-        knob.setAttribute('cx', String(50 + Math.cos(a) * 44));
-        knob.setAttribute('cy', String(50 + Math.sin(a) * 44));
-      }
-    }
-    if (state.kind === 'ring' || state.kind === 'playring') {
-      const circle = state.kind === 'ring' ? $('#seekRingProgress') : $('#seekPlayProgress');
+      const circle = $('#seekPlayProgress');
       if (circle) {
         const C = 2 * Math.PI * Number(circle.getAttribute('r'));
         circle.style.strokeDasharray = String(C);
         circle.style.strokeDashoffset = String(C * (1 - pct));
       }
-      const knob = $('#seekRingKnob');
+      const knob = $('#seekPlayKnob');
       if (knob) {
         const a = -Math.PI / 2 + pct * Math.PI * 2;
-        const r = Number(knob.dataset.r || 124);
-        knob.style.transform = `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r}px)`;
+        knob.setAttribute('cx', String(50 + Math.cos(a) * 43));
+        knob.setAttribute('cy', String(50 + Math.sin(a) * 43));
       }
     }
     if (state.kind === 'arc') {
@@ -67,7 +61,16 @@ export const seekUI = {
     if (state.kind === 'segments') {
       const blocks = document.querySelectorAll('#seekSegments i');
       const on = Math.round(pct * blocks.length);
-      blocks.forEach((b, i) => b.classList.toggle('is-on', i < on));
+      blocks.forEach((b, i) => {
+        b.classList.toggle('is-on', i < on);
+        b.classList.toggle('is-head', i === on - 1);
+      });
+    }
+    if (state.kind === 'edge') {
+      const fill = $('#seekEdgeFill');
+      if (fill) fill.style.width = `${pct * 100}%`;
+      const dot = $('#seekEdgeDot');
+      if (dot) dot.style.left = `${pct * 100}%`;
     }
     if (state.kind === 'side') {
       const bar = $('#seekSideFill');
@@ -89,13 +92,13 @@ export const seekUI = {
     document.documentElement.dataset.seek = kind;
     // the cover shape follows the control: a ring wants a record, not a card
     const np = document.getElementById('np');
-    if (np) np.dataset.art = kind === 'ring' ? 'circle' : 'square';
+    if (np) np.dataset.art = 'square';
   },
   async openChooser() {
     const s = await getSettings();
     // what is on screen right now, not just what is stored: a layout can
     // override the style, and the highlight must not lie about it
-    const cur = state.kind || s.seek || 'ring';
+    const cur = state.kind || s.seek || 'edge';
     openSheet({
       title: t('seekControl'),
       body: `<div class="seek-preview">
@@ -120,29 +123,80 @@ export const seekUI = {
   },
 };
 
-// A phone-shaped frame with the chosen control drawn where it actually sits,
-// so the preview explains itself without a sentence under it.
+// The Settings preview is a miniature of the real player: the current track's
+// artwork, its real accent, and the chosen control running in motion. No
+// wireframe, no placeholder square.
 function phoneMarkup(kind) {
-  const ctl = previewMarkup(kind, true);
-  return `<div class="sp-phone" data-kind="${kind}">
-    <div class="pp-cover"><span class="pp-art"></span>${kind === 'ring' ? `<span class="pp-ctl">${ctl}</span>` : ''}</div>
-    <div class="pp-lines"><i></i><i></i></div>
-    ${kind === 'playring' ? `<div class="pp-play"><span></span><span class="pp-ctl">${ctl}</span></div>` : '<div class="pp-play"><span></span></div>'}
-    ${['ring', 'playring', 'side'].includes(kind) ? '' : `<div class="pp-ctl pp-ctl-bar">${ctl}</div>`}
-    ${kind === 'side' ? `<div class="pp-ctl pp-ctl-side">${ctl}</div>` : ''}
+  const art = document.querySelector('#npArt');
+  const artHtml = art ? art.innerHTML : '';
+  const phH = art ? art.style.getPropertyValue('--ph-h') : '';
+  const artStyle = phH ? ` style="--ph-h:${phH}"` : '';
+  const artCls = art && art.classList.contains('art-ph') ? ' art-ph' : '';
+  const title = document.querySelector('#npTitle')?.textContent?.trim() || '';
+  const artist = document.querySelector('#npArtist')?.textContent?.trim() || '';
+  const ctl = miniCtl(kind);
+  const under = ['bar', 'arc', 'wave', 'segments'].includes(kind);
+  const inCover = kind === 'edge' || kind === 'side';
+  const onPlay = kind === 'playring';
+  return `<div class="sp-mini" data-kind="${kind}">
+    <div class="sp-mini-artwrap">
+      <div class="sp-mini-art${artCls}"${artStyle}>${artHtml}</div>
+      ${inCover ? ctl : ''}
+    </div>
+    <div class="sp-mini-titles"><b dir="auto">${escHtml(title)}</b><span dir="auto">${escHtml(artist)}</span></div>
+    ${under ? `<div class="sp-mini-ctl">${ctl}</div>` : ''}
+    <div class="sp-mini-times"><span>1:12</span><span>-2:20</span></div>
+    <div class="sp-mini-play">${onPlay ? ctl : '<svg class="ico"><use href="#i-play"/></svg>'}</div>
   </div>`;
 }
 
+function escHtml(v) {
+  return String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+// the control as it actually behaves, drawn small: the movement is the style's
+// real progress, not a decorative pulse
+function miniCtl(kind) {
+  switch (kind) {
+    case 'edge': return `<div class="m-edge"><i></i><span></span></div>`;
+    case 'arc': return `<div class="m-arc"><svg viewBox="0 0 120 26">
+        <path d="M4 22 Q60 0 116 22" pathLength="100" class="m-track"/>
+        <path d="M4 22 Q60 0 116 22" pathLength="100" class="m-fill m-dash"/>
+      </svg></div>`;
+    case 'wave': return `<div class="m-wave">${Array.from({ length: 20 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>`;
+    case 'segments': return `<div class="m-seg">${Array.from({ length: 14 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>`;
+    case 'playring': return `<div class="m-play"><svg viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="46" pathLength="100" class="m-fill m-dash-round" transform="rotate(-90 50 50)"/></svg>
+        <svg class="ico"><use href="#i-play"/></svg></div>`;
+    case 'side': return `<div class="m-side"><i></i><span></span></div>`;
+    default: return `<div class="m-bar"><i></i><span></span></div>`;
+  }
+}
+
+// Every preview is drawn at the same point in the song (35%) and shows the
+// handle, so a tile cannot promise something the player does not do.
 function previewMarkup(kind, live) {
   const cls = live ? 'pv is-live' : 'pv';
   switch (kind) {
-    case 'ring': return `<div class="${cls} pv-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" class="pv-track"/><circle cx="50" cy="50" r="40" class="pv-fill pv-dash" transform="rotate(-90 50 50)"/></svg></div>`;
-    case 'arc': return `<div class="${cls} pv-arc"><svg viewBox="0 0 120 60"><path d="M8 54 A 52 52 0 0 1 112 54" class="pv-track"/><path d="M8 54 A 52 52 0 0 1 112 54" class="pv-fill pv-dash2"/></svg></div>`;
-    case 'wave': return `<div class="${cls} pv-wave">${Array.from({ length: 16 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>`;
-    case 'segments': return `<div class="${cls} pv-seg">${Array.from({ length: 9 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>`;
-    case 'playring': return `<div class="${cls} pv-play"><span></span><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="pv-track"/><circle cx="50" cy="50" r="44" class="pv-fill pv-dash" transform="rotate(-90 50 50)"/></svg></div>`;
-    case 'side': return `<div class="${cls} pv-side"><i></i></div>`;
-    default: return `<div class="${cls} pv-bar"><i></i></div>`;
+    case 'edge':
+      return `<div class="${cls} pv-edge"><i></i><span></span></div>`;
+    case 'arc':
+      return `<div class="${cls} pv-arc"><svg viewBox="0 0 120 34">
+        <path d="M6 28 Q60 -4 114 28" pathLength="100" class="pv-track"/>
+        <path d="M6 28 Q60 -4 114 28" pathLength="100" class="pv-fill pv-at35"/>
+        <circle cx="43" cy="13" r="3.2" class="pv-dot"/></svg></div>`;
+    case 'wave':
+      return `<div class="${cls} pv-wave">${Array.from({ length: 18 }, (_, i) => `<i style="--i:${i}" class="${i < 7 ? 'on' : ''}"></i>`).join('')}</div>`;
+    case 'segments':
+      return `<div class="${cls} pv-seg">${Array.from({ length: 12 }, (_, i) => `<i class="${i < 4 ? 'on' : ''} ${i === 4 ? 'edge' : ''}"></i>`).join('')}</div>`;
+    case 'playring':
+      return `<div class="${cls} pv-play"><span></span><svg viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="43" pathLength="100" class="pv-fill pv-at35" transform="rotate(-90 50 50)"/>
+        <circle cx="50" cy="7" r="3.4" class="pv-dot"/></svg></div>`;
+    case 'side':
+      return `<div class="${cls} pv-side"><i></i><span></span></div>`;
+    default:
+      return `<div class="${cls} pv-bar"><i></i><span></span></div>`;
   }
 }
 
@@ -151,6 +205,7 @@ function build() {
   if (!host) return;
   const wrap = $('.np-art-wrap');
   wrap?.querySelector('.seek-ring')?.remove();
+  wrap?.querySelector('.seek-edge')?.remove();
   const play = $('#npPlay');
   play?.querySelector('.seek-playring')?.remove();
   $('#seekSide')?.remove();
@@ -160,25 +215,21 @@ function build() {
   if (state.kind === 'bar') {
     host.innerHTML = `<div class="seek-bar"><i class="seek-fill"></i><span class="seek-thumb"></span></div>`;
     wireLinear(host, () => host.querySelector('.seek-bar'));
-  } else if (state.kind === 'ring') {
-    host.innerHTML = hintHtml();
+  } else if (state.kind === 'edge') {
+    host.innerHTML = '';
     if (wrap) {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('class', 'seek-ring');
-      svg.setAttribute('viewBox', '0 0 288 288');
-      svg.innerHTML = `
-        <circle cx="140" cy="140" r="140" fill="none" stroke="var(--line-strong)" stroke-width="2.2"/>
-        <circle id="seekRingProgress" cx="140" cy="140" r="140" fill="none" stroke="rgb(var(--a1))" stroke-width="2.2"
-          stroke-linecap="round" transform="rotate(-90 140 140)"/>
-        <circle id="seekRingKnob" data-r="140" cx="140" cy="140" r="5" fill="var(--text)"/>`;
-      wrap.appendChild(svg);
-      wireRing(svg);
+      const line = document.createElement('div');
+      line.className = 'seek-edge';
+      line.id = 'seekEdge';
+      line.innerHTML = `<i id="seekEdgeFill"></i><span class="seek-edge-dot" id="seekEdgeDot"></span>`;
+      wrap.appendChild(line);
+      wireLinear(host, () => $('#seekEdge'));
     }
   } else if (state.kind === 'arc') {
-    host.innerHTML = `<svg class="seek-arc" viewBox="0 0 340 112">
-        <path d="M 14 104 A 200 200 0 0 1 326 104" fill="none" stroke="var(--line-strong)" stroke-width="4" stroke-linecap="round"/>
-        <path id="seekArcProgress" d="M 14 104 A 200 200 0 0 1 326 104" fill="none" stroke="rgb(var(--a1))" stroke-width="4" stroke-linecap="round"/>
-        <circle id="seekArcKnob" r="7" fill="var(--text)"/>
+    host.innerHTML = `<svg class="seek-arc" viewBox="0 0 300 58">
+        <path class="arc-track" d="M 10 50 Q 150 4 290 50"/>
+        <path id="seekArcProgress" d="M 10 50 Q 150 4 290 50"/>
+        <circle id="seekArcKnob" r="5.5"/>
       </svg>`;
     wireLinear(host, () => host.querySelector('.seek-arc'));
   } else if (state.kind === 'wave') {
@@ -194,10 +245,11 @@ function build() {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'seek-playring');
       svg.setAttribute('viewBox', '0 0 100 100');
-      svg.innerHTML = `<circle cx="50" cy="50" r="44" fill="none" stroke="var(--line-strong)" stroke-width="2.4"/>
-        <circle id="seekPlayProgress" cx="50" cy="50" r="44" fill="none" stroke="rgb(var(--a1))" stroke-width="2.4"
+      svg.style.cssText = 'position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;transform:none;overflow:visible;';
+      svg.innerHTML = `<circle cx="50" cy="50" r="43" fill="none" stroke="rgba(255,255,255,.13)" stroke-width="3"/>
+        <circle id="seekPlayProgress" cx="50" cy="50" r="43" fill="none" stroke="rgb(var(--a1))" stroke-width="3"
           stroke-linecap="round" transform="rotate(-90 50 50)"/>
-        <circle id="seekPlayKnob" r="4" cx="50" cy="6" fill="var(--text)" stroke="rgb(var(--a1))" stroke-width="2"/>`;
+        <circle id="seekPlayKnob" r="3.2" cx="50" cy="7" fill="var(--text)"/>`;
       play.appendChild(svg);
       wireRing(svg, true);
     }
@@ -210,10 +262,11 @@ function build() {
     // the rail belongs to the artwork band, not to the whole screen: it starts
     // where the cover starts and ends where the cover ends
     const art = document.querySelector('#npArt')?.getBoundingClientRect();
-    if (art) {
-      const npTop = document.getElementById('np').getBoundingClientRect().top;
-      rail.style.top = `${Math.round(art.top - npTop + 6)}px`;
-      rail.style.height = `${Math.round(art.height - 12)}px`;
+    const npBox = document.getElementById('np')?.getBoundingClientRect();
+    if (art && npBox) {
+      rail.style.top = `${Math.round(art.top - npBox.top + 18)}px`;
+      rail.style.height = `${Math.round(art.height - 36)}px`;
+      rail.style.right = `${Math.round(npBox.right - art.right + 6)}px`;
       rail.style.bottom = 'auto';
     }
     $('#np').appendChild(rail);
@@ -304,7 +357,7 @@ function wireRing(svg, small = false) {
 }
 
 // ---------- waveform ----------
-const PEAKS = 96;
+const PEAKS = 64;
 
 async function loadPeaks() {
   const track = player.current;
@@ -351,29 +404,31 @@ function paintWave(pct = state.pct) {
   if (!c) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = c.clientWidth || 300;
-  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(64 * dpr); }
+  const h = c.clientHeight || 46;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  }
   const ctx = c.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, 64);
+  ctx.clearRect(0, 0, w, h);
   const n = state.peaks.length || 1;
   const bw = w / n;
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--a1').trim() || '206 158 96';
   const rgb = accent.replace(/ /g, ',');
+  const mid = h / 2;
   for (let i = 0; i < n; i++) {
-    const h = Math.max(3, state.peaks[i] * 52);
+    const bh = Math.max(3, state.peaks[i] * (h - 8));
     const x = i * bw;
     const played = (x + bw / 2) / w <= pct;
-    ctx.fillStyle = played ? `rgba(${rgb}, .95)` : 'rgba(255,255,255,.16)';
-    const y = 32 - h / 2;
-    const r = Math.min(1.6, bw / 3);
+    ctx.fillStyle = played ? `rgba(${rgb}, .95)` : 'rgba(255,255,255,.18)';
+    const y = mid - bh / 2;
+    const r = Math.min(1.5, bw / 3);
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x + bw * 0.16, y, Math.max(1.6, bw * 0.68), h, r);
-    else ctx.rect(x + bw * 0.16, y, Math.max(1.6, bw * 0.68), h);
+    if (ctx.roundRect) ctx.roundRect(x + bw * 0.18, y, Math.max(1.4, bw * 0.64), bh, r);
+    else ctx.rect(x + bw * 0.18, y, Math.max(1.4, bw * 0.64), bh);
     ctx.fill();
   }
   const px = Math.max(1, Math.min(w - 1, w * pct));
-  ctx.fillStyle = 'rgba(255,255,255,.85)';
-  ctx.fillRect(px - 1, 2, 2, 60);
-  ctx.fillStyle = `rgba(${rgb}, .9)`;
-  ctx.fillRect(px - 1, 2, 2, 4);
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  ctx.fillRect(px - 1, 3, 2, h - 6);
 }

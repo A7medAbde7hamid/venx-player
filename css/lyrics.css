@@ -255,3 +255,152 @@
 .sp-phone[data-kind="bar"] .pp-ctl-bar,
 .sp-phone[data-kind="wave"] .pp-ctl-bar,
 .sp-phone[data-kind="segments"] .pp-ctl-bar{ margin-top:6px; }
+
+/* ---- seek previews, redrawn to match the 0.2.110 family ---- */
+.pv-edge, .pv-bar{ position:relative; width:100%; height:14px; }
+.pv-edge::before, .pv-bar::before{
+  content:""; position:absolute; left:0; right:0; top:50%; height:3px; margin-top:-1.5px;
+  border-radius:2px; background:rgba(255,255,255,.16);
+}
+.pv-edge i, .pv-bar i{
+  position:absolute; left:0; top:50%; width:35%; height:3px; margin-top:-1.5px;
+  border-radius:2px; background:rgb(var(--a1));
+}
+.pv-edge span, .pv-bar span{
+  position:absolute; left:35%; top:50%; width:8px; height:8px; margin:-4px 0 0 -4px;
+  border-radius:50%; background:var(--text); box-shadow:0 0 0 1.5px rgb(var(--a1)/.9);
+}
+.pv-at35{ stroke-dasharray:35 100; }
+.pv-dot{ fill:var(--text); stroke:rgb(var(--a1)); stroke-width:2; }
+.pv-wave i{ background:rgba(255,255,255,.18); opacity:1; height:var(--h,40%); animation:none; }
+.pv-wave i.on{ background:rgb(var(--a1)); }
+.pv-wave i:nth-child(3n){ --h:64%; }
+.pv-wave i:nth-child(4n){ --h:82%; }
+.pv-wave i:nth-child(5n){ --h:30%; }
+.pv-seg i{ background:rgba(255,255,255,.16); height:8px; animation:none; }
+.pv-seg i.on{ background:rgb(var(--a1)); }
+.pv-seg i.edge{ height:13px; background:rgb(var(--a1)); }
+.pv-side{ position:relative; width:10px; height:34px; }
+.pv-side::before{
+  content:""; position:absolute; left:50%; top:0; bottom:0; width:3px; margin-left:-1.5px;
+  border-radius:2px; background:rgba(255,255,255,.16);
+}
+.pv-side i{ position:absolute; left:50%; top:0; width:3px; margin-left:-1.5px; height:35%; border-radius:2px; background:rgb(var(--a1)); animation:none; }
+.pv-side span{ position:absolute; left:50%; top:35%; width:9px; height:4px; margin:-2px 0 0 -4.5px; border-radius:2px; background:var(--text); }
+
+/* where each control sits inside the phone frame */
+.sp-phone .pp-ctl-cover{ position:absolute; display:flex; }
+.sp-phone[data-kind="edge"] .pp-ctl-cover{ left:0; right:0; bottom:-7px; height:14px; }
+.sp-phone[data-kind="side"] .pp-ctl-cover{ top:8px; bottom:8px; right:5px; width:12px; align-items:stretch; }
+.sp-phone[data-kind="side"] .pp-ctl-cover .pv-side{ height:100%; }
+.sp-phone[data-kind="playring"] .pp-ctl-play{
+  position:absolute; inset:-8px; display:flex; align-items:center; justify-content:center;
+}
+.sp-phone[data-kind="playring"] .pp-ctl-play .pv{ width:100%; height:100%; }
+.sp-phone[data-kind="arc"] .pp-ctl-bar{ margin-top:2px; }
+
+/* ==========================================================================
+   Settings preview: a miniature of the real player, not a wireframe
+   ========================================================================== */
+.sp-mini{
+  width:236px; margin:0 auto; padding:14px 14px 16px; border-radius:24px;
+  background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.015));
+  border:1px solid rgba(255,255,255,.09);
+  box-shadow:0 20px 44px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.03);
+  display:flex; flex-direction:column; gap:9px;
+}
+.sp-mini-artwrap{ position:relative; width:62%; margin:2px auto 4px; }
+.sp-mini-art{
+  width:100%; aspect-ratio:1; border-radius:14px; overflow:hidden; position:relative;
+  background:#17171b; box-shadow:0 10px 24px rgba(0,0,0,.45);
+}
+.sp-mini-art img{ width:100%; height:100%; object-fit:cover; display:block; }
+.sp-mini-art.art-ph{
+  background:linear-gradient(155deg, hsl(var(--ph-h,30) 22% 32%), hsl(calc(var(--ph-h,30) + 26) 26% 16%));
+  display:grid; place-items:center; color:rgba(255,255,255,.66); font-size:26px; font-weight:600;
+}
+.sp-mini-titles{ text-align:center; display:flex; flex-direction:column; gap:2px; }
+.sp-mini-titles b{ font-size:12.5px; font-weight:700; letter-spacing:-.01em; }
+.sp-mini-titles span{ font-size:10.5px; color:var(--muted); }
+.sp-mini-ctl{ height:22px; display:flex; align-items:center; }
+.sp-mini-times{ display:flex; justify-content:space-between; font-size:9.5px; color:var(--muted); padding:0 2px; }
+.sp-mini-play{
+  width:38px; height:38px; border-radius:50%; margin:2px auto 0; position:relative;
+  background:rgb(var(--a1)); display:grid; place-items:center;
+  box-shadow:0 8px 20px -6px rgb(var(--a1)/.8);
+}
+.sp-mini-play .ico{ width:15px; height:15px; color:#0a0a0e; }
+
+/* --- miniature controls, animated with the style's real movement --- */
+.m-track{ fill:none; stroke:rgba(255,255,255,.18); stroke-width:2.4; stroke-linecap:round; }
+.m-fill{ fill:none; stroke:rgb(var(--a1)); stroke-width:2.6; stroke-linecap:round; }
+.m-dash{ stroke-dasharray:100; stroke-dashoffset:100; animation:mDash 3.6s linear infinite; }
+.m-dash-round{ stroke-dasharray:100; stroke-dashoffset:100; animation:mDash 3.6s linear infinite; stroke-width:3.4; }
+@keyframes mDash{ from{stroke-dashoffset:100} to{stroke-dashoffset:0} }
+
+.m-edge, .m-bar{ position:relative; width:100%; height:14px; display:flex; align-items:center; }
+.m-edge::before, .m-bar::before{
+  content:""; position:absolute; left:0; right:0; top:50%; height:2.5px; margin-top:-1.25px;
+  border-radius:2px; background:rgba(255,255,255,.18);
+}
+.m-edge i, .m-bar i{
+  position:absolute; left:0; top:50%; height:2.5px; margin-top:-1.25px; width:0;
+  border-radius:2px; background:rgb(var(--a1)); animation:mGrow 3.6s linear infinite;
+}
+.m-edge span, .m-bar span{
+  position:absolute; top:50%; left:0; width:7px; height:7px; margin:-3.5px 0 0 -3.5px;
+  border-radius:50%; background:var(--text); box-shadow:0 0 0 1.5px rgb(var(--a1)/.9);
+  animation:mDot 3.6s linear infinite;
+}
+@keyframes mGrow{ from{width:0} to{width:100%} }
+@keyframes mDot{ from{left:0} to{left:100%} }
+
+.m-edge{ position:absolute; left:0; right:0; bottom:-8px; }
+
+.m-arc{ width:100%; height:22px; }
+.m-arc svg{ width:100%; height:100%; overflow:visible; display:block; }
+
+.m-wave{ display:flex; align-items:center; gap:2px; width:100%; height:20px; }
+.m-wave i{
+  flex:1; height:38%; border-radius:2px; background:rgba(255,255,255,.18);
+  animation:mBarOn 3.6s linear infinite; animation-delay:calc(var(--i) * .14s);
+  animation-fill-mode:backwards;
+}
+.m-wave i:nth-child(3n){ height:66%; }
+.m-wave i:nth-child(4n){ height:92%; }
+.m-wave i:nth-child(5n){ height:28%; }
+@keyframes mBarOn{ 0%{background:rgba(255,255,255,.18)} 1%,100%{background:rgb(var(--a1))} }
+
+.m-seg{ display:flex; gap:3px; width:100%; }
+.m-seg i{
+  flex:1; height:8px; border-radius:2px; background:rgba(255,255,255,.18);
+  animation:mBarOn 3.6s linear infinite; animation-delay:calc(var(--i) * .2s);
+  animation-fill-mode:backwards;
+}
+
+.m-play{ position:relative; width:100%; height:100%; display:grid; place-items:center; }
+.m-play > span{ width:13px; height:13px; border-radius:3px; background:#0a0a0e; }
+.m-play svg{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+
+.m-side{ position:absolute; right:4px; top:8px; bottom:8px; width:14px; }
+.m-side::before{
+  content:""; position:absolute; left:50%; top:0; bottom:0; width:2.5px; margin-left:-1.25px;
+  border-radius:2px; background:rgba(255,255,255,.18);
+}
+.m-side i{
+  position:absolute; left:50%; top:0; width:2.5px; margin-left:-1.25px; height:0;
+  border-radius:2px; background:rgb(var(--a1)); animation:mDown 3.6s linear infinite;
+}
+.m-side span{
+  position:absolute; left:50%; top:0; width:9px; height:3px; margin:-1.5px 0 0 -4.5px;
+  border-radius:2px; background:var(--text); box-shadow:0 0 0 1.5px rgb(var(--a1)/.9);
+  animation:mDotY 3.6s linear infinite;
+}
+@keyframes mDown{ from{height:0} to{height:100%} }
+@keyframes mDotY{ from{top:0} to{top:100%} }
+/* play ring preview: a dark button with the accent arc on its rim */
+.sp-mini[data-kind="playring"] .sp-mini-play{
+  background:rgba(255,255,255,.10); box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);
+}
+.sp-mini[data-kind="playring"] .m-play .ico{ width:13px; height:13px; color:var(--text); position:relative; z-index:2; }
+.m-play > span{ display:none; }

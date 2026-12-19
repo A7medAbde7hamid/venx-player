@@ -1492,3 +1492,106 @@ html[dir="rtl"] .scroller{
 .seek-side::before{ position:absolute; top:8px; bottom:8px; left:50%; transform:translateX(-50%); }
 .seek-side i{ position:absolute; top:8px; left:50%; transform:translateX(-50%); max-height:calc(100% - 16px); }
 .seek-side-thumb{ position:absolute; left:50%; transform:translate(-50%,-50%); z-index:2; }
+
+/* ==========================================================================
+   Seek controls, rebuilt as one family (0.2.110)
+   Shared language: 3-4px track at 16% white, accent fill with a soft glow,
+   9-12px light handle, 22px+ drag band, times always below the control.
+   Nothing hardcodes a colour: every accent is rgb(var(--a1)), so the control
+   works whether the artwork makes it gold, blue or red.
+   ========================================================================== */
+#np .seek-host{ height:26px; align-items:center; }
+#np .seek-host.is-edge{ height:18px; }
+#np .seek-host.is-bar{ height:26px; }
+#np .seek-host.is-arc{ height:58px; align-items:flex-end; }
+#np .seek-host.is-wave{ height:46px; }
+#np .seek-host.is-segments{ height:26px; }
+#np .seek-host.is-playring, #np .seek-host.is-side{ height:18px; }
+.np-art-wrap{ position:relative; }
+
+/* ---- Edge: a hairline that hugs the bottom of the cover ---- */
+.seek-edge{
+  position:absolute; left:0; right:0; bottom:-14px; height:22px;
+  display:flex; align-items:center; cursor:pointer; touch-action:none;
+}
+.seek-edge::before{
+  content:""; position:absolute; left:0; right:0; top:50%; height:3px; margin-top:-1.5px;
+  border-radius:2px; background:rgba(255,255,255,.16);
+}
+.seek-edge i{
+  position:absolute; left:0; top:50%; height:3px; margin-top:-1.5px; border-radius:2px;
+  background:rgb(var(--a1)); box-shadow:0 0 10px rgb(var(--a1)/.65);
+}
+.seek-edge-dot{
+  position:absolute; top:50%; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:50%;
+  background:var(--text); box-shadow:0 0 0 2px rgb(var(--a1)/.95), 0 2px 6px rgba(0,0,0,.45);
+}
+
+/* ---- Bar: the plain straight line, same tokens as the family ---- */
+.seek-bar{ position:relative; width:100%; height:24px; display:flex; align-items:center; cursor:pointer; touch-action:none; }
+.seek-bar::before{
+  content:""; position:absolute; left:0; right:0; top:50%; height:4px; margin-top:-2px;
+  border-radius:2px; background:rgba(255,255,255,.16);
+}
+.seek-fill{
+  position:absolute; left:0; top:50%; height:4px; margin-top:-2px; width:var(--p,0%);
+  border-radius:2px; background:rgb(var(--a1)); box-shadow:0 0 10px rgb(var(--a1)/.55);
+}
+.seek-thumb{
+  position:absolute; top:50%; left:var(--p,0%); width:12px; height:12px; margin:-6px 0 0 -6px;
+  border-radius:50%; background:var(--text); box-shadow:0 1px 6px rgba(0,0,0,.45);
+}
+
+/* ---- Arc: a shallow accent arc under the cover ---- */
+.seek-arc{ width:100%; height:58px; overflow:visible; cursor:pointer; touch-action:none; }
+.seek-arc path{ fill:none; stroke-linecap:round; }
+.seek-arc .arc-track{ stroke:rgba(255,255,255,.16); stroke-width:3; }
+#seekArcProgress{ stroke:rgb(var(--a1)); stroke-width:3.5; filter:drop-shadow(0 0 6px rgb(var(--a1)/.55)); }
+#seekArcKnob{ fill:var(--text); stroke:rgb(var(--a1)); stroke-width:2.4; r:5.5; }
+
+/* ---- Wave: a waveform band ---- */
+.seek-wave{ width:100%; height:46px; display:block; cursor:pointer; touch-action:none; }
+
+/* ---- Blocks: a rail of blocks that fill one by one ---- */
+.seek-segments{
+  width:100%; flex:1 1 auto; display:flex; gap:4px; height:26px;
+  align-items:center; touch-action:none; cursor:pointer;
+}
+.seek-segments i{
+  flex:1; height:10px; border-radius:3px; background:rgba(255,255,255,.16);
+  transition:background .12s linear, height .12s linear;
+}
+.seek-segments i.is-on{ background:rgb(var(--a1)); box-shadow:0 0 8px rgb(var(--a1)/.55); }
+.seek-segments i.is-head{ height:18px; }
+
+/* ---- Play ring: progress on the play button itself, no ring on the artwork ---- */
+.seek-playring{ width:104px; height:104px; overflow:visible; pointer-events:auto; }
+#seekPlayProgress{ filter:drop-shadow(0 0 6px rgb(var(--a1)/.55)); }
+#seekPlayKnob{ fill:var(--text); }
+
+/* ---- Side: a vertical rail inside the cover's right edge ---- */
+.seek-side{
+  position:absolute; right:8px; width:26px; padding:0;
+  display:block; border-radius:0; background:none; backdrop-filter:none;
+  cursor:pointer; touch-action:none;
+}
+.seek-side::before{
+  content:""; position:absolute; left:50%; top:0; bottom:0; width:4px; margin-left:-2px;
+  border-radius:2px; background:rgba(255,255,255,.16);
+}
+.seek-side i{
+  position:absolute; left:50%; top:0; width:4px; margin-left:-2px; border-radius:2px;
+  background:rgb(var(--a1)); box-shadow:0 0 10px rgb(var(--a1)/.6);
+}
+.seek-side-thumb{
+  position:absolute; left:50%; width:14px; height:5px; margin:-2.5px 0 0 -7px; border-radius:3px;
+  background:var(--text); box-shadow:0 0 0 2px rgb(var(--a1)/.9), 0 1px 4px rgba(0,0,0,.45);
+}
+.playbtn{ position:relative; }
+.seek-playring{
+  position:absolute; left:50%; top:50%; width:78px; height:78px;
+  margin:-39px 0 0 -39px; overflow:visible;
+}
+/* the bar keeps its own idea but the family handle stays visible, not only while dragging */
+#np .seek-bar .seek-thumb{ opacity:1; width:12px; height:12px; }
+#np .seek-bar.is-dragging .seek-thumb{ opacity:1; }

@@ -221,7 +221,7 @@ const STR = {
     emptyRecent: 'لسه مسمعتش حاجة. ابدأ حاجة.',
     themeInk: 'حبري', themeAmoled: 'أسود', themePorcelain: 'ورقي', themeDune: 'صحراوي', themeTide: 'مد', themeAuto: 'تلقائي',
     layoutLabel: 'شكل شاشة التشغيل', layoutCover: 'غلاف', layoutConsole: 'كونسول',
-    seekRing: 'حلقة', seekArc: 'قوس', seekWave: 'موجة', seekSegments: 'بلوكات', seekPlayring: 'حلقة التشغيل', seekSide: 'شريط جانبي', seekBar: 'شريط',
+    seekRing: 'حلقة', seekEdge: 'حافة', seekArc: 'قوس', seekWave: 'موجة', seekSegments: 'بلوكات', seekPlayring: 'حلقة التشغيل', seekSide: 'شريط جانبي', seekBar: 'شريط',
   },
   en: {
     analyseAudio: "Measure the library",
@@ -403,7 +403,7 @@ const STR = {
     recapCopied: 'Numbers copied.', recapMissing: 'No recap for that month', recapMissingHint: 'A recap is saved at the start of each month.', statsLibraryLine: 'Your library holds {tracks} tracks · {span} of music.', statsNotTimed: 'Listening time is timed from this build on. Earlier plays are kept, but their listening time was never measured, so there is no honest number for them.', catFrom: 'from', catFilterAll: 'All results', catFilterFull: 'Full downloads only', catNoFull: 'No full file for this search. Every result here is a 30-second preview.', catSourceDown: 'No answer from {sources}. The rest are shown.',
     themeInk: 'Ink', themeAmoled: 'AMOLED', themePorcelain: 'Porcelain', themeDune: 'Dune', themeTide: 'Tide', themeAuto: 'Auto',
     layoutLabel: 'Now playing layout', layoutCover: 'Cover', layoutConsole: 'Console',
-    seekRing: 'Ring', seekArc: 'Arc', seekWave: 'Wave', seekSegments: 'Blocks', seekPlayring: 'Play ring', seekSide: 'Side bar', seekBar: 'Bar',
+    seekRing: 'Ring', seekEdge: 'Edge', seekArc: 'Arc', seekWave: 'Wave', seekSegments: 'Blocks', seekPlayring: 'Play ring', seekSide: 'Side bar', seekBar: 'Bar',
   },
 };
 
