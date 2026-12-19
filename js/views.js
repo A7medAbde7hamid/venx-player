@@ -1,6 +1,6 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
-import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listeningStats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, keepOneOf } from './library.js';
+import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listeningStats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, hideTracks, unhideTracks } from './library.js';
 import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, toastAction, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
@@ -836,7 +836,8 @@ function loudLine() {
   const total = (libState.tracks || []).length;
   if (!total) return '';
   const pct = Math.round((measured / total) * 100);
-  return `${measured}/${total} (${pct}%)`;
+  const waiting = loudWaiting && measured < total;
+  return waiting ? `${measured}/${total} (${pct}%) · ${t('analyseWaitingShort')}` : `${measured}/${total} (${pct}%)`;
 }
 
 export async function openFillTagsSheet(onlyIds = null) {
@@ -869,8 +870,17 @@ export async function openFillTagsSheet(onlyIds = null) {
   });
 }
 
+// Set from the job's own state each time Settings paints, so a counter that is
+// not moving says why instead of looking broken.
+let loudWaiting = false;
+
 export async function renderSettings() {
   const view = $('#view');
+  try {
+    const { jobState } = await import('./loudjob.js');
+    const js = await jobState();
+    loudWaiting = !!(js && js.waitingForPlayback);
+  } catch { loudWaiting = false; }
   let tagUndoLine = '';
   try {
     const { tagUndoState } = await import('./library.js');
@@ -1049,7 +1059,7 @@ export async function renderSettings() {
     <div class="set-group" id="g-about"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.101</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.102</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1468,9 +1478,26 @@ export async function openLookupSheet() {
   const { needsInfo, lookup, patchFor } = await import('./meta.js');
   const weak = lib.tracks.filter(needsInfo);
   if (!weak.length) { toast(t('lookupNone')); return; }
+  const batch = weak.slice(0, 20);
+  const missingOf = (tr) => {
+    const fields = [];
+    if (!tr.title || /^\d+$/.test(String(tr.title).trim())) fields.push(t('lookupFieldTitle'));
+    if (!tr.artist || tr.artist === 'Unknown artist') fields.push(t('lookupFieldArtist'));
+    if (!tr.album) fields.push(t('lookupFieldAlbum'));
+    if (!tr.year) fields.push(t('lookupFieldYear'));
+    return fields.join(', ');
+  };
   openSheet({
     title: t('lookupInfo'),
-    body: `<p class="dup-safe">${esc(tf('lookupCount', { n: weak.length }))}</p>
+    body: `<p class="dup-safe">${esc(tf('lookupCountLib', { n: weak.length }))}</p>
+      <p class="dup-safe">${t('lookupNoDownload')}</p>
+      <div class="dup-list">${batch.map((tr) => `
+        <div class="dup-row">
+          <div class="dup-text">
+            <b dir="auto">${esc(tr.title || tr.name || '')}</b>
+            <span dir="auto">${esc(t('lookupMissing')(missingOf(tr) || t('lookupFieldArtist')))}</span>
+          </div>
+        </div>`).join('')}</div>
       <p class="dup-safe">${t('lookupSafety')}</p>
       <div class="name-actions"><button class="btn btn-ghost" data-lookup-cancel>${t('cancel')}</button>
       <button class="btn btn-primary" data-lookup-go>${tf('lookupGo', { n: Math.min(20, weak.length) })}</button></div>
@@ -2133,32 +2160,61 @@ export async function openBulkEditSheet() {
 export async function openDuplicatesSheet() {
   const groups = duplicateGroups();
   if (!groups.length) { toast(t('dupNone')); return; }
+  const score = (tr) => (tr.artId ? 4 : 0) + (tr.fav ? 3 : 0) + Math.min(3, (tr.playCount || 0)) + (tr.title && !/^\d+$/.test(tr.title) ? 2 : 0);
+  const best = (group) => [...group].sort((x, y) => score(y) - score(x))[0]?.id;
+  const keep = new Map(groups.map((g) => [g[0].id, best(g)]));
+  const detail = (tr) => [
+    tr.album || folderName(tr) || '',
+    tr.duration ? fmtTime(tr.duration) : '',
+    tr.size ? `${Math.max(1, Math.round(tr.size / 1048576))} MB` : '',
+    tr.src === 'native' ? t('dupOnDevice') : (tr.relPath || tr.name || ''),
+  ].filter(Boolean).join(' · ');
+  const groupHtml = (g, i) => `
+    <div class="dup-group" data-dup-group="${i}">
+      <div class="dup-head">
+        <b dir="auto">${esc(g[0].title || '')}</b>
+        <span>${esc(g[0].artist || '')}${g[0].artist ? ' · ' : ''}${esc(t('dupCount')(g.length))}</span>
+      </div>
+      ${g.map((tr) => `
+        <label class="dup-copy">
+          <input type="radio" name="dup-${i}" value="${esc(tr.id)}" ${keep.get(g[0].id) === tr.id ? 'checked' : ''} data-dup-pick="${i}">
+          <span class="dup-copy-text">
+            <b dir="auto">${esc(tr.title || '')}</b>
+            <span dir="auto">${esc(detail(tr))}</span>
+          </span>
+        </label>`).join('')}
+      <button class="btn btn-ghost dup-remove" data-dup-apply="${i}">${esc(t('dupRemove')(g.length - 1))}</button>
+    </div>`;
   openSheet({
     title: t('duplicates'),
-    body: `<p class="dup-safe">${esc(t('dupSafe'))}</p><div class="dup-list">${groups.slice(0, 30).map((g, i) => `
-      <div class="dup-row" data-dup="${i}">
-        <div class="dup-text">
-          <b dir="auto">${esc(g[0].title)}</b>
-          <span dir="auto">${esc(g[0].artist || '')} · ${esc(t('dupCount')(g.length))}</span>
-        </div>
-        <button class="btn btn-ghost" data-dup-keep="${i}">${esc(t('dupKeep'))}</button>
-      </div>`).join('')}</div>`,
+    body: `<p class="dup-safe">${esc(t('dupSafe'))}</p>
+      <div class="dup-list">${groups.slice(0, 30).map(groupHtml).join('')}</div>`,
     onMount: (host) => {
+      host.addEventListener('change', (ev) => {
+        const pick = ev.target.closest('[data-dup-pick]');
+        if (!pick) return;
+        keep.set(groups[Number(pick.dataset.dupPick)][0].id, pick.value);
+      });
       host.addEventListener('click', async (ev) => {
-        const btn = ev.target.closest('[data-dup-keep]');
+        const btn = ev.target.closest('[data-dup-apply]');
         if (!btn) return;
-        const group = groups[Number(btn.dataset.dupKeep)];
+        const group = groups[Number(btn.dataset.dupApply)];
+        const chosen = keep.get(group[0].id);
+        const drop = group.filter((tr) => tr.id !== chosen);
+        if (!drop.length) { toast(t('dupKeepOne')); return; }
         btn.disabled = true;
-        const { removed } = await keepOneOf(group);
-        toast(t('dupDone')(removed));
+        const removed = await hideTracks(drop.map((tr) => tr.id));
         closeSheet();
+        toastAction(t('dupDone')(removed.length), t('dupUndo'), async () => {
+          await unhideTracks(removed);
+          await import('./main.js').then((m) => m.render?.({ keepScroll: true })).catch(() => {});
+          toast(t('dupRestored')(removed.length));
+        }, 8000);
         await import('./main.js').then((m) => m.render?.({ keepScroll: true })).catch(() => {});
-        bus.emit('library', null);
       });
     },
   });
 }
-
 
 export async function openAutoPlaySheet() {
   const st = await getSettings();

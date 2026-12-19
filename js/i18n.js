@@ -877,3 +877,82 @@ Object.assign(STR.ar, {
   tNoAccess: 'مفيش صلاحية للموسيقى',
   tNoAudioPhone: 'مفيش ملفات صوت في مكتبة التليفون',
 });
+
+Object.assign(STR.en, {
+  dupSafe: 'Nothing is deleted from your phone. Removing a copy takes it out of the Venx library only, and Undo puts it back.',
+  dupRemove: (n) => `Remove ${n} from the library`,
+  dupKeepOne: 'Choose the copy to keep first.',
+  dupUndo: 'Undo',
+  dupRestored: (n) => `Put ${n} back`,
+  dupOnDevice: 'On this device',
+  analyseWaiting: 'Measuring waits while music plays. Pause the track and it starts on its own.',
+  analyseWaitingShort: 'Waiting for playback to pause',
+});
+Object.assign(STR.ar, {
+  dupSafe: 'مفيش حاجة بتتمسح من تليفونك. شيل النسخة بيطلعها من مكتبة Venx بس، وUndo بيرجّعها.',
+  dupRemove: (n) => `شيل ${n} من المكتبة`,
+  dupKeepOne: 'اختار النسخة اللي تفضل الأول.',
+  dupUndo: 'رجّع',
+  dupRestored: (n) => `اترجعت ${n} نسخة`,
+  dupOnDevice: 'على التليفون',
+  analyseWaiting: 'القياس بيستنى لحد ما الموسيقى تقف. وقّف الأغنية وهيكمّل لوحده.',
+  analyseWaitingShort: 'مستني الموسيقى تقف',
+});
+
+// These keys were only ever written into the Arabic table, so English screens
+// either showed Arabic or fell back to generated words. A generated word where
+// the screen expects a function is what broke the duplicate review.
+Object.assign(STR.en, {
+  mixNewWeekSub: 'Added in the last 7 days',
+  mixSimilarSub: (n) => `Close to ${n}`,
+  wifiCode: 'Code',
+  wifiHint: 'Open this address in the computer browser and files land in your library.',
+  wifiStop: 'Stop',
+  wifiRunning: 'Running',
+  wifiStopped: 'Stopped',
+  wifiUnavailable: 'Wi-Fi transfer runs on the phone only',
+  autoPlayHint: 'Your choice for each kind: headphones, Bluetooth. Off by default.',
+  autoPlayBluetooth: 'Bluetooth',
+  autoPlayOff: 'Off',
+  shareStoryDone: 'Image ready',
+  shareStoryFail: 'Could not make the image',
+  sleepEnded: 'Sleep timer ended. Music stopped.',
+  lyrAllTimed: 'Every line has a time',
+  lyrTimingSaved: 'Timing saved for this track',
+  lrcLoaded: 'Lyrics read from the file',
+  lrcBad: 'That file is not a readable .lrc',
+  mergeArtistHint: 'Pick the artist these tracks should move to.',
+  mergedCount: (n) => `Changed ${n} track(s)`,
+  duplicatesHint: 'The same song appearing more than once.',
+  dupCount: (n) => `${n} copies`,
+  dupKeep: 'Keep one, remove the rest',
+  dupOpen: 'Show duplicates',
+  restoreHint: 'Reads a backup file and applies it to your library.',
+  restoreBad: 'That file is not a Venx backup',
+  normaliseHint: 'Quiet tracks come up and loud ones come down, from a measurement of each file.',
+  analyseHint: 'Measures each track once and keeps the result, so evening out has something to work from.',
+  analyseDone: (d, f) => (f ? `Measured ${d}, ${f} failed` : `Measured ${d}`),
+  analyseResume: 'Resume',
+  analysePause: 'Pause',
+  analyseUnavailable: 'Measuring runs on the phone only',
+  refreshLibHint: 'Looks for new files in the folders you already allowed and adds them. Nothing is removed.',
+});
+
+Object.assign(STR.en, {
+  lookupCountLib: 'These {n} tracks are already in your library. They are missing a title, artist, album or year.',
+  lookupNoDownload: 'Nothing is downloaded here. It looks the missing details up online and writes them into the blank fields only.',
+  lookupMissing: (fields) => `Missing: ${fields}`,
+  lookupFieldTitle: 'title',
+  lookupFieldArtist: 'artist',
+  lookupFieldAlbum: 'album',
+  lookupFieldYear: 'year',
+});
+Object.assign(STR.ar, {
+  lookupCountLib: 'الـ{n} أغنية دي موجودة في مكتبتك بالفعل، وناقصها اسم أو فنان أو ألبوم أو سنة.',
+  lookupNoDownload: 'مفيش تحميل أغاني هنا. بيدوّر على البيانات الناقصة أونلاين ويكتبها في الخانات الفاضية بس.',
+  lookupMissing: (fields) => `ناقص: ${fields}`,
+  lookupFieldTitle: 'الاسم',
+  lookupFieldArtist: 'الفنان',
+  lookupFieldAlbum: 'الألبوم',
+  lookupFieldYear: 'السنة',
+});

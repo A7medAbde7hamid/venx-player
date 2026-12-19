@@ -53,8 +53,17 @@ export async function startJob({ batch = Infinity } = {}) {
   for (const t of pending) {
     if (paused) break;
     if (processed >= batch) break;
-    // stand aside while something is playing: measuring must not stutter music
+    // stand aside while something is playing: measuring must not stutter music.
+    // The wait is visible, so a still counter is explained rather than silent.
+    if (player.playing && !state.waitingForPlayback) {
+      state.waitingForPlayback = true;
+      await saveState(state);
+    }
     while (player.playing && !paused) await new Promise((r) => setTimeout(r, 1500));
+    if (state.waitingForPlayback) {
+      state.waitingForPlayback = false;
+      await saveState(state);
+    }
     if (paused) break;
     if (await batteryLow()) {
       state.stoppedFor = 'battery';

@@ -15,6 +15,12 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.102
+- Now playing layout now saves the choice and repaints the player with it.
+- Duplicate tracks opens a review: pick the copy to keep, remove the rest from the library only, Undo, and it stays removed.
+- English wording that only existed in the Arabic table is filled in, so English screens stop falling back.
+- Measuring the library now says when it is waiting for playback to pause.
+
 ## 0.2.101
 - Harden Wi-Fi transfer with an expiring link, scoped listener and media checks.
 - Validate and atomically restore backup metadata and playlists.

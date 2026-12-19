@@ -89,6 +89,7 @@ export function isCallRecording(t) {
 }
 
 export async function loadLibrary() {
+  await loadHidden();
   try { await fixUntaggedTitles(); } catch { /* a naming pass must never block the library */ }
   const [tracks, sources] = await Promise.all([db.getAll('tracks'), db.getAll('sources')]);
   const settings = await getSettings();
@@ -266,6 +267,7 @@ async function ingestEntries(entries, { source, kind }) {
     try {
       const file = item.file || (await item.entry.getFile());
       const fp = fingerprint(file, item.relPath);
+      if (hiddenFps.has(fp)) continue;
       const existingId = fpIndex.get(fp);
       if (existingId) {
         const t = lib.byId.get(existingId);
@@ -710,6 +712,32 @@ export async function recordPlay(track) {
   bus.emit('library', lib, { reason: 'play' });
 }
 
+// A duplicate removed from the library must not walk back in on the next scan.
+// The fingerprint is remembered, not the file: nothing on the device is touched.
+let hiddenFps = new Set();
+
+export async function loadHidden() {
+  const list = await getMeta('hiddenFps', []);
+  hiddenFps = new Set(Array.isArray(list) ? list : []);
+}
+
+export async function hideTracks(ids) {
+  const removed = await removeTracks(ids);
+  for (const t of removed) if (t.fp) hiddenFps.add(t.fp);
+  await setMeta('hiddenFps', [...hiddenFps]);
+  return removed;
+}
+
+export async function unhideTracks(removed) {
+  for (const t of removed || []) if (t.fp) hiddenFps.delete(t.fp);
+  await setMeta('hiddenFps', [...hiddenFps]);
+  return restoreTracks(removed);
+}
+
+export function hiddenCount() {
+  return hiddenFps.size;
+}
+
 export async function removeTrack(trackId) {
   const t = lib.byId.get(trackId);
   if (!t) return;
@@ -882,7 +910,7 @@ export async function importNativeLibrary() {
   const artCacheKeys = new Set();
   for (const row of found) {
     const fp = `native:${row.id}|${row.size || 0}`;
-    if (fpIndex.has(fp)) continue;
+    if (hiddenFps.has(fp) || fpIndex.has(fp)) continue;
     const id = `t_${hash(fp)}`;
     // Embedded cover art lives in the audio file, so the lookup needs the
     // track id; the legacy albumart provider returns nothing on modern Android.

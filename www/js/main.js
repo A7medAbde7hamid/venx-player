@@ -490,6 +490,20 @@ function wire() {
     const act = e.target.closest('[data-act]');
     if (act) { await handleAction(act.dataset.act, act); return; }
 
+    // The two now-playing layouts are a preference like any other: the tile has
+    // to save it, repaint the player with it, and show which one is chosen.
+    const layoutTile = e.target.closest('[data-layout-set]');
+    if (layoutTile) {
+      const next = layoutTile.dataset.layoutSet === 'console' ? 'console' : 'cover';
+      await setSettings({ layout: next });
+      await applyTheme();
+      document.querySelectorAll('[data-layout-set]').forEach((tile) => {
+        tile.classList.toggle('is-on', tile.dataset.layoutSet === next);
+      });
+      haptic();
+      return;
+    }
+
     const selAct = e.target.closest('[data-select-act]');
     if (selAct) {
       const what = selAct.dataset.selectAct;
@@ -828,6 +842,7 @@ async function handleAction(act, el) {
       const pending = lib.tracks.filter((x) => typeof x.loudDb !== 'number').length;
       if (!pending) { toast(t('analyseNone')); break; }
       toast(t('analyseStart')(pending), 4000);
+      if (player.playing) toast(t('analyseWaiting'), 6000);
       job.startJob().then(async (r) => {
         const st = r.state || {};
         toast(t('analyseFinished')(st.done || 0, st.failed || 0), 6000);
