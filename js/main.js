@@ -861,6 +861,7 @@ async function handleAction(act, el) {
     case 'wifi-transfer': { await V.openWifiSheet(); break; }
     case 'autoplay': { await V.openAutoPlaySheet(); break; }
     case 'duplicates': { await V.openDuplicatesSheet(); break; }
+    case 'backups': { await V.openBackupsSheet(); break; }
     case 'backup': {
       const { exportLibrary } = await import('./library.js');
       const data = await exportLibrary();
@@ -1374,6 +1375,10 @@ async function boot() {
   if (native.available()) setTimeout(() => { backfillArt(); }, 1200);
   // the cover store gets a ceiling, checked once per launch when the app is idle
   import('./library.js').then((m) => m.scheduleArtPrune()).catch(() => {});
+  // and the library is copied into the app once a day, without being asked
+  Promise.all([import('./snapshots.js'), import('./library.js')])
+    .then(([snap, libm]) => snap.scheduleSnapshot(() => libm.exportLibrary()))
+    .catch(() => {});
 
   // Re-ask for folder access on the first gesture: a stored handle needs one
   // user activation to come back to life after a reload.

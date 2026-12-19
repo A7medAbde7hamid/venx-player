@@ -1,6 +1,6 @@
 // Venx — IndexedDB layer. One database, small focused stores.
 const DB_NAME = 'venx';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let _db = null;
 
@@ -25,6 +25,9 @@ export function openDB() {
       if (!db.objectStoreNames.contains('sources')) db.createObjectStore('sources', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('playlists')) db.createObjectStore('playlists', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'k' });
+      // v2: the app's own snapshots of the library, so a backup does not depend
+      // on him remembering to make one
+      if (!db.objectStoreNames.contains('backups')) db.createObjectStore('backups', { keyPath: 'id' });
       void e;
     };
     req.onsuccess = () => { _db = req.result; resolve(_db); };

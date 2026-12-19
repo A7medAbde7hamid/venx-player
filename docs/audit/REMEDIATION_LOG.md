@@ -283,3 +283,40 @@ Measured:
 The audit is closed with this build: every CRITICAL, HIGH and MEDIUM item is
 fixed or has a written reason it is not, and both LOW items are fixed rather
 than carried.
+
+## 0.2.135 - backup and restore stage: copies that make themselves
+The file backup already worked. What was missing is the part that matters on a
+phone: nobody remembers to press the button.
+
+- `js/db.js` - the database moves to v2 with a `backups` store. The upgrade path
+  only adds the store, so an existing install keeps everything.
+- `js/snapshots.js` (new) - a copy of the library's own data is written into the
+  app once a day, on idle, and the newest five are kept. `dueForSnapshot()` and
+  `planSnapshots()` are pure and tested: a clock that jumps backwards must not
+  block copies for a week, and a library with nothing in it is not worth one.
+- `js/library.js` - `exportLibrary()` now carries a header saying what made the
+  file and what is in it; `prepareLibraryRestore()` counts what a restore would
+  actually change (updated / unchanged / missing) instead of reporting every
+  matched row as a change.
+- `js/backup.js` - the validator carries that header through and ignores it when
+  an older file has none.
+- `js/views.js`, `js/main.js`, `js/i18n.js`, `css/familiar.css` - the Backups
+  sheet: how many copies and how much space, each copy with its date, size,
+  track and playlist counts, a restore per copy, and a "make a copy now". The
+  Settings row sits above the file backup and restore, which are unchanged.
+
+Measured in a browser:
+- eight snapshots written an hour apart, five kept, newest first, and the header
+  round-trips (`appVersion`, tracks, playlists, covers).
+- an automatic pass a second later skipped because a copy was fresh, leaving the
+  count at five.
+- a restore after changing a track: 11 matched, 1 to update, 10 already the
+  same, 0 missing, 11 applied, and the changed fields came back to the copy's
+  values.
+- `tools/fixtures/snapshots.test.mjs` 17 checks; i18n 517/517; the existing
+  backup tests still pass 9/9.
+
+Not done yet in this stage: covers are not carried in a backup, because they are
+rebuilt from the files by the existing backfill; a restore does not yet verify
+against the database afterwards beyond the counts it reports; and no copy has
+been restored on a phone.

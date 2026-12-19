@@ -1080,6 +1080,10 @@ export async function renderSettings() {
           <span class="set-row-text"><b>${t('duplicates')}</b><span>${t('duplicatesHint')}</span></span>
           <span class="set-row-end">${findDuplicates(lib.tracks).groups.length || ''}</span>
         </button>
+        <button class="set-row" data-act="backups">
+          <svg class="ico"><use href="#i-folder-plus"/></svg>
+          <span class="set-row-text"><b>${t('backupsTitle')}</b><span>${t('backupsHint')}</span></span>
+        </button>
         <button class="set-row" data-act="backup">
           <svg class="ico"><use href="#i-folder-plus"/></svg>
           <span class="set-row-text"><b>${t('backup')}</b><span>${t('backupHint')}</span></span>
@@ -2421,6 +2425,77 @@ export async function openBulkEditSheet() {
   });
 }
 
+
+// Backups kept on the phone. A backup he has to remember to make is one that
+// does not exist, so these are made on their own once a day and the newest few
+// are kept. Restoring one goes through the same validated path as a file.
+export async function openBackupsSheet() {
+  const { listSnapshots, readSnapshot, writeSnapshot } = await import('./snapshots.js');
+  const { exportLibrary, prepareLibraryRestore, applyLibraryRestore } = await import('./library.js');
+  const size = (n) => `${Math.max(1, Math.round((Number(n) || 0) / 1024))} KB`;
+  const when = (ms) => {
+    const d = new Date(ms);
+    return d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  };
+  const draw = (host, rows) => {
+    const list = host.querySelector('#bkList');
+    if (!list) return;
+    list.innerHTML = rows.length
+      ? rows.map((r) => `<div class="bk-row">
+          <span class="bk-when"><b>${esc(when(r.at))}</b><span>${esc(tf('backupsRow', { tracks: r.tracks, playlists: r.playlists, size: size(r.bytes) }))}</span></span>
+          <button class="btn btn-ghost bk-restore" data-bk="${esc(r.id)}">${esc(t('backupsRestore'))}</button>
+        </div>`).join('')
+      : `<p class="ef-note">${esc(t('backupsNone'))}</p>`;
+  };
+  const rows = await listSnapshots();
+  openSheet({
+    title: t('backupsTitle'),
+    body: `<div class="bk-body">
+      <p class="ef-note">${rows.length ? esc(tf('backupsCount', { n: rows.length, size: size(rows.reduce((n, r) => n + r.bytes, 0)) })) : esc(t('backupsNone'))}</p>
+      <div class="bk-list" id="bkList"></div>
+      <button class="btn btn-primary bk-now" id="bkNow">${esc(t('backupsNow'))}</button>
+      <p class="ef-note">${esc(t('backupsNote'))}</p>
+    </div>`,
+    onMount: (host) => {
+      draw(host, rows);
+      host.querySelector('#bkNow')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          const data = await exportLibrary();
+          if (!data?.tracks?.length) { toast(t('backupsEmpty')); return; }
+          await writeSnapshot(data);
+          draw(host, await listSnapshots());
+          toast(t('backupsMade'));
+        } finally { btn.disabled = false; }
+      });
+      host.querySelector('#bkList')?.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-bk]');
+        if (!btn) return;
+        const data = await readSnapshot(btn.dataset.bk);
+        if (!data) { toast(t('restoreBad'), 4000); return; }
+        const plan = await prepareLibraryRestore(data);
+        if (!plan) { toast(t('restoreBad'), 4000); return; }
+        const summary = tf('restoreChanges', { updated: plan.updated, unchanged: plan.unchanged, missing: plan.missing });
+        const yes = await new Promise((resolve) => openSheet({
+          title: t('backupsRestore'),
+          body: `<div class="bulk-edit"><p>${esc(summary)}</p>
+            <button class="btn btn-primary" id="bkYes">${esc(t('backupsRestore'))}</button></div>`,
+          onMount: (h) => h.querySelector('#bkYes')?.addEventListener('click', () => { resolve(true); closeSheet(); }),
+          onClose: () => resolve(false),
+        }));
+        if (!yes) return;
+        const result = await applyLibraryRestore(plan);
+        // what the database says now, not what the plan hoped for
+        const after = await import('./library.js');
+        await after.loadLibrary().catch(() => {});
+        const main = await import('./main.js').catch(() => null);
+        await main?.render?.().catch?.(() => {});
+        toast(tf('restoreSummary', { tracks: result.applied, playlists: result.playlists }), 4500);
+      });
+    },
+  });
+}
 
 export async function openDuplicatesSheet() {
   // The finder decides what counts as the same recording; this screen only

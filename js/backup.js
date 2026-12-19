@@ -72,7 +72,15 @@ export function validateBackup(data) {
       playlists.push(playlist);
     }
   }
-  return { tracks, playlists, settings };
+  // the header is optional: an older backup has none, and a restore still works
+  let meta = null;
+  if (data.meta != null && object(data.meta)) {
+    const m = {};
+    if (text(data.meta.appVersion, 32)) m.appVersion = data.meta.appVersion;
+    for (const k of ['tracks', 'playlists', 'withArt']) if (count(data.meta[k])) m[k] = data.meta[k];
+    meta = m;
+  }
+  return { tracks, playlists, settings, meta };
 }
 
 export function uniqueTrackKeys(tracks) {

@@ -1508,6 +1508,14 @@ export async function exportLibrary() {
   };
   return {
     app: 'venx', version: 1, exportedAt: new Date().toISOString(),
+    // what made this file and what it holds, so a restore can say what it is
+    // looking at instead of only how many rows it found
+    meta: {
+      appVersion: (globalThis.__venxVersion || ''),
+      tracks: byKey.size,
+      playlists: playlists.length,
+      withArt: lib.tracks.filter((t) => t.artId).length,
+    },
     settings: Object.fromEntries(['theme','accent','layout','lang','seek','normalise','hideCalls','sort'].map((k) => [k,settings[k]])),
     tracks: [...byKey.entries()].filter(([, tr]) => tr).map(([key, tr]) => ({
       key, title:tr.title, artist:tr.artist, album:tr.album, albumArtist:tr.albumArtist,
@@ -1526,9 +1534,21 @@ export async function prepareLibraryRestore(data) {
   if (!backup) return null;
   const byKey = uniqueTrackKeys(lib.tracks);
   const tracks = [];
+  let updated = 0;
+  let unchanged = 0;
   for (const { key, ...fields } of backup.tracks) {
     const existing = byKey.get(key);
     if (!existing) continue;
+    // a row that is already what the backup says is not a change; counting it
+    // as one would make every restore look like it did something
+    const differs = Object.entries(fields).some(([k, v]) => {
+      const was = existing[k];
+      if (k === 'year') return String(was || '') !== String(v || '');
+      if (typeof v === 'boolean') return !!was !== v;
+      if (typeof v === 'number') return Number(was || 0) !== v;
+      return String(was ?? '') !== String(v ?? '');
+    });
+    if (differs) updated += 1; else unchanged += 1;
     const track = { ...existing, ...fields };
     track.artistKey = String(track.artist || '').toLowerCase();
     track.albumKey = albumKeyOf(track);
@@ -1546,7 +1566,7 @@ export async function prepareLibraryRestore(data) {
     const sig = signature(playlist);
     if (!seen.has(sig)) { seen.add(sig); playlists.push(playlist); }
   }
-  return { tracks, playlists, settings:backup.settings, missing:backup.tracks.length - tracks.length };
+  return { tracks, playlists, settings:backup.settings, missing:backup.tracks.length - tracks.length, updated, unchanged, meta:backup.meta || null };
 }
 
 export async function applyLibraryRestore(plan) {
