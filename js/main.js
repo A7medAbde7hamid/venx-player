@@ -911,7 +911,10 @@ async function handleAction(act, el) {
           applyStatic();
           await applyTheme();
           await render();
-          toast(tf('restoreSummary', { tracks:result.applied, playlists:result.playlists }), 4500);
+          const check = result.check || {};
+          if (check.verdict === 'match') toast(tf('restoreChecked', { matched: check.matched }), 5000);
+          else if (check.verdict === 'partial') toast(tf('restorePartial', { matched: check.matched, bad: check.mismatchedCount }), 6000);
+          else toast(tf('restoreSummary', { tracks:result.applied, playlists:result.playlists }), 4500);
         } catch { toast(t('restoreFailed'), 4000); }
       });
       input.click();

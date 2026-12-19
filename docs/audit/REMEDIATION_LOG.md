@@ -320,3 +320,22 @@ Not done yet in this stage: covers are not carried in a backup, because they are
 rebuilt from the files by the existing backfill; a restore does not yet verify
 against the database afterwards beyond the counts it reports; and no copy has
 been restored on a phone.
+
+## 0.2.136 - a restore proves itself
+- `js/library.js` - `verifyRestore(plan)` reads the tracks back out of the
+  database after a restore and compares them, field by field, with what the copy
+  said: title, artist, album, favourite and play count. It returns how many
+  matched, the first twenty that did not (with both values), and a verdict of
+  `match`, `partial`, `none` or `empty`. `applyLibraryRestore` now carries that
+  check in its result, so no path can report a restore without having looked.
+- `js/views.js`, `js/main.js`, `js/i18n.js` - both restore paths (a copy kept in
+  the app, and a file) report the check: "Restored and checked: 11 tracks match
+  the copy", or "Restored, but 1 did not come back the way the copy has them".
+
+Measured in a browser: a clean restore reports `match`, 11 of 11. Then a track
+row was changed directly in the database behind the restore's back, and
+`verifyRestore` reported `partial`, 10 of 11, naming the field and both values
+(`title`: wanted "Red Room", found "Corrupted Row"). i18n 519/519.
+
+Still open in this stage: covers are rebuilt rather than carried, and none of it
+has run on a phone.

@@ -1572,7 +1572,35 @@ export async function prepareLibraryRestore(data) {
 export async function applyLibraryRestore(plan) {
   await commitLibraryRestore(plan);
   await loadLibrary();
-  return { ok:true, applied:plan.tracks.length, playlists:plan.playlists.length, missing:plan.missing };
+  // a restore that only reports what it intended to write is a claim, not a
+  // result: the database is read back and compared with the copy
+  const check = await verifyRestore(plan);
+  return { ok:true, applied:plan.tracks.length, playlists:plan.playlists.length, missing:plan.missing, check };
+}
+
+// Read what the database holds now and compare it, field by field, with what
+// the copy said. Returns the count that matches, the fields that did not, and a
+// plain verdict the screen can show.
+export async function verifyRestore(plan) {
+  const wanted = Array.isArray(plan?.tracks) ? plan.tracks : [];
+  if (!wanted.length) return { checked: 0, matched: 0, mismatched: [], verdict: 'empty' };
+  const stored = new Map((await db.getAll('tracks')).map((t) => [t.id, t]));
+  const mismatched = [];
+  let matched = 0;
+  for (const want of wanted) {
+    const got = stored.get(want.id);
+    if (!got) { mismatched.push({ id: want.id, title: want.title, field: 'track', want: 'present', got: 'missing' }); continue; }
+    let bad = null;
+    for (const field of ['title', 'artist', 'album', 'fav', 'playCount']) {
+      if (want[field] === undefined) continue;
+      const a = field === 'fav' ? !!want[field] : field === 'playCount' ? Number(want[field] || 0) : String(want[field] ?? '');
+      const b = field === 'fav' ? !!got[field] : field === 'playCount' ? Number(got[field] || 0) : String(got[field] ?? '');
+      if (a !== b) { bad = { id: want.id, title: want.title, field, want: a, got: b }; break; }
+    }
+    if (bad) mismatched.push(bad); else matched += 1;
+  }
+  const verdict = mismatched.length === 0 ? 'match' : (matched === 0 ? 'none' : 'partial');
+  return { checked: wanted.length, matched, mismatched: mismatched.slice(0, 20), mismatchedCount: mismatched.length, verdict };
 }
 
 export async function restoreLibrary(data) {

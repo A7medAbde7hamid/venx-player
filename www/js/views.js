@@ -2486,12 +2486,13 @@ export async function openBackupsSheet() {
         }));
         if (!yes) return;
         const result = await applyLibraryRestore(plan);
-        // what the database says now, not what the plan hoped for
-        const after = await import('./library.js');
-        await after.loadLibrary().catch(() => {});
         const main = await import('./main.js').catch(() => null);
         await main?.render?.().catch?.(() => {});
-        toast(tf('restoreSummary', { tracks: result.applied, playlists: result.playlists }), 4500);
+        // what the database says now, not what the plan hoped for
+        const check = result.check || {};
+        if (check.verdict === 'match') toast(tf('restoreChecked', { matched: check.matched }), 5000);
+        else if (check.verdict === 'partial') toast(tf('restorePartial', { matched: check.matched, bad: check.mismatchedCount }), 6000);
+        else toast(tf('restoreSummary', { tracks: result.applied, playlists: result.playlists }), 4500);
       });
     },
   });
