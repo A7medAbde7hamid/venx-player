@@ -1,6 +1,7 @@
 // Venx — shared UI helpers: DOM, formatting, art cache, colour extraction,
 // toasts and bottom sheets.
 import { db } from './db.js';
+import { t, tf } from './i18n.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -227,6 +228,24 @@ export function applyTint(colors, { dark = true } = {}) {
 
 // ---------- toast ----------
 let toastTimer;
+// One voice for anything that fails while he is waiting. A handler that dies
+// silently is worse than one that errors: the button looks broken and he has no
+// way to tell whether it was him. Rate-limited, because one failure often fires
+// several times (a rejected promise and the error event that follows it).
+let lastFailureAt = 0;
+export function reportFailure(what, err) {
+  const message = String(err?.message || err || 'unknown');
+  import('./diag.js').then((d) => d.log('failure', { where: String(what || ''), message: message.slice(0, 200) })).catch(() => {});
+  const now = Date.now();
+  if (now - lastFailureAt < 3500) return false;
+  lastFailureAt = now;
+  const label = String(what || '').trim().slice(0, 40);
+  try {
+    toast(label ? tf('actionFailed', { what: label, reason: message.slice(0, 90) }) : tf('somethingFailed', { reason: message.slice(0, 90) }), 6000);
+  } catch { /* the report itself must never throw */ }
+  return true;
+}
+
 export function toast(msg, ms = 2200) {
   const t = $('#toast');
   if (!t) return;
@@ -258,6 +277,26 @@ export function toastAction(msg, label, onAct, ms = 6000) {
 // ---------- bottom sheet ----------
 let sheetOnClose = null;
 let sheetCloseTimer = null;
+// Every listener a sheet adds runs inside this: a sheet handler that throws
+// used to become an unhandled promise rejection, which on a phone is a button
+// that does nothing. Wrapping happens once, centrally, so a new sheet cannot
+// forget it. The own property is removed straight after the sheet's mount work,
+// so the element goes back to the browser's own addEventListener.
+function wrapSheetListeners(el) {
+  if (!el || typeof el.addEventListener !== 'function') return el;
+  const original = el.addEventListener.bind(el);
+  el.addEventListener = (type, fn, options) => {
+    if (typeof fn !== 'function') return original(type, fn, options);
+    const wrapped = async function (...args) {
+      try { return await fn.apply(this, args); }
+      catch (err) { reportFailure('', err); }
+    };
+    return original(type, wrapped, options);
+  };
+  setTimeout(() => { try { delete el.addEventListener; } catch { /* already gone */ } }, 0);
+  return el;
+}
+
 export function openSheet({ title = '', body = '', onMount, onClose } = {}) {
   // a sheet opened while another is closing must survive the pending teardown
   if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
@@ -278,7 +317,7 @@ export function openSheet({ title = '', body = '', onMount, onClose } = {}) {
     $('#sheetBody').scrollTop = 0;
   });
   sheetOnClose = onClose || null;
-  onMount?.($('#sheetBody'));
+  onMount?.(wrapSheetListeners($('#sheetBody')));
   document.body.classList.add('no-scroll');
 }
 export function closeSheet() {

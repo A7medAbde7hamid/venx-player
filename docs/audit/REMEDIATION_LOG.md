@@ -456,3 +456,48 @@ One test correction worth recording: the first run reported the album and artist
 screens as broken, but the now-playing screen is a full-screen overlay and the
 tap was landing on it. Closing the overlay first made both pass. The harness was
 wrong, not the app.
+
+## 0.2.140 - the silent failure sweep
+The Play button cost several builds because a handler could die without a word.
+This is the deliberate pass over that class.
+
+- `js/ui.js` - `reportFailure(what, err)` is the one voice for a failure while he
+  is waiting: it logs to diag and shows a message, rate-limited so one failure
+  firing twice does not shout twice. `openSheet` now wraps every listener a
+  sheet adds, so a sheet handler that throws is caught and reported instead of
+  becoming an unhandled rejection. The wrapper removes itself straight after the
+  sheet's mount work, so the element goes back to the browser's own
+  addEventListener.
+- `js/main.js` - the `data-act` dispatcher wraps `handleAction` and reports with
+  the label he actually tapped ("Shuffle did not work: ..."), not an internal id.
+  The window-level error and rejection handlers now speak as well as log. Four
+  handlers that used to end in silence say what happened instead: Play on an
+  empty list, Queue on an empty list, Queue on a track that is gone, and opening
+  a folder that is gone. A shared file that arrives and cannot be read is
+  reported (it used to be swallowed as "nothing shared"), and the recap's copy
+  button reports a failed copy instead of showing the success message it did not
+  earn.
+
+Handler classes and what they do now:
+
+| Where a handler lives | Before | Now |
+| --- | --- | --- |
+| Delegated `data-act` buttons | a throw vanished | message naming the tapped label |
+| Sheet handlers (`openSheet` onMount) | a throw vanished | message with the error |
+| Track row tap | a throw vanished | message |
+| Window `error` / `unhandledrejection` | logged only | logged and shown |
+| Precondition early returns | silence | a sentence saying what is missing |
+
+Measured in a browser: a sheet handler throwing synchronously and one throwing
+after an await both show "Something did not work: sync in sheet" / "... async in
+sheet"; a handler that throws inside the dispatcher shows "Shuffle did not work:
+Cannot read properties of null (reading 'slice')"; Queue on an empty list shows
+"There is nothing here to add yet." The smoke run (playback plus five sheets) and
+all seven playback surfaces still pass with no console errors.
+
+One honest limit: the browser-level `unhandledrejection` listener cannot be
+exercised in this harness. Headless Chrome here does not fire the event even on a
+blank page (measured: zero fires), while the same rejection reaches the protocol
+as an uncaught exception. So that net is installed and reasoned about, not
+observed. Everything that could be proven structurally - the dispatcher, the
+sheet wrapper, the preconditions - was.

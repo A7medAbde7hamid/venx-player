@@ -2,7 +2,7 @@
 import { openDB, getSettings, setSettings, db } from './db.js';
 import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, backfillArt, resolveUrl, toggleFavourite, requestAccess, permissionState, stats, listPlaylists, createPlaylist, clearLibrary, forgetSource } from './library.js';
 import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFraction, seekTo, setVolume, toggleMute, setRate, setSleep, stopSleep, toggleShuffle, cycleRepeat, restoreQueue } from './player.js';
-import { $, $$, bus, toast, toastAction, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
+import { $, $$, bus, toast, reportFailure, toastAction, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
 import * as V from './views.js';
 import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-ui.js';
 import { openLyricsPage, closeLyricsPage, lyricsPageOpen, lyricsTick as pageTick } from './lyrics-page.js';
@@ -521,7 +521,17 @@ function wire() {
     const recapOpen = e.target.closest('[data-recap],[data-recap-live]');
     if (recapOpen) { location.hash = recapOpen.dataset.recap ? `#/recap/${recapOpen.dataset.recap}` : '#/recap'; return; }
     const act = e.target.closest('[data-act]');
-    if (act) { await handleAction(act.dataset.act, act); return; }
+    if (act) {
+      // one action failing must not look like a dead button: the label he tapped
+      // becomes the subject of the message
+      try {
+        await handleAction(act.dataset.act, act);
+      } catch (err) {
+        const label = (act.getAttribute('aria-label') || act.textContent || '').trim().replace(/\s+/g, ' ');
+        reportFailure(label || act.dataset.act, err);
+      }
+      return;
+    }
 
     // The two now-playing layouts are a preference like any other: the tile has
     // to save it, repaint the player with it, and show which one is chosen.
@@ -814,7 +824,7 @@ async function handleAction(act, el) {
       const card = document.querySelector('.recap-card');
       const text = (card?.innerText || '').replace(/\n{2,}/g, '\n').trim();
       try { await navigator.clipboard.writeText(text); toast(t('recapCopied')); }
-      catch { toast(t('recapCopied')); }
+      catch (err) { reportFailure(t('copyFailed'), err); }
       break;
     }
     case 'eq-sheet': V.openEqualizerSheet(); break;
@@ -1045,7 +1055,7 @@ async function handleAction(act, el) {
     }
     case 'queue-list': {
       const list = V.viewState.list || [];
-      if (!list.length) break;
+      if (!list.length) { toast(t('nothingToAdd'), 3200); break; }
       const { addToQueue } = await import('./player.js');
       const n = await addToQueue(list);
       toastAction(tf('tAddedToQueue', { n }), t('sheetAddPlaylist'), () => V.openAddToPlaylist(list.map((x) => x.id)));
@@ -1055,7 +1065,7 @@ async function handleAction(act, el) {
       const id = el.dataset.id;
       const { lib } = await import('./library.js');
       const track = lib.byId.get(id);
-      if (!track) break;
+      if (!track) { toast(t('trackGone'), 3600); break; }
       const { addToQueue } = await import('./player.js');
       await addToQueue([track]);
       toastAction(t('tAddedOneToQueue'), t('sheetAddPlaylist'), () => V.openAddToPlaylist([id]));
@@ -1075,7 +1085,7 @@ async function handleAction(act, el) {
     case 'folder-info': {
       const { listFolders } = await import('./library.js');
       const f = (await listFolders()).find((x) => x.id === el.dataset.id);
-      if (!f) break;
+      if (!f) { toast(t('folderGone'), 3600); break; }
       openSheet({
         title: f.name,
         body: `<div class="name-sheet"><p class="confirm-msg" dir="auto">Music/${esc(f.name)}</p>
@@ -1324,10 +1334,13 @@ async function boot() {
   // silent failure is indistinguishable from "the button does nothing"
   window.addEventListener('error', (e) => {
     import('./diag.js').then((d) => d.log('error', { message: String(e.message || '').slice(0, 200), where: String(e.filename || '').slice(-40) })).catch(() => {});
+    // logged and spoken: a failure only in the log is still a dead button
+    reportFailure('', e.error || e.message);
   });
   window.addEventListener('unhandledrejection', (e) => {
     const m = e.reason && (e.reason.message || e.reason);
     import('./diag.js').then((d) => d.log('error', { message: String(m || '').slice(0, 200), where: 'promise' })).catch(() => {});
+    reportFailure('', e.reason || m);
   });
   // One back handler, claimed in order: an open sheet, the lyrics screen, the
   // player, then the route's parent. Returning false lets the platform close the
@@ -1436,7 +1449,11 @@ async function boot() {
       const n = await importFiles([file], { label: 'Shared' });
       if (n) { toast(t('tLinkDone')(n)); await loadLibrary(); await render(); }
       else toast(t('incomingFailed'), 4000);
-    } catch { /* nothing shared, or it could not be read */ }
+    } catch (err) {
+      // nothing shared is normal; a share that arrived and could not be read is
+      // not, and he is standing there waiting for it
+      if (inc?.uri) reportFailure(t('shareFailed'), err);
+    }
   };
   takeIncoming();
 
