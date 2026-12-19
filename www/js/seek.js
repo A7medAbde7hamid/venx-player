@@ -16,7 +16,7 @@ export const SHAPES = [
   ['bar', 'seekBar', 'The plain straight line'],
 ];
 
-const state = { kind: 'ring', drag: false, peaks: [] };
+const state = { kind: 'ring', drag: false, peaks: [], pct: 0 };
 
 export const seekUI = {
   async mount() {
@@ -27,8 +27,17 @@ export const seekUI = {
   },
   set(t, d) {
     const pct = d ? clamp(t / d, 0, 1) : 0;
+    state.pct = pct;
     const host = $('#seekHost');
     if (host) host.style.setProperty('--p', `${pct * 100}%`);
+    if (state.kind === 'playring') {
+      const knob = $('#seekPlayKnob');
+      if (knob) {
+        const a = -Math.PI / 2 + pct * Math.PI * 2;
+        knob.setAttribute('cx', String(50 + Math.cos(a) * 44));
+        knob.setAttribute('cy', String(50 + Math.sin(a) * 44));
+      }
+    }
     if (state.kind === 'ring' || state.kind === 'playring') {
       const circle = state.kind === 'ring' ? $('#seekRingProgress') : $('#seekPlayProgress');
       if (circle) {
@@ -63,6 +72,8 @@ export const seekUI = {
     if (state.kind === 'side') {
       const bar = $('#seekSideFill');
       if (bar) bar.style.height = `${pct * 100}%`;
+      const th = $('#seekSideThumb');
+      if (th) th.style.top = `${pct * 100}%`;
     }
     const cur = $('#npCur'); const dur = $('#npDur');
     if (cur) cur.textContent = fmtTime(t);
@@ -164,7 +175,7 @@ function build() {
       wireRing(svg);
     }
   } else if (state.kind === 'arc') {
-    host.innerHTML = `<svg class="seek-arc" viewBox="0 0 340 120" preserveAspectRatio="none">
+    host.innerHTML = `<svg class="seek-arc" viewBox="0 0 340 112">
         <path d="M 14 104 A 200 200 0 0 1 326 104" fill="none" stroke="var(--line-strong)" stroke-width="4" stroke-linecap="round"/>
         <path id="seekArcProgress" d="M 14 104 A 200 200 0 0 1 326 104" fill="none" stroke="rgb(var(--a1))" stroke-width="4" stroke-linecap="round"/>
         <circle id="seekArcKnob" r="7" fill="var(--text)"/>
@@ -185,7 +196,8 @@ function build() {
       svg.setAttribute('viewBox', '0 0 100 100');
       svg.innerHTML = `<circle cx="50" cy="50" r="44" fill="none" stroke="var(--line-strong)" stroke-width="2.4"/>
         <circle id="seekPlayProgress" cx="50" cy="50" r="44" fill="none" stroke="rgb(var(--a1))" stroke-width="2.4"
-          stroke-linecap="round" transform="rotate(-90 50 50)"/>`;
+          stroke-linecap="round" transform="rotate(-90 50 50)"/>
+        <circle id="seekPlayKnob" r="4" cx="50" cy="6" fill="var(--text)" stroke="rgb(var(--a1))" stroke-width="2"/>`;
       play.appendChild(svg);
       wireRing(svg, true);
     }
@@ -195,6 +207,15 @@ function build() {
     rail.className = 'seek-side';
     rail.id = 'seekSide';
     rail.innerHTML = `<i id="seekSideFill"></i><span class="seek-side-thumb" id="seekSideThumb"></span>`;
+    // the rail belongs to the artwork band, not to the whole screen: it starts
+    // where the cover starts and ends where the cover ends
+    const art = document.querySelector('#npArt')?.getBoundingClientRect();
+    if (art) {
+      const npTop = document.getElementById('np').getBoundingClientRect().top;
+      rail.style.top = `${Math.round(art.top - npTop + 6)}px`;
+      rail.style.height = `${Math.round(art.height - 12)}px`;
+      rail.style.bottom = 'auto';
+    }
     $('#np').appendChild(rail);
     wireVertical(rail);
   }
@@ -289,9 +310,9 @@ async function loadPeaks() {
   const track = player.current;
   if (!track) return;
   const cached = await db.get('lyrics', `peaks_${track.id}`).catch(() => null);
-  if (cached?.peaks) { state.peaks = cached.peaks; paintWave(0); return; }
+  if (cached?.peaks) { state.peaks = cached.peaks; paintWave(); return; }
   state.peaks = pseudoPeaks(track.id);
-  paintWave(0);
+  paintWave();
   try {
     const { fileForTrack } = await import('./library.js');
     const file = await fileForTrack(track);
@@ -311,7 +332,7 @@ async function loadPeaks() {
     state.peaks = peaks.map((p) => Math.max(0.06, p / norm));
     ctx.close();
     await db.put('lyrics', { id: `peaks_${track.id}`, peaks: state.peaks });
-    paintWave(0);
+    paintWave();
   } catch { /* keep the placeholder */ }
 }
 
@@ -325,7 +346,7 @@ function pseudoPeaks(seed) {
   });
 }
 
-function paintWave(pct) {
+function paintWave(pct = state.pct) {
   const c = $('#seekWave');
   if (!c) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -350,4 +371,9 @@ function paintWave(pct) {
     else ctx.rect(x + bw * 0.16, y, Math.max(1.6, bw * 0.68), h);
     ctx.fill();
   }
+  const px = Math.max(1, Math.min(w - 1, w * pct));
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.fillRect(px - 1, 2, 2, 60);
+  ctx.fillStyle = `rgba(${rgb}, .9)`;
+  ctx.fillRect(px - 1, 2, 2, 4);
 }

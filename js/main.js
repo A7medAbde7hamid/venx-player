@@ -131,6 +131,7 @@ function routeParent(route) {
     case 'playlist': return '#/library/playlists';
     case 'catalog': return '#/search';
     case 'recap': return '#/stats';
+    case 'search': case 'settings': return null;   // a tab root: back leaves the tab
     default: return '#/library';
   }
 }
@@ -388,7 +389,9 @@ function wire() {
     }
     const plBtn = e.target.closest('[data-playlist]');
     if (plBtn) { location.hash = `#/playlist/${encodeURIComponent(plBtn.dataset.playlist)}`; return; }
-    if (e.target.closest('#backBtn')) { history.length > 1 ? history.back() : (location.hash = '#/library'); return; }
+    // the arrow does exactly what the system back does: pop one level inside
+    // this tab, never jump to whichever tab was open before
+    if (e.target.closest('#backBtn')) { if (!window.__venxBack?.()) location.hash = '#/library'; return; }
     if (e.target.closest('[data-sheet-close]')) { closeSheet(); return; }
     if (e.target.closest('#sheetHost .sheet-scrim')) { closeSheet(); return; }
 

@@ -1436,3 +1436,59 @@ html[dir="rtl"] .scroller{
 .np-row{ width:100%; align-self:stretch; justify-content:stretch; }
 .np-row .np-tool{ flex:1 1 0; width:auto; }
 .np-row .np-tool{ flex-direction:row; }
+
+/* ---------- the seven seek controls, one anatomy ---------- */
+/* Each style keeps the same three parts: a visible track, an accent fill with
+   the warm glow, and a thumb you can see and grab. Nothing sits on the times. */
+#np .seek-host{ height:44px; align-items:center; }
+#np .seek-host.is-bar{ height:32px; }
+#np .seek-host.is-ring, #np .seek-host.is-playring, #np .seek-host.is-side{ height:20px; }
+#np .seek-host.is-arc{ height:74px; align-items:flex-end; }
+#np .seek-host.is-wave{ height:58px; }
+#np .seek-host.is-segments{ height:34px; }
+#np .np-times{ margin-top:6px; }
+
+/* arc: a wide, deliberate curve with a real handle, clear of the times */
+.seek-arc{ width:100%; height:74px; margin:0; display:block; touch-action:none; overflow:visible; }
+.seek-arc path{ stroke-linecap:round; }
+#seekArcProgress{ filter:drop-shadow(0 0 6px rgb(var(--a1)/.55)); }
+#seekArcKnob{ fill:var(--text); stroke:rgb(var(--a1)); stroke-width:3; }
+
+/* wave: played bars in the accent, unplayed quiet, with a playhead */
+.seek-wave{ width:100%; height:58px; border-radius:12px; touch-action:none; }
+
+/* segments: rounded blocks, the played ones lit, the current one lifted */
+.seek-segments{ display:flex; gap:4px; height:34px; align-items:center; touch-action:none; cursor:pointer; }
+.seek-segments i{ flex:1; height:16px; border-radius:4px; background:rgba(255,255,255,.22); transition:background .16s, transform .16s; }
+.seek-segments i.is-on{ background:rgb(var(--a1)); box-shadow:0 0 10px -2px rgb(var(--a1)/.8); }
+.seek-segments i.is-on:last-child{ transform:scaleY(1.35); }
+
+/* ring around the cover: thicker stroke, a handle that reads as a handle */
+.seek-ring{ overflow:visible; }
+#seekRingProgress{ stroke-width:3.2; filter:drop-shadow(0 0 8px rgb(var(--a1)/.55)); }
+#seekRingKnob{ r:7; fill:var(--text); stroke:rgb(var(--a1)); stroke-width:3; filter:drop-shadow(0 2px 6px rgba(0,0,0,.45)); }
+
+/* ring around play: sits off the button, not on it, and never clips */
+.seek-playring{ width:112px; height:112px; overflow:visible; }
+#seekPlayProgress{ stroke-width:3.4; filter:drop-shadow(0 0 8px rgb(var(--a1)/.5)); }
+.playbtn{ overflow:visible; }
+
+/* side bar: a rail with air around it instead of a hairline on the edge */
+.seek-side{
+  right:10px; top:calc(var(--safe-t) + 96px); bottom:calc(var(--safe-b) + 250px);
+  width:34px; padding:0 14px; justify-content:center; align-items:center;
+  border-radius:18px; background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+  backdrop-filter:blur(6px);
+}
+.seek-side::before{ width:6px; border-radius:6px; background:rgba(255,255,255,.24); }
+.seek-side i{ width:6px; border-radius:6px; background:rgb(var(--a1)); box-shadow:0 0 12px -1px rgb(var(--a1)/.85); }
+.seek-side-thumb{
+  width:22px; height:10px; border-radius:6px; background:var(--text);
+  box-shadow:0 2px 8px rgba(0,0,0,.5), 0 0 0 3px rgb(var(--a1)/.35);
+}
+
+#np .seek-segments{ width:100%; flex:1 1 auto; }
+.seek-side{ position:absolute; }
+.seek-side::before{ position:absolute; top:8px; bottom:8px; left:50%; transform:translateX(-50%); }
+.seek-side i{ position:absolute; top:8px; left:50%; transform:translateX(-50%); max-height:calc(100% - 16px); }
+.seek-side-thumb{ position:absolute; left:50%; transform:translate(-50%,-50%); z-index:2; }
