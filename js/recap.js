@@ -70,18 +70,21 @@ function body(screen, report, total, art) {
     return `<div class="st-open">
       <span class="st-kicker">${esc(t('stKicker'))}</span>
       <h1 class="st-month">${esc(month)}</h1>
+      <span class="st-rule" aria-hidden="true"></span>
       <p class="st-line">${esc(t('stIntro'))}</p>
     </div>`;
   }
   if (screen.kind === 'time') {
     const hero = screen.time.hours
-      ? `${big(screen.time.hours)}<i>${esc(t('recapHour'))}</i> ${big(screen.time.mins)}<i>${esc(t('recapMinute'))}</i>`
-      : `${big(screen.time.mins)}<i>${esc(t('recapMinute'))}</i>`;
+      ? `<span class="st-num">${big(screen.time.hours)}</span><span class="st-unit">${esc(t('recapHour'))}</span>
+         <span class="st-num is-second">${big(screen.time.mins)}</span><span class="st-unit">${esc(t('recapMinute'))}</span>`
+      : `<span class="st-num">${big(screen.time.mins)}</span><span class="st-unit">${esc(t('recapMinute'))}</span>`;
     // a second real number, derived from the first: how much that is per day
     const days = new Date(Number(String(report.month).slice(0, 4)), Number(String(report.month).slice(5, 7)), 0).getDate() || 30;
     const perDay = Math.round(screen.time.total / days);
     return `<div class="st-time">
       <span class="st-kicker">${esc(t('stTimeKicker'))}</span>
+      <span class="st-mark-month">${esc(month)}</span>
       <div class="st-hero">${hero}</div>
       <p class="st-line">${esc(tf('stPerDay', { n: perDay }))}</p>
       <p class="st-line">${esc(t('stTimeLine'))}</p>
@@ -125,7 +128,7 @@ function body(screen, report, total, art) {
     <div class="st-card-hero">${esc(timeText)}</div>
     <div class="st-card-line"><b>${big(report.plays || 0)}</b> ${esc(t('recapPlays'))} · <b>${big(report.tracks || 0)}</b> ${esc(t('recapTracks'))}</div>
     ${(report.topTracks || []).slice(0, 3).map((tr, i) => `<div class="st-card-row"><span>${big(i + 1)}</span><b dir="auto">${esc(tr.title)}</b><i dir="auto">${esc(tr.artist || '')}</i></div>`).join('')}
-    ${(report.topArtists || []).slice(0, 2).map((a) => `<div class="st-card-row is-artist"><span>·</span><b dir="auto">${esc(a.name)}</b><i>${big(a.plays)}</i></div>`).join('')}
+    ${(report.topArtists || []).slice(0, 2).map((a) => `<div class="st-card-row is-artist"><span></span><b dir="auto">${esc(a.name)}</b><i>${big(a.plays)}</i></div>`).join('')}
     <span class="st-card-foot">${esc(t('recapFoot'))}</span>
   </div>`;
 }
