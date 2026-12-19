@@ -29,8 +29,13 @@
   the current one is still playing. Not attempted yet.
 - B7 MEDIUM - no downgrade guard (see D2).
 - B8 LOW - artwork store has no ceiling (see D3).
-- B9 MEDIUM - the app's module entry does not boot in headless Chrome, so the
-  whole UI has no automated end-to-end path. Cause to be found.
+- B9 MEDIUM - CLOSED in 0.2.134, not a defect: the app's module entry does not
+  boot in headless Chrome, so the whole UI has no automated end-to-end path.
+  The cause was the harness, not the app: `--virtual-time-budget` freezes the
+  clock the app's own startup waits on, and a screenshot taken that way is
+  blank. Driven with puppeteer in real time, the app boots and draws every
+  screen, and it now has end-to-end browser tests (the tag writer, the cover
+  store, the transfer page). No app change was needed.
 
 ## The LOW list, waiting for a build with a reason
 
