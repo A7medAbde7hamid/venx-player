@@ -710,6 +710,10 @@ body[data-playing="false"] #np .np-bg{ animation:none !important; }
 }
 
 
+/* a time value is one line: "2 س 14 د" must not break inside the tile */
+.stat-tile.is-time b{ font-size:19px; white-space:nowrap; }
+/* the tiles are measured facts; the line under them says what was measured */
+.stat-note{ margin:6px 2px 0; font-size:11.5px; color:var(--muted); line-height:1.5; }
 /* source and kind must be readable at a glance: a clip is never a file */
 .cat-badge.is-dl{ color:var(--accent); opacity:1; font-weight:600; }
 .cat-src{ font-style:normal; font-size:11px; color:var(--muted); opacity:.75;
@@ -1244,3 +1248,25 @@ html[dir="rtl"] .scroller{
 .ringtone-sheet [data-ring-settings][hidden]{ display:none; }
 .ringtone-sheet .name-actions{ flex-wrap:wrap; }
 .ringtone-sheet .name-actions .btn{ min-width:130px; height:auto; min-height:44px; }
+
+/* ---------- monthly recap: one card, every number real ---------- */
+.recap{ padding:4px 0 0; }
+.recap-card{
+  border-radius:20px; padding:22px 18px 18px; border:1px solid var(--line);
+  background:linear-gradient(165deg, var(--bg-2), var(--bg) 72%);
+}
+.recap-kicker{ font-size:12px; color:var(--muted); letter-spacing:.02em; }
+.recap-hero{ font-size:40px; font-weight:800; line-height:1.08; margin:10px 0 2px; letter-spacing:-.01em; }
+.recap-sub{ font-size:12.5px; color:var(--muted); margin:0 0 16px; }
+.recap-line{ display:flex; gap:22px; margin:0 0 8px; }
+.recap-line span{ font-size:12px; color:var(--muted); }
+.recap-line b{ display:block; font-size:22px; font-weight:700; color:var(--text); line-height:1.2; }
+.recap-block h3{ font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:16px 0 4px; }
+.recap-row{ display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); }
+.recap-row:last-child{ border-bottom:none; }
+.recap-rank{ width:16px; color:var(--muted); font-size:12px; flex:none; }
+.recap-name{ flex:1; min-width:0; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.recap-name i{ font-style:normal; color:var(--muted); font-size:12px; }
+.recap-count{ font-size:13px; color:var(--muted); flex:none; }
+.recap-foot{ margin:16px 0 0; font-size:11px; color:var(--muted); opacity:.8; }
+.recap-copy{ margin-top:14px; width:100%; height:40px; border-radius:12px; }

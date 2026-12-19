@@ -1,6 +1,6 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
-import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listeningStats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, hideTracks, unhideTracks } from './library.js';
+import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listeningStats, cairoMonth, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, hideTracks, unhideTracks } from './library.js';
 import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, toastAction, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
@@ -794,20 +794,27 @@ export function renderStats() {
   const view = $('#view');
   const st = listeningStats();
   // a span a person reads: minutes under an hour, hours and minutes above it
+  const span = (totalMinutes) => (totalMinutes < 60
+    ? `${totalMinutes} ${t('spanMinShort')}`
+    : `${Math.floor(totalMinutes / 60)} ${t('spanHourShort')} ${totalMinutes % 60} ${t('spanMinShort')}`);
   const mins = Math.round(st.hours * 60);
-  const hours = mins < 60 ? `${mins}` : `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  const hours = span(mins);
+  const librarySpan = span(Math.round(st.librarySeconds / 60));
   if (!st.played) {
     view.innerHTML = `<div class="empty"><h3>${t('statsEmpty')}</h3><p>${t('statsEmptyHint')}</p></div>`;
     return;
   }
-  const tile = (n, label) => `<div class="stat-tile"><b>${n}</b><span>${label}</span></div>`;
+  const tile = (n, label, extra = '') => `<div class="stat-tile${extra}"><b>${n}</b><span>${label}</span></div>`;
   const maxPlays = st.topTracks[0]?.playCount || 1;
   view.innerHTML = `
     <div class="stat-grid">
       ${tile(st.totalPlays.toLocaleString(), t('statPlays'))}
       ${tile(st.played.toLocaleString(), t('statTracksPlayed'))}
-      ${tile(hours, mins < 60 ? t('statMinutes') : t('statHours'))}
+      ${tile(hours, t('statHoursListened'), ' is-time')}
     </div>
+    <p class="stat-note">${esc(tf('statsLibraryLine', { tracks: st.libraryTracks, span: librarySpan }))}</p>
+    ${st.untimed ? `<p class="stat-note">${esc(t('statsNotTimed'))}</p>` : ''}
+    <button class="btn btn-ghost" data-recap-live style="margin:10px 0 0">${esc(t('recapOpen'))}</button>
     <section class="section">
       <div class="section-head"><h2 class="section-title">${t('mostPlayed')}</h2></div>
       <div class="stat-list">
@@ -831,6 +838,111 @@ export function renderStats() {
         </button>`).join('')}
       </div>
     </section>
+    <section class="section" id="statReports"></section>
+    <section class="section">
+      <button class="settings-row" data-act="clear-history">
+        <span class="settings-text"><b>${t('clearHistory')}</b><span>${t('clearHistoryHint')}</span></span>
+      </button>
+    </section>
+    <div style="height:20px"></div>`;
+  drawListenReports();
+}
+
+// Saved months are the record of listening that has already been cleared, so
+// they stay readable after the counters go back to zero.
+export async function drawListenReports() {
+  const box = document.querySelector('#statReports');
+  if (!box) return;
+  const { listenReports } = await import('./library.js');
+  const reports = await listenReports();
+  if (!reports.length) { box.innerHTML = ''; return; }
+  const span = (ms) => {
+    const m = Math.round(ms / 60000);
+    return m < 60 ? `${m} ${t('spanMinShort')}` : `${Math.floor(m / 60)} ${t('spanHourShort')} ${m % 60} ${t('spanMinShort')}`;
+  };
+  box.innerHTML = `
+    <div class="section-head"><h2 class="section-title">${t('pastMonths')}</h2></div>
+    <div class="stat-list">
+      ${reports.map((r) => `<button class="stat-row" data-recap="${esc(r.month)}">
+        <span class="track-meta"><span class="track-name">${esc(r.month)}</span>
+          <span class="track-sub">${esc(tf('reportLine', { plays: r.plays, tracks: r.tracks, span: span(r.listenMs) }))}</span></span>
+        <span class="stat-count">›</span>
+      </button>`).join('')}
+    </div>`;
+}
+
+// ---------- monthly recap ----------
+// A month of real measured listening on one card he can screenshot. Every
+// number comes from a play that happened; a thin month says so instead of
+// padding itself.
+function monthLabel(month) {
+  const [y, m] = String(month || '').split('-').map(Number);
+  if (!y || !m) return month || '';
+  try {
+    const ar = (document.documentElement.getAttribute('lang') || 'en').startsWith('ar');
+    return new Intl.DateTimeFormat(ar ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric' })
+      .format(new Date(Date.UTC(y, m - 1, 15)));
+  } catch { return month; }
+}
+
+function currentMonthReport() {
+  const st = listeningStats();
+  return {
+    month: cairoMonth(),
+    plays: st.totalPlays,
+    tracks: st.played,
+    listenMs: Math.round(st.hours * 3600000),
+    topTracks: st.topTracks.slice(0, 5).map((x) => ({ title: x.title, artist: x.artist || '', plays: x.playCount || 0 })),
+    topArtists: st.topArtists.slice(0, 5).map((a) => ({ name: a.name, plays: a.plays })),
+    live: true,
+  };
+}
+
+export async function renderRecap(month) {
+  const view = $('#view');
+  const { listenReports } = await import('./library.js');
+  let report = null;
+  if (month) report = (await listenReports()).find((r) => r.month === month) || null;
+  else report = currentMonthReport();
+  if (!report) {
+    view.innerHTML = `<div class="empty"><h3>${esc(t('recapMissing'))}</h3><p>${esc(t('recapMissingHint'))}</p></div>`;
+    return;
+  }
+  const mins = Math.round((report.listenMs || 0) / 60000);
+  const timeText = mins < 60 ? `${mins} ${t('recapMinute')}` : `${Math.floor(mins / 60)} ${t('recapHour')} ${mins % 60} ${t('recapMinute')}`;
+  const thin = (report.plays || 0) < 5 || (report.tracks || 0) < 3;
+  view.innerHTML = `
+    <div class="recap">
+      <div class="recap-card">
+        <span class="recap-kicker">${esc(tf('recapKicker', { month: monthLabel(report.month) }))}</span>
+        <div class="recap-hero">${esc(timeText)}</div>
+        <p class="recap-sub">${esc(t('recapSub'))}</p>
+        <div class="recap-line">
+          <span><b>${report.plays || 0}</b> ${esc(t('recapPlays'))}</span>
+          <span><b>${report.tracks || 0}</b> ${esc(t('recapTracks'))}</span>
+        </div>
+        ${(report.topTracks || []).length ? `
+        <div class="recap-block">
+          <h3>${esc(t('recapTopTracks'))}</h3>
+          ${report.topTracks.slice(0, 3).map((tr, i) => `
+            <div class="recap-row"><span class="recap-rank">${i + 1}</span>
+              <span class="recap-name" dir="auto">${esc(tr.title)}${tr.artist ? ` <i>${esc(tr.artist)}</i>` : ''}</span>
+              <span class="recap-count">${tr.plays}</span></div>`).join('')}
+        </div>` : ''}
+        ${(report.topArtists || []).length ? `
+        <div class="recap-block">
+          <h3>${esc(t('recapTopArtists'))}</h3>
+          ${report.topArtists.slice(0, 3).map((a, i) => `
+            <div class="recap-row"><span class="recap-rank">${i + 1}</span>
+              <span class="recap-name" dir="auto">${esc(a.name)}</span>
+              <span class="recap-count">${a.plays}</span></div>`).join('')}
+        </div>` : ''}
+        <p class="recap-foot">${esc(t('recapFoot'))}</p>
+      </div>
+      ${thin ? `<p class="stat-note">${esc(t('recapThin'))}</p>` : ''}
+      ${report.live ? `<p class="stat-note">${esc(tf('recapLive', { month: monthLabel(report.month) }))}</p>` : ''}
+      <button class="btn btn-ghost recap-copy" data-act="recap-copy">${esc(t('recapCopy'))}</button>
+    </div>
     <div style="height:20px"></div>`;
 }
 

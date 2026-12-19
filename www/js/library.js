@@ -702,6 +702,19 @@ export async function toggleFavourite(trackId) {
   return t.fav;
 }
 
+// Listening is measured, not inferred. The player reports time that actually
+// played and says once per start whether that start became a play; nothing here
+// multiplies a duration by a count, and no history is rewritten.
+export async function recordListening(trackId, ms, countPlay = false) {
+  const t = lib.byId.get(trackId);
+  if (!t) return;
+  if (ms > 0) t.listenMs = (t.listenMs || 0) + Math.round(ms);
+  if (countPlay) { t.playCount = (t.playCount || 0) + 1; t.playedAt = Date.now(); }
+  if (ms <= 0 && !countPlay) return;
+  await db.put('tracks', t);
+  bus.emit('library', lib, { reason: 'play' });
+}
+
 export async function recordPlay(track) {
   if (!track) return;
   track.playedAt = Date.now();
@@ -797,6 +810,64 @@ export async function clearLibrary() {
   bus.emit('library', lib);
 }
 
+// ---------- listening history ----------
+// His data, his call: clearing history zeroes every counter the analysis reads
+// and touches nothing else. Saved monthly reports are kept, because they are
+// what he asked to be able to look back at.
+export async function clearListeningHistory() {
+  let cleared = 0;
+  for (const t of lib.tracks) {
+    if (!t.playCount && !t.playedAt && !t.listenMs) continue;
+    t.playCount = 0;
+    t.playedAt = 0;
+    t.listenMs = 0;
+    await db.put('tracks', t);
+    cleared += 1;
+  }
+  bus.emit('library', lib, { reason: 'play' });
+  return cleared;
+}
+
+// The month a date belongs to, in the timezone he actually lives in.
+export function cairoMonth(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit' }).formatToParts(date);
+  const get = (type) => parts.find((x) => x.type === type)?.value || '';
+  return `${get('year')}-${get('month')}`;
+}
+
+export async function listenReports() {
+  const list = await getMeta('listenReports', []);
+  return Array.isArray(list) ? list : [];
+}
+
+// The past month is written down first, then the counters start clean. The
+// check runs on open, so a month that ended while the app was closed is still
+// reported once, and the same month can never be wiped twice.
+export async function rollListeningMonth(now = new Date()) {
+  const month = cairoMonth(now);
+  const cycle = await getMeta('listenCycle', null);
+  if (!cycle?.month) { await setMeta('listenCycle', { month }); return { rolled: false }; }
+  if (cycle.month === month) return { rolled: false };
+  const st = listeningStats();
+  const hadData = st.totalPlays > 0 || st.hours > 0;
+  if (hadData) {
+    const reports = await listenReports();
+    reports.unshift({
+      month: cycle.month,
+      plays: st.totalPlays,
+      tracks: st.played,
+      listenMs: Math.round(st.hours * 3600000),
+      topTracks: st.topTracks.slice(0, 5).map((t) => ({ title: t.title, artist: t.artist || '', plays: t.playCount || 0 })),
+      topArtists: st.topArtists.slice(0, 5).map((a) => ({ name: a.name, plays: a.plays })),
+      savedAt: Date.now(),
+    });
+    await setMeta('listenReports', reports.slice(0, 24));
+    await clearListeningHistory();
+  }
+  await setMeta('listenCycle', { month });
+  return { rolled: hadData, month: cycle.month };
+}
+
 // What the play counts already know, put in one place.
 export function listeningStats() {
   const played = lib.tracks.filter((t) => (t.playCount || 0) > 0);
@@ -815,9 +886,23 @@ export function listeningStats() {
     }
   }
   const topArtists = [...byArtist.values()].sort((a, b) => b.plays - a.plays).slice(0, 10);
-  const hours = lib.tracks.reduce((n, t) => n + (t.duration || 0), 0) / 3600;
+  // Time listened is what the player measured, never the library's length and
+  // never a play count times a duration. The library's own length is reported
+  // separately so the two numbers cannot be mistaken for each other.
+  const measuredMs = lib.tracks.reduce((n, t) => n + (t.listenMs || 0), 0);
+  const librarySeconds = lib.tracks.reduce((n, t) => n + (t.duration || 0), 0);
+  const untimed = played.some((t) => !(t.listenMs > 0));
   const lastPlayed = played.reduce((max, t) => Math.max(max, t.playedAt || 0), 0);
-  return { played: played.length, totalPlays, hours, topTracks, topArtists, lastPlayed };
+  return {
+    played: played.length,
+    totalPlays,
+    hours: measuredMs / 3600000,
+    measured: measuredMs > 0,
+    untimed,
+    librarySeconds,
+    libraryTracks: lib.tracks.length,
+    topTracks, topArtists, lastPlayed,
+  };
 }
 
 export function stats() {

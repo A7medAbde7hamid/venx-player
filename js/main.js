@@ -1,6 +1,6 @@
 // Venx — boot, routing and event wiring.
 import { openDB, getSettings, setSettings, db } from './db.js';
-import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, backfillArt, resolveUrl, toggleFavourite, recordPlay, requestAccess, permissionState, stats, listPlaylists, createPlaylist, clearLibrary, forgetSource } from './library.js';
+import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, backfillArt, resolveUrl, toggleFavourite, requestAccess, permissionState, stats, listPlaylists, createPlaylist, clearLibrary, forgetSource } from './library.js';
 import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFraction, seekTo, setVolume, toggleMute, setRate, setSleep, stopSleep, toggleShuffle, cycleRepeat, restoreQueue } from './player.js';
 import { $, $$, bus, toast, toastAction, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
 import * as V from './views.js';
@@ -130,6 +130,7 @@ function routeParent(route) {
     case 'genre': return '#/library/genres';
     case 'playlist': return '#/library/playlists';
     case 'catalog': return '#/search';
+    case 'recap': return '#/stats';
     default: return '#/library';
   }
 }
@@ -175,6 +176,7 @@ async function render(opts = {}) {
     case 'library': await V.renderLibrary(); $('#viewTitle').textContent = t('library'); break;
     case 'recent': V.renderRecent(); $('#viewTitle').textContent = t('recent'); break;
     case 'stats': V.renderStats(); $('#viewTitle').textContent = t('listening'); break;
+    case 'recap': await V.renderRecap(route.param); $('#viewTitle').textContent = t('recapTitle'); break;
     case 'favourites': V.renderFavourites(); $('#viewTitle').textContent = t('favourites'); break;
     case 'search': V.renderSearch(); $('#viewTitle').textContent = t('search'); break;
     case 'settings': await V.renderSettings(); $('#viewTitle').textContent = t('settings'); break;
@@ -450,7 +452,6 @@ function wire() {
       const mix = mixes().find((m) => m.id === mixEl.dataset.mix);
       if (mix?.tracks.length) {
         await setQueue(mix.tracks, 0, mix.title);
-        recordPlay(mix.tracks[0]);
         haptic();
       }
       return;
@@ -482,11 +483,12 @@ function wire() {
       const ctx = V.viewState.context;
       const idx = list.findIndex((t) => t.id === id);
       await setQueue(list, idx < 0 ? 0 : idx, ctx);
-      recordPlay(track);
       haptic();
       return;
     }
 
+    const recapOpen = e.target.closest('[data-recap],[data-recap-live]');
+    if (recapOpen) { location.hash = recapOpen.dataset.recap ? `#/recap/${recapOpen.dataset.recap}` : '#/recap'; return; }
     const act = e.target.closest('[data-act]');
     if (act) { await handleAction(act.dataset.act, act); return; }
 
@@ -752,17 +754,33 @@ async function handleAction(act, el) {
     case 'import-folder': pickFolder(); break;
     case 'import-files': pickFiles(); break;
     case 'cleanup': V.openCleanupSheet(); break;
+    case 'clear-history': {
+      const yes = await V.confirmSheet(t('clearHistory'), t('clearHistoryAsk'));
+      if (!yes) break;
+      const { clearListeningHistory } = await import('./library.js');
+      const n = await clearListeningHistory();
+      await render();
+      toast(tf('clearHistoryDone', { n }));
+      break;
+    }
+    case 'recap-copy': {
+      const card = document.querySelector('.recap-card');
+      const text = (card?.innerText || '').replace(/\n{2,}/g, '\n').trim();
+      try { await navigator.clipboard.writeText(text); toast(t('recapCopied')); }
+      catch { toast(t('recapCopied')); }
+      break;
+    }
     case 'eq-sheet': V.openEqualizerSheet(); break;
     case 'import-menu': importMenu(); break;
     case 'sort-sheet': V.openSortSheet(); break;
     case 'play-list': {
       const list = V.viewState.list;
-      if (list.length) { await setQueue(list, 0, V.viewState.context); recordPlay(list[0]); }
+
       break;
     }
     case 'shuffle-list': {
       const list = V.viewState.list.slice().sort(() => Math.random() - 0.5);
-      if (list.length) { if (!player.shuffle) toggleShuffle(); await setQueue(list, 0, V.viewState.context); recordPlay(list[0]); }
+      if (list.length) { if (!player.shuffle) toggleShuffle(); await setQueue(list, 0, V.viewState.context); }
       break;
     }
     case 'track-menu': {
@@ -1084,7 +1102,6 @@ function wirePlayer() {
     refreshLyrics(t);
     accentForTrack(t);
     document.title = t ? `${t.title} · Venx` : 'Venx';
-    if (t) recordPlay(t);
     // refresh the visible list so the playing row shows its equaliser
     if (V.viewState.vlist) V.viewState.vlist.draw(true);
   });

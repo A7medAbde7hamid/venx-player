@@ -47,14 +47,56 @@ export const player = {
   _sleepTimer: null,
 };
 
+// What counts as listening: position that moved forward while playing. A jump
+// is a seek, a long gap is a stall or a backgrounded tab, and neither is time
+// spent listening. One start becomes one play, however many screens ask.
+const listen = { id: '', ms: 0, saved: 0, lastPos: null, lastAt: 0, counted: false };
+
+function flushListen(countPlay = false) {
+  const id = listen.id;
+  const add = listen.ms - listen.saved;
+  if (!id || (add < 1000 && !countPlay)) return;
+  listen.saved = listen.ms;
+  import('./library.js').then((m) => m.recordListening(id, add, countPlay)).catch(() => {});
+}
+
+function listenReset(track) {
+  flushListen();
+  listen.id = track?.id || '';
+  listen.ms = 0; listen.saved = 0; listen.lastPos = null; listen.lastAt = Date.now(); listen.counted = false;
+}
+
+function listenSample(pos, dur) {
+  if (!listen.id || !player.playing) { listen.lastPos = pos; listen.lastAt = Date.now(); return; }
+  const now = Date.now();
+  if (listen.lastPos != null) {
+    const dt = (now - listen.lastAt) / 1000;
+    const moved = pos - listen.lastPos;
+    if (moved > 0 && dt > 0 && dt < 10 && moved <= Math.max(2.5, dt * 2)) {
+      listen.ms += moved * 1000;
+      const need = Math.min(30, Math.max(5, (dur || player.current?.duration || 0) * 0.5));
+      if (!listen.counted && listen.ms >= need * 1000) {
+        listen.counted = true;
+        flushListen(true);
+      } else if (listen.ms - listen.saved >= 15000) {
+        flushListen();
+      }
+    }
+  }
+  listen.lastPos = pos;
+  listen.lastAt = now;
+}
+
 export function initPlayer({ resolve }) {
   player._resolve = resolve;
+  bus.on('track', (track) => { if ((track?.id || '') !== listen.id) listenReset(track); });
   const a = audio();
   a.volume = player.volume;
   a.playbackRate = player.rate;
 
   a.addEventListener('timeupdate', () => {
     bus.emit('time', { t: a.currentTime, d: isFinite(a.duration) ? a.duration : player.current?.duration || 0 });
+    listenSample(a.currentTime, isFinite(a.duration) ? a.duration : 0);
     schedulePersist();
   });
   a.addEventListener('loadedmetadata', () => {
@@ -66,7 +108,7 @@ export function initPlayer({ resolve }) {
     applyRate();
   });
   a.addEventListener('play', () => { player.playing = true; syncPlayState(); });
-  a.addEventListener('pause', () => { player.playing = false; syncPlayState(); });
+  a.addEventListener('pause', () => { player.playing = false; flushListen(); syncPlayState(); });
   a.addEventListener('ended', onEnded);
   a.addEventListener('error', () => {
     if (!player.current) return;
@@ -83,6 +125,7 @@ export function initPlayer({ resolve }) {
       if (d.playing !== player.playing) { player.playing = !!d.playing; syncPlayState(); }
       if (player.crossfade) applyGain(player.current);
       bus.emit('time', { t: player._pos, d: player._dur });
+      listenSample(player._pos, player._dur);
       schedulePersist();
     });
     native.onEnded(() => onEnded());
