@@ -3,12 +3,14 @@ import { t, tf } from './i18n.js';
 // sheet with tap-to-seek, and the tap-to-sync screen that turns a plain text
 // lyric into a timed one by hand.
 import { player, seekTo, toggle, play, position } from './player.js';
+import { translateLines } from './translate.js';
 import { ensureLyrics, put, getCached, linesAt, saveManual, saveTiming, setOffset, plainToLines, searchByLine, recordFromResult } from './lyrics.js';
 import { $, $$, escapeHtml as esc, openSheet, closeSheet, toast, fmtTime, isSheetOpen } from './ui.js';
 
 let current = null;      // the lyrics record on screen
 let currentTrack = null;
 let lastIndex = -2;
+let shown = null;        // the translation on screen: { id, to, lines }
 
 export async function refreshLyrics(track) {
   currentTrack = track;
@@ -105,18 +107,25 @@ function lyricsBody(record) {
       ${record.lines.map((l, i) => `<button class="lyr-row" data-i="${i}" data-t="${l.t}">
         <span class="lyr-time">${fmtTime(l.t)}</span>
         <span class="lyr-text" dir="auto">${esc(l.text)}</span>
+        ${trFor(record, i)}
       </button>`).join('')}
     </div>
     ${lyrTools(record)}`;
   }
   if (record.state === 'plain') {
     return `<div class="lyr-sheet is-plain" id="lyrSheet">
-      ${plainToLines(record.plain || '').map((l) => `<p class="lyr-text" dir="auto">${esc(l)}</p>`).join('')}
+      ${plainToLines(record.plain || '').map((l, i) => `<p class="lyr-text" dir="auto">${esc(l)}</p>${trFor(record, i)}`).join('')}
     </div>
     ${lyrTools(record)}`;
   }
   if (record.state === 'instrumental') return `<div class="empty"><p>This track is instrumental.</p></div>${lyrTools(record)}`;
   return `<div class="empty"><p>No lyrics found for this track yet.</p></div>${lyrTools(record)}`;
+}
+
+function trFor(record, i) {
+  if (!shown || shown.id !== record.id || !shown.lines) return '';
+  const text = shown.lines[i];
+  return text ? `<span class="lyr-tr" dir="auto">${esc(text)}</span>` : '';
 }
 
 function lyrTools(record) {
@@ -130,6 +139,7 @@ function lyrTools(record) {
       <button class="chip-btn" data-lyr="retry"><svg class="ico"><use href="#i-refresh"/></svg>Search again</button>
       <button class="chip-btn" data-lyr="lrcfile"><svg class="ico"><use href="#i-folder-plus"/></svg>${esc(t('loadLrc'))}</button>
       <button class="chip-btn" data-lyr="byname"><svg class="ico"><use href="#i-search"/></svg>Search by name</button>
+      <button class="chip-btn" data-lyr="translate"><svg class="ico"><use href="#i-spark"/></svg>${esc(shown && shown.id === record.id ? t('lyrShowOriginal') : t('lyrTranslate'))}</button>
       <button class="chip-btn" data-lyr="byline"><svg class="ico"><use href="#i-search"/></svg>${esc(t('lyrByLine'))}</button>
     </div>
     ${record.source ? `<div class="lyr-src">${record.timedByHand ? 'Timing set by you' : `Source: ${esc(record.source)}${record.how === 'by line' ? ` · ${esc(t('lyrLineFoundBy'))}` : ''}`}${record.offset ? ` · offset ${record.offset > 0 ? '+' : ''}${record.offset.toFixed(1)}s` : ''}</div>` : ''}
@@ -181,6 +191,11 @@ function wireLyricsSheet(host, track) {
       return;
     }
     if (what === 'byline') { closeSheet(); openByLineSheet(track); return; }
+    if (what === 'translate') {
+      if (shown) { shown = null; openLyricsSheet(); return; }
+      await doTranslate(track, current, act);
+      return;
+    }
     if (what === 'byname') {
       // a file called "1" has nothing to search for, so ask what to look up
       const tools = host.querySelector('.lyr-tools');
@@ -224,6 +239,35 @@ function wireLyricsSheet(host, track) {
     const { index } = linesAt(current, position());
     rows.forEach((r, i) => r.classList.toggle('is-now', i === index));
   }, 500);
+}
+
+// ---------- translate ----------
+// The words go out to a translator only when the switch allows it, and a
+// translation that does not come back says so instead of leaving blank lines.
+async function doTranslate(track, record, btn) {
+  if (!record) return;
+  const lines = record.state === 'synced'
+    ? (record.lines || []).map((l) => l.text)
+    : plainToLines(record.plain || '');
+  if (!lines.length) return;
+  const arabic = lines.join(' ').match(/\p{Script=Arabic}/u);
+  const to = arabic ? 'en' : 'ar';
+  const label = btn ? btn.textContent : '';
+  if (btn) { btn.textContent = t('lyrLineSearching'); btn.disabled = true; }
+  let out = [];
+  try {
+    out = await translateLines(lines, to);
+  } catch { out = []; }
+  const got = (out || []).filter(Boolean).length;
+  if (!got) {
+    const { lookupsEnabled } = await import('./db.js');
+    const on = await lookupsEnabled().catch(() => true);
+    toast(on ? t('lyrTranslateFail') : t('lyrTranslateOff'), 3200);
+    if (btn) { btn.textContent = label; btn.disabled = false; }
+    return;
+  }
+  shown = { id: record.id, to, lines: out };
+  openLyricsSheet();
 }
 
 // ---------- find by a line ----------

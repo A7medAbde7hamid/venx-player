@@ -544,3 +544,18 @@ the by-line source; a search that matches nothing says "Nothing found for that
 line. Try a shorter line, or different words."; with lookups off it says so and
 makes no request at all. On a simulated phone bridge, lookups on sends the
 request and lookups off sends nothing.
+
+## 0.2.143 (work in progress, not shipped)
+- `js/lyrics-ui.js` - a Translate chip on the lyrics sheet. It translates the
+  synced or plain lines to the other language (Arabic words go to English, the
+  rest to Arabic), shows each translation under its line in a quieter weight,
+  and says plainly when the translator cannot be reached ("The translation
+  could not be fetched...") or when the switch is off ("Online lookups are off,
+  so translation is off too...").
+- `css/lyrics.css`, `js/i18n.js` - the translated line style and the strings.
+
+Measured in a browser: translating shows the translation under every line and
+the requests carry only lyric lines; an unreachable translator shows the
+sentence and leaves the lyrics alone. KNOWN DEFECT, not shipped: the "Show
+original" toggle does not put the translation away again - the second tap does
+nothing. Fix the toggle before this goes into an APK.
