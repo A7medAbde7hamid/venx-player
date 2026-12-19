@@ -182,6 +182,29 @@ server cannot answer `/v1/library` on its own. It needs one of two things:
 - a bridge call from the HTTP handler into the WebView, which only works while
   the app is running - and the session only exists while it is.
 
-The second is the honest one, because the phone is the authority and its state
-should not be duplicated. It is a design decision to make before the endpoint is
-written, not something to discover halfway through.
+**Chosen direction: the bridge.** The HTTP handler asks the running app for the
+library, and the app answers from the state it already holds. The consequence is
+part of the design, not a limitation to work around: **a paired session exists
+only while the app is running.** A desktop client that connects while the app is
+closed gets nothing to talk to, and a client that reconnects when the app comes
+back gets the current state, because the phone is the source of truth.
+
+The snapshot alternative was rejected: a second copy of the library in native
+storage is a second truth that drifts, and the drift would be invisible until a
+track was missing from a listing.
+
+## 8a. The gate before any endpoint carries real data
+
+Two things land before `state`, `control`, `library` or `stream` is served to
+anything:
+
+1. **TLS with a pinned certificate.** Self-signed on the phone, pinned by the
+   desktop on first pairing. Without it, a library listing and an audio stream
+   are readable by any device on the same network, and the eight-digit code
+   protects only against use, not against reading.
+2. **The paired-device record and its revocation.** Pairing persists, the person
+   can see every device that has been paired, and can remove one; removing it
+   removes its capabilities with it.
+
+Until both exist, the only capabilities served are `hello` and `upload`, both of
+which are what the transfer needs.
