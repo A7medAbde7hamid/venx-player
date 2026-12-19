@@ -660,3 +660,24 @@ opens the chooser; connected sends the staged path with the right content type
 and title and says "Playing on the TV"; the menu row is reached by tapping.
 Compiled and reasoned about, never observed: the Cast session itself, the chooser
 against real devices, and a TV actually playing and seeking the served file.
+
+## 0.2.147 - the now-playing frame no longer moves
+- `css/familiar.css` - the cause of the moving screen was a fixed cover inside a
+  percentage padding that also animated with play state: `#np .np-art` was
+  `width:min(84vw,368px)` (346px at 412 wide) while `#np .np-art-wrap` had
+  `padding:0 11%` playing and `0 24%` paused. A fixed child inside a padding
+  that grows has nowhere to go but out of the frame, so the cover overflowed
+  both sides and pushed the times and the transport past the screen edge.
+  The wrapper is now the full width of the body and the cover is 100% of what is
+  left inside its padding, capped: pausing still makes the cover smaller, but it
+  can never leave the margins. `#np .np-body` also hides horizontal overflow, so
+  no future width mistake can turn the screen into something that slides.
+
+Measured at 412x900 and at 320x700, playing, paused, scrolled to 300px, and
+after two real touch swipes:
+  412: cover 66..346, times 54..358, controls 35..377, body overflow-x 0
+  320: cover 55..265, times 42..278, controls 26..294, body overflow-x 0
+  paused at 412: cover 112..300 (the effect, smaller, still centred)
+  after the swipes the same numbers, and the document did not scroll.
+Before the fix, at 412: the artwork wrapper was 425px wide inside a 360px body
+and the cover ended exactly at x=412, the screen edge.
