@@ -30,10 +30,25 @@ template, drawn into the live view:
 1000 rows were in the DOM after the insert. The list path is not the problem at
 this size, and there is no quadratic loop in the sort or the template.
 
-What this does **not** include: artwork hydration (`hydrateArt`) for those rows,
-which reads each cover from IndexedDB and sets a blob URL, and the event wiring
-the real view does afterwards. That is the next measurement, and it is where a
-large library would actually cost something.
+## Artwork hydration at 1000 rows
+
+`hydrateArt` over the same 1000 rows, with 11 distinct covers shared between them:
+
+| step | time |
+| --- | --- |
+| cold (covers read from IndexedDB, blob URLs created) | 17 ms |
+| warm (covers already resolved) | 1 ms |
+| covers filled | 1000 of 1000 |
+
+Caveat that matters: the demo library has 11 covers for 1000 rows. With 1000
+*distinct* covers this becomes 1000 IndexedDB reads and 1000 blob URLs, held
+under the 400-entry art cache - that is the case worth measuring against a real
+library, and it is not measured here because there is no real library to load.
+
+## Scroll at 1000 rows
+
+40 programmatic scroll steps on the 1000-row list: 681 ms total, 17 ms per
+frame - one frame at 60 Hz, so no jank at this size in this environment.
 
 ## IndexedDB writes
 
@@ -60,6 +75,6 @@ track to the device check, so the phone can report its own number.
 
 ## Still to measure
 
-- Artwork hydration cost for a 1000-row library (the remaining unknown).
-- Scroll cost on the same list.
+- Hydration with 1000 *distinct* covers, which is the real-library case.
 - Memory over a long session, now that blob URLs are released.
+- Anything at all on a phone: every number above is a browser render.
