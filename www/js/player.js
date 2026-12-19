@@ -263,9 +263,16 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   if (!track) return;
   player.current = track;
   player._trackStartAt = performance.now();
-  // The artwork must not run ahead of the sound: the row highlights and the
-  // player screen switch when the track is actually ready to play, not when it
-  // is tapped.
+  // The screen switches on the tap, not when Android has finished preparing the
+  // file. Waiting for the bridge (artwork read + load round trip) is what made
+  // next and back feel like four seconds. Sound follows on its own, and the
+  // controls stay honest about the state through syncPlayState.
+  player._pos = seek || 0;
+  player._dur = track.duration || 0;
+  player.playing = autoplay;
+  bus.emit('track', track);
+  syncPlayState();
+  schedulePersist();
   setMediaSession(track);
   // Loudness: apply the measured gain on top of the volume he set, without
   // changing the volume he set.
@@ -285,13 +292,11 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
         artUrl, position: seek || 0,
       });
       if (!res?.ok) throw new Error(res?.message || 'native load failed');
-      bus.emit('track', track);
+      // the screen was already switched on the tap; this only settles the state
       player._pos = seek || 0;
       player._dur = track.duration || 0;
       player.playing = autoplay;
       syncPlayState();
-      bus.emit('state', player);
-      schedulePersist();
       return;
     } catch (err) {
       console.warn('native playback failed', err);
