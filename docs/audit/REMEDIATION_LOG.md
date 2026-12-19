@@ -29,3 +29,15 @@ Nothing is pushed or deployed.
   transfer sheet (pre-existing bug, invisible until the i18n test ran).
 - `css/familiar.css` - `.wifi-warn`.
 - `tools/verify/accent-migration.mjs` - new test.
+
+## 0.2.123
+Ahmed removed two seek styles ("امسحهم مش عايزهم").
+- `js/seekstyles.js` - `dial` and `bigtime` removed from `STYLES` and their
+  markup and paint cases deleted; header comment corrected.
+- `js/seek.js` - header comment: six styles.
+- `css/seek.css` - the dead `.sk-dial*` and `.sk-bigtime*` rules removed.
+- `js/i18n.js` - dead style labels removed (seekRuler, seekLens, seekGrip,
+  seekSplit, seekBubble, seekGhost, seekDial, seekEdge, seekPlayring, seekSide).
+- Saved styles fall back to `bar` automatically: `seekUI.mount()` already ran
+  `isStyle(s.seek) ? s.seek : 'bar'`, so an install saved on dial or bigtime
+  opens on bar. Verified by the table lookup, not only by reading the code.

@@ -1,4 +1,4 @@
-// Venx — the seek family, one geometry.
+// Venx — the seek family, one geometry. Six styles, each a different idea.
 //
 // Every style draws inside the same band under the title: 56px tall, full
 // width, and the whole band is the drag surface. A style changes what you see,
@@ -17,8 +17,6 @@ export const STYLES = [
   { id: 'blocks', label: 'seekSegments' },
   { id: 'ring', label: 'seekRing' },
   { id: 'tape', label: 'seekTape' },
-  { id: 'dial', label: 'seekDial' },
-  { id: 'bigtime', label: 'seekBigTime' },
 ];
 
 export const STYLE_IDS = STYLES.map((s) => s.id);
@@ -90,22 +88,6 @@ export function controlMarkup(kind, cur = 0, dur = 0) {
       </div>`;
     }
 
-    case 'dial':
-      return `<div class="sk sk-dial">
-        <span class="sk-dial-face">
-          <span class="sk-dial-ticks">${Array.from({ length: 12 }, (_, i) => `<i style="transform:rotate(${i * 30}deg)"></i>`).join('')}</span>
-          <span class="sk-dial-dot" style="transform:rotate(${p * 360}deg)"><u></u></span>
-          <b class="sk-dial-t">${mmss(cur)}</b>
-        </span>
-      </div>`;
-
-    case 'bigtime':
-      return `<div class="sk sk-bigtime">
-        <b class="bt-cur">${mmss(cur)}</b>
-        <span class="bt-rest">\u2212${mmss(Math.max(0, dur - cur))}</span>
-        <i class="bt-rail"><u style="width:${P}"></u></i>
-      </div>`;
-
     default:
       return `<div class="sk sk-bar"><i class="sk-t"></i><i class="sk-f" style="width:${P}"></i><span class="sk-h" style="left:${P}"></span></div>`;
   }
@@ -154,20 +136,6 @@ export function paintControl(kind, host, cur, dur, dragging = false) {
       }
       if (needle) needle.classList.toggle('is-drag', dragging);
       q('.sk-tape-f')?.style.setProperty('width', P);
-      break;
-    }
-    case 'dial': {
-      q('.sk-dial-dot')?.style.setProperty('transform', `rotate(${p * 360}deg)`);
-      const t = q('.sk-dial-t');
-      if (t) t.textContent = mmss(cur);
-      break;
-    }
-    case 'bigtime': {
-      const c = q('.bt-cur');
-      if (c) c.textContent = mmss(cur);
-      const r = q('.bt-rest');
-      if (r) r.textContent = `\u2212${mmss(Math.max(0, dur - cur))}`;
-      q('.bt-rail u')?.style.setProperty('width', P);
       break;
     }
     default:

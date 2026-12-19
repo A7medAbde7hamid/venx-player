@@ -1,4 +1,4 @@
-// Venx — the seek surface. Fourteen styles, one behaviour: the whole band under
+// Venx — the seek surface. Six styles, one behaviour: the whole band under
 // the title is the drag surface, so every style has the same generous hit area.
 // Changing style never touches the audio element, so playback carries on.
 import { seekFraction, player, position, duration } from './player.js';
