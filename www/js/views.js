@@ -243,34 +243,42 @@ export async function renderLibrary() {
 
   let playlists = [];
   try { playlists = await listPlaylists(); } catch { playlists = []; }
-  const playlistShelf = `<section class="section" style="margin-top:14px">
+  // The shelf is content plus one way to make more, and it sits at the end of
+  // the screen: what he already has comes first, the making comes last.
+  const playlistShelf = `<section class="section" style="margin-top:18px">
       <div class="section-head"><h2 class="section-title">${t('playlists')}</h2>
-        <button class="linkbtn" data-act="new-playlist">${t('newPlaylist')}</button>
         <button class="linkbtn" data-act="new-smart">${t('newSmart')}</button></div>
       <div class="scroller">${playlists.map((p) => `<button class="card pl-card" data-playlist-id="${esc(p.id)}">
         <span class="pl-art ${p.smart ? 'is-smart' : ''}">${p.smart ? '<svg class="ico"><use href="#i-spark"/></svg>' : p.trackIds.length}</span>
         <span class="track-name" dir="auto">${esc(p.name)}</span>
-        <span class="track-sub">${p.smart ? esc(describeRules(p.smart)) : fmtCount(p.trackIds.length, 'track', 'tracks')}</span></button>`).join('')
-        || `<button class="card pl-card is-empty" data-act="new-playlist">
-             <span class="pl-art"><svg class="ico"><use href="#i-plus"/></svg></span>
-             <span class="track-name">${t('newPlaylist')}</span>
-             <span class="track-sub">${t('playlistEmptyHint')}</span></button>`}</div>
+        <span class="track-sub">${p.smart ? esc(describeRules(p.smart)) : fmtCount(p.trackIds.length, 'track', 'tracks')}</span></button>`).join('')}
+        <button class="card pl-card is-empty" data-act="new-playlist">
+          <span class="pl-art"><svg class="ico"><use href="#i-plus"/></svg></span>
+          <span class="track-name">${t('newPlaylist')}</span>
+          <span class="track-sub">${t('playlistEmptyHint')}</span></button></div>
     </section>`;
   const listeningLink = `<button class="listening-link" data-nav="stats">
       <svg class="ico"><use href="#i-eq"/></svg><span>${t('listening')}</span>
       <span class="val">${t('listeningOpen')}</span></button>`;
   const tabs = [['songs', 'Tracks'], ['albums', 'Albums'], ['artists', 'Artists'], ['genres', 'Genres'], ['folders', 'Folders']];
-  const head = `
-    ${listeningLink}
-    ${playlistShelf}
-    ${justAdded.length ? `<section class="section" style="margin-top:14px">
+  // Content first: what he just got, then what the app made for him, then what
+  // he played last. The making controls live at the bottom of the screen.
+  const justAddedSection = justAdded.length ? `<section class="section" style="margin-top:14px">
       <div class="section-head"><h2 class="section-title">${t('justAdded')}</h2></div>
       <div class="scroller">${justAdded.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="library">
         ${artBox(t, 'card-art')}
         <span class="card-title" dir="auto">${esc(t.title)}</span>
         <span class="card-sub"><bdi dir="auto">${esc(t.artist)}</bdi></span></button>`).join('')}</div>
-    </section>` : ''}
-    ${recent.length ? `<section class="section" style="margin-top:14px">
+    </section>` : '';
+  const mixSection = mixList.length ? `<section class="section">
+      <div class="section-head"><h2 class="section-title">${t('madeForYou')}</h2></div>
+      <div class="scroller">${mixList.map((m) => `<button class="card mix-card ${mixList.length === 1 ? 'is-solo' : ''}" data-mix="${esc(m.id)}">
+        ${artBox({ artId: m.artId, album: m.title, artist: m.sub }, 'card-art')}
+        <span class="card-title">${esc(m.title)}</span>
+        <span class="card-sub">${esc(m.sub)}</span>
+      </button>`).join('')}</div>
+    </section>` : '';
+  const recentSection = recent.length ? `<section class="section" style="margin-top:14px">
       <div class="section-head"><h2 class="section-title">${t('recentlyPlayed')}</h2>
         <button class="section-link" data-nav="recent">${t('seeAll')}</button></div>
       <div class="scroller">${recent.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="recent">
@@ -278,15 +286,8 @@ export async function renderLibrary() {
         <span class="card-title" dir="auto">${esc(t.title)}</span>
         <span class="card-sub"><bdi dir="auto">${esc(t.artist)}</bdi></span>
       </button>`).join('')}</div>
-    </section>` : ''}
-    ${mixList.length ? `<section class="section">
-      <div class="section-head"><h2 class="section-title">${t('madeForYou')}</h2></div>
-      <div class="scroller">${mixList.map((m) => `<button class="card mix-card ${mixList.length === 1 ? 'is-solo' : ''}" data-mix="${esc(m.id)}">
-        ${artBox({ artId: m.artId, album: m.title, artist: m.sub }, 'card-art')}
-        <span class="card-title">${esc(m.title)}</span>
-        <span class="card-sub">${esc(m.sub)}</span>
-      </button>`).join('')}</div>
-    </section>` : ''}
+    </section>` : '';
+  const head = `
     <div class="tabbar-top" role="tablist">
       ${tabs.map(([k, label]) => `<button role="tab" data-seg="${k}" class="${s.view === k ? 'is-on' : ''}">${t(k)}</button>`).join('')}
       <button class="tab-sort" data-act="sort-sheet" aria-label="Sort"><svg class="ico"><use href="#i-sort"/></svg></button>
@@ -296,6 +297,7 @@ export async function renderLibrary() {
       ${[['all', t('all')], ['untagged', t('noAlbum')], ['nocover', t('noCover')], ['fav', t('favourites')]]
         .map(([k, label]) => `<button class="filter-chip ${(s.filter || 'all') === k ? 'is-on' : ''}" data-filter="${k}">${label}<i>${counts[k].toLocaleString()}</i></button>`).join('')}
     </div>` : ''}
+    ${s.view === 'songs' ? justAddedSection + mixSection + recentSection + listeningLink + playlistShelf : ''}
   `;
 
   if (s.view === 'albums') {
@@ -378,7 +380,8 @@ export async function renderLibrary() {
     // a playlist whose name is also a folder on the phone is the same thing twice:
     // the folder is the one that shows
     const plVisible = (playlists || []).filter((p) => !onPhone.has(String(p.name || '').toLowerCase()));
-    view.innerHTML = `${head}<div class="grid-albums stagger">${folderNew}${plNew}${waiting.map(emptyCard).join('')}${list.map(folderCard).join('')}${plVisible.map(plCard).join('')}</div>`;
+    // his own folders first, then the two ways to make something new
+    view.innerHTML = `${head}<div class="grid-albums stagger">${list.map(folderCard).join('')}${waiting.map(emptyCard).join('')}${plVisible.map(plCard).join('')}${folderNew}${plNew}</div>`;
     attachRail(view, list, (f) => (f.name === '(root)' ? t('rootFolder') : f.name), { selector: '[data-folder-key]' });
     hydrateArt(view);
     wireRailPeek(view);

@@ -150,7 +150,22 @@ const TOPBAR = {
   playlist: { kicker: 'Playlist', title: '', actions: [] },
 };
 
-const ACTION_ICONS = { sort: 'i-sort', import: 'i-folder-plus', select: 'i-check' };
+const ACTION_ICONS = { sort: 'i-sort', import: 'i-folder-plus', select: 'i-check', folderNew: 'i-folder-plus' };
+
+// The bar above the screen. The folders tab gets its own "new folder" here as
+// well as at the end of the grid, because a long grid should not hide the one
+// action, and switching tabs repaints the bar so it is always the right one.
+const ACTION = { sort: 'sort-sheet', select: 'toggle-select', import: 'import-menu', folderNew: 'new-folder' };
+async function paintTopbar(route) {
+  const cfg = TOPBAR[route.name] || TOPBAR.library;
+  let actions = cfg.actions.slice();
+  if (route.name === 'library') {
+    const s = await getSettings();
+    if (s.view === 'folders') actions = ['folderNew', ...actions];
+  }
+  $('#topbarActions').innerHTML = actions.map((a) =>
+    `<button class="iconbtn" data-act="${ACTION[a] || 'import-menu'}" aria-label="${a}"><svg class="ico"><use href="#${ACTION_ICONS[a]}"/></svg></button>`).join('');
+}
 
 async function render(opts = {}) {
   const keepY = opts.keepScroll ? window.scrollY : 0;
@@ -163,9 +178,7 @@ async function render(opts = {}) {
   $('#viewKicker').textContent = cfg.kicker;
   $('#backBtn').hidden = ['library', 'recent', 'favourites', 'search', 'settings'].includes(route.name);
 
-  // topbar actions
-  $('#topbarActions').innerHTML = cfg.actions.map((a) =>
-    `<button class="iconbtn" data-act="${a === 'sort' ? 'sort-sheet' : a === 'select' ? 'toggle-select' : 'import-menu'}" aria-label="${a}"><svg class="ico"><use href="#${ACTION_ICONS[a]}"/></svg></button>`).join('');
+  await paintTopbar(route);
 
   // sidebar / tabs active state
   $$('.navitem,.tab').forEach((b) => b.classList.toggle('is-on', b.dataset.nav === route.name));
@@ -396,7 +409,7 @@ function wire() {
     if (e.target.closest('#sheetHost .sheet-scrim')) { closeSheet(); return; }
 
     const seg = e.target.closest('[data-seg]');
-    if (seg) { await setSettings({ view: seg.dataset.seg }); V.renderLibrary(); return; }
+    if (seg) { await setSettings({ view: seg.dataset.seg }); await paintTopbar(state.route); V.renderLibrary(); return; }
 
     // In select mode a whole album, artist or folder is one tap: the point of
     // selecting across containers is that the container itself is selectable.
