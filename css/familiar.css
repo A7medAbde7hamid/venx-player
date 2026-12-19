@@ -1595,3 +1595,7 @@ html[dir="rtl"] .scroller{
 /* the bar keeps its own idea but the family handle stays visible, not only while dragging */
 #np .seek-bar .seek-thumb{ opacity:1; width:12px; height:12px; }
 #np .seek-bar.is-dragging .seek-thumb{ opacity:1; }
+
+/* The Venx mark stands in where a folder has no cover: the letter, not a note,
+   because the thing it is standing for is the app itself. */
+.folder-glyph .venx-mark{width:54%;height:54%;color:transparent}

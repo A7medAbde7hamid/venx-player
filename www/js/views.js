@@ -352,7 +352,7 @@ export async function renderLibrary() {
         ? (covers.length === 1
           ? `<span class="card-art folder-single"><img data-art="${esc(covers[0])}" alt="" loading="lazy" decoding="async"></span>`
           : `<span class="card-art folder-mosaic n${covers.length}">${covers.map((a) => `<img data-art="${esc(a)}" alt="" loading="lazy" decoding="async">`).join('')}</span>`)
-        : `<span class="card-art folder-glyph" style="--ph-h:${(phFor(f.key) % 360)}"><svg class="ico"><use href="#i-library"/></svg></span>`;
+        : `<span class="card-art folder-glyph" style="--ph-h:${(phFor(f.key) % 360)}"><svg class="ico venx-mark"><use href="#i-venx"/></svg></span>`;
       return `<div style="--i:${Math.min(i, 10)}"><button class="card folder-card" data-folder-key="${esc(f.key)}" data-group-ids="${f.tracks.map((t) => esc(t.id)).join(',')}">
         ${art}
         <span class="card-title" dir="auto">${esc(f.name === '(root)' ? t('rootFolder') : f.name)}</span>
@@ -360,7 +360,7 @@ export async function renderLibrary() {
       </button></div>`;
     };
     const emptyCard = (f) => `<div><button class="card folder-card" data-act="folder-info" data-id="${esc(f.id)}">
-        <span class="card-art folder-glyph" style="--ph-h:${(phFor(f.id) % 360)}"><svg class="ico"><use href="#i-library"/></svg></span>
+        <span class="card-art folder-glyph" style="--ph-h:${(phFor(f.id) % 360)}"><svg class="ico venx-mark"><use href="#i-venx"/></svg></span>
         <span class="card-title" dir="auto">${esc(f.name)}</span>
         <span class="card-sub">${t('folderOnPhoneEmpty')}</span></button></div>`;
     // Playlists live in the same grid, because that is where he looks for "things
