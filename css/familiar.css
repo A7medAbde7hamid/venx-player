@@ -1488,3 +1488,87 @@ html[dir="rtl"] .scroller{
   margin:0 0 10px; padding:10px 12px; border-radius:12px; font-size:12.5px; line-height:1.45;
   color:#f0d7a8; background:rgba(206,158,96,.12); border:1px solid rgba(206,158,96,.35);
 }
+
+/* ---------- lyrics: a glass pane over the cover ----------
+   The cover is still there, pushed back to colour only; the pane in front of it
+   is a real frost (backdrop blur) with a lit top edge, so the artwork reads
+   through the surface instead of being covered by a flat panel. The sung line
+   takes the accent, everything else stays dim, so the colour marks the line
+   that is happening now and nothing else. */
+.lyr-page{ isolation:isolate; }
+.lyr-bg{ filter:blur(70px) saturate(1.55) brightness(.62); }
+.lyr-page::before{
+  content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:
+    linear-gradient(180deg, rgba(10,10,14,.46) 0%, rgba(10,10,14,.58) 45%, rgba(8,8,12,.72) 100%),
+    radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.06), transparent 62%);
+  backdrop-filter:blur(34px) saturate(1.35) brightness(.94);
+  -webkit-backdrop-filter:blur(34px) saturate(1.35) brightness(.94);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+}
+/* the edges fall away so the middle of the page is what holds the eye */
+.lyr-page::after{
+  content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:
+    radial-gradient(140% 100% at 50% 50%, transparent 42%, rgba(6,6,9,.5) 100%),
+    linear-gradient(180deg, rgba(6,6,9,.52) 0, transparent 20%, transparent 80%, rgba(6,6,9,.6) 100%);
+}
+
+/* the line being sung is the only one in colour */
+.lyr-page .lyr-line.is-now{
+  /* the accent, lifted a little: on a bright cover the plain accent sits too
+     close to the glass, and this keeps the sung line the first thing read */
+  color:color-mix(in srgb, var(--accent) 74%, #ffffff 26%);
+  text-shadow:0 1px 24px rgba(0,0,0,.55), 0 0 3px rgba(0,0,0,.35);
+}
+.lyr-page .lyr-line{ text-shadow:0 1px 18px rgba(0,0,0,.4); }
+
+/* the chips and the close button sit on the glass, so they get their own pane
+   rather than floating text on an unknown background */
+.lyr-head .iconbtn,
+#lyrTransBtn{
+  color:#fff;
+  background:rgba(14,14,18,.34);
+  backdrop-filter:blur(16px) saturate(1.3);
+  -webkit-backdrop-filter:blur(16px) saturate(1.3);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);
+}
+#lyrTransBtn.is-on{ background:color-mix(in srgb, var(--accent) 30%, rgba(14,14,18,.4)); }
+.lyr-page .lyr-off-btn{
+  color:#fff;
+  background:color-mix(in srgb, var(--accent) 22%, rgba(14,14,18,.5));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12), 0 4px 16px rgba(0,0,0,.35);
+  backdrop-filter:blur(16px) saturate(1.3);
+  -webkit-backdrop-filter:blur(16px) saturate(1.3);
+}
+.lyr-page .lyr-off-val{ color:rgba(255,255,255,.82); text-shadow:0 1px 10px rgba(0,0,0,.55); }
+
+/* no frost available: an opaque panel, exactly as before, never a broken blend */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lyr-bg{ filter:blur(64px) saturate(1.4) brightness(.42); }
+  .lyr-page::before{
+    backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none;
+    background:linear-gradient(180deg, rgba(8,8,12,.86) 0%, rgba(8,8,12,.8) 45%, rgba(8,8,12,.92) 100%);
+  }
+  .lyr-page::after{ background:linear-gradient(180deg, rgba(8,8,12,.78) 0%, rgba(8,8,12,.72) 40%, rgba(8,8,12,.9) 100%); }
+  .lyr-head .iconbtn, #lyrTransBtn, .lyr-page .lyr-off-btn{ backdrop-filter:none; -webkit-backdrop-filter:none; }
+}
+/* transparency turned down at the system level: the same opaque panel */
+@media (prefers-reduced-transparency: reduce) {
+  .lyr-bg{ filter:blur(64px) saturate(1.4) brightness(.42); opacity:.5; }
+  .lyr-page::before{
+    backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none;
+    background:linear-gradient(180deg, rgba(8,8,12,.9) 0%, rgba(8,8,12,.86) 45%, rgba(8,8,12,.94) 100%);
+  }
+  .lyr-page::after{ background:linear-gradient(180deg, rgba(8,8,12,.78) 0%, rgba(8,8,12,.72) 40%, rgba(8,8,12,.9) 100%); }
+  .lyr-head .iconbtn, #lyrTransBtn, .lyr-page .lyr-off-btn{
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+    background:color-mix(in srgb, var(--accent) 18%, #12121a);
+  }
+}
+
+/* the offset chips are transport, so they stay left-to-right in Arabic too:
+   a minus before its number reads as a value, after it reads as noise */
+.lyr-offset{ direction:ltr; }
+.lyr-off-btn{ direction:ltr; unicode-bidi:isolate; }
+.lyr-off-val{ direction:ltr; unicode-bidi:isolate; }

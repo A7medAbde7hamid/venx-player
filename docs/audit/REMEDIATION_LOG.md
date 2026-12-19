@@ -44,3 +44,22 @@ Ahmed removed two seek styles ("امسحهم مش عايزهم").
   saved matches what is on screen. Verified by driving the app: seeding dial and
   bigtime both land on `seek-host is-bar`, the settings label resolves to Bar,
   and no page errors fire.
+
+## 0.2.124
+Ahmed: the sung line should take the theme accent, and the lyrics background
+should be glass.
+- `css/familiar.css` - the lyrics page is now a frosted pane: the cover stays
+  behind it (`blur(70px) saturate(1.55) brightness(.62)`), a `::before` layer
+  does the frost (`backdrop-filter: blur(34px) saturate(1.35) brightness(.94)`)
+  over a scrim, and a `::after` vignette lets the edges fall away. The sung line
+  takes the accent lifted 26% toward white; every other line keeps its dim
+  white. The close button, the language chip and the -0.2/+0.2 chips sit on
+  their own small panes so they stay readable on any cover.
+- Measured contrast of the sung line against the glass behind it: 7.59:1 on a
+  dark cover, 4.49:1 on a forced-white cover.
+- `css/familiar.css` - the offset chips are transport, so they are forced
+  left-to-right: in Arabic the minus was rendering after its number.
+- Fallbacks: `@supports not (backdrop-filter)` and
+  `(prefers-reduced-transparency: reduce)` both return the opaque panel. The
+  media query is recognised by the engine but cannot be emulated in this
+  Chrome, so that branch is written and not rendered.
