@@ -1372,6 +1372,8 @@ async function boot() {
   V.renderPlayerBar();
   // Fill in covers that were missing at import time, without blocking the UI.
   if (native.available()) setTimeout(() => { backfillArt(); }, 1200);
+  // the cover store gets a ceiling, checked once per launch when the app is idle
+  import('./library.js').then((m) => m.scheduleArtPrune()).catch(() => {});
 
   // Re-ask for folder access on the first gesture: a stored handle needs one
   // user activation to come back to life after a reload.

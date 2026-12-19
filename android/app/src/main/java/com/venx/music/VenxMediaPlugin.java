@@ -1382,7 +1382,9 @@ public class VenxMediaPlugin extends Plugin {
             }
             result.put("ok", true);
             result.put("id", wifi.id);
-            result.put("url", wifi.url + "/?c=" + wifi.code);
+            // the address is the address. The code is shown separately and typed on
+            // the computer, so it never lands in a browser history or a screenshot
+            result.put("url", wifi.url + "/");
             result.put("code", wifi.code);
         } catch (Exception e) {
             result.put("ok", false);
@@ -1445,6 +1447,7 @@ public class VenxMediaPlugin extends Plugin {
             if (uri.isAbsolute() || uri.getRawAuthority() != null || uri.getRawFragment() != null) throw new java.io.IOException();
             String method = request[0], path = uri.getRawPath();
             String rawLength = null;
+            String headerCode = null;
             int remainingHeaders = WifiTransferPolicy.MAX_HEADERS;
             while (true) {
                 String header = WifiTransferPolicy.line(in, Math.min(2048, remainingHeaders));
@@ -1459,15 +1462,27 @@ public class VenxMediaPlugin extends Plugin {
                     if (rawLength != null) throw new java.io.IOException();
                     rawLength = header.substring(colon + 1).trim();
                 }
+                if (key.equals("x-venx-code")) {
+                    if (headerCode != null) throw new java.io.IOException();
+                    headerCode = header.substring(colon + 1).trim();
+                }
             }
             java.util.Map<String, String> params = WifiTransferPolicy.query(uri);
-            if (session.rejects >= 20 || !WifiTransferPolicy.authorized(session.code, params.get("c"))) {
+            // The code comes from the header the page sends, or from the query for
+            // a client that was written against the older address.
+            String supplied = params.get("c");
+            if (supplied == null) supplied = headerCode;
+            // The page itself is public on purpose: it holds no data, and asking
+            // for the code before showing the form would put the code back in the
+            // address. Everything that carries data still needs it.
+            boolean page = method.equals("GET") && "/".equals(path);
+            if (!page && (session.rejects >= 20 || !WifiTransferPolicy.authorized(session.code, supplied))) {
                 session.rejects++;
-                wifiResponse(out, "403 Forbidden", "text/plain", "Open the full address shown in Venx, or restart the transfer session.");
+                wifiResponse(out, "403 Forbidden", "text/plain", "Type the code shown in Venx, or restart the transfer session.");
                 return;
             }
-            if (method.equals("GET") && "/".equals(path)) {
-                wifiResponse(out, "200 OK", "text/html", wifiPage(session.code));
+            if (page) {
+                wifiResponse(out, "200 OK", "text/html", wifiPage());
                 return;
             }
             // v1 of the pairing protocol: what this phone is, what it can do, and
@@ -1564,21 +1579,39 @@ public class VenxMediaPlugin extends Plugin {
         return out.toString();
     }
 
-    private String wifiPage(String code) {
+    // The transfer page. It carries no code and asks for one, so the address is
+    // safe to read out, scan, or leave in a browser's history. Every request that
+    // moves a file still has to prove it knows the code.
+    private String wifiPage() {
         return "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-            + "<title>Venx</title><style>body{font-family:system-ui;background:#0b0b0f;color:#eee;display:grid;place-items:center;height:100vh;margin:0}"
-            + "#d{border:2px dashed #555;border-radius:18px;padding:56px 40px;text-align:center;max-width:520px}"
+            + "<title>Venx</title><style>body{font-family:system-ui;background:#0b0b0f;color:#eee;display:grid;place-items:center;min-height:100vh;margin:0}"
+            + "#d{border:2px dashed #555;border-radius:18px;padding:44px 32px;text-align:center;max-width:520px}"
             + "h1{font-size:20px;font-weight:600;margin:0 0 8px}p{color:#9a9a9a;font-size:14px;margin:0}"
-            + "b{color:#7fd4a0}#l{margin-top:18px;font-size:13px;color:#9a9a9a;white-space:pre-line}</style>"
-            + "<div id=d><h1>Drop music here</h1><p>or click to choose files. Nothing leaves your network.</p><p style='margin-top:10px;font-size:12px;color:#6f6f6f'>Venx</p><div id=l></div></div>"
-            + "<script>const CODE='" + code + "';const d=document.getElementById('d'),l=document.getElementById('l');"
-            + "d.onclick=()=>{const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='audio/*';i.onchange=()=>send(i.files);i.click()};"
-            + "d.ondragover=e=>{e.preventDefault();d.style.borderColor='#7fd4a0'};d.ondragleave=()=>d.style.borderColor='#555';"
-            + "d.ondrop=e=>{e.preventDefault();d.style.borderColor='#555';send(e.dataTransfer.files)};"
-            + "async function send(files){let n=0;for(const f of files){l.textContent='Sending '+f.name+'…';"
-            + "const r=await fetch('/upload?c='+CODE+'&name='+encodeURIComponent(f.name),{method:'POST',body:f});"
-            + "if(r.ok){n++;l.textContent=n+' of '+files.length+' sent'}else{l.textContent='Failed: '+f.name}}"
-            + "l.textContent='Done. '+n+' file(s) sent.'}</script>";
+            + "#f{margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}"
+            + "input{font:inherit;font-size:18px;letter-spacing:.18em;text-align:center;width:170px;padding:12px;border-radius:12px;border:1px solid #444;background:#15151c;color:#eee}"
+            + "button{font:inherit;font-size:15px;padding:12px 18px;border-radius:12px;border:0;background:#7fd4a0;color:#08240f;font-weight:600}"
+            + "#l{margin-top:16px;font-size:13px;color:#9a9a9a;white-space:pre-line}"
+            + "#e{color:#e0674f;margin-top:10px;font-size:13px;min-height:18px}</style>"
+            + "<div id=d><h1>Drop music here</h1><p>Type the code shown on the phone. Nothing leaves your network.</p>"
+            + "<div id=f><input id=c inputmode=numeric placeholder='CODE' autocomplete=off spellcheck=false><button id=b>Connect</button></div>"
+            + "<div id=e></div><div id=l></div></div>"
+            + "<script>const KEY='venx-wifi-code';let code=sessionStorage.getItem(KEY)||'';"
+            + "const d=document.getElementById('d'),l=document.getElementById('l'),f=document.getElementById('f'),c=document.getElementById('c'),e=document.getElementById('e');"
+            + "function ask(m){f.hidden=false;e.textContent=m||'';c.value='';c.focus()}"
+            + "function ready(){f.hidden=true;e.textContent=''}"
+            + "document.getElementById('b').onclick=()=>{const v=c.value.trim();if(!v)return;code=v;sessionStorage.setItem(KEY,code);ready()};"
+            + "c.onkeydown=ev=>{if(ev.key==='Enter')document.getElementById('b').click()};"
+            + "d.onclick=()=>{if(!code){ask('Type the code shown on the phone first.');return}"
+            + "const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='audio/*';i.onchange=()=>send(i.files);i.click()};"
+            + "d.ondragover=ev=>{ev.preventDefault();d.style.borderColor='#7fd4a0'};d.ondragleave=()=>d.style.borderColor='#555';"
+            + "d.ondrop=ev=>{ev.preventDefault();d.style.borderColor='#555';if(!code){ask('Type the code shown on the phone first.');return}send(ev.dataTransfer.files)};"
+            + "async function send(files){let n=0;for(const file of files){l.textContent='Sending '+file.name+'…';"
+            + "const r=await fetch('/upload?name='+encodeURIComponent(file.name),{method:'POST',headers:{'X-Venx-Code':code},body:file});"
+            + "if(r.ok){n++;l.textContent=n+' of '+files.length+' sent'}"
+            + "else if(r.status===403){l.textContent='';sessionStorage.removeItem(KEY);code='';ask('That code did not match. Type the code shown on the phone.');return}"
+            + "else{l.textContent='Failed: '+file.name}}"
+            + "l.textContent='Done. '+n+' file(s) sent.'}"
+            + "if(code)ready();else ask('');</script>";
     }
 
     private PluginCall pendingBt;

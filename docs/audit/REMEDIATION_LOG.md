@@ -238,3 +238,48 @@ Two things from the last report, both real.
 Not verified: the staging, the sweep, the share copy and the consent-free read
 have not run on a phone. They compile, and the code is a file copy with a
 cleanup rule, but that is all that can be said from here.
+
+## 0.2.134 - the two remaining LOW items, and the audit closed
+- `js/artstore.js` (new) - the cover store's ceiling. `planPrune()` is pure: it
+  takes an inventory of covers with a last-used time and returns what to stamp
+  and what to evict. Two numbers: 400 KB per cover (`MAX_ART_BYTES`, anything
+  larger is redrawn at 640px as JPEG) and a 96 MB total budget (`ART_BUDGET`,
+  which is about a thousand albums at 90 KB each). Eviction is
+  least-recently-used first, runs once per launch on idle, and only when the
+  store is over budget. A cover that is evicted loses its track's pointer, so
+  the existing backfill can build it again from the file: nothing is deleted
+  that cannot come back.
+- `js/db.js` - `cursor()`, so a store of covers can be measured one row at a
+  time instead of loaded whole.
+- `js/library.js` - `putArt()` is the single door for every cover write (five
+  call sites, plus the cover job). It enforces the per-image cap and stamps the
+  last-used time the eviction order depends on.
+- `android/.../VenxMediaPlugin.java` - the Wi-Fi transfer address no longer
+  carries the code (`/?c=CODE` became `/`), the page itself is served without
+  one because it holds no data, and every request that moves a file proves the
+  code through an `X-Venx-Code` header. `?c=` is still accepted so anything
+  written against the old address keeps working. The page is now a form: it
+  asks for the code, keeps it in the tab's session storage, and asks again with
+  a plain message when the phone rejects it.
+- `js/views.js`, `js/i18n.js` - the sheet still shows the address and the code,
+  and the hint now says the code is typed on the computer.
+- `docs/protocol/pairing-v1.md` - the two endpoints updated to the header.
+
+Measured:
+- the cover cap, in a browser: a 19,817,100-byte 2400x2400 PNG stored as a
+  225,741-byte JPEG, under the 400 KB cap.
+- the eviction, in a browser: 40 seeded covers of 119,209 bytes each, a budget
+  of 20 of them, and exactly 20 were evicted - the oldest, `art_test_0` to
+  `art_test_19`, leaving `art_test_20` to `art_test_39` and the store at
+  2,384,180 bytes against a 2,384,180-byte budget. The library still drew its 11
+  rows with zero broken images.
+- the transfer page, extracted from the Java source and driven in a browser
+  against a stub server: on load it asks for the code and the address holds
+  none; a wrong code gets a 403 and the page asks again; the right code uploads
+  with the header and nothing in the address. `tools/fixtures/wifi-page.test.mjs`
+  (static, 12 checks) plus the browser run.
+- `tools/fixtures/artstore.test.mjs` 13 checks. i18n 505/505.
+
+The audit is closed with this build: every CRITICAL, HIGH and MEDIUM item is
+fixed or has a written reason it is not, and both LOW items are fixed rather
+than carried.

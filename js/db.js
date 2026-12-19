@@ -70,6 +70,26 @@ export const db = {
     return write(store, (s) => { for (const v of values) s.put(v); return null; }).then(() => true);
   },
 
+  // Walk a store one row at a time and keep only what the caller returns: a
+  // store of covers is too large to read into memory just to measure it.
+  cursor(store, onRow) {
+    return openDB().then((database) => new Promise((resolve, reject) => {
+      const transaction = database.transaction(store, 'readonly');
+      const request = transaction.objectStore(store).openCursor();
+      const out = [];
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) { resolve(out); return; }
+        try {
+          const keep = onRow(cursor.value);
+          if (keep !== undefined) out.push(keep);
+        } catch { /* one unreadable row must not stop the walk */ }
+        cursor.continue();
+      };
+      request.onerror = () => reject(request.error);
+    }));
+  },
+
   async byIndex(store, index, value) {
     const s = await tx(store);
     return wrap(s.index(index).getAll(value));

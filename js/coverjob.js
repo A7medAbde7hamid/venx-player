@@ -64,7 +64,8 @@ export async function startCoverJob({ batch = Infinity } = {}) {
         if (!blob) state.failed += 1;
         else {
           const artId = `art_l${Math.abs(hashKey(`${t.id}|${hits[0].url}`))}`;
-          await db.put('art', { id: artId, blob });
+          const { putArt } = await import('./library.js');
+          await putArt(artId, blob);
           t.artId = artId;
           t.artSource = 'lookup';
           await db.put('tracks', t);

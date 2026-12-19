@@ -29,13 +29,17 @@ Two consequences shape everything below:
 
 - A phone-side listener that runs only while the person has the transfer screen
   open, bound to the phone's Wi-Fi IPv4 address on an ephemeral port.
-- An eight-digit code, `SecureRandom`, shown on the phone, sent as `?c=`, compared
+- An eight-digit code, `SecureRandom`, shown on the phone, sent as an
+  `X-Venx-Code` header (or `?c=`, still accepted for anything written against
+  the older address), compared
   in constant time, twenty wrong guesses ending the session.
 - `GET /v1/hello?c=CODE`: a JSON handshake naming the protocol version, the
   device, the app version, the session id, the capabilities this phone can serve
   and the limits.
-- `GET /?c=CODE`: the human page.
-- `POST /upload?c=CODE&name=FILE`: the file transfer, unchanged.
+- `GET /`: the human page. It carries no code and asks for one, so the address is
+  safe to read out, scan or keep in a browser's history. It holds no data.
+- `POST /upload?name=FILE` with `X-Venx-Code: CODE`: the file transfer. The code
+  travels in a header, never in the address.
 
 Everything from section 4 on is design, not code.
 

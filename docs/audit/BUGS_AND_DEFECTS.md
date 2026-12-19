@@ -34,10 +34,16 @@
 
 ## The LOW list, waiting for a build with a reason
 
+- B11 LOW - FIXED in 0.2.134: a 400 KB per-image cap and a 96 MB total budget,
+  evicted least-recently-used first, once per launch on idle. See the log.
+  Original note:
 - B11 LOW - the artwork store has no size ceiling. `js/ui.js` caps the in-memory
   blob URL cache at 400 entries, but the `art` object store in IndexedDB grows
   with every cover ever fetched and nothing evicts it. Proposed fix: keep a byte
   budget, drop the least recently used covers over it, and re-fetch on demand.
+- B12 LOW - FIXED in 0.2.134: the address carries no code, the page asks for it,
+  and uploads send it in a header. See the log.
+  Original note:
 - B12 LOW - the Wi-Fi transfer code rides in the page URL (`wifiPage(code)` puts
   it in the query string and in inline JS), so the address lands in the
   computer's browser history. The code dies with the session, so the exposure is

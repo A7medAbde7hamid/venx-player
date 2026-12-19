@@ -288,7 +288,7 @@ async function ingestEntries(entries, { source, kind }) {
       if (pic) {
         artId = `art_${hash(fp)}`;
         const blob = await shrinkArt(pic);
-        await db.put('art', { id: artId, blob });
+        await putArt(artId, blob);
       }
       const folder = item.relPath.includes('/') ? item.relPath.slice(0, item.relPath.lastIndexOf('/')) : '';
       const track = {
@@ -1104,7 +1104,7 @@ export async function importNativeLibrary() {
         if (dataUrl) {
           const blob = await (await fetch(dataUrl)).blob();
           artId = `art_a${row.albumId}`;
-          await db.put('art', { id: artId, blob });
+          await putArt(artId, blob);
         }
       } catch { /* no art */ }
     }
@@ -1190,6 +1190,68 @@ export async function folderArtFor(track) {
 // Covers found after import: try each album once, in the background, so a
 // library imported before the artwork lookup worked fills itself in.
 let backfillRunning = false;
+// A single cover has a ceiling of its own: a 3000px scan stored as-is is a
+// megabyte of cover per album, and a grid only ever draws it at 56px. Anything
+// over the cap is redrawn at 640px and stored as JPEG; if it is still over, it is
+// not stored at all rather than quietly eating the budget.
+export const MAX_ART_BYTES = 400 * 1024;
+
+export async function putArt(artId, blob) {
+  if (!artId || !blob || !blob.size) return false;
+  let out = blob;
+  if (out.size > MAX_ART_BYTES) {
+    try {
+      const bmp = await createImageBitmap(out);
+      const scale = Math.min(1, 640 / Math.max(bmp.width, bmp.height));
+      const w = Math.max(1, Math.round(bmp.width * scale));
+      const h = Math.max(1, Math.round(bmp.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      bmp.close?.();
+      const small = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.82));
+      if (small && small.size < out.size) out = small;
+    } catch { /* an unreadable picture is not stored */ }
+  }
+  if (out.size > MAX_ART_BYTES) return false;
+  await db.put('art', { id: artId, blob: out, used: Date.now() });
+  return true;
+}
+
+// ---------- the cover store's ceiling ----------
+// A cover that is evicted loses the track's pointer to it, so the backfill can
+// build it again from the file. Nothing is thrown away that cannot come back.
+let prunedThisRun = false;
+
+export async function pruneArt({ budget } = {}) {
+  const { planPrune, artInventory, MIGRATE_AGE } = await import('./artstore.js');
+  const rows = await artInventory();
+  const plan = planPrune(rows, budget ? { budget } : {});
+  // rows written before this existed have no age; give them one and wait for a
+  // later pass before deciding they are the oldest
+  for (const id of plan.stamp.slice(0, 500)) {
+    const row = await db.get('art', id);
+    if (row) await db.put('art', { ...row, used: Date.now() - MIGRATE_AGE });
+  }
+  if (!plan.evict.length) return { evicted: 0, stamped: plan.stamp.length, bytes: plan.bytes };
+  const gone = new Set(plan.evict);
+  const touched = lib.tracks.filter((t) => t.artId && gone.has(t.artId));
+  for (const t of touched) t.artId = null;
+  if (touched.length) await saveTracks(touched);
+  for (const id of plan.evict) await db.del('art', id);
+  await setMeta('artPrunedAt', Date.now()).catch(() => {});
+  if (touched.length) bus.emit('library', lib);
+  return { evicted: plan.evict.length, stamped: plan.stamp.length, bytes: plan.bytes, tracks: touched.length };
+}
+
+// Once per launch, on idle, and only when the store is over its budget.
+export function scheduleArtPrune() {
+  if (prunedThisRun) return;
+  prunedThisRun = true;
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 4000));
+  idle(() => { pruneArt().catch(() => { /* a tidy that fails changes nothing */ }); }, { timeout: 12000 });
+}
+
 export async function backfillArt() {
   if (backfillRunning || !native.available()) return 0;
   backfillRunning = true;
@@ -1207,7 +1269,7 @@ export async function backfillArt() {
       const artId = `art_a${albumId}`;
       try {
         const blob = await (await fetch(dataUrl)).blob();
-        await db.put('art', { id: artId, blob });
+        await putArt(artId, blob);
       } catch { continue; }
       const touched = [];
       for (const t of group) { t.artId = artId; touched.push(t); }
@@ -1362,7 +1424,7 @@ export async function setCoverFor(trackIds, blob, { wholeAlbum = false } = {}) {
   if (!seeds.length || !blob) return 0;
   const key = wholeAlbum ? (seeds[0].albumKey || albumKeyOf(seeds[0])) : seeds[0].id;
   const artId = `art_u${Math.abs(hash(`${key}|${Date.now()}`))}`;
-  await db.put('art', { id: artId, blob });
+  await putArt(artId, blob);
   const targets = wholeAlbum
     ? lib.tracks.filter((t) => (t.albumKey || albumKeyOf(t)) === key)
     : seeds;
@@ -1417,7 +1479,7 @@ export async function fillMissingCovers({ limit = 25, onProgress = null } = {}) 
       const blob = await coverBlobFromUrl(hit.url);
       if (!blob) { missed++; continue; }
       const artId = `art_l${Math.abs(hash(`${t.id}|${hit.url}`))}`;
-      await db.put('art', { id: artId, blob });
+      await putArt(artId, blob);
       t.artId = artId;
       t.artSource = 'lookup';
       await saveTracks([t]);
