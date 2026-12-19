@@ -1572,3 +1572,16 @@ html[dir="rtl"] .scroller{
 .lyr-offset{ direction:ltr; }
 .lyr-off-btn{ direction:ltr; unicode-bidi:isolate; }
 .lyr-off-val{ direction:ltr; unicode-bidi:isolate; }
+
+/* a track that is still opening: the button says so instead of showing a pause
+   icon over silence */
+.playbtn.is-loading{ position:relative; }
+.playbtn.is-loading svg{ opacity:.35; }
+.playbtn.is-loading::after{
+  content:''; position:absolute; inset:-5px; border-radius:50%;
+  border:2px solid rgba(255,255,255,.16);
+  border-top-color:rgb(var(--a1));
+  animation:venx-open-spin .75s linear infinite;
+}
+@keyframes venx-open-spin{ to{ transform:rotate(360deg) } }
+@media (prefers-reduced-motion:reduce){ .playbtn.is-loading::after{ animation:none; } }

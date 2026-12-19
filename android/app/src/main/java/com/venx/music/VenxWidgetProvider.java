@@ -7,6 +7,9 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.os.Bundle;
 import android.widget.RemoteViews;
 
@@ -15,9 +18,16 @@ import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 
 /**
- * The home-screen widget: what is playing, and the three controls people reach
- * for. It talks to the same playback session as the app, so a tap here and a tap
- * in the notification do exactly the same thing.
+ * The home-screen widget: what is playing, and the controls people reach for. It
+ * talks to the same playback session as the app, so a tap here and a tap in the
+ * notification do exactly the same thing.
+ *
+ * The card is a short wide row (cover, words, controls) at every size; below the
+ * width where five controls would be squeezed, it becomes the compact layout
+ * with the cover, the words and two controls. RemoteViews cannot clip a child to
+ * a corner radius, so the artwork is rounded into a bitmap before it is handed
+ * over - that is what keeps the cover inside the card instead of bleeding out of
+ * it.
  */
 public class VenxWidgetProvider extends AppWidgetProvider {
 
@@ -27,6 +37,11 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_SHUFFLE = "com.venx.music.WIDGET_SHUFFLE";
     public static final String ACTION_REPEAT = "com.venx.music.WIDGET_REPEAT";
 
+    /** Below this width the five-control row does not fit, so the compact card is used. */
+    private static final int COMPACT_WIDTH_DP = 250;
+    /** The artwork corner, in dp; matches venx_widget_art_bg. */
+    private static final int ART_RADIUS_DP = 10;
+
     private static volatile String sTitle = "";
     private static volatile String sArtist = "";
     private static volatile boolean sPlaying = false;
@@ -34,7 +49,14 @@ public class VenxWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        for (int id : ids) manager.updateAppWidget(id, build(context));
+        for (int id : ids) manager.updateAppWidget(id, build(context, id));
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle newOptions) {
+        // a resize is a new size, and the layout depends on the size
+        manager.updateAppWidget(id, build(context, id));
+        super.onAppWidgetOptionsChanged(context, manager, id, newOptions);
     }
 
     @Override
@@ -90,28 +112,48 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         if (meta != null) {
             sTitle = meta.title == null ? "" : meta.title.toString();
             sArtist = meta.artist == null ? "" : meta.artist.toString();
+            // a track with no artwork must clear the previous cover rather than
+            // keep showing the last song's picture on this song's card
+            sArt = art;
+        } else {
+            sPlaying = playing;
         }
         sPlaying = playing;
-        if (art != null) sArt = art;
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class));
-        for (int id : ids) manager.updateAppWidget(id, build(context));
+        for (int id : ids) manager.updateAppWidget(id, build(context, id));
     }
 
-    private static RemoteViews build(Context context) {
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.venx_widget);
+    private static boolean isCompact(Context context, int id) {
+        try {
+            Bundle options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id);
+            int minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+            if (minWidth <= 0) return false;
+            float density = context.getResources().getDisplayMetrics().density;
+            return (minWidth / density) < COMPACT_WIDTH_DP;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static RemoteViews build(Context context, int id) {
+        boolean compact = isCompact(context, id);
+        RemoteViews views = new RemoteViews(context.getPackageName(),
+                compact ? R.layout.venx_widget_compact : R.layout.venx_widget);
         views.setTextViewText(R.id.widget_title, sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle);
         views.setTextViewText(R.id.widget_artist, sArtist);
         views.setImageViewResource(R.id.widget_play,
                 sPlaying ? R.drawable.ic_widget_pause : R.drawable.ic_widget_play);
-        if (sArt != null) views.setImageViewBitmap(R.id.widget_art, sArt);
+        if (sArt != null) views.setImageViewBitmap(R.id.widget_art, rounded(context, sArt));
         else views.setImageViewResource(R.id.widget_art, R.drawable.ic_stat_venx);
 
         views.setOnClickPendingIntent(R.id.widget_play, pending(context, ACTION_PLAY_PAUSE, 1));
         views.setOnClickPendingIntent(R.id.widget_next, pending(context, ACTION_NEXT, 2));
-        views.setOnClickPendingIntent(R.id.widget_prev, pending(context, ACTION_PREV, 3));
-        views.setOnClickPendingIntent(R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4));
-        views.setOnClickPendingIntent(R.id.widget_repeat, pending(context, ACTION_REPEAT, 5));
+        if (!compact) {
+            views.setOnClickPendingIntent(R.id.widget_prev, pending(context, ACTION_PREV, 3));
+            views.setOnClickPendingIntent(R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4));
+            views.setOnClickPendingIntent(R.id.widget_repeat, pending(context, ACTION_REPEAT, 5));
+        }
 
         Intent open = new Intent(context, MainActivity.class)
                 .putExtra("venx.open", "player")
@@ -122,6 +164,27 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.widget_title, openPi);
         views.setOnClickPendingIntent(R.id.widget_artist, openPi);
         return views;
+    }
+
+    /** The artwork, cut to the card's corner radius so it cannot bleed outside it. */
+    private static Bitmap rounded(Context context, Bitmap source) {
+        try {
+            int size = Math.min(source.getWidth(), source.getHeight());
+            int x = (source.getWidth() - size) / 2;
+            int y = (source.getHeight() - size) / 2;
+            Bitmap square = Bitmap.createBitmap(source, x, y, size, size);
+            float density = context.getResources().getDisplayMetrics().density;
+            float radius = ART_RADIUS_DP * density;
+            Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(out);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setShader(new android.graphics.BitmapShader(square,
+                    android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(new RectF(0, 0, size, size), radius, radius, paint);
+            return out;
+        } catch (Throwable ignored) {
+            return source;
+        }
     }
 
     private static void openApp(Context context) {

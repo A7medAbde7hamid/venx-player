@@ -353,9 +353,35 @@ async function queueDurations() {
 }
 
 // ---------- resolving a playable url ----------
+// Every call used to mint a fresh object URL and never release it, so each
+// track played left its file pinned in memory. Three are kept (enough for the
+// one playing, the one before it and the one being prepared); the rest are
+// released as they fall out.
+const resolvedUrls = new Map();
+const MAX_RESOLVED = 3;
+
+function rememberUrl(id, url) {
+  if (!url) return url;
+  const prev = resolvedUrls.get(id);
+  if (prev && prev.url === url) return url;
+  if (prev) URL.revokeObjectURL(prev.url);
+  resolvedUrls.delete(id);
+  resolvedUrls.set(id, { url, at: Date.now() });
+  while (resolvedUrls.size > MAX_RESOLVED) {
+    const oldest = resolvedUrls.keys().next().value;
+    if (oldest === id) break;
+    const entry = resolvedUrls.get(oldest);
+    try { URL.revokeObjectURL(entry.url); } catch { /* already gone */ }
+    resolvedUrls.delete(oldest);
+  }
+  return url;
+}
+
 export async function resolveUrl(track, { forProbe = false } = {}) {
   if (!track) return null;
-  if (sessionFiles.has(track.id)) return URL.createObjectURL(sessionFiles.get(track.id));
+  const cached = resolvedUrls.get(track.id);
+  if (cached) return cached.url;
+  if (sessionFiles.has(track.id)) return rememberUrl(track.id, URL.createObjectURL(sessionFiles.get(track.id)));
   if (track.src === 'native') {
     return native.prepareTrack(track, { forProbe });
   }
@@ -363,7 +389,7 @@ export async function resolveUrl(track, { forProbe = false } = {}) {
   if (!source) return null;
   if (source.kind === 'dir' && source.handle) {
     const file = await fileFromDir(source.handle, track.relPath);
-    return file ? URL.createObjectURL(file) : null;
+    return file ? rememberUrl(track.id, URL.createObjectURL(file)) : null;
   }
   if (source.kind === 'files') {
     const h = fileHandles.get(track.relPath);
@@ -371,7 +397,7 @@ export async function resolveUrl(track, { forProbe = false } = {}) {
       const perm = await h.queryPermission?.({ mode: 'read' });
       if (perm === 'granted' || !h.queryPermission) {
         const f = await h.getFile();
-        return URL.createObjectURL(f);
+        return rememberUrl(track.id, URL.createObjectURL(f));
       }
     }
   }

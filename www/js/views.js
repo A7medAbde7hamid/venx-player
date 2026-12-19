@@ -1227,11 +1227,16 @@ export function renderPlayerBar() {
 
 export function syncButtons() {
   const playing = player.playing;
+  // while a track is opening, the button says so: the tap already switched the
+  // screen, and a pause icon over silence is the lie he reported
+  const loading = !!player.loading;
   const setIcon = (btn, id) => { const u = btn?.querySelector('use'); if (u) u.setAttribute('href', `#${id}`); };
-  setIcon($('#pbPlay'), playing ? 'i-pause' : 'i-play');
-  setIcon($('#npPlay'), playing ? 'i-pause' : 'i-play');
-  $('#pbPlay')?.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-  $('#npPlay')?.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  setIcon($('#pbPlay'), loading ? 'i-play' : playing ? 'i-pause' : 'i-play');
+  setIcon($('#npPlay'), loading ? 'i-play' : playing ? 'i-pause' : 'i-play');
+  $('#pbPlay')?.classList.toggle('is-loading', loading);
+  $('#npPlay')?.classList.toggle('is-loading', loading);
+  $('#pbPlay')?.setAttribute('aria-label', loading ? 'Loading' : playing ? 'Pause' : 'Play');
+  $('#npPlay')?.setAttribute('aria-label', loading ? 'Loading' : playing ? 'Pause' : 'Play');
 
   $('#pbShuffle')?.classList.toggle('is-on', player.shuffle);
   $('#npShuffle')?.classList.toggle('is-on', player.shuffle);

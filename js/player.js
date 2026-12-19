@@ -17,7 +17,18 @@ function sessionArtist(t) {
   return clean(t?.artist) || clean(t?.album) || 'Venx';
 }
 
+export function setLoading(on) {
+  const v = !!on;
+  if (player.loading === v) return;
+  player.loading = v;
+  syncPlayState();
+  bus.emit('state', player);
+}
+
 export function position() {
+  // while a track is opening, the clock belongs to that track, not to the one
+  // that is still finishing: the screen already shows the new title
+  if (player.loading) return 0;
   if (isNative()) return player._pos || 0;
   const a = audio();
   return a && isFinite(a.currentTime) ? a.currentTime : 0;
@@ -32,6 +43,10 @@ export const player = {
   queue: [],          // array of track objects
   index: -1,
   playing: false,
+  // true from the moment the screen switches to a new track until sound is
+  // actually coming out of it. The artwork and title change on the tap; this is
+  // what stops the transport claiming "playing" while the file is still opening.
+  loading: false,
   shuffle: false,
   repeat: 'off',      // off | all | one
   rate: 1,
@@ -123,6 +138,14 @@ export function initPlayer({ resolve }) {
       player._pos = d.position || 0;
       player._dur = d.duration || player.current?.duration || 0;
       if (d.playing !== player.playing) { player.playing = !!d.playing; syncPlayState(); }
+      if (d.playing && player.loading) {
+        setLoading(false);
+        if (player._pressAt) {
+          const ms = Math.round(performance.now() - player._pressAt);
+          player._pressAt = 0;
+          import('./diag.js').then((d2) => d2.playback('started', { ms, track: player.current?.title || '' })).catch(() => {});
+        }
+      }
       if (player.crossfade) applyGain(player.current);
       bus.emit('time', { t: player._pos, d: player._dur });
       listenSample(player._pos, player._dur);
@@ -146,6 +169,7 @@ export function initPlayer({ resolve }) {
       player.lastError = msg;
       import('./diag.js').then((d) => d.log('playback-error', { where: 'native', message: msg })).catch(() => {});
       player.playing = false;
+      setLoading(false);
       syncPlayState();
       bus.emit('playback-error', msg);
       toast(`Playback error: ${msg}`, 5000);
@@ -268,6 +292,8 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   const track = player.queue[player.index];
   if (!track) return;
   const token = supersedeLoads();
+  const pressAt = performance.now();
+  player._pressAt = pressAt;
   player.current = track;
   player._trackStartAt = performance.now();
   // The screen switches on the tap, not when Android has finished preparing the
@@ -277,10 +303,12 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   player._pos = seek || 0;
   player._dur = track.duration || 0;
   player.playing = autoplay;
+  player.loading = !!autoplay;
   bus.emit('track', track);
   syncPlayState();
   schedulePersist();
   setMediaSession(track);
+  prefetchArtForNext();
   // Loudness: apply the measured gain on top of the volume he set, without
   // changing the volume he set.
   applyGain(track);
@@ -292,12 +320,14 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   }
   if (isNative()) {
     try {
-      const artUrl = await native.artDataUrl(track);
-      if (token !== loadToken) return;          // a newer tap owns the player now
+      // the art is fetched alongside the load, not in front of it: a track with
+      // a large cover must not delay the first sample
+      const artPromise = native.artDataUrl(track).catch(() => null);
       const res = await native.load({
         uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
         title: track.title, artist: sessionArtist(track), album: track.album || '',
-        artUrl, position: seek || 0,
+        artUrl: await Promise.race([artPromise, new Promise((r) => setTimeout(() => r(null), 400))]),
+        position: seek || 0,
       });
       if (token !== loadToken) return;          // it began, but a newer tap wins
       if (!res?.ok) throw new Error(res?.message || 'native load failed');
@@ -306,6 +336,9 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       player._dur = track.duration || 0;
       player.playing = autoplay;
       syncPlayState();
+      // the progress ticker clears loading the moment ExoPlayer is really
+      // playing; this is the backstop for a file that never opens
+      setTimeout(() => { if (token === loadToken) setLoading(false); }, 6000);
       return;
     } catch (err) {
       console.warn('native playback failed', err);
@@ -344,7 +377,17 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
     a.load();
     applyRate();
     a.currentTime = seek || 0;
-    if (autoplay) await a.play().catch(() => { player.playing = false; syncPlayState(); });
+    if (autoplay) {
+      await a.play().catch(() => { player.playing = false; syncPlayState(); });
+      if (token === loadToken) setLoading(false);
+      if (player._pressAt) {
+        const ms = Math.round(performance.now() - player._pressAt);
+        player._pressAt = 0;
+        import('./diag.js').then((d2) => d2.playback('started', { ms, track: player.current?.title || '' })).catch(() => {});
+      }
+    } else {
+      setLoading(false);
+    }
   } catch (err) {
     console.warn('resolve failed', err);
     toast(`Couldn't open "${track.title}". Try reconnecting the library.`);
@@ -354,6 +397,22 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   }
   bus.emit('state', player);
   schedulePersist();
+}
+
+let prefetching = null;
+function prefetchArtForNext() {
+  if (!isNative() || prefetching) return;
+  const nextTrack = player.queue[(player.index + 1) % Math.max(1, player.queue.length)];
+  if (!nextTrack || !nextTrack.artId) return;
+  prefetching = (async () => {
+    try {
+      const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 400));
+      await new Promise((r) => idle(r, { timeout: 1500 }));
+      if (player.current?.id === nextTrack.id) return;   // already there
+      await ensureArt(nextTrack.artId);                  // fills the art cache
+    } catch { /* a prefetch that fails changes nothing */ }
+    finally { prefetching = null; }
+  })();
 }
 
 async function setMediaSession(track) {
@@ -385,10 +444,14 @@ export function playIndex(i, { autoplay = true } = {}) {
     player._pos = 0;
     player._dur = track.duration || 0;
     player.playing = autoplay;
+    player.loading = !!autoplay;
+    // the audio command leaves before anything is drawn: the skip is what he is
+    // waiting for, and the artwork must never stand in front of it
+    const skip = native.skipToIndex(i);
     bus.emit('track', track);
     setMediaSession(track);
     syncPlayState();
-    native.skipToIndex(i).then((r) => {
+    skip.then((r) => {
       if (r?.ok) return;
       player._nativeQueue = false;
       loadCurrent({ autoplay });

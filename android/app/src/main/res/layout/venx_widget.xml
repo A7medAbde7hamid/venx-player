@@ -1,114 +1,104 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The home-screen card, laid out like the system media card: the cover on the
-     leading edge, the words beside it, the controls in one row underneath. One
-     layout serves every size, so a bigger widget is the same design with more
-     room rather than a second design that can drift. -->
+<!-- The home-screen card, built to the proportions of the Samsung Music card he
+     pointed at: one short wide row. The cover sits on the leading edge and is
+     square, the words take whatever room is left and truncate, and the five
+     controls sit on one line at the trailing edge. Nothing else is on the card.
+     Every child is fixed or weighted so no part of it can push another part out
+     of the card, which is what happened when the cover was given a share of the
+     width instead of its own size. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="horizontal"
-    android:padding="10dp"
+    android:gravity="center_vertical"
+    android:padding="8dp"
     android:background="@drawable/venx_widget_bg">
 
     <ImageView
         android:id="@+id/widget_art"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="0.42"
-        android:adjustViewBounds="false"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="center_vertical"
+        android:background="@drawable/venx_widget_art_bg"
         android:scaleType="centerCrop"
         android:contentDescription="@string/app_name" />
 
     <LinearLayout
         android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="0.58"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
         android:layout_marginStart="10dp"
-        android:orientation="vertical">
+        android:layout_marginEnd="4dp"
+        android:orientation="vertical"
+        android:gravity="center_vertical">
 
-        <LinearLayout
+        <TextView
+            android:id="@+id/widget_title"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:gravity="center_vertical">
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false"
+            android:textColor="#ffffff" />
 
-            <TextView
-                android:id="@+id/widget_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:maxLines="2"
-                android:ellipsize="end"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:textColor="#ffffff" />
-
-            <TextView
-                android:id="@+id/widget_artist"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:textSize="12sp"
-                android:textColor="#b8b8b8" />
-        </LinearLayout>
-
-        <LinearLayout
+        <TextView
+            android:id="@+id/widget_artist"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <ImageButton
-                android:id="@+id/widget_shuffle"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_shuffle"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/app_name" />
-
-            <ImageButton
-                android:id="@+id/widget_prev"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_prev"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/app_name" />
-
-            <ImageButton
-                android:id="@+id/widget_play"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_play"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/app_name" />
-
-            <ImageButton
-                android:id="@+id/widget_next"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_next"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/app_name" />
-
-            <ImageButton
-                android:id="@+id/widget_repeat"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_repeat"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/app_name" />
-        </LinearLayout>
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textSize="12sp"
+            android:includeFontPadding="false"
+            android:textColor="#a8a8b0" />
     </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/widget_shuffle"
+        android:layout_width="26dp"
+        android:layout_height="40dp"
+        android:background="@android:color/transparent"
+        android:src="@drawable/ic_widget_shuffle"
+        android:scaleType="centerInside"
+        android:contentDescription="@string/app_name" />
+
+    <ImageButton
+        android:id="@+id/widget_prev"
+        android:layout_width="26dp"
+        android:layout_height="40dp"
+        android:background="@android:color/transparent"
+        android:src="@drawable/ic_widget_prev"
+        android:scaleType="centerInside"
+        android:contentDescription="@string/app_name" />
+
+    <ImageButton
+        android:id="@+id/widget_play"
+        android:layout_width="30dp"
+        android:layout_height="40dp"
+        android:background="@android:color/transparent"
+        android:src="@drawable/ic_widget_play"
+        android:scaleType="centerInside"
+        android:contentDescription="@string/app_name" />
+
+    <ImageButton
+        android:id="@+id/widget_next"
+        android:layout_width="26dp"
+        android:layout_height="40dp"
+        android:background="@android:color/transparent"
+        android:src="@drawable/ic_widget_next"
+        android:scaleType="centerInside"
+        android:contentDescription="@string/app_name" />
+
+    <ImageButton
+        android:id="@+id/widget_repeat"
+        android:layout_width="26dp"
+        android:layout_height="40dp"
+        android:background="@android:color/transparent"
+        android:src="@drawable/ic_widget_repeat"
+        android:scaleType="centerInside"
+        android:contentDescription="@string/app_name" />
 </LinearLayout>
