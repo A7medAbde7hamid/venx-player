@@ -508,7 +508,12 @@ function wire() {
       const list = V.viewState.list.length ? V.viewState.list : lib.tracks;
       const ctx = V.viewState.context;
       const idx = list.findIndex((t) => t.id === id);
-      await setQueue(list, idx < 0 ? 0 : idx, ctx);
+      try {
+        await setQueue(list, idx < 0 ? 0 : idx, ctx);
+      } catch (err) {
+        toast(tf('playFailed', { reason: String(err?.message || err) }), 6000);
+        return;
+      }
       haptic();
       return;
     }
@@ -816,8 +821,15 @@ async function handleAction(act, el) {
     case 'import-menu': importMenu(); break;
     case 'sort-sheet': V.openSortSheet(); break;
     case 'play-list': {
-      const list = V.viewState.list;
-
+      const list = V.viewState.list || [];
+      // a play button that does nothing is worse than one that says why, so
+      // both the empty case and a failure are spoken instead of swallowed
+      if (!list.length) { toast(t('playNothingHere'), 3200); break; }
+      try {
+        await setQueue(list, 0, V.viewState.context);
+      } catch (err) {
+        toast(tf('playFailed', { reason: String(err?.message || err) }), 6000);
+      }
       break;
     }
     case 'shuffle-list': {

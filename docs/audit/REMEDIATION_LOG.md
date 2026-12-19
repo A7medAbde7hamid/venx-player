@@ -419,3 +419,40 @@ Measured in a browser:
   played first" with an Edit the rules link.
 - `tools/fixtures/smart.test.mjs` and `tools/fixtures/history.test.mjs` added;
   i18n 546/546.
+
+## 0.2.139 - the Play button on every list header
+Ahmed: "زرار ال Play مش شغال". He was right, and it was not the new build.
+
+- Cause: commit ce444c6 ("Listening is measured, not inferred", an earlier build)
+  removed `recordPlay` from the `play-list` handler and took the `setQueue` call
+  with it, leaving `case 'play-list': { const list = ...; break; }`. The button
+  was still drawn on every list header - playlist, smart playlist, album,
+  artist, folder, favourites - and did nothing at all, with no error, because
+  nothing threw. It has been dead since that commit.
+- `js/main.js` - the handler starts the queue again. It also says what happened
+  when it cannot: an empty list gets "There is nothing here to play yet.", and a
+  failure gets "Could not start playing: <reason>" instead of silence. The
+  track-row tap got the same treatment, because it starts playback the same way.
+
+Measured surface by surface in the running app, each one clicked and then read
+back (playing, current track, position, mini player):
+
+| Surface | Before | After |
+| --- | --- | --- |
+| Playlist header Play | dead, no error | playing, "Red Room", 1.3 s |
+| Smart playlist header Play | dead | playing, "After the Last Metro", 1.3 s |
+| Tapping a track row | worked | playing, 1.3 s |
+| Mini player play control | worked | playing, 2.8 s |
+| Now-playing transport | worked | playing, 5.9 s |
+| Album screen Play | dead | playing, "Cairo Nights", 1.4 s |
+| Artist screen Play | dead | playing, "Cairo Nights", 1.3 s |
+
+The before/after on the same playlist, same harness, same tap: before, `playing`
+false, no current track, no toast and no console error; after, `playing` true on
+"Red Room". An empty smart playlist now shows "There is nothing here to play
+yet." on the tap instead of nothing.
+
+One test correction worth recording: the first run reported the album and artist
+screens as broken, but the now-playing screen is a full-screen overlay and the
+tap was landing on it. Closing the overlay first made both pass. The harness was
+wrong, not the app.
