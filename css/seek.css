@@ -1,0 +1,275 @@
+/* ==========================================================================
+   Seek family (0.2.118). One geometry, fourteen styles.
+
+   The band is 56px tall and full width, and the band itself is the drag
+   surface: a thumb does not have to find a hairline. Nothing is drawn on the
+   artwork — the band sits under the title, and the one control that leaves it
+   (the ring on the play button) carries an invisible ring-shaped hit zone.
+
+   Times: elapsed on the left, total on the right, both positive, everywhere.
+   ========================================================================== */
+#np .seek-host{
+  position:relative;
+  width:100%;
+  height:56px;
+  display:flex;
+  align-items:center;
+  cursor:pointer;
+  touch-action:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+#np .seek-host.is-playring{ height:0; min-height:0; pointer-events:none; }
+#np .np-timeline{ margin-top:14px; }
+#np .np-times{
+  display:flex; justify-content:space-between; align-items:baseline;
+  margin-top:2px; padding:0 2px;
+  font-size:12px; letter-spacing:.01em; color:var(--text-dim);
+  font-variant-numeric:tabular-nums;
+}
+#np .np-times #npDur{ color:var(--muted); }
+
+.sk{ position:absolute; inset:0; display:flex; align-items:center; }
+
+/* ---- shared parts: track, fill, handle ---- */
+.sk-t{
+  position:absolute; left:0; right:0; top:50%; height:4px; margin-top:-2px;
+  border-radius:3px; background:rgba(255,255,255,.15);
+}
+.sk-f{
+  position:absolute; left:0; top:50%; height:4px; margin-top:-2px; width:0;
+  border-radius:3px; background:rgb(var(--a1));
+  box-shadow:0 0 12px -2px rgb(var(--a1)/.55);
+}
+.sk-h{
+  position:absolute; top:50%; width:16px; height:16px; margin:-8px 0 0 -8px;
+  border-radius:50%; background:var(--text);
+  box-shadow:0 1px 5px rgba(0,0,0,.45), 0 0 0 3px rgb(var(--a1)/.22);
+  transition:transform .12s var(--ease-soft);
+}
+.seek-host.is-dragging .sk-h{ transform:scale(1.18); }
+
+/* ---- Bar: the plain line, with a handle you can see at rest ---- */
+.sk-bar .sk-t{ height:4px; }
+.sk-bar .sk-f{ height:4px; }
+
+/* ---- Edge: the thinnest one. A hairline flush to the band's baseline ---- */
+.sk-edge{ align-items:flex-end; padding-bottom:6px; }
+.sk-edge .sk-f{
+  position:relative; top:auto; margin:0; height:2px; border-radius:2px;
+  box-shadow:0 0 10px rgb(var(--a1)/.7);
+}
+.sk-edge::before{
+  content:""; position:absolute; left:0; right:0; bottom:6px; height:2px;
+  border-radius:2px; background:rgba(255,255,255,.14);
+}
+.sk-edge .sk-h{ width:13px; height:13px; margin:0 0 0 -6.5px; top:auto; bottom:-0.5px; }
+
+/* ---- Arc: shallow, with a handle that rides the curve ---- */
+.sk-arc svg{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.sk-arc path{ fill:none; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+.sk-arc-t{ stroke:rgba(255,255,255,.15); stroke-width:4; }
+.sk-arc-f{ stroke:rgb(var(--a1)); stroke-width:4; filter:drop-shadow(0 0 6px rgb(var(--a1)/.5)); }
+.sk-arc .sk-h{ width:18px; height:18px; margin:-9px 0 0 -9px; }
+
+/* ---- Wave: the track's own shape ---- */
+.sk-wave-c{ width:100%; height:56px; display:block; }
+
+/* ---- Segments: the track cut into blocks ---- */
+.sk-seg{ display:flex; gap:4px; align-items:center; height:100%; }
+.sk-seg i{
+  flex:1; height:10px; border-radius:3px; background:rgba(255,255,255,.15);
+  transition:background .12s linear, height .12s linear;
+}
+.sk-seg i.on{ background:rgb(var(--a1)); box-shadow:0 0 8px rgb(var(--a1)/.5); }
+.sk-seg i.head{ height:20px; }
+
+/* ---- Play ring: progress around the play button, never on the artwork ---- */
+.seek-playring{
+  position:absolute; left:50%; top:50%; width:100px; height:100px;
+  margin:-50px 0 0 -50px; overflow:visible;
+}
+.seek-playring .sk-groove{ stroke:rgba(255,255,255,.16); stroke-width:7; }
+.seek-playring .sk-hitring{ stroke:transparent; stroke-width:34; pointer-events:stroke; cursor:pointer; }
+.seek-playring .sk-prog{ stroke:rgb(var(--a1)); stroke-width:3.5; filter:drop-shadow(0 0 6px rgb(var(--a1)/.6)); }
+.seek-playring .sk-knob{ fill:var(--text); stroke:rgb(var(--a1)); stroke-width:2.5; }
+
+/* ---- Ruler: minute marks and their times, so you know where you are ---- */
+.sk-ruler .sk-t{ height:2px; margin-top:-1px; }
+.sk-ruler .sk-f{ height:2px; margin-top:-1px; }
+.sk-ruler .sk-h{ width:14px; height:14px; margin:-7px 0 0 -7px; }
+.sk-ticks{ position:absolute; left:0; right:0; top:calc(50% + 3px); height:18px; }
+.sk-ticks b{ position:absolute; top:0; width:1px; height:6px; background:rgba(255,255,255,.35); }
+.sk-ticks s{
+  position:absolute; top:7px; left:50%; transform:translateX(-50%);
+  font-size:9px; line-height:1; color:var(--muted); text-decoration:none;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+
+/* ---- Lens: a magnifier while you drag, so a second is reachable ---- */
+.sk-lens .sk-t{ height:3px; margin-top:-1.5px; }
+.sk-lens .sk-f{ height:3px; margin-top:-1.5px; }
+.sk-lens-b{
+  position:absolute; top:0; transform:translateX(-50%);
+  display:none; flex-direction:column; align-items:center; gap:2px;
+  pointer-events:none;
+}
+.seek-host.is-dragging .sk-lens-b{ display:flex; }
+.sk-lens-b b{
+  font-size:11px; font-weight:600; color:var(--text);
+  background:rgba(20,20,24,.9); border:1px solid rgba(255,255,255,.14);
+  padding:1px 7px; border-radius:7px; font-variant-numeric:tabular-nums;
+}
+.sk-lens-w{ display:flex; gap:5px; align-items:center; height:8px; }
+.sk-lens-w i{ width:1px; height:5px; background:rgba(255,255,255,.3); }
+.sk-lens-w i:nth-child(3){ height:8px; background:rgb(var(--a1)); }
+
+/* ---- Grip: a handle big enough for a thumb ---- */
+.sk-grip .sk-t{ height:3px; margin-top:-1.5px; }
+.sk-grip .sk-f{ height:3px; margin-top:-1.5px; }
+.sk-grip .sk-h{
+  width:46px; height:28px; margin:-14px 0 0 -23px; border-radius:14px;
+  background:var(--text);
+  box-shadow:0 3px 10px rgba(0,0,0,.45), 0 0 0 3px rgb(var(--a1)/.25);
+}
+.sk-grip .sk-h::after{
+  content:""; position:absolute; inset:8px 20px; border-radius:1px;
+  background:rgba(10,10,12,.22);
+}
+
+/* ---- Split: what is played is solid, what is left is dashed ---- */
+.sk-split .sk-f{ height:6px; margin-top:-3px; border-radius:3px; }
+.sk-split .sk-r{
+  position:absolute; right:0; top:50%; height:6px; margin-top:-3px;
+  border-radius:3px;
+  background-image:linear-gradient(90deg, rgba(255,255,255,.32) 0 6px, transparent 6px 11px);
+  background-size:11px 100%;
+}
+.sk-split .sk-h{ width:18px; height:18px; margin:-9px 0 0 -9px; }
+
+/* ---- Bubble: the time rides the handle ---- */
+.sk-bubble .sk-t{ height:3px; margin-top:-1.5px; }
+.sk-bubble .sk-f{ height:3px; margin-top:-1.5px; }
+.sk-bub{
+  position:absolute; top:2px; transform:translateX(-50%);
+  font-size:11px; font-weight:600; color:var(--text);
+  background:rgba(20,20,24,.86); border:1px solid rgba(255,255,255,.13);
+  padding:1px 7px; border-radius:7px; font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.sk-bub::after{
+  content:""; position:absolute; left:50%; bottom:-4px; width:1px; height:4px;
+  background:rgba(255,255,255,.35);
+}
+
+/* ---- Tape: the track moves under a fixed needle ---- */
+.sk-tape{ overflow:hidden; }
+.sk-strip{
+  position:absolute; left:0; top:0; width:300%; height:100%;
+  will-change:transform;
+}
+.sk-strip .sk-tape-f{
+  position:absolute; left:0; top:50%; height:3px; margin-top:-1.5px;
+  background:rgb(var(--a1)); border-radius:2px;
+  box-shadow:0 0 10px rgb(var(--a1)/.45);
+}
+.sk-strip b{ position:absolute; top:50%; width:1px; height:9px; margin-top:-4px; background:rgba(255,255,255,.3); }
+.sk-strip s{
+  position:absolute; top:calc(50% + 7px); left:50%; transform:translateX(-50%);
+  font-size:9px; line-height:1; color:var(--muted); text-decoration:none;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.sk-strip::after{
+  content:""; position:absolute; left:0; right:0; top:50%; height:3px; margin-top:-1.5px;
+  background:rgba(255,255,255,.12); border-radius:2px;
+}
+.sk-needle{
+  position:absolute; left:50%; top:50%; width:2px; height:26px; margin:-13px 0 0 -1px;
+  border-radius:1px; background:rgb(var(--a1)); box-shadow:0 0 10px rgb(var(--a1)/.7);
+}
+.sk-tape{
+  -webkit-mask-image:linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+  mask-image:linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+}
+
+/* ---- Ghost: touch previews, release commits ---- */
+.sk-ghost .sk-t{ height:3px; margin-top:-1.5px; }
+.sk-ghost .sk-f{ height:3px; margin-top:-1.5px; }
+.sk-g{
+  position:absolute; top:50%; height:3px; margin-top:-1.5px;
+  background:rgba(255,255,255,.45); border-radius:2px;
+}
+.sk-g-t{
+  position:absolute; top:2px; transform:translateX(-50%);
+  font-size:11px; font-weight:600; color:var(--text);
+  background:rgba(20,20,24,.86); border:1px solid rgba(255,255,255,.13);
+  padding:1px 7px; border-radius:7px; font-variant-numeric:tabular-nums;
+  white-space:nowrap; opacity:0; transition:opacity .1s;
+}
+.seek-host.is-dragging .sk-g-t{ opacity:1; }
+
+/* ---- Dial: a knob you turn, with the time inside it ---- */
+.sk-dial{ justify-content:center; }
+.sk-dial-face{
+  position:relative; width:54px; height:54px; border-radius:50%;
+  background:radial-gradient(circle at 50% 35%, rgba(255,255,255,.09), rgba(255,255,255,.02) 70%);
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 2px 8px rgba(0,0,0,.35);
+}
+.sk-dial-ticks i{
+  position:absolute; left:50%; top:3px; width:1px; height:4px; margin-left:-.5px;
+  background:rgba(255,255,255,.28); transform-origin:50% 24px;
+}
+.sk-dial-dot{
+  position:absolute; inset:0; border-radius:50%;
+  transform-origin:50% 50%;
+}
+.sk-dial-dot u{
+  position:absolute; left:50%; top:1px; width:9px; height:9px; margin-left:-4.5px;
+  border-radius:50%; background:rgb(var(--a1));
+  box-shadow:0 0 8px rgb(var(--a1)/.8), 0 0 0 2px rgba(10,10,12,.85);
+}
+.sk-dial-t{
+  position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
+  text-align:center;
+  font-size:10px; font-weight:700; color:var(--text);
+  font-variant-numeric:tabular-nums; letter-spacing:-.03em;
+}
+
+/* ---- the chooser: every tile shows the real control, not a drawing ---- */
+.seek-preview{ padding:4px 2px 10px; }
+.sp-stage{ display:flex; justify-content:center; }
+.sp-mini{
+  width:210px; padding:10px 12px 12px; border-radius:16px;
+  background:rgba(255,255,255,.045); border:1px solid var(--line);
+}
+.sp-mini-artwrap{ display:flex; justify-content:center; }
+.sp-mini-art{
+  width:96px; height:96px; border-radius:10px; overflow:hidden;
+  background:linear-gradient(150deg, rgb(var(--a1)/.55), rgb(var(--a2)/.8));
+}
+.sp-mini-art img{ width:100%; height:100%; object-fit:cover; }
+.sp-mini-titles{ margin-top:8px; display:flex; flex-direction:column; align-items:center; gap:2px; }
+.sp-mini-titles b{ font-size:12px; font-weight:600; }
+.sp-mini-titles span{ font-size:10.5px; color:var(--muted); }
+.sp-mini-ctl{ position:relative; height:30px; margin-top:6px; }
+.sp-mini-ctl .sk{ transform:scale(.62); transform-origin:50% 50%; }
+.sp-mini-times{ display:flex; justify-content:space-between; font-size:9px; color:var(--muted); }
+.sp-mini-play{
+  margin:8px auto 0; width:38px; height:38px; border-radius:50%;
+  background:rgb(var(--a1)); color:#1a1206;
+  display:flex; align-items:center; justify-content:center;
+}
+.sp-mini-play .ico{ width:16px; height:16px; fill:currentColor; }
+.seek-grid{ display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin-top:6px; }
+.seek-tile{
+  display:flex; flex-direction:column; gap:6px; align-items:stretch;
+  padding:10px 10px 8px; border-radius:12px;
+  background:rgba(255,255,255,.03); border:1px solid var(--line);
+  color:var(--text-dim); text-align:left;
+}
+.seek-tile.is-on{ border-color:rgb(var(--a1)/.7); background:rgb(var(--a1)/.08); color:var(--text); }
+.st-prev{ position:relative; height:34px; }
+.st-prev .sk{ transform:scale(.72); transform-origin:50% 50%; }
+.st-label{ font-size:11px; font-weight:600; }

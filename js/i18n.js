@@ -222,6 +222,7 @@ const STR = {
     themeInk: 'حبري', themeAmoled: 'أسود', themePorcelain: 'ورقي', themeDune: 'صحراوي', themeTide: 'مد', themeAuto: 'تلقائي',
     layoutLabel: 'شكل شاشة التشغيل', layoutCover: 'غلاف', layoutConsole: 'كونسول',
     seekRing: 'حلقة', seekEdge: 'حافة', seekArc: 'قوس', seekWave: 'موجة', seekSegments: 'بلوكات', seekPlayring: 'حلقة التشغيل', seekSide: 'شريط جانبي', seekBar: 'شريط',
+    seekRuler: 'مسطرة', seekLens: 'عدسة', seekGrip: 'مقبض', seekSplit: 'نصّين', seekBubble: 'فقاعة', seekTape: 'شريط بيتحرك', seekGhost: 'معاينة', seekDial: 'قرص',
   },
   en: {
     analyseAudio: "Measure the library",
@@ -404,6 +405,7 @@ const STR = {
     themeInk: 'Ink', themeAmoled: 'AMOLED', themePorcelain: 'Porcelain', themeDune: 'Dune', themeTide: 'Tide', themeAuto: 'Auto',
     layoutLabel: 'Now playing layout', layoutCover: 'Cover', layoutConsole: 'Console',
     seekRing: 'Ring', seekEdge: 'Edge', seekArc: 'Arc', seekWave: 'Wave', seekSegments: 'Blocks', seekPlayring: 'Play ring', seekSide: 'Side bar', seekBar: 'Bar',
+    seekRuler: 'Ruler', seekLens: 'Lens', seekGrip: 'Grip', seekSplit: 'Split', seekBubble: 'Bubble', seekTape: 'Tape', seekGhost: 'Preview', seekDial: 'Dial',
   },
 };
 
