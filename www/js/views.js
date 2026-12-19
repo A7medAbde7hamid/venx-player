@@ -611,29 +611,33 @@ async function drawCatalogSection(q) {
   const host = document.getElementById('catSection');
   if (!host) return;
   const seq = ++catSeq;
-  host.innerHTML = `<div class="section"><div class="section-head"><h2 class="section-title">From the catalog</h2></div>
-    <p class="cat-note" id="catNote">Looking…</p><div id="catList"></div></div>`;
+  host.innerHTML = `<div class="section"><div class="section-head"><h2 class="section-title">${esc(t('catFromCatalog'))}</h2></div>
+    <p class="cat-note" id="catNote">${esc(t('catLooking'))}</p><div id="catList" class="cat-results"></div></div>`;
   let items = [];
+  let failed = [];
   try {
-    const { searchCatalog } = await import('./catalog.js');
-    items = await searchCatalog(q, { limit: 12 });
+    const { searchAllSources } = await import('./catalog.js');
+    ({ items, failed } = await searchAllSources(q));
+    items = items.slice(0, 16);
   } catch { items = []; }
   if (seq !== catSeq) return;
   const note = document.getElementById('catNote');
   const list = document.getElementById('catList');
   if (!list) return;
   if (!items.length) {
-    if (note) note.textContent = 'The catalog did not answer. Your library results above are complete.';
+    if (note) note.textContent = t('catNoAnswer');
     return;
   }
-  if (note) note.textContent = 'Streaming catalogue — thirty-second previews.';
-  list.innerHTML = items.map((r) => `
-    <div class="cat-row" data-cat-id="${esc(r.id)}">
-      <div class="cat-art">${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : ''}</div>
-      <div class="cat-text"><b dir="auto">${esc(r.title)}</b><span dir="auto">${esc(r.artist)}</span></div>
-      <button class="cat-play" data-cat-play="${esc(r.id)}">${esc(t('previewPlay'))}</button>
-    </div>`).join('');
+  const fullCount = items.filter((r) => r.full).length;
+  if (note) {
+    note.textContent = tf('catNoteMixed', { full: fullCount, total: items.length })
+      + (failed.length ? ' ' + t('catSourceDown').replace('{sources}', failed.join(', ')) : '');
+  }
+  // the same row the catalog screen uses: source label, preview or full file,
+  // and a download button that only exists where a real file can be fetched
+  list.innerHTML = items.map(catalogRow).join('');
   viewState.catalogResults = items;
+  hydrateArt(list);
 }
 
 // ---------- album / artist / folder / playlist ----------

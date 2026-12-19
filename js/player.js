@@ -258,9 +258,16 @@ function buildShuffleOrder() {
   player._orderPos = Math.max(0, idx.indexOf(player.index));
 }
 
+// One owner per load. A second tap supersedes the first: the older load stops
+// touching the player as soon as it notices, so a track can never be started,
+// interrupted and then restarted by the load that was already on its way.
+let loadToken = 0;
+function supersedeLoads() { loadToken += 1; return loadToken; }
+
 async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   const track = player.queue[player.index];
   if (!track) return;
+  const token = supersedeLoads();
   player.current = track;
   player._trackStartAt = performance.now();
   // The screen switches on the tap, not when Android has finished preparing the
@@ -286,11 +293,13 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   if (isNative()) {
     try {
       const artUrl = await native.artDataUrl(track);
+      if (token !== loadToken) return;          // a newer tap owns the player now
       const res = await native.load({
         uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
         title: track.title, artist: sessionArtist(track), album: track.album || '',
         artUrl, position: seek || 0,
       });
+      if (token !== loadToken) return;          // it began, but a newer tap wins
       if (!res?.ok) throw new Error(res?.message || 'native load failed');
       // the screen was already switched on the tap; this only settles the state
       player._pos = seek || 0;
@@ -369,6 +378,7 @@ export function playIndex(i, { autoplay = true } = {}) {
   player.index = i;
   player._orderPos = Math.max(0, player._order.indexOf(i));
   if (player._nativeQueue && isNative()) {
+    supersedeLoads();
     const track = player.queue[i];
     player.current = track;
     player._trackStartAt = performance.now();

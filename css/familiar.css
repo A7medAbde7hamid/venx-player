@@ -1400,3 +1400,39 @@ html[dir="rtl"] .scroller{
 .st-card-hero{ font-size:clamp(26px, 8vw, 34px); white-space:nowrap; }
 .st-card-row.is-artist i{ opacity:.9; }
 .story[data-kind="card"] .st-stage{ justify-content:center; }
+
+/* ---------- the control cluster: bigger, grouped, with a hierarchy ---------- */
+/* The bar and the times stay exactly as they were; everything below them is
+   rebuilt so the thumb lands on a real target and the eye has one centre. */
+.np-controls{
+  max-width:342px; margin:18px auto 0; padding:0 4px;
+  display:flex; align-items:center; justify-content:space-between; gap:0;
+}
+.np-controls .iconbtn.side{ width:46px; height:46px; border-radius:14px; color:var(--muted); opacity:.85; }
+.np-controls .iconbtn.side.is-on{ color:var(--accent); opacity:1; }
+.np-controls .iconbtn.skip{ width:54px; height:54px; border-radius:16px; color:var(--text); opacity:1; }
+.np-controls .iconbtn.skip .ico{ width:23px; height:23px; }
+.np-controls .iconbtn.side .ico{ width:20px; height:20px; }
+.np-controls .playbtn{
+  width:74px; height:74px; border-radius:50%;
+  box-shadow:0 16px 34px -12px rgb(var(--a1)/.75), 0 2px 0 rgb(255 255 255 / .12) inset;
+}
+.np-controls .playbtn .ico{ width:30px; height:30px; }
+.np-controls .playbtn:active{ transform:scale(.96); }
+
+.np-row{
+  max-width:342px; margin:14px auto 0; padding:0 4px;
+  display:flex; gap:10px; align-items:center;
+}
+.np-row .np-tool{
+  flex:1 1 0; height:42px; border-radius:13px; border:1px solid var(--line);
+  background:var(--bg-2); color:var(--muted); font-size:12.5px; font-weight:600;
+  display:flex; align-items:center; justify-content:center; gap:8px;
+}
+.np-row .np-tool .ico{ width:17px; height:17px; }
+.np-row .np-tool:active{ transform:scale(.98); background:var(--hover); }
+.np-row .np-tool{ width:auto; min-width:0; padding:0 16px; }
+/* the two tool chips fill the row like the transport does */
+.np-row{ width:100%; align-self:stretch; justify-content:stretch; }
+.np-row .np-tool{ flex:1 1 0; width:auto; }
+.np-row .np-tool{ flex-direction:row; }

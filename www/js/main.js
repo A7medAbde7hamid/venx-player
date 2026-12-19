@@ -569,17 +569,21 @@ function wire() {
       if (!url) { toast(t('archiveNone'), 4000); dl.textContent = label; return; }
       const ext = /\.[a-z0-9]{2,4}(?:$|\?)/i.exec(url);
       const safe = `${item.artist ? item.artist + ' - ' : ''}${item.title || 'download'}`.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90);
-      // On the phone the download goes through Android so the file lands in
-      // Music/Venx and stays in the library after a restart. In a browser there
-      // is no media store, so the in-page path is the fallback.
+      // what the library held before the download, so the new track is found by
+      // being new rather than by guessing at its title
+      const hadIds = new Set(lib.tracks.map((x) => x.id));
+      // Where a downloaded song ends up is part of the promise: the phone files
+      // it with the rest of his music and the app says so.
       if (native.available()) {
         const res = await native.downloadUrl(url, safe + (ext ? ext[0].toLowerCase() : '.mp3'));
         dl.textContent = label;
         if (res?.ok && res.saved) {
-          toast(t('archiveSaved'), 5000);
+          toast(t('downloadedTo').replace('{where}', 'Music/Venx'), 5000);
           await import('./library.js').then((m) => m.importNativeLibrary()).catch(() => {});
           await loadLibrary();
           await render();
+          const added = lib.tracks.find((x) => !hadIds.has(x.id));
+          if (added) V.openAddToPlaylist([added.id]);
         } else if (res?.ok) {
           toast(t('archiveSavedPrivate'), 6000);
         } else {
@@ -590,8 +594,13 @@ function wire() {
       const { addFromUrl } = await import('./library.js');
       const res = await addFromUrl(url);
       dl.textContent = label;
-      if (res.ok) { toast(t('tLinkDone')(res.added)); await loadLibrary(); await render(); }
-      else toast(t('tLinkFail')(res.error || 'error'), 5000);
+      if (res.ok) {
+        toast(t('tLinkDone')(res.added));
+        await loadLibrary();
+        await render();
+        const added = lib.tracks.find((x) => !hadIds.has(x.id));
+        if (added) V.openAddToPlaylist([added.id]);
+      } else toast(t('tLinkFail')(res.error || 'error'), 5000);
       return;
     }
     if (e.target.closest('#linkGo')) {
