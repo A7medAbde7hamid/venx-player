@@ -1843,6 +1843,62 @@ public class VenxMediaPlugin extends Plugin {
      * loud master from a quiet one, and it keeps a long file from holding the
      * decoder and its buffers for minutes.
      */
+    /** Write a verified update into the app's cache, where the installer can read it. */
+    @PluginMethod
+    public void saveUpdate(PluginCall call) {
+        final String name = call.getString("name", "venx-update.apk");
+        final String base64 = call.getString("base64", "");
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            try {
+                if (base64 == null || base64.isEmpty()) { ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return; }
+                byte[] bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+                java.io.File dir = new java.io.File(getContext().getCacheDir(), "updates");
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new java.io.IOException("no dir");
+                String safe = String.valueOf(name).replaceAll("[^A-Za-z0-9._-]", "_");
+                java.io.File out = new java.io.File(dir, safe);
+                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) { fos.write(bytes); }
+                ret.put("ok", true);
+                ret.put("path", out.getAbsolutePath());
+                ret.put("bytes", bytes.length);
+            } catch (Throwable t) {
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+            }
+            call.resolve(ret);
+        }).start();
+    }
+
+    /**
+     * Hand the APK to the system installer. This never installs anything by
+     * itself: it opens the phone's own prompt and he decides. If the phone has
+     * not allowed this app to install packages, the settings screen for that is
+     * what opens, which is the only honest thing to show him.
+     */
+    @PluginMethod
+    public void installApk(PluginCall call) {
+        final String path = call.getString("path", "");
+        onMain(() -> {
+            JSObject ret = new JSObject();
+            try {
+                java.io.File file = new java.io.File(String.valueOf(path));
+                if (!file.isFile()) { ret.put("ok", false); ret.put("error", "missing"); call.resolve(ret); return; }
+                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                        getContext(), getContext().getPackageName() + ".fileprovider", file);
+                android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+                intent.setDataAndType(uri, "application/vnd.android.package-archive");
+                intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(intent);
+                ret.put("ok", true);
+            } catch (Throwable t) {
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+            }
+            call.resolve(ret);
+        });
+    }
+
     @PluginMethod
     public void measureLoudness(PluginCall call) {
         final String path = call.getString("path", "");

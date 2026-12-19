@@ -152,6 +152,22 @@ export const native = {
     try { return await plugin().equalizerInfo(); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
 
+  async saveUpdate(name, buffer) {
+    if (!this.available()) return null;
+    try {
+      const bytes = new Uint8Array(buffer);
+      let bin = '';
+      const CH = 0x8000;
+      for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+      return await plugin().saveUpdate({ name, base64: btoa(bin) });
+    } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
+  async installApk(path) {
+    if (!this.available()) return null;
+    try { return await plugin().installApk({ path: String(path) }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
   async measureLoudness(path) {
     if (!this.available()) return null;
     try { return await plugin().measureLoudness({ path: String(path) }); } catch { return null; }

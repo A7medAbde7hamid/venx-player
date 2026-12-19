@@ -1111,6 +1111,7 @@ async function handleAction(act, el) {
     }
     case 'new-smart': { await V.openSmartSheet(); break; }
     case 'lookup-info': { await V.openLookupSheet(); break; }
+    case 'update-check': { const u = await import('./updates-ui.js'); await u.openUpdateSheet(); break; }
     case 'toggle-normalise': {
       const { normaliseEnabled, setNormalise, normaliseTrack } = await import('./loudness.js');
       const on = await normaliseEnabled();
@@ -1407,6 +1408,12 @@ async function boot() {
     } catch { return false; }
   };
 
+  // the app's own version, generated at build time, so the update check compares
+  // against the APK it is actually bundled in
+  try {
+    const { VERSION } = await import('./version.js');
+    window.__venxVersion = VERSION;
+  } catch { window.__venxVersion = window.__venxVersion || {}; }
   applyStatic();
   await applyTheme();
   // Boot timing, kept because "it feels slow" is a question about numbers, not
@@ -1465,6 +1472,9 @@ async function boot() {
     mark('restoreQueue', t0);
   }
   boot.steps.total = Math.round(performance.now() - boot.startedAt);
+  // the update check runs after everything else, never during: silent unless
+  // there is a newer build to talk about
+  import('./updates.js').then((m) => m.scheduleUpdateCheck(4000)).catch(() => {});
   // The search index for an older library is built here, one slice at a time,
   // when the app is otherwise idle: it used to hold up the first paint.
   {

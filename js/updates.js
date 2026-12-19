@@ -1,0 +1,134 @@
+// Venx — its own update check.
+//
+// He installs from a file today. This asks one small static file over HTTPS what
+// the newest build is, and when there is a newer one it says so in plain words,
+// downloads the APK itself, checks its size and its hash, and only then hands it
+// to the system installer — which still asks him, because installing anything
+// without a tap is not something this app will ever do.
+//
+// It never touches the start of the app: the check runs once the app is idle,
+// it is silent when there is nothing new, and every failure is one sentence.
+import { native } from './native.js';
+
+// Where the newest build is announced. A plain static file on the project's own
+// releases, so it does not expire and needs no account to read.
+export const UPDATE_BASE = 'https://github.com/A7medAbde7hamid/venx/releases/latest/download';
+export const VERSION_URL = `${UPDATE_BASE}/version.json`;
+
+let current = null;          // the newest build we know about
+let checking = false;
+
+export function versionCodeOf() {
+  const v = window.__venxVersion || {};
+  return Number(v.code) || 0;
+}
+
+export function versionNameOf() {
+  const v = window.__venxVersion || {};
+  return String(v.name || '');
+}
+
+// "Is there something newer" is a comparison, not a guess: a version file with
+// no readable code, or one older than what is installed, is nothing to say.
+export function isNewer(info, installedCode = versionCodeOf()) {
+  const code = Number(info?.versionCode);
+  if (!Number.isFinite(code) || code <= 0) return false;
+  return code > installedCode;
+}
+
+// One sentence per failure, never a stack trace in his face.
+export function updateSentence(reason) {
+  switch (reason) {
+    case 'offline': return 'Could not reach the update page. Nothing was downloaded.';
+    case 'empty': return 'The update page had nothing in it. Nothing was downloaded.';
+    case 'size': return 'The download did not match the size it should be. Nothing was installed.';
+    case 'hash': return 'The download did not match its checksum. Nothing was installed.';
+    case 'install': return 'The download finished but the installer did not open.';
+    default: return 'The update could not be checked. Nothing was changed.';
+  }
+}
+
+export async function checkForUpdate({ url = VERSION_URL, timeout = 8000 } = {}) {
+  if (checking) return current;
+  checking = true;
+  try {
+    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(timeout) });
+    if (!res.ok) return null;
+    const info = await res.json();
+    if (!info || !info.apk) return null;
+    // the APK is named next to the version file it came from, so a build
+    // published anywhere (a release, a mirror) resolves without a second setting
+    info.baseUrl = url.replace(/\/[^/]*$/, '');
+    current = info;
+    return info;
+  } catch {
+    return null;
+  } finally {
+    checking = false;
+  }
+}
+
+// The hash the file must have. SHA-256 over the bytes, hex, lower case.
+export async function sha256Hex(buffer) {
+  const digest = await crypto.subtle.digest('SHA-256', buffer);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Download, verify, then hand over. Nothing is installed here: the phone's own
+// installer opens and he decides.
+export async function downloadAndInstall(info, { onProgress = null } = {}) {
+  if (!info?.apk) return { ok: false, reason: 'empty' };
+  const base = info.baseUrl || UPDATE_BASE;
+  const url = /^https?:\/\//i.test(info.apk) ? info.apk : `${base}/${String(info.apk).replace(/^\/+/, '')}`;
+  let buffer;
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return { ok: false, reason: 'offline' };
+    const total = Number(res.headers.get('content-length')) || Number(info.size) || 0;
+    if (res.body && onProgress && total) {
+      const reader = res.body.getReader();
+      const chunks = [];
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        got += value.length;
+        onProgress(Math.min(1, got / total));
+      }
+      const all = new Uint8Array(got);
+      let at = 0;
+      for (const c of chunks) { all.set(c, at); at += c.length; }
+      buffer = all.buffer;
+    } else {
+      buffer = await res.arrayBuffer();
+    }
+  } catch {
+    return { ok: false, reason: 'offline' };
+  }
+  if (info.size && Number(info.size) !== buffer.byteLength) return { ok: false, reason: 'size' };
+  if (info.sha256) {
+    const got = await sha256Hex(buffer);
+    if (got !== String(info.sha256).toLowerCase()) return { ok: false, reason: 'hash', got };
+  }
+  // A verified file. The phone writes it where the installer can read it.
+  const name = `venx-${info.versionName || info.versionCode || 'update'}.apk`;
+  if (!native.available()) return { ok: true, verified: true, bytes: buffer.byteLength, name, browser: true };
+  const saved = await native.saveUpdate(name, buffer);
+  if (!saved?.path) return { ok: false, reason: 'install' };
+  const opened = await native.installApk(saved.path);
+  return { ok: !!opened?.ok, verified: true, path: saved.path, opened: !!opened?.ok, reason: opened?.ok ? null : 'install' };
+}
+
+// The automatic check: after the app is up, never during. Silent unless there is
+// something newer to say.
+export function scheduleUpdateCheck(delay = 4000) {
+  const run = async () => {
+    const info = await checkForUpdate().catch(() => null);
+    if (!info || !isNewer(info)) return;
+    const { showUpdateReady } = await import('./updates-ui.js');
+    showUpdateReady(info);
+  };
+  if (window.requestIdleCallback) requestIdleCallback(() => setTimeout(run, delay), { timeout: delay + 4000 });
+  else setTimeout(run, delay);
+}
