@@ -9,6 +9,7 @@
 // It never touches the start of the app: the check runs once the app is idle,
 // it is silent when there is nothing new, and every failure is one sentence.
 import { native } from './native.js';
+import { t } from './i18n.js';
 
 // Where the newest build is announced. A plain static file on the project's own
 // releases, so it does not expire and needs no account to read.
@@ -45,6 +46,7 @@ export function updateSentence(reason) {
     case 'hash': return 'The download did not match its checksum. Nothing was installed.';
     case 'install': return 'The download finished but the installer did not open.';
     case 'permission': return 'Android blocked the installer. Allow Venx to install apps, then try again. The file is downloaded and waiting.';
+    case 'no-space': return t('noSpaceForDownload');
     default: return 'The update could not be checked. Nothing was changed.';
   }
 }

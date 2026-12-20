@@ -1545,3 +1545,5 @@ Object.assign(STR.en, {
   savedTracks: 'Saved {n} tracks',
   namedTracks: 'Named {n} tracks',
 });
+Object.assign(STR.ar, { noSpaceForDownload: 'مساحة التليفون خلصت. فضّي شوية وبعدين جرّب تاني. مفيش حاجة اتحملت.' });
+Object.assign(STR.en, { noSpaceForDownload: 'There is not enough free space on the phone. Free some up and try again. Nothing was downloaded.' });

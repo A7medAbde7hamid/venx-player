@@ -1343,6 +1343,14 @@ public class VenxMediaPlugin extends Plugin {
                 pruneDownloads(dir);
                 String safe = name.replaceAll("[\\\\/:*?\"<>|]", "_");
                 out = new java.io.File(dir, System.currentTimeMillis() + "-" + safe);
+                long room = dir.getUsableSpace();
+                if (room > 0 && room < 32L * 1024 * 1024) {
+                    // a download that cannot finish is better refused than half written
+                    ret.put("ok", false);
+                    ret.put("reason", "no-space");
+                    call.resolve(ret);
+                    return;
+                }
                 java.net.URL u = new java.net.URL(url);
                 for (int hop = 0; hop < 6; hop++) {
                     conn = (java.net.HttpURLConnection) u.openConnection();
@@ -2614,6 +2622,12 @@ public class VenxMediaPlugin extends Plugin {
         }
         // the page calls this too, but the plugin loads before the page is ready
         try { warmSession(); } catch (Throwable ignored) {}
+        // leftovers from a download he abandoned go now, not the next time he happens
+        // to download something
+        new Thread(() -> {
+            try { pruneDownloads(new java.io.File(getContext().getFilesDir(), "downloads")); }
+            catch (Throwable ignored) {}
+        }, "venx-prune").start();
     }
 
     // Reading a media-library file into the page. A tag edit is built in the
