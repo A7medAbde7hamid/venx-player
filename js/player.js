@@ -172,7 +172,7 @@ export function initPlayer({ resolve }) {
       setLoading(false);
       syncPlayState();
       bus.emit('playback-error', msg);
-      toast(tf('playbackErrorMsg', { msg }), 5000);
+      toast(t('playbackErrorPlain'), 5000);
     });
   }
 
@@ -268,7 +268,7 @@ async function handQueueToNative() {
         loadCurrent({ autoplay: true }).catch((err) => {
           player.loading = false;
           syncPlayState();
-          toast(player.lastError || String(err?.message || err), 4000);
+          toast(t('playbackFailedPlain'), 4000);
         });
       }
     }).catch(() => {});
@@ -392,7 +392,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       player.playing = false;
       syncPlayState();
       bus.emit('playback-error', player.lastError);
-      toast(tf('playbackFailed', { msg: player.lastError }), 6000);
+      toast(t('playbackFailedPlain'), 6000);
       return;
     }
   }
@@ -742,26 +742,26 @@ export function toggleShuffle() {
     // answer. A second owner is exactly what made the two disagree. The promise
     // resolves after the mode has landed, so a caller that builds a queue right
     // after this gets a shuffled order and not the old one.
-    toast(want ? 'Shuffle on' : 'Shuffle off', 1200);
+    toast(want ? t('shuffleOn') : t('shuffleOff'), 1200);
     return native.setShuffleMode(want).then((m) => { if (m) mirrorModes(m); return want; }).catch(() => want);
   } else {
     player.shuffle = want;
     buildShuffleOrder();
     bus.emit('state', player);
   }
-  toast(want ? 'Shuffle on' : 'Shuffle off', 1200);
+  toast(want ? t('shuffleOn') : t('shuffleOff'), 1200);
 }
 
 export function cycleRepeat() {
   const want = player.repeat === 'off' ? 'all' : player.repeat === 'all' ? 'one' : 'off';
   if (isNative() && native.setRepeatMode) {
-    toast(want === 'off' ? 'Repeat off' : want === 'all' ? 'Repeat queue' : 'Repeat one', 1200);
+    toast(want === 'off' ? t('repeatOff') : want === 'all' ? t('repeatQueue') : t('repeatOne'), 1200);
     return native.setRepeatMode(want).then((m) => { if (m) mirrorModes(m); return want; }).catch(() => want);
   } else {
     player.repeat = want;
     bus.emit('state', player);
   }
-  toast(want === 'off' ? 'Repeat off' : want === 'all' ? 'Repeat queue' : 'Repeat one', 1200);
+  toast(want === 'off' ? t('repeatOff') : want === 'all' ? t('repeatQueue') : t('repeatOne'), 1200);
 }
 
 // ---------- the queue as something he can change ----------
@@ -896,7 +896,7 @@ export function setSleep(minutes) {
     }, 500);
   }
   bus.emit('sleep', player.sleep);
-  toast(minutes === 'track' ? 'Stopping after this track' : `Sleep timer: ${minutes} min`, 1800);
+  toast(minutes === 'track' ? t('sleepAfterTrack') : tf('sleepTimer', { n: minutes }), 1800);
 }
 // A sleep timer has to survive the app going to the background, where timers are
 // throttled. On the way back in, the stored deadline decides: if it has passed,

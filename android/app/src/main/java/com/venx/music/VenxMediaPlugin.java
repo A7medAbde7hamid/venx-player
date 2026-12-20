@@ -607,6 +607,23 @@ public class VenxMediaPlugin extends Plugin {
         }
     }
 
+    /** Android picks its own strings - the notification, the widget labels, the
+     *  permission prompts - by the phone's language, not the app's. This makes them
+     *  follow the app, so an Arabic app on an English phone is not half English. */
+    @PluginMethod
+    public void setAppLocale(PluginCall call) {
+        final String tag = call.getString("tag", "ar");
+        onMain(() -> {
+            try {
+                androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
+                        androidx.core.os.LocaleListCompat.forLanguageTags(tag == null ? "ar" : tag));
+            } catch (Throwable e) {
+                lastError = "locale: " + e;
+            }
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void warmService(PluginCall call) {
         warmSession();

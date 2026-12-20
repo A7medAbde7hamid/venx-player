@@ -1101,7 +1101,7 @@ export async function refreshLibrary() {
 export async function importNativeLibrary() {
   const info = await native.requestPermission();
   if (!info.ok) {
-    toast(info.message || 'Permission needed to read your music');
+    toast(info?.granted === false ? t('permissionNeeded') : (info?.message ? t('permissionNeeded') : t('permissionNeeded')));
     return 0;
   }
   let found = await native.scan();

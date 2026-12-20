@@ -345,7 +345,7 @@ export function openPasteSheet(track) {
         current = await saveManual(track, text);
         closeSheet();
         renderPreview();
-        toast(current.state === 'synced' ? 'Lyrics saved with timing' : 'Lyrics saved', 1800);
+        toast(current.state === 'synced' ? t('lyricsSavedTimed') : t('lyricsSaved'), 1800);
         if (current.state === 'plain') openSyncScreen(track);
       });
     },

@@ -234,6 +234,8 @@ export const native = {
   async setVolume(volume) { try { await plugin().setVolume({ volume }); } catch {} },
   // Bring the playback session up before it is needed.
   async warmService() { try { await plugin().warmService(); } catch {} },
+  // Android's own strings follow the app's language, not the phone's
+  async setAppLocale(tag) { try { await plugin().setAppLocale({ tag }); } catch {} },
   // the cover arrives after the sound does
   async setArt(artUrl) { try { await plugin().setArt({ artUrl }); } catch {} },
   // shuffle and repeat are the session's, so the app and the widget write the same

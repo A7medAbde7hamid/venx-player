@@ -411,8 +411,11 @@
 /* karaoke: the word being sung lifts out of the line, and the note above the
    words says whether this lyric can do words or only whole lines */
 .lyr-word-note{
-  position:absolute; top:calc(var(--safe-t) + 56px); left:22px; right:22px; z-index:3;
-  margin:0; font-size:11px; color:var(--muted); text-align:center; line-height:1.45;
+  /* its own band, clear of the header and above the words rather than over them */
+  position:absolute; top:calc(var(--safe-t) + 60px); left:12px; right:12px; z-index:4;
+  margin:0; padding:7px 12px; border-radius:12px;
+  background:rgba(12,12,16,.72); border:1px solid rgba(255,255,255,.09);
+  font-size:11px; color:var(--text-dim); text-align:center; line-height:1.45;
   pointer-events:none;
 }
 .lyr-line.has-words .lyr-w{ color:var(--text-dim); transition:color .12s linear; }

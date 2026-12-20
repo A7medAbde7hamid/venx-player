@@ -256,7 +256,7 @@ function paintActive(index) {
   // them made the other flash past unread, so a shared time is treated as one moment
   // and both lines light together - no stacking, no flicker between them.
   list.querySelectorAll('.lyr-line').forEach((el, i) => {
-    if (i === index || (at != null && lines[i] && lines[i].t === at)) el.classList.add('is-now');
+    if (i === index || (at != null && lines[i] && Number(lines[i].t) === Number(at))) el.classList.add('is-now');
   });
   // a new line starts with no words sung yet
   list.querySelectorAll('.lyr-w.is-sung').forEach((w) => w.classList.remove('is-sung'));
@@ -280,10 +280,15 @@ function bindScroll() {
     stopMove();
     clearTimeout(followTimer);
     if (activePointer) return;
+    // The hold ends on a line change, not on a clock: during a long instrumental he
+    // scrolls ahead to read, and a timer that recentres four seconds later pulls the
+    // page back to a line that has not moved.
     holdUntil = Date.now() + 4000;
+    const heldAt = lastIdx;
     followTimer = setTimeout(() => {
       holdUntil = 0;
-      if (lyricsPageOpen() && lastIdx >= 0 && !activePointer) centerOn(lastIdx, true);
+      if (!lyricsPageOpen() || activePointer) return;
+      if (lastIdx !== heldAt) centerOn(lastIdx, true);   // only when the lyric moved on
     }, 4000);
   };
   view.addEventListener('pointerdown', () => { activePointer = true; pauseFollow(); });

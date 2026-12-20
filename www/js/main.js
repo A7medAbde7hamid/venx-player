@@ -909,6 +909,9 @@ async function handleAction(act, el) {
     }
     case 'set-lang': {
       await setLang(el.dataset.lang);
+      // the notification, the widget labels and the permission prompts follow the
+      // app, not the phone
+      try { native.setAppLocale?.(el.dataset.lang); } catch { /* no native side */ }
 
 
       applyStatic();
@@ -972,6 +975,7 @@ async function handleAction(act, el) {
           if (!yes) return;
           const result = await applyLibraryRestore(plan);
           await initLang();
+  try { native.setAppLocale?.(lang); } catch { /* no native side */ }
           applyStatic();
           await applyTheme();
           await render();
