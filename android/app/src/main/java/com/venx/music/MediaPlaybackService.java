@@ -146,20 +146,34 @@ public class MediaPlaybackService extends MediaSessionService {
         try {
             long dur = p.getDuration();
             long pos = p.getCurrentPosition();
-            boolean atEnd = dur > 0 && pos >= dur - 700 && p.getPlayWhenReady();
+            boolean ended = p.getPlaybackState() == androidx.media3.common.Player.STATE_ENDED;
+            boolean atEnd = ended || (dur > 0 && pos >= dur - 700 && p.getPlayWhenReady());
             if (!atEnd) { endedTicks = 0; return; }
             endedTicks++;
             if (endedTicks == 1) {
-                NativeDiag.note(this, "auto-advance", "asked at " + pos + "/" + dur);
+                NativeDiag.note(this, "auto-advance",
+                        (ended ? "ended " : "near-end ") + pos + "/" + dur
+                        + " items=" + p.getMediaItemCount()
+                        + " repeat=" + p.getRepeatMode());
                 MainActivity.callJs("window.__venxSkip&&window.__venxSkip(1);");
                 lastEndedAsk = System.currentTimeMillis();
                 return;
             }
             // the page did not move: take the next item natively if there is one
-            if (endedTicks >= 3 && System.currentTimeMillis() - lastEndedAsk > 2500
-                    && p.hasNextMediaItem()) {
-                NativeDiag.note(this, "auto-advance", "native next after " + endedTicks + " ticks");
-                p.seekToNext();
+            if (endedTicks >= 3 && System.currentTimeMillis() - lastEndedAsk > 2500) {
+                if (p.hasNextMediaItem()) {
+                    NativeDiag.note(this, "auto-advance", "native next after " + endedTicks + " ticks");
+                    p.seekToNext();
+                } else if (p.getRepeatMode() == androidx.media3.common.Player.REPEAT_MODE_ALL
+                        && p.getMediaItemCount() > 0) {
+                    // the end of the list with repeat on is a loop, not a stop
+                    NativeDiag.note(this, "auto-advance", "native wrap to the first item");
+                    p.seekToDefaultPosition(0);
+                    p.play();
+                } else {
+                    // the end of the list with repeat off is the end: stop and say so
+                    NativeDiag.note(this, "auto-advance", "queue ended, nothing after it");
+                }
                 endedTicks = 0;
             }
         } catch (Throwable ignored) { /* the end of a track is never worth a crash */ }
