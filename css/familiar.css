@@ -1862,3 +1862,11 @@ html.light .toast{ background:#fff; border-color:rgba(0,0,0,.10); }
 .lyr-find .ef-in{ height:42px; }
 .lyr-find-row{ display:flex; gap:8px; }
 .lyr-find-row .btn{ flex:1; height:42px; }
+
+/* What happened to this row, in words, under the row it happened to. A button that
+   silently returns to "Download" is a state that lies; this line is the answer. */
+.yt-row{ align-items:flex-start; }
+.yt-row-note{ margin-top:4px; font-size:11.5px; line-height:1.45; color:var(--muted); }
+.yt-row[data-phase="failed"] .yt-row-note{ color:var(--danger, #ff8f8f); }
+.yt-row[data-phase="saved"] .yt-row-note{ color:var(--accent); }
+.yt-get[disabled]{ opacity:.55; }

@@ -657,10 +657,12 @@ async function drawYoutubeSection(q) {
   if (items === null) { if (note) note.textContent = t('ytFailed'); return; }
   if (!items.length) { if (note) note.textContent = t('ytNone'); return; }
   if (note) note.textContent = '';
-  list.innerHTML = items.map((r) => `<div class="cat-row" data-yt-id="${esc(r.id)}">
+  list.innerHTML = items.map((r) => `<div class="cat-row yt-row" data-yt-id="${esc(r.id)}">
       <div class="cat-row-main"><div class="cat-row-title yt-title"><span dir="auto">${esc(r.title)}</span>${r.duration ? `<span class="yt-dur" dir="ltr">${esc(r.duration)}</span>` : ''}</div>
-      ${r.channel ? `<div class="cat-row-sub"><bdi dir="auto">${esc(r.channel)}</bdi></div>` : ''}</div>
+      ${r.channel ? `<div class="cat-row-sub"><bdi dir="auto">${esc(r.channel)}</bdi></div>` : ''}
+      <div class="yt-row-note" hidden></div></div>
       <button class="chip yt-get" data-yt-get="${esc(r.id)}">${esc(t('ytGet'))}</button></div>`).join('');
+  items.forEach((r) => paintYoutubeRow(r.id));
   list.querySelectorAll('[data-yt-get]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-yt-get');
@@ -670,42 +672,84 @@ async function drawYoutubeSection(q) {
   });
 }
 
-// One converter at a time, in order, and the page never reaches his screen. A site
-// that answers is remembered; the list only grows with sites that have been run.
+// The sites refuse the app's own WebView, so the app stops pretending otherwise:
+// the tap hands the page to his browser with the video already in it, and the file
+// comes back through the share sheet he already uses. The row says which of those
+// things is happening, and never sits in a state that is not true.
+const ytState = new Map();   // video id -> { phase, note }
+const YT_PHASE = { idle: 'idle', busy: 'busy', browser: 'browser', failed: 'failed', saved: 'saved' };
+
+function ytRowState(id) { return ytState.get(id) || { phase: YT_PHASE.idle }; }
+
+function paintYoutubeRow(id) {
+  const row = document.querySelector(`[data-yt-id="${id}"]`);
+  if (!row) return;
+  const st = ytRowState(id);
+  const btn = row.querySelector('[data-yt-get]');
+  const note = row.querySelector('.yt-row-note');
+  const label = st.phase === YT_PHASE.busy ? t('ytWorking')
+    : st.phase === YT_PHASE.saved ? t('ytSavedShort')
+    : (st.phase === YT_PHASE.failed || st.phase === YT_PHASE.browser) ? t('ytRetry')
+    : t('ytGet');
+  if (btn) {
+    btn.textContent = label;
+    btn.disabled = st.phase === YT_PHASE.busy;
+    btn.dataset.busy = st.phase === YT_PHASE.busy ? '1' : '';
+  }
+  if (note) {
+    note.textContent = st.note || '';
+    note.hidden = !st.note;
+  }
+  row.dataset.phase = st.phase;
+}
+
 async function startDownload(row, btn, note) {
-  if (btn.dataset.busy) return;
-  btn.dataset.busy = '1';
-  const label = btn.textContent;
-  btn.textContent = t('ytWorking');
-  const say = (m) => { if (note) note.textContent = m; };
-  try {
-    const { native } = await import('./native.js');
-    const { CONVERTERS } = await import('./ytsearch.js');
-    for (const site of CONVERTERS) {
-      const res = await native.fetchAudio({ pageUrl: site.url(row.id), name: `${row.title} - ${row.channel}` });
-      if (!res?.ok) continue;
-      const id = res.id;
-      for (let i = 0; i < 90; i++) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const st = await native.audioStatus(id);
-        if (st?.state === 'done') {
-          say(t('ytSaved'));
-          btn.textContent = label;
-          delete btn.dataset.busy;
-          if (typeof window.refreshLibrary === 'function') window.refreshLibrary();
-          else window.dispatchEvent(new CustomEvent('venx:rescan'));
-          return;
-        }
-        if (st?.state === 'failed' || st?.state === 'error') break;
+  const st = ytRowState(row.id);
+  if (st.phase === YT_PHASE.busy) return;
+  const { native } = await import('./native.js');
+  const { BROWSER_SITE, CHAIN } = await import('./ytsearch.js');
+  ytState.set(row.id, { phase: YT_PHASE.busy });
+  paintYoutubeRow(row.id);
+  if (note) note.textContent = '';
+
+  // One tap hands the page to his own browser with the song already in it. That is
+  // the route that works: his browser is the one allowed to pass the check, and the
+  // file comes back through the share sheet.
+  const opened = await native.openExternal(BROWSER_SITE.url(row.id));
+  if (!opened?.ok) {
+    ytState.set(row.id, { phase: YT_PHASE.failed, note: t('ytNoBrowser') });
+    paintYoutubeRow(row.id);
+    return;
+  }
+  ytState.set(row.id, { phase: YT_PHASE.browser, note: t('ytInBrowser') });
+  paintYoutubeRow(row.id);
+
+  // And while he is in the browser, the app quietly tries the rest of the list in a
+  // page he never sees. If one of them produces the file, the row says so and the
+  // song is already in his library when he comes back.
+  runChain(row, `${row.title} - ${row.channel}`).catch(() => {});
+}
+
+// Bounded: one site at a time, a deadline each, and the first file wins. Nothing here
+// touches the row until it actually has something to say.
+async function runChain(row, name) {
+  const { native } = await import('./native.js');
+  const { CHAIN } = await import('./ytsearch.js');
+  const video = `https://youtu.be/${row.id}`;
+  for (const site of CHAIN) {
+    const res = await native.fetchAudio({ pageUrl: site.page, videoUrl: video, name, timeoutMs: 40000 });
+    if (!res?.ok || !res.id) continue;
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const s = await native.audioStatus(res.id);
+      if (s?.state === 'done') {
+        ytState.set(row.id, { phase: YT_PHASE.saved, note: t('ytSaved') });
+        paintYoutubeRow(row.id);
+        try { const { refreshLibrary } = await import('./library.js'); await refreshLibrary(); } catch { /* next render picks it up */ }
+        return;
       }
+      if (s?.state === 'failed' || s?.state === 'error') break;
     }
-    say(t('ytFailedFile'));
-    btn.textContent = label;
-    delete btn.dataset.busy;
-  } catch {
-    say(t('ytFailedFile'));
-    btn.textContent = label;
-    delete btn.dataset.busy;
   }
 }
 

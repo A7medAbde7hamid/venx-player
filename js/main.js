@@ -1692,8 +1692,18 @@ async function boot() {
       const name = inc.name && /\.[a-z0-9]{2,4}$/i.test(inc.name) ? inc.name : `shared-audio.${fallbackExt}`;
       const file = new File([blob], name, { type: blob.type || 'audio/mpeg' });
       const n = await withAutoFill(() => importFiles([file], { label: 'Shared' }));
-      if (n) { toast(t('tLinkDone')(n)); await loadLibrary(); await render(); }
-      else toast(t('incomingFailed'), 4000);
+      // He shared one file and is waiting to hear that it landed: say which one,
+      // not just that something did.
+      if (n) {
+        const title = name.replace(/\.[a-z0-9]{2,4}$/i, '');
+        toast(n === 1 ? t('sharedOne')(title) : t('sharedMany')(n), 3200);
+        await loadLibrary(); await render();
+        // One copy, in his library. The browser's copy in Downloads is removed once the
+        // import has actually landed, and only that handle - never a path or a folder.
+        // A refusal leaves the file alone and is not reported as a failure: the song is
+        // already in, which is the part that matters.
+        native.removeSharedSource(inc.uri).catch(() => {});
+      } else toast(t('incomingFailed'), 4000);
     } catch (err) {
       // nothing shared is normal; a share that arrived and could not be read is
       // not, and he is standing there waiting for it

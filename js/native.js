@@ -174,10 +174,22 @@ export const native = {
     }
   },
 
-  // Hands a converter page to a hidden WebView in the app and waits for the file.
-  async fetchAudio({ pageUrl, name }) {
+  // Removes the copy the browser left behind, once the song is safely in the library.
+  async removeSharedSource(uri) {
+    if (!this.available() || !uri) return { ok: false };
+    try { return await plugin().removeSharedSource({ uri }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
+  // Hands a page to the phone's own browser, where a challenge can be solved.
+  async openExternal(url) {
     if (!this.available()) return { ok: false, error: 'web' };
-    try { return await plugin().fetchAudio({ pageUrl, name }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+    try { return await plugin().openExternal({ url }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
+  // Hands a converter page to a hidden WebView in the app and waits for the file.
+  async fetchAudio({ pageUrl, videoUrl, name, timeoutMs }) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().fetchAudio({ pageUrl, videoUrl: videoUrl || '', name, timeoutMs }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
 
   async audioStatus(id) {

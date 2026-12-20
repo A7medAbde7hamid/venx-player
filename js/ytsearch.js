@@ -117,7 +117,19 @@ export async function searchYoutube(query, limit = 20) {
   return clean(parseGeneral(general, q), q).slice(0, limit);
 }
 
-export const CONVERTERS = [
-  // verified: loads, the video is submitted by the fragment, and the download fires
-  { id: 'ytmp3m', url: (v) => `https://ytmp3m.yt/#u=${encodeURIComponent(`https://youtu.be/${v}`)}`, verified: true },
+// The one he already uses by hand: it takes the video in the address, so the app can
+// hand it to his browser with the song already in it.
+export const BROWSER_SITE = {
+  id: 'ytmp3m',
+  url: (v) => `https://ytmp3m.yt/#u=${encodeURIComponent(`https://youtu.be/${v}`)}`,
+};
+
+// The chain, tried inside the app in this order. Each one loads and takes a link in
+// its own box, which the hidden page fills in for it. None of them is verified end to
+// end - the last step is a download the site decides on - so the chain is a chance,
+// never a promise, and it never blocks the browser handoff.
+export const CHAIN = [
+  { id: 'ytmp3.la', page: 'https://ytmp3.la/', seen: 'loads, converter box present' },
+  { id: 'y2mate.nu', page: 'https://y2mate.nu/', seen: 'loads, converter box present' },
+  { id: 'mp3yt.is', page: 'https://mp3yt.is/', seen: 'loads, converter box present' },
 ];

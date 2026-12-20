@@ -104,6 +104,37 @@ public class VenxMediaPlugin extends Plugin {
     private WebView downloadWeb;
     private final Handler downloadTimer = new Handler(Looper.getMainLooper());
 
+    // Known ad and tracker hosts, matched by host name only. Nothing is blocked by
+    // keyword: the converter's own scripts and the challenge that guards them must
+    // keep working, or we would break the very page we are trying to use.
+    private static final String[] AD_HOSTS = {
+            "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com",
+            "amazon-adsystem.com", "taboola.com", "outbrain.com", "popads.net", "propellerads.com",
+            "adsterra.com", "onclickads.net", "zedo.com", "revcontent.com", "mgid.com",
+            "scorecardresearch.com", "quantserve.com", "criteo.com", "pubmatic.com",
+            "rubiconproject.com", "sharethrough.com", "exoclick.com", "juicyads.com",
+            "trafficjunky.net", "popcash.net", "clickadu.com", "hilltopads.net"
+    };
+
+    private static String jsString(String v) {
+        if (v == null) return "''";
+        return "'" + v.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "") + "'";
+    }
+
+    private static boolean isAdHost(String host) {
+        if (host == null) return false;
+        String h = host.toLowerCase(java.util.Locale.ROOT);
+        for (String bad : AD_HOSTS) {
+            if (h.equals(bad) || h.endsWith("." + bad)) return true;
+        }
+        return false;
+    }
+
+    private static android.webkit.WebResourceResponse blockedResponse() {
+        return new android.webkit.WebResourceResponse("text/plain", "utf-8",
+                new java.io.ByteArrayInputStream(new byte[0]));
+    }
+
     private void destroyDownloadWeb() {
         WebView w = downloadWeb;
         downloadWeb = null;
@@ -144,7 +175,16 @@ public class VenxMediaPlugin extends Plugin {
                         return false;
                     }
                 });
+                final String videoUrl = call.getString("videoUrl", "");
                 web.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, android.webkit.WebResourceRequest req) {
+                        try {
+                            if (isAdHost(req.getUrl().getHost())) return blockedResponse();
+                        } catch (Throwable ignored) {}
+                        return null;
+                    }
+
                     @Override
                     public void onPageFinished(WebView v, String url) {
                         try {
@@ -152,7 +192,11 @@ public class VenxMediaPlugin extends Plugin {
                         } catch (Throwable ignored) {}
                         // some of these pages wait for a tap on their own download control;
                         // one bounded attempt, only on something that reads like one
-                        final String tap = "(function(){var re=/(تحميل|تنزيل|download|mp3)/i;var els=Array.prototype.slice.call(document.querySelectorAll('a,button,[role=button]'));for(var i=0;i<els.length;i++){var e=els[i];var s=(e.innerText||e.textContent||'').trim();if(s&&s.length<40&&re.test(s)){var r=e.getBoundingClientRect();if(r.width>0&&r.height>0){try{e.click();}catch(x){}return 'tap';}}}return 'none';})()";
+                        final String tap = "(function(){var v=" + jsString(videoUrl) + ";"
+                                + "var ins=Array.prototype.slice.call(document.querySelectorAll('input[type=text],input[type=url],input[type=search],input:not([type])'));"
+                                + "for(var i=0;i<ins.length;i++){var el=ins[i];if(el.getBoundingClientRect().width>0){el.focus();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));break;}}"
+                                + "var re=/(convert|download|start|تحميل|تحويل|تنزيل|mp3)/i;var els=Array.prototype.slice.call(document.querySelectorAll('a,button,[role=button],input[type=submit]'));"
+                                + "for(var j=0;j<els.length;j++){var e=els[j];var s=(e.innerText||e.value||e.textContent||'').trim();if(s&&s.length<40&&re.test(s)){var r=e.getBoundingClientRect();if(r.width>0&&r.height>0){try{e.click();}catch(x){}return 'tap';}}}return 'none';})()";
                         downloadTimer.postDelayed(() -> { try { v.evaluateJavascript(tap, null); } catch (Throwable ignored) {} }, 6000);
                         downloadTimer.postDelayed(() -> { try { v.evaluateJavascript(tap, null); } catch (Throwable ignored) {} }, 15000);
                     }
@@ -205,6 +249,48 @@ public class VenxMediaPlugin extends Plugin {
                 destroyDownloadWeb();
             }
         });
+    }
+
+    // The converter sites refuse the app's own WebView, but they are built for a
+    // browser he is already signed into and already using by hand. So the app hands
+    // the page over with the video already in it: one tap, no copy, no paste, and the
+    // challenge is solved by the browser that is allowed to solve it.
+    // After a shared file is safely in the library, the copy the browser left in
+    // Downloads is only clutter. This removes exactly the handle that came in through
+    // the share - never a path, never a folder - and only when the web layer asks,
+    // which it does after a successful import. A refusal here is not an error: the
+    // song is already in the library and that is the part that matters.
+    @PluginMethod
+    public void removeSharedSource(PluginCall call) {
+        final String uri = call.getString("uri");
+        JSObject r = new JSObject();
+        if (uri == null || !uri.startsWith("content:")) { r.put("ok", false); r.put("reason", "not-shared"); call.resolve(r); return; }
+        try {
+            int n = getContext().getContentResolver().delete(Uri.parse(uri), null, null);
+            r.put("ok", n > 0);
+            r.put("removed", n);
+        } catch (Throwable e) {
+            r.put("ok", false);
+            r.put("error", String.valueOf(e.getMessage()));
+        }
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void openExternal(PluginCall call) {
+        final String url = call.getString("url");
+        JSObject r = new JSObject();
+        if (url == null || url.isEmpty()) { r.put("ok", false); r.put("error", "no url"); call.resolve(r); return; }
+        try {
+            Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(view);
+            r.put("ok", true);
+        } catch (Throwable e) {
+            r.put("ok", false);
+            r.put("error", String.valueOf(e.getMessage()));
+        }
+        call.resolve(r);
     }
 
     @PluginMethod
