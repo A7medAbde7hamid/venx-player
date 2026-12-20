@@ -1834,8 +1834,9 @@ html.light .toast{ background:#fff; border-color:rgba(0,0,0,.10); }
 #np[data-art="circle"] .np-art canvas{ border-radius:50%; }
 #np[data-art="circle"] .np-art-wrap{ padding:0; }
 
-/* YouTube rows: the channel and the length are two separate fields, not one
-   sentence, because a Latin length inside an Arabic line reorders into noise. */
-.yt-meta{ display:flex; align-items:center; gap:8px; }
-.yt-meta .yt-dur{ margin-inline-start:auto; color:var(--muted); font-variant-numeric:tabular-nums; }
-.yt-get{ padding:5px 12px; font-size:12.5px; min-height:0; flex:0 0 auto; }
+/* YouTube rows: the length is its own field at the end of the title line, not a
+   fragment of a sentence, because a Latin length inside an Arabic line reorders
+   into noise. The button holds one column down the edge on every row. */
+.yt-title{ display:flex; align-items:baseline; gap:10px; }
+.yt-title .yt-dur{ color:var(--muted); font-size:12.5px; font-variant-numeric:tabular-nums; flex:0 0 auto; }
+.yt-get{ padding:5px 12px; font-size:12.5px; min-height:0; flex:0 0 auto; align-self:center; margin-inline-start:auto; }

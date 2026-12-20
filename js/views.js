@@ -658,8 +658,8 @@ async function drawYoutubeSection(q) {
   if (!items.length) { if (note) note.textContent = t('ytNone'); return; }
   if (note) note.textContent = '';
   list.innerHTML = items.map((r) => `<div class="cat-row" data-yt-id="${esc(r.id)}">
-      <div class="cat-row-main"><div class="cat-row-title" dir="auto">${esc(r.title)}</div>
-      <div class="cat-row-sub yt-meta"><bdi dir="auto">${esc(r.channel)}</bdi>${r.duration ? `<span class="yt-dur" dir="ltr">${esc(r.duration)}</span>` : ''}</div></div>
+      <div class="cat-row-main"><div class="cat-row-title yt-title"><span dir="auto">${esc(r.title)}</span>${r.duration ? `<span class="yt-dur" dir="ltr">${esc(r.duration)}</span>` : ''}</div>
+      ${r.channel ? `<div class="cat-row-sub"><bdi dir="auto">${esc(r.channel)}</bdi></div>` : ''}</div>
       <button class="chip yt-get" data-yt-get="${esc(r.id)}">${esc(t('ytGet'))}</button></div>`).join('');
   list.querySelectorAll('[data-yt-get]').forEach((btn) => {
     btn.addEventListener('click', () => {
