@@ -381,6 +381,7 @@ public class MediaPlaybackService extends MediaSessionService {
             }
             @Override public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == androidx.media3.common.Player.STATE_BUFFERING) sawBuffering = true;
+                pushNotificationButtons();
                 snapshot();
             }
             @Override public void onIsPlayingChanged(boolean isPlaying) {
@@ -389,6 +390,10 @@ public class MediaPlaybackService extends MediaSessionService {
                     loadLatencyMs = firstAudioAt - loadStartedAt;
                 }
                 if (isPlaying) startFadeLoop();
+                // The play/pause button is drawn from the player's own state, so it has
+                // to be rebuilt when that state changes. Without this the card showed a
+                // play triangle over a track that was already playing.
+                pushNotificationButtons();
                 snapshot();
             }
         });
@@ -446,6 +451,13 @@ public class MediaPlaybackService extends MediaSessionService {
             // matching it exactly needs our own MediaNotification.Provider.
             java.util.List<CommandButton> row = java.util.Arrays.asList(shuffle, prev, playPause, next, speedBtn);
             session.setCustomLayout(row);
+            // What the app declares, recorded on the device itself: this is the line
+            // Device check prints, so "how many buttons" is answered from his phone
+            // rather than from our guess about the shade.
+            NativeDiag.note(this, "shade-buttons",
+                    "declared=" + row.size() + " order=shuffle,previous,play/pause,next,speed"
+                    + " playing=" + (player != null && player.isPlaying())
+                    + " state=" + (player == null ? -1 : player.getPlaybackState()));
         } catch (Throwable err) {
             NativeDiag.record(this, "notification-buttons", err);
         }
