@@ -619,6 +619,10 @@ export async function setLang(next) {
   await setSettings({ lang: current, langChosen: true });
   document.documentElement.lang = current;
   document.documentElement.dir = current === 'ar' ? 'rtl' : 'ltr';
+  // The static markup is re-read here, not only at boot: switching the language used to
+  // leave the tabs and the bar's own labels in the language he just left.
+  try { applyStatic(document); } catch { /* a missing node is not a language failure */ }
+  try { const { bus } = await import('./ui.js'); bus.emit('lang', current); } catch { /* same */ }
 }
 
 // anything in the static markup can carry data-i18n="key"

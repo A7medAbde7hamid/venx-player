@@ -1669,6 +1669,29 @@ async function boot() {
   await applyTheme();
   await seekUI.mount();
 
+// The mini bar's progress line, against the targets he named rather than against
+// padding: in English it runs from the start of the title to the end of Next, in
+// Arabic from the start of Next to the title. Measured from the rendered boxes every
+// time, because a title that wraps or a language that mirrors moves both ends.
+function pinProgressLine() {
+  const bar = document.getElementById('playerbar');
+  const line = document.getElementById('pbProgress');
+  const title = document.getElementById('pbTitle');
+  const next = document.getElementById('pbNext');
+  if (!bar || !line || !title || !next || bar.hidden) return;
+  const icon = next.querySelector('svg') || next;
+  const t = title.getBoundingClientRect();
+  const n = icon.getBoundingClientRect();
+  if (!t.width || !n.width) return;
+  const rtl = document.documentElement.dir === 'rtl';
+  const left = rtl ? n.left : t.left;
+  const right = rtl ? t.right : n.right;
+  line.style.insetInlineStart = 'auto';
+  line.style.insetInlineEnd = 'auto';
+  line.style.left = Math.round(left) + 'px';
+  line.style.right = Math.round(window.innerWidth - right) + 'px';
+}
+
   const params = new URLSearchParams(location.search);
   if (params.get('demo') === '1' && !lib.tracks.length) await loadDemo();
   if (params.get('screen') === 'nowplaying') {
@@ -1681,6 +1704,21 @@ async function boot() {
     await render();
     mark('render', t0);
   }
+  pinProgressLine();
+  window.addEventListener('resize', pinProgressLine);
+  const repin = () => { requestAnimationFrame(pinProgressLine); setTimeout(pinProgressLine, 350); setTimeout(pinProgressLine, 900); };
+  bus.on('track', repin);
+  bus.on('state', repin);
+  bus.on('lang', repin);
+  // A title that changes length, or a bar that is shown after a track is picked, moves
+  // both ends. Watching the two elements is steadier than guessing when they settle.
+  try {
+    const ro = new ResizeObserver(() => pinProgressLine());
+    for (const id of ['pbTitle', 'pbArtist', 'pbNext', 'playerbar']) {
+      const el = document.getElementById(id);
+      if (el) ro.observe(el);
+    }
+  } catch { /* older WebView: the events above still re-pin */ }
   {
     const t0 = performance.now();
     // A live session first: the service may have been playing the whole time the app
