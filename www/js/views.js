@@ -706,40 +706,29 @@ function paintYoutubeRow(id) {
 async function startDownload(row, btn, note) {
   const st = ytRowState(row.id);
   if (st.phase === YT_PHASE.busy) return;
-  const { native } = await import('./native.js');
-  const { BROWSER_SITE, CHAIN } = await import('./ytsearch.js');
-  ytState.set(row.id, { phase: YT_PHASE.busy });
-  paintYoutubeRow(row.id);
   if (note) note.textContent = '';
-
-  // One tap hands the page to his own browser with the song already in it. That is
-  // the route that works: his browser is the one allowed to pass the check, and the
-  // file comes back through the share sheet.
-  const opened = await native.openExternal(BROWSER_SITE.url(row.id));
-  if (!opened?.ok) {
-    ytState.set(row.id, { phase: YT_PHASE.failed, note: t('ytNoBrowser') });
-    paintYoutubeRow(row.id);
-    return;
-  }
-  ytState.set(row.id, { phase: YT_PHASE.browser, note: t('ytInBrowser') });
-  paintYoutubeRow(row.id);
-
-  // And while he is in the browser, the app quietly tries the rest of the list in a
-  // page he never sees. If one of them produces the file, the row says so and the
-  // song is already in his library when he comes back.
-  runChain(row, `${row.title} - ${row.channel}`).catch(() => {});
+  await runChain(row, `${row.title} - ${row.channel}`, note);
 }
 
-// Bounded: one site at a time, a deadline each, and the first file wins. Nothing here
-// touches the row until it actually has something to say.
-async function runChain(row, name) {
+// The chain, in order, inside a page he never sees. Every attempt says which site it
+// is on, so the row is never a spinner with no story. When the list runs out the row
+// says the sites refused, and the browser opens with the song already in it.
+async function runChain(row, name, note) {
   const { native } = await import('./native.js');
-  const { CHAIN } = await import('./ytsearch.js');
+  const { CHAIN, BROWSER_SITE } = await import('./ytsearch.js');
   const video = `https://youtu.be/${row.id}`;
-  for (const site of CHAIN) {
-    const res = await native.fetchAudio({ pageUrl: site.page, videoUrl: video, name, timeoutMs: 40000 });
+  for (let i = 0; i < CHAIN.length; i++) {
+    const site = CHAIN[i];
+    ytState.set(row.id, { phase: YT_PHASE.busy, note: t('ytTrying')(i + 1, CHAIN.length, site.id) });
+    paintYoutubeRow(row.id);
+    const res = await native.fetchAudio({
+      pageUrl: site.url ? site.url(row.id) : site.page,
+      videoUrl: video,
+      name,
+      timeoutMs: 18000,
+    });
     if (!res?.ok || !res.id) continue;
-    for (let i = 0; i < 30; i++) {
+    for (let k = 0; k < 9; k++) {
       await new Promise((r) => setTimeout(r, 2000));
       const s = await native.audioStatus(res.id);
       if (s?.state === 'done') {
@@ -751,6 +740,16 @@ async function runChain(row, name) {
       if (s?.state === 'failed' || s?.state === 'error') break;
     }
   }
+  // The whole list refused. Say whose fault it is, then open the page in his browser
+  // with the song already in it - the route that cannot be refused.
+  ytState.set(row.id, { phase: YT_PHASE.failed, note: t('ytRefused') });
+  paintYoutubeRow(row.id);
+  const opened = await native.openExternal(BROWSER_SITE.url(row.id));
+  ytState.set(row.id, {
+    phase: opened?.ok ? YT_PHASE.browser : YT_PHASE.failed,
+    note: opened?.ok ? t('ytFallbackOpened') : t('ytNoBrowser'),
+  });
+  paintYoutubeRow(row.id);
 }
 
 // The catalog lives on this screen rather than behind a button: his library is

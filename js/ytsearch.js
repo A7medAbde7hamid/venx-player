@@ -118,18 +118,22 @@ export async function searchYoutube(query, limit = 20) {
 }
 
 // The one he already uses by hand: it takes the video in the address, so the app can
-// hand it to his browser with the song already in it.
+// also hand it to his browser with the song already in it.
 export const BROWSER_SITE = {
   id: 'ytmp3m',
   url: (v) => `https://ytmp3m.yt/#u=${encodeURIComponent(`https://youtu.be/${v}`)}`,
 };
 
-// The chain, tried inside the app in this order. Each one loads and takes a link in
-// its own box, which the hidden page fills in for it. None of them is verified end to
-// end - the last step is a download the site decides on - so the chain is a chance,
-// never a promise, and it never blocks the browser handoff.
+// The chain, tried inside the app in this order. Every one of these loads, has a box
+// for the link, and a control that starts the conversion, which the hidden page fills
+// and taps for him. None of them is verified end to end: on the day I measured, the
+// conversion itself answered "Error 5.10" from their own backend on two of them, which
+// is their side refusing, not ours. The chain is a chance taken in order, and the
+// browser is the fallback when the chance runs out.
 export const CHAIN = [
-  { id: 'ytmp3.la', page: 'https://ytmp3.la/', seen: 'loads, converter box present' },
-  { id: 'y2mate.nu', page: 'https://y2mate.nu/', seen: 'loads, converter box present' },
-  { id: 'mp3yt.is', page: 'https://mp3yt.is/', seen: 'loads, converter box present' },
+  { id: 'ytmp3m', page: 'https://ytmp3m.yt/', url: (v) => `https://ytmp3m.yt/#u=${encodeURIComponent(`https://youtu.be/${v}`)}`, seen: 'loads, takes the link in its box' },
+  { id: 'ytmp3.la', page: 'https://ytmp3.la/', seen: 'loads, box and Convert; conversion answered Error 5.10' },
+  { id: 'y2mate.nu', page: 'https://y2mate.nu/', seen: 'loads, box and Convert; conversion answered Error 5.10' },
+  { id: 'ytmp3s.nu', page: 'https://ytmp3s.nu/', seen: 'loads, box and Convert' },
+  { id: 'ytmp3.nu', page: 'https://ytmp3.nu/', seen: 'loads, box and Convert' },
 ];
