@@ -60,6 +60,24 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     private static volatile boolean sPlaying = false;
     private static volatile Bitmap sArt = null;
 
+    /**
+     * The colour the cover is made of, in the same six numbers the app's
+     * colorsFromUrl returns: primary then second. Kept with the rest of the state
+     * so the card is drawn in the right colour by a process that never saw the
+     * artwork.
+     */
+    private static volatile int[] sPalette = null;
+
+    // The launcher draws the card in its own process, and by then the app's may
+    // be gone. Everything the card needs is written down when it changes, so a
+    // fresh process draws the same card instead of an empty one.
+    private static final String PREFS = "venx_widget_state";
+    private static final String K_TITLE = "title";
+    private static final String K_ARTIST = "artist";
+    private static final String K_PLAYING = "playing";
+    private static final String K_PALETTE = "palette";
+    private static final String K_ART_FILE = "widget-art.png";
+
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) manager.updateAppWidget(id, build(context, id));
@@ -131,11 +149,15 @@ public class VenxWidgetProvider extends AppWidgetProvider {
             // call is used after a button tap, where the art simply was not
             // passed along - so pressing pause wiped the picture. Only a track
             // change clears it, and a track change always arrives with metadata.
-            if (art != null) sArt = art;
+            if (art != null) {
+                sArt = art;
+                sPalette = paletteOf(art);
+            }
         } else {
             sPlaying = playing;
         }
         sPlaying = playing;
+        save(context);
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class));
@@ -169,10 +191,95 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /** Writes down what the card shows, for whatever process draws it next. */
+    private static void save(Context context) {
+        try {
+            android.content.SharedPreferences.Editor e = context
+                    .getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+            e.putString(K_TITLE, sTitle);
+            e.putString(K_ARTIST, sArtist);
+            e.putBoolean(K_PLAYING, sPlaying);
+            int[] p = sPalette;
+            e.putString(K_PALETTE, p == null ? ""
+                    : p[0] + "," + p[1] + "," + p[2] + "," + p[3] + "," + p[4] + "," + p[5]);
+            e.apply();
+            if (sArt != null) {
+                java.io.File out = new java.io.File(context.getFilesDir(), K_ART_FILE);
+                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+                    sArt.compress(Bitmap.CompressFormat.PNG, 100, fos);
+                }
+            }
+        } catch (Throwable ignored) { /* the card still draws, just from memory */ }
+    }
+
+    /** Reads the card back after a restart, if this process has nothing yet. */
+    private static void load(Context context) {
+        if (!sTitle.isEmpty() && sArt != null) return;
+        try {
+            android.content.SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String t = p.getString(K_TITLE, "");
+            if (t != null && !t.isEmpty() && sTitle.isEmpty()) sTitle = t;
+            String a = p.getString(K_ARTIST, "");
+            if (a != null && !a.isEmpty() && sArtist.isEmpty()) sArtist = a;
+            if (p.contains(K_PLAYING)) sPlaying = p.getBoolean(K_PLAYING, false);
+            String pal = p.getString(K_PALETTE, "");
+            if (sPalette == null && pal != null && pal.contains(",")) {
+                String[] parts = pal.split(",");
+                if (parts.length == 6) {
+                    int[] v = new int[6];
+                    for (int i = 0; i < 6; i++) v[i] = Integer.parseInt(parts[i].trim());
+                    sPalette = v;
+                }
+            }
+            if (sArt == null) {
+                java.io.File f = new java.io.File(context.getFilesDir(), K_ART_FILE);
+                if (f.exists()) sArt = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath());
+            }
+        } catch (Throwable ignored) { /* an unreadable record just means no colours */ }
+    }
+
+    /** The cover's colour, from the same rules the app's now-playing screen uses. */
+    private static int[] paletteOf(Bitmap art) {
+        try {
+            int size = Math.min(art.getWidth(), art.getHeight());
+            Bitmap small = Bitmap.createScaledBitmap(art, 36, 36, true);
+            int[] px = new int[36 * 36];
+            small.getPixels(px, 0, 36, 0, 0, 36, 36);
+            return ArtPalette.palette(px);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** The app's dark tint: the cover's hue, darkened until white text sits on it. */
+    private static int tintOf(int[] p) {
+        try {
+            double[] hsl = ArtPalette.rgbToHsl(p[0], p[1], p[2]);
+            int[] rgb = ArtPalette.hslToRgb(hsl[0],
+                    ArtPalette.clamp(hsl[1] * 0.55, 0.10, 0.30), 0.055);
+            return android.graphics.Color.rgb(rgb[0], rgb[1], rgb[2]);
+        } catch (Throwable ignored) {
+            return 0xE60B0B0F;
+        }
+    }
+
     private static RemoteViews build(Context context, int id) {
         boolean narrow = isNarrow(context, id);
         // one layout at every size: the card must not change shape with the grid
+        load(context);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.venx_widget);
+        // The card takes the cover's colour: a near-black field in the cover's own
+        // hue, and the play button in the cover's colour, exactly as the app's
+        // now-playing screen does it. Without a palette the card keeps its own
+        // dark fill rather than inventing a colour.
+        try {
+            int[] p = sPalette;
+            views.setInt(R.id.widget_bg, "setColorFilter", p == null ? 0xE60B0B0F : tintOf(p));
+            if (p != null) {
+                views.setInt(R.id.widget_play, "setColorFilter",
+                        android.graphics.Color.rgb(p[0], p[1], p[2]));
+            }
+        } catch (Throwable ignored) { /* an old launcher that refuses the filter keeps the plain card */ }
         int hidden = narrow ? android.view.View.GONE : android.view.View.VISIBLE;
         views.setViewVisibility(R.id.widget_shuffle, hidden);
         views.setViewVisibility(R.id.widget_repeat, hidden);

@@ -828,3 +828,28 @@ find by itself.
 - "Not now" was remembered, and the next automatic check stayed silent.
 - Not observed, because only a phone can show it: the app's HTTP stack making
   those two requests on Android, and the system installer prompt.
+
+## In the tree after 0.2.154 - the widget takes its colour from the cover
+
+Not shipped yet: the card's shape is waiting on which of the three directions he
+picks, but the colour has to work whichever one it is, so that part is built.
+
+- ArtPalette.java is the app's own colorsFromUrl ported to plain Java: the same 24
+  hue buckets counted by area, the same chroma and lightness floors, the same
+  saturation lift and lightness clamp, the same brass fallback for a cover that
+  reads as black or white. Checked against the app on the same cover: both return
+  primary 204,45,30 and second 117,65,24, identical.
+- The widget's state is now written down instead of held in memory: title, artist,
+  playing, the palette, and the cover as a PNG in the app's files directory. A
+  process that starts fresh reads them back, so the card draws the right words,
+  the right picture and the right colour without the app being opened.
+- The card's fill is an ImageView behind the content, because a launcher widget
+  cannot be handed a new drawable: RemoteViews can only recolour a view that is
+  already there. The colour is the app's own dark tint - the cover's hue taken
+  down to lightness 0.055 - and the play button takes the cover's colour, the way
+  the now-playing screen does.
+
+Not observed, because there is no device or emulator here: how a launcher renders
+a colour filter on the card fill, and whether the palette survives a real process
+kill. What settles it: the card's colour after a track change with the app closed,
+and again after the app has been killed.
