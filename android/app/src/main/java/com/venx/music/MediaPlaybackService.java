@@ -13,6 +13,7 @@ import androidx.media3.session.CommandButton;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.SessionCommand;
 import androidx.media3.session.SessionResult;
+import androidx.media3.session.SessionCommands;
 import androidx.media3.session.MediaSessionService;
 
 /**
@@ -58,6 +59,13 @@ public class MediaPlaybackService extends MediaSessionService {
     public static String creationError = null;
     private ExoPlayer player;
     private MediaSession session;
+    // Counts, not identities: how many controllers were given the app's own commands
+    // and how many were not.
+    private volatile int controllersAllowed = 0;
+    // What the session advertises to a controller it accepts, captured once the player
+    // is wrapped: the same set the shade is built from, so nothing is narrowed by accident.
+    private volatile androidx.media3.common.Player.Commands advertisedCommands;
+    private volatile int controllersDenied = 0;
 
     // Everything the rest of the app is allowed to read about playback lives in
     // these plain fields, written on the main thread as the player changes. Any
@@ -329,12 +337,49 @@ public class MediaPlaybackService extends MediaSessionService {
         // and both go through PlaybackCommands so the widget and the notification can
         // never disagree about what shuffle means.
         MediaSession.Callback callback = new MediaSession.Callback() {
+            // Shuffle and speed are ours, not standard transport. A controller that is
+            // neither our own process nor the media notification is not shown them, and
+            // cannot run them even if it asks: the advertisement and the dispatch agree,
+            // so a button that is offered and a button that works are the same set.
+            @Override
+            public MediaSession.ConnectionResult onConnect(MediaSession s, MediaSession.ControllerInfo controller) {
+                boolean allowed = ControllerPolicy.mayUseAppCommands(
+                        android.os.Process.myUid(), controller.getUid(),
+                        s.isMediaNotificationController(controller));
+                if (allowed) {
+                    controllersAllowed++;
+                    SessionCommands full = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                            .add(new SessionCommand(PlaybackCommands.SHUFFLE, android.os.Bundle.EMPTY))
+                            .add(new SessionCommand(PlaybackCommands.SPEED, android.os.Bundle.EMPTY))
+                            .build();
+                    return MediaSession.ConnectionResult.accept(full, playerCommands());
+                }
+                controllersDenied++;
+                // Aggregate counts only: no package names, no per-app identity.
+                NativeDiag.note(MediaPlaybackService.this, "controllers",
+                        "allowed=" + controllersAllowed + " denied=" + controllersDenied);
+                // Standard transport is left exactly as it was; only the app's own two
+                // commands are taken off what this controller is offered.
+                SessionCommands limited = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                        .remove(new SessionCommand(PlaybackCommands.SHUFFLE, android.os.Bundle.EMPTY))
+                        .remove(new SessionCommand(PlaybackCommands.SPEED, android.os.Bundle.EMPTY))
+                        .build();
+                return MediaSession.ConnectionResult.accept(limited, playerCommands());
+            }
+
             @Override
             public com.google.common.util.concurrent.ListenableFuture<SessionResult> onCustomCommand(
                     MediaSession s, MediaSession.ControllerInfo controller,
                     SessionCommand command, android.os.Bundle args) {
                 String a = command.customAction;
                 if (PlaybackCommands.SHUFFLE.equals(a) || PlaybackCommands.SPEED.equals(a)) {
+                    boolean allowed = ControllerPolicy.mayUseAppCommands(
+                            android.os.Process.myUid(), controller.getUid(),
+                            s.isMediaNotificationController(controller));
+                    if (!allowed) {
+                        return com.google.common.util.concurrent.Futures.immediateFuture(
+                                new SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED));
+                    }
                     PlaybackCommands.run(player, a);
                     pushNotificationButtons();
                     return com.google.common.util.concurrent.Futures.immediateFuture(
@@ -397,6 +442,7 @@ public class MediaPlaybackService extends MediaSessionService {
                         .build();
             }
         };
+        advertisedCommands = advertised.getAvailableCommands();
         session = new MediaSession.Builder(this, advertised)
                 .setSessionActivity(contentIntent)
                 .setCallback(callback)
@@ -648,6 +694,14 @@ public class MediaPlaybackService extends MediaSessionService {
             }
             p.addMediaItems(chunk);
         } catch (Throwable ignored) { /* a tail that cannot be appended must not stop the sound */ }
+    }
+
+    /** The player commands the session advertises, or the stock set if the player is
+     *  not wrapped yet. Used by the connect decision so accepting a controller never
+     *  narrows what the shade is built from. */
+    private androidx.media3.common.Player.Commands playerCommands() {
+        androidx.media3.common.Player.Commands c = advertisedCommands;
+        return c != null ? c : MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS;
     }
 
     public boolean hasNext() { return stateHasNext; }
