@@ -109,18 +109,25 @@ export async function openLyricsPage() {
   // Nothing cached means a lookup that can take seconds: show the screen now with its
   // placeholder rather than leaving the tap looking dead, and fill it in when it lands.
   if (!cached) reveal();
-  const rec = cached || await ensureLyrics(t);
+  let rec = cached;
+  if (!rec) {
+    // A lookup that throws is a failed question, not an answer. It is turned into an
+    // explicit state here so the screen can say which of the two happened.
+    try { rec = await ensureLyrics(t); } catch { rec = { state: 'offline' }; }
+  }
   if (openId !== requestId || player.current?.id !== t.id) return;
   record = rec;
 
   const lines = rec?.state === 'synced' ? (rec.lines || []) : [];
   const plain = rec?.state === 'plain' ? plainToLines(rec.plain || '') : [];
   if (!lines.length && !plain.length) {
-    // A lookup that never came back is not a song without words: saying so sends him
-    // looking for a track that is fine. Offline and empty read differently.
-    $('#lyrNoneText').textContent = rec?.state === 'instrumental'
-      ? tr('lyrNoneInstrumental')
-      : (rec ? tr('lyrNonePlain') : tr('lyrOffline'));
+    // Explicit states, not a guess from an empty result: a lookup that never reached
+    // anyone is not a song without words, and telling him it is sends him looking for
+    // a problem in his own files.
+    const state = rec?.state || 'none';
+    $('#lyrNoneText').textContent = state === 'instrumental' ? tr('lyrNoneInstrumental')
+      : state === 'offline' ? tr('lyrOffline')
+        : tr('lyrNonePlain');
     none.hidden = false;
     view.hidden = true;
     reveal();

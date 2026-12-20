@@ -1014,7 +1014,12 @@ public class VenxMediaPlugin extends Plugin {
             boolean started = ensureService();
             try {
                 MediaPlaybackService svcGen = MediaPlaybackService.get();
-                if (svcGen != null) { svcGen.setQueueGeneration(gen); svcGen.setTail(new java.util.ArrayList<>(), gen); }
+                // Same rule on the single-load path: an older load cannot pull the
+                // generation back, and cannot clear a newer selection's tail.
+                if (svcGen != null && gen >= svcGen.queueGeneration()) {
+                    svcGen.setQueueGeneration(gen);
+                    svcGen.setTail(new java.util.ArrayList<>(), gen);
+                }
             } catch (Throwable ignored) {}
             playServiceMs = System.currentTimeMillis() - playTapAtMs;
             if (!started) {
@@ -1248,10 +1253,16 @@ public class VenxMediaPlugin extends Plugin {
                             "sent=" + plan.sent + " kept=" + list.size());
                 }
                 endedSent = false;
-                // Bound here, on the thread that sets the items and before this call
-                // resolves: the tail the page sends next is stamped with the same
-                // generation, and the service compares them when it appends.
+                // An older selection arriving late must not touch the playlist at all:
+                // a generation behind the one the service holds is refused before
+                // anything is set, so it cannot reset the counter backwards either.
                 MediaPlaybackService svcGen = MediaPlaybackService.get();
+                if (svcGen != null && gen < svcGen.queueGeneration()) {
+                    ret.put("ok", false);
+                    ret.put("error", "superseded");
+                    call.resolve(ret);
+                    return;
+                }
                 if (svcGen != null) svcGen.setQueueGeneration(gen);
                 attachErrorListener(p);
                 attachItemListener(p);

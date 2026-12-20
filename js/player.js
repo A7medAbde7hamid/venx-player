@@ -306,14 +306,16 @@ function playbackOrder() {
   return player._order.slice();
 }
 
-export async function setQueue(tracks, startIndex = 0, context = 'Library', { autoplay = true } = {}) {
+export async function setQueue(tracks, startIndex = 0, context = 'Library', { autoplay = true, widen = false } = {}) {
   // One song tapped on its own used to be a queue of one: no next, no previous, and a
   // notification that honestly offered neither. If he tapped a single song, the album
   // it belongs to (or the library, when it belongs to no album) is the queue.
-  if (tracks.length === 1) {
+  if (tracks.length === 1 && widen && !tracks[0].missing) {
     const widened = await widenSingle(tracks[0]);
-    if (widened.length > 1) {
-      const at = Math.max(0, widened.findIndex((x) => x.id === tracks[0].id));
+    const at = widened.findIndex((x) => x.id === tracks[0].id);
+    // Only when the song he chose is actually in what we widened to: a list that does
+    // not contain it would start some other track instead of the one he tapped.
+    if (widened.length > 1 && at >= 0) {
       tracks = widened;
       startIndex = at;
     }
@@ -720,6 +722,8 @@ export function playIndex(i, { autoplay = true } = {}) {
 
 export async function playTracks(tracks, track, context) {
   const i = tracks.findIndex((t) => t.id === track.id);
+  // A list that was chosen on purpose - a playlist, an album, a folder - is played as
+  // it is, even when it holds one row. Widening is opt-in per call, never a default.
   await setQueue(tracks, i < 0 ? 0 : i, context);
 }
 
@@ -805,6 +809,7 @@ function handTailToService(token) {
   const gen = player._queueGen;
   Promise.resolve(native.setTail?.(rest.map(nativeItem), gen)).then((res) => {
     const ok = !!(res && res.ok);
+    player._tailOk = ok;
     if (ok) player._tailRows = Number(res.count) || rest.length;
     // Named, not swallowed: a tail that never lands is the state that stopped playback
     // in the background, and Device check now says so in one line.
@@ -829,6 +834,11 @@ function handTailToService(token) {
 // which would restart the track that is playing.
 function topUpNativeWindow() {
   if (!isNative() || player._nativeQueue) return;
+  // Two appenders are how a segment gets played twice. When the phone holds the tail it
+  // is the only one that appends; the page only steps in when the tail was refused, and
+  // marks that it has, so the two can never both add the same rows.
+  if (player._tailOk) return;
+  if (player._tailFallbackDone) return;
   const end = Number(player._seedEnd) || 0;
   if (player.repeat !== 'all' && end >= player.queue.length) return;
   if (end - player.index > 4) return;
@@ -839,6 +849,7 @@ function topUpNativeWindow() {
   const items = rows.map((qi) => nativeItem(player.queue[qi]));
   // Appended, not inserted at a counted index: the index was read and then used, so a
   // change in between put the rows one place off. Appending has no index to get wrong.
+  player._tailFallbackDone = true;
   Promise.resolve(native.appendQueueItems?.(items, player._queueGen)).catch(() => {});
 }
 
