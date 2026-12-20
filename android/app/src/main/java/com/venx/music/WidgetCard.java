@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
@@ -12,46 +13,112 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 
 /**
- * The whole home-screen card, drawn as one bitmap.
+ * The home-screen card, drawn as one bitmap.
  *
- * RemoteViews could not hold this design: every attempt lost the cover size, the
- * gradient, the spacing and a control or two, because a launcher widget can only
- * compose stock views with fixed dp. So the card is drawn here, at the exact pixel
- * size the launcher reports, and the widget shows one ImageView with this bitmap;
- * invisible buttons sit over the controls for the taps.
+ * RemoteViews could not hold this design: a launcher widget can only compose stock
+ * views at fixed dp, and every attempt lost the cover, the glass, the spacing or a
+ * control. So the card is drawn here at the exact pixel size the launcher reports and
+ * the widget shows one ImageView with this bitmap. Invisible buttons sit over the
+ * glyphs for the taps, at the positions this file computes - {@link #geo} is the only
+ * place that geometry is written down, and the layout files are generated to match it.
  *
- * The finish is the one he sent: the cover is a record in a well, the progress bar
- * carries the playhead, the play button is larger and ringed in the accent colour,
- * and the card is a capsule with a hairline and a warm glow along the top.
+ * The look he approved: a dark glass capsule, the artwork on the leading edge, two
+ * lines, a quiet progress line and one row of plain glyphs. The tint is the artwork's
+ * own colour, so the card changes with the song; with no artwork the card is grey.
+ * Arabic mirrors the whole composition - artwork on the right, words and glyphs from
+ * the right - from the same numbers through one direction flag.
  */
 public final class WidgetCard {
 
-    private static final float PAD_DP = 8f;
-    private static final float GAP_DP = 6f;
-    private static final float SHORT_COVER_DP = 34f;
-    private static final float SHORT_CONTROLS_DP = 90f;
-    /** A title column narrower than this is a few letters and an ellipsis. */
-    private static final float MIN_TITLE_DP = 108f;
+    /** The three compositions. 4x1 and 3x1 share one: the column simply has more room. */
+    public static final int TALL = 0, SQUARE = 1, SHORT = 2;
+
+    public static int composition(int widthDp, int heightDp) {
+        if (heightDp < 96) return SHORT;            // 4x1 and 3x1
+        if (widthDp >= heightDp * 1.4f) return TALL; // 4x2 and anything wider than tall
+        return SQUARE;                               // 2x2, and square cells on any grid
+    }
+
+    /** Every number the card is drawn from, in dp, for one size and one direction.
+     *  Public so the tap targets can be checked against it rather than guessed. */
+    public static final class Geo {
+        public int w, h, count;
+        public float pad, artSize, artX, artY;
+        public float colLeft, colW, titleY, titleSize, artistY, artistSize, barY;
+        public float rowLeft, rowCentreY, rowW, btnW, gap, glyph;
+        public boolean rtl, centre;
+    }
+
+    /** The width below which five controls pinch in a 4x1: at 198dp the column is 124dp,
+     *  five 20dp boxes and four 6dp gaps. Narrower than that, three controls with the
+     *  room they need read better than five squeezed together. */
+    public static final int FIVE_FIT_DP = 198;
+
+    public static Geo geo(int w, int h, boolean rtl) {
+        Geo g = new Geo();
+        g.w = w; g.h = h; g.rtl = rtl;
+        int comp = composition(w, h);
+        if (comp == TALL) {
+            g.pad = 12; g.artSize = 86; g.artY = 12;
+            g.colW = Math.max(70, w - 110 - 12);
+            g.colLeft = rtl ? 12 : 110;
+            g.titleY = 16; g.titleSize = 15; g.artistY = 38; g.artistSize = 11.5f;
+            g.count = 5; g.btnW = 20; g.glyph = 18;
+            g.barY = h - 46; g.rowCentreY = h - 26;
+            spread(g);
+        } else if (comp == SQUARE) {
+            // One design, drawn at whatever square the launcher reports: the artwork and
+            // the words scale with the cell, the controls keep their real dp so the tap
+            // targets stay exactly where the glyphs are.
+            float k = Math.min(w, h) / 160f;
+            g.centre = true;
+            g.pad = 10; g.artSize = 62 * k; g.artY = 12 * k;
+            g.colW = w - 20; g.colLeft = 10;
+            g.titleY = 84 * k; g.titleSize = 14.5f * k;
+            g.artistY = 102 * k; g.artistSize = 11 * k;
+            g.barY = h - 38;
+            g.count = 3; g.btnW = 26; g.glyph = 18; g.gap = 24;
+            g.rowCentreY = h - 20;
+            g.rowW = 3 * g.btnW + 2 * g.gap;
+            g.rowLeft = (w - g.rowW) / 2f;
+            g.artX = (w - g.artSize) / 2f;
+        } else {
+            g.pad = 10; g.artSize = 44; g.artY = 10;
+            g.colW = Math.max(70, w - 64 - 10);
+            g.colLeft = rtl ? 10 : 64;
+            g.titleY = 6; g.titleSize = 13; g.artistY = 21; g.artistSize = 10.5f;
+            g.glyph = 18;
+            g.barY = h - 30; g.rowCentreY = h - 15;
+            boolean five = w >= FIVE_FIT_DP;
+            g.count = five ? 5 : 3;
+            g.btnW = five ? 20 : 26;
+            spread(g);
+        }
+        if (comp != SQUARE) g.artX = rtl ? w - g.pad - g.artSize : g.pad;
+        return g;
+    }
+
+    /** The glyph row fills the text column: the bar and the buttons share both edges at
+     *  every width, so the row never floats in the middle of an empty half-card. */
+    private static void spread(Geo g) {
+        int n = g.count;
+        g.gap = n > 1 ? Math.max(6f, (g.colW - n * g.btnW) / (n - 1)) : 0;
+        g.rowW = g.colW;
+        g.rowLeft = g.colLeft;
+    }
 
     private WidgetCard() {}
-
-    /** The number of controls the card shows at this size. */
-    public static int controlCount(int widthDp, int heightDp) {
-        return (heightDp >= 96 && widthDp >= 220) ? 5 : 3;
-    }
 
     public static Bitmap render(Context context, int widthDp, int heightDp, int[] palette,
                                 String title, String artist, boolean playing, Bitmap art,
                                 float progress, long posMs, long durMs) {
         return render(context, widthDp, heightDp, palette, title, artist, playing, art,
-                progress, posMs, durMs, null);
+                progress, posMs, durMs, null, false);
     }
 
-    /** The same card, with the line to show when nothing is playing. A widget added
-     *  before he plays anything used to be the app name alone in a corner. */
     public static Bitmap render(Context context, int widthDp, int heightDp, int[] palette,
                                 String title, String artist, boolean playing, Bitmap art,
-                                float progress, long posMs, long durMs, String idle) {
+                                float progress, long posMs, long durMs, String idle, boolean rtl) {
         float density = context.getResources().getDisplayMetrics().density;
         int w = Math.max(60, Math.round(widthDp * density));
         int h = Math.max(40, Math.round(heightDp * density));
@@ -64,485 +131,227 @@ public final class WidgetCard {
         }
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
+        float d = density;
+        Geo g = geo(Math.round(w / d), Math.round(h / d), rtl);
 
-        int primary = palette == null ? 0xff1a1113 : android.graphics.Color.rgb(palette[0], palette[1], palette[2]);
-        int second = palette == null ? 0xff0b0b0f : android.graphics.Color.rgb(palette[3], palette[4], palette[5]);
-        int ink = palette == null ? 0xffffffff : ArtPalette.onColor(primary & 0xffffff);
-        int inkSoft = (ink == 0xffffffff) ? 0xccffffff : 0x99101014;
-        int accent = accentOf(primary);
+        // The tint is the artwork's colour. No artwork means no colour at all: a grey
+        // card, not a brand colour pretending to be the song.
+        int tr, tg, tb;
+        if (palette == null) { tr = 118; tg = 118; tb = 118; }
+        else { tr = clamp255(palette[0]); tg = clamp255(palette[1]); tb = clamp255(palette[2]); }
+        int tint = android.graphics.Color.rgb(tr, tg, tb);
+        int accent = lighten(tint);
 
-        drawCard(c, w, h, density, primary, second, accent);
+        drawGlass(c, w, h, g, tint, tr, tg, tb, d);
+        if (art != null) drawArt(c, art, g, d);
 
-        java.util.List<RectF> boxes = new java.util.ArrayList<>();
-        Bitmap card;
-        if (isSquare(widthDp, heightDp)) {
-            card = squareCard(c, out, w, h, density, ink, inkSoft, accent, art, title, artist, playing, progress, idle, boxes);
-        } else if (!tallComposition(heightDp)) {
-            card = shortCard(c, out, w, h, density, ink, inkSoft, accent, art, title, artist, playing, progress, idle, boxes);
-        } else {
-            card = tallCard(c, out, w, h, density, ink, inkSoft, accent, art, title, artist, playing, progress, posMs, durMs, idle, boxes);
-        }
-        // The rule that stops the overlaps coming back: every element lies inside the
-        // card, and no two elements intersect. A failure is written to the widget
-        // diagnostics rather than thrown - a widget that throws stops updating, which
-        // is a worse failure than a tight margin.
-        String bad = checkBoxes(w, h, boxes);
-        if (bad != null) WidgetDiag.record(context, "layout", widthDp + "x" + heightDp + "dp " + bad);
-        return card;
+        String t = title == null ? "" : title;
+        String a = (artist == null || artist.trim().isEmpty()) ? (idle == null ? "" : idle) : artist;
+
+        drawWords(c, g, t, a, d);
+        drawBar(c, g, progress, accent, d);
+        drawControls(c, g, playing, accent, d);
+        return out;
     }
 
-    /** Returns null when every box is inside the card and no two intersect. */
-    static String checkBoxes(float w, float h, java.util.List<RectF> boxes) {
-        for (int i = 0; i < boxes.size(); i++) {
-            RectF b = boxes.get(i);
-            if (b.left < -0.5f || b.top < -0.5f || b.right > w + 0.5f || b.bottom > h + 0.5f) {
-                return "box " + i + " outside the card: " + b;
-            }
-            for (int j = i + 1; j < boxes.size(); j++) {
-                RectF o = boxes.get(j);
-                if (RectF.intersects(b, o)) return "boxes " + i + " and " + j + " intersect: " + b + " / " + o;
-            }
-        }
-        return null;
-    }
+    // ---------- the glass -------------------------------------------------------
 
-    // ---------- the card itself -------------------------------------------------
-
-    private static void drawCard(Canvas c, float w, float h, float d, int primary, int second, int accent) {
-        float radius = Math.min(h / 2f, 28 * d);
+    private static void drawGlass(Canvas c, float w, float h, Geo g, int tint, int tr, int tg, int tb, float d) {
+        float radius = Math.min(h / 2f, 18 * d); // one radius at every size
         RectF box = new RectF(0, 0, w, h);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new LinearGradient(0, 0, w * 0.6f, h, primary, second, Shader.TileMode.CLAMP));
+
+        // translucent, so his wallpaper shows through the card and moves as he scrolls
+        p.setColor(0xB00A0B0E);
         c.drawRoundRect(box, radius, radius, p);
-        // the warm glow along the top edge, clipped to the card
-        p.setShader(new LinearGradient(0, 0, 0, h * 0.42f,
-                withAlpha(lighten(primary), 96), withAlpha(primary, 0), Shader.TileMode.CLAMP));
+
+        // the song's colour, laid over it
+        p.setShader(new LinearGradient(0, 0, w, h,
+                new int[]{withAlpha(tint, 96), withAlpha(tint, 34), withAlpha(tint, 66)},
+                new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
         c.drawRoundRect(box, radius, radius, p);
         p.setShader(null);
-        // a hairline inside the edge, so the card has a rim rather than a cut-out
+
+        // a bloom of the same colour behind the artwork, so the tint looks lit
+        float bx = g.artX * d + g.artSize * d / 2f;
+        float by = g.artY * d + g.artSize * d / 2f;
+        p.setShader(new RadialGradient(bx, by, Math.max(1f, g.artSize * d * 1.7f),
+                withAlpha(tint, 120), withAlpha(tint, 0), Shader.TileMode.CLAMP));
+        c.drawRoundRect(box, radius, radius, p);
+        p.setShader(null);
+
+        // light along the top edge, shade along the bottom
+        p.setShader(new LinearGradient(0, 0, 0, h * 0.45f,
+                withAlpha(0xffffff, 40), withAlpha(0xffffff, 0), Shader.TileMode.CLAMP));
+        c.drawRoundRect(box, radius, radius, p);
+        p.setShader(new LinearGradient(0, h * 0.55f, 0, h,
+                withAlpha(0x000000, 0), withAlpha(0x000000, 90), Shader.TileMode.CLAMP));
+        c.drawRoundRect(box, radius, radius, p);
+        p.setShader(null);
+
+        // the rim: one hairline, brighter along the top
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(1f, d));
-        p.setColor(0x1fffffff);
+        p.setColor(withAlpha(0xffffff, 38));
         c.drawRoundRect(new RectF(d * 0.5f, d * 0.5f, w - d * 0.5f, h - d * 0.5f), radius, radius, p);
         p.setStyle(Paint.Style.FILL);
     }
 
-    /** The cover is a record: a dark disc, fine grooves, a warm centre and a label
-     *  with the artist's name. It survives a missing cover and a non-square one. */
-    private static void drawDisc(Canvas c, RectF well, float d, int primary, Bitmap art, String artist) {
-        float r = Math.min(12 * d, well.width() / 2f);
+    private static void drawArt(Canvas c, Bitmap art, Geo g, float d) {
+        float size = g.artSize * d;
+        float left = g.artX * d, top = g.artY * d;
+        RectF box = new RectF(left, top, left + size, top + size);
+        int s = Math.min(art.getWidth(), art.getHeight());
+        int sx = (art.getWidth() - s) / 2, sy = (art.getHeight() - s) / 2;
+        Bitmap square = Bitmap.createBitmap(art, sx, sy, s, s);
+        Matrix m = new Matrix();
+        m.setScale(size / s, size / s);
+        m.postTranslate(left, top);
+        android.graphics.BitmapShader sh = new android.graphics.BitmapShader(
+                square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        sh.setLocalMatrix(m);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(0xff120a08);
-        c.drawRoundRect(well, r, r, p);
-
-        float cx = well.centerX(), cy = well.centerY();
-        float rad = Math.min(well.width(), well.height()) / 2f - 2 * d;
-        p.setShader(new RadialGradient(cx, cy * 0.96f, rad,
-                new int[]{withAlpha(primary, 210), 0xff2a120c, 0xff120a08},
-                new float[]{0f, 0.62f, 1f}, Shader.TileMode.CLAMP));
-        c.drawCircle(cx, cy, rad, p);
+        p.setShader(sh);
+        float r = size * 0.22f;
+        c.drawRoundRect(box, r, r, p);
         p.setShader(null);
-
-        // the grooves: thin rings, brighter near the outside
-        Paint groove = new Paint(Paint.ANTI_ALIAS_FLAG);
-        groove.setStyle(Paint.Style.STROKE);
-        groove.setStrokeWidth(Math.max(0.6f, 0.7f * d));
-        for (int i = 1; i <= 9; i++) {
-            float rr = rad * (0.42f + i * 0.062f);
-            groove.setColor(i % 2 == 0 ? 0x14ffffff : 0x0affffff);
-            c.drawCircle(cx, cy, rr, groove);
-        }
-
-        // the centre: the artwork if there is one, a warm glow if there is not
-        float centre = rad * 0.34f;
-        if (art != null) {
-            Paint img = new Paint(Paint.ANTI_ALIAS_FLAG);
-            Bitmap square = squareCrop(art);
-            android.graphics.Matrix m = new android.graphics.Matrix();
-            m.setScale(centre * 2f / square.getWidth(), centre * 2f / square.getHeight());
-            android.graphics.BitmapShader sh = new android.graphics.BitmapShader(
-                    square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            sh.setLocalMatrix(m);
-            img.setShader(sh);
-            c.drawCircle(cx, cy, centre, img);
-        } else {
-            p.setShader(new RadialGradient(cx, cy, centre,
-                    new int[]{0xffffe0bc, withAlpha(lighten(primary), 220), withAlpha(primary, 0)},
-                    new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
-            c.drawCircle(cx, cy, centre * 1.25f, p);
-            p.setShader(null);
-        }
-        // the spindle hole, and a warm ring around the centre
-        Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-        ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeWidth(Math.max(1f, 1.1f * d));
-        ring.setColor(withAlpha(lighten(primary), 150));
-        c.drawCircle(cx, cy, centre + 1.5f * d, ring);
-        p.setColor(0xff0b0706);
-        c.drawCircle(cx, cy, Math.max(1.2f, centre * 0.09f), p);
-
-        // the label: the artist's name, small, at the bottom of the disc
-        String name = artist == null ? "" : artist.trim();
-        if (!name.isEmpty() && well.width() >= 30 * d) {
-            Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
-            label.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-            label.setTextSize(Math.max(5f * d, well.width() * 0.085f));
-            label.setLetterSpacing(0.06f);
-            label.setColor(0xddffffff);
-            String up = name.toUpperCase();
-            float maxW = rad * 1.25f;
-            while (up.length() > 1 && label.measureText(up) > maxW) up = up.substring(0, up.length() - 1);
-            float ly = cy + rad * 0.72f;
-            c.drawText(up, cx - label.measureText(up) / 2f, ly, label);
-        }
-
-        // the rim of the well
-        Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-        rim.setStyle(Paint.Style.STROKE);
-        rim.setStrokeWidth(Math.max(1f, d));
-        rim.setColor(0x24ffffff);
-        c.drawRoundRect(well, r, r, rim);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(1f, d));
+        p.setColor(withAlpha(0xffffff, 30));
+        c.drawRoundRect(box, r, r, p);
     }
 
-    private static void drawBar(Canvas c, float x, float y, float w, float frac, int accent, int ink) {
-        float h = Math.max(2.5f, 3.2f * (w / 150f));
+    // ---------- words, bar, glyphs ----------------------------------------------
+
+    private static void drawWords(Canvas c, Geo g, String title, String artist, float d) {
+        float colLeft = g.colLeft * d, colW = g.colW * d;
+
+        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        tp.setTextSize(g.titleSize * d);
+        tp.setColor(0xF2FFFFFF);
+        String t = ellipsize(title, tp, colW);
+        c.drawText(t, alignX(t, tp, colLeft, colW, g.rtl, g.centre), g.titleY * d + g.titleSize * d * 0.80f, tp);
+
+        if (artist == null || artist.isEmpty()) return;
+        Paint ap = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ap.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
+        ap.setTextSize(g.artistSize * d);
+        ap.setColor(0x99FFFFFF);
+        String a = ellipsize(artist, ap, colW);
+        c.drawText(a, alignX(a, ap, colLeft, colW, g.rtl, g.centre), g.artistY * d + g.artistSize * d * 0.80f, ap);
+    }
+
+    /** Text sits at its own leading edge: left in English, right in Arabic. */
+    private static float alignX(String s, Paint p, float colLeft, float colW, boolean rtl, boolean centre) {
+        if (centre) return colLeft + (colW - p.measureText(s)) / 2f;
+        return rtl ? colLeft + colW - p.measureText(s) : colLeft;
+    }
+
+    private static void drawBar(Canvas c, Geo g, float progress, int accent, float d) {
+        // the bar and the glyph row are the same width on the same axis, at every size
+        float colLeft = g.rowLeft * d, colW = g.rowW * d;
+        float y = g.barY * d;
+        float h = Math.max(2.5f, 3f * d);
         float r = h / 2f;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(0x47ffffff);
-        c.drawRoundRect(new RectF(x, y, x + w, y + h), r, r, p);
-        float fill = Math.max(0f, Math.min(1f, frac));
-        if (fill > 0.001f) {
-            p.setShader(new LinearGradient(x, y, x + w * fill, y,
-                    accent, lighten(accent), Shader.TileMode.CLAMP));
-            c.drawRoundRect(new RectF(x, y, x + Math.max(h, w * fill), y + h), r, r, p);
-            p.setShader(null);
+        p.setColor(0x3DFFFFFF);
+        c.drawRoundRect(new RectF(colLeft, y, colLeft + colW, y + h), r, r, p);
+
+        float frac = Math.max(0f, Math.min(1f, progress));
+        float fill = colW * frac;
+        if (fill > 0.5f) {
+            p.setColor(accent);
+            float l = g.rtl ? colLeft + colW - fill : colLeft;
+            c.drawRoundRect(new RectF(l, y, l + fill, y + h), r, r, p);
         }
-        float knob = h * 2.1f;
-        float kx = x + w * fill;
-        p.setColor(0xfff6e7d6);
-        p.setShadowLayer(3f, 0, 0, withAlpha(accent, 180));
-        c.drawCircle(kx, y + h / 2f, knob / 2f, p);
-        p.clearShadowLayer();
-    }
-
-    private static void drawPill(Canvas c, float x, float cy, float d, int accent, int ink) {
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        text.setTextSize(6.5f * d);
-        text.setLetterSpacing(0.1f);
-        text.setColor(0xeeffffff);
-        String label = "NOW PLAYING";
-        float tw = text.measureText(label);
-        float dot = 3.2f * d;
-        float padX = 5 * d, gap = 3 * d;
-        float w = padX * 2 + dot + gap + tw;
-        float h = 12 * d;
-        RectF box = new RectF(x, cy - h / 2f, x + w, cy + h / 2f);
-        p.setColor(withAlpha(accent, 60));
-        c.drawRoundRect(box, h / 2f, h / 2f, p);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(Math.max(0.8f, 0.8f * d));
-        p.setColor(withAlpha(lighten(accent), 170));
-        c.drawRoundRect(box, h / 2f, h / 2f, p);
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(lighten(accent));
-        c.drawCircle(x + padX + dot / 2f, cy, dot / 2f, p);
-        c.drawText(label, x + padX + dot + gap, cy + text.getTextSize() * 0.36f, text);
-    }
-
-    /** The play button is the focal point: larger than the others, inside an accent
-     *  ring with a soft glow. The others stay plain. */
-    private static void drawPlayRing(Canvas c, float cx, float cy, float r, float d,
-                                     int accent, int ink, boolean playing) {
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(Math.max(1.2f, 1.4f * d));
+        // the playhead, so the line reads as a position and not a rule
+        float kx = g.rtl ? colLeft + colW - fill : colLeft + fill;
         p.setColor(accent);
-        p.setShadowLayer(4f * d, 0, 0, withAlpha(accent, 150));
-        c.drawCircle(cx, cy, r, p);
-        p.clearShadowLayer();
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(withAlpha(0x000000, 0));
-        c.drawCircle(cx, cy, r - 1.2f * d, p);
-        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-        g.setColor(ink);
-        g.setStyle(Paint.Style.FILL);
-        // The glyph is sized from the ring's inner circle, not from the card: at 56%
-        // of the inner diameter it is the focal point and still sits inside the ring.
-        // It used to be 1.15x the ring radius, which spilled over the ring edge at
-        // every size - the triangle reached the card's top and bottom at 4x2.
-        float inner = Math.max(1f, r - 1.4f * d);
-        drawPlayPause(c, g, cx, cy, inner * 0.58f, playing);
+        c.drawCircle(kx, y + h / 2f, Math.max(2.4f, 4f * d), p);
     }
 
-    // ---------- the four compositions -------------------------------------------
+    private static void drawControls(Canvas c, Geo g, boolean playing, int accent, float d) {
+        String[] logical = g.count == 5
+                ? new String[]{"shuffle", "prev", "play", "next", "repeat"}
+                : new String[]{"prev", "play", "next"};
+        int n = logical.length;
+        for (int i = 0; i < n; i++) {
+            String kind = logical[g.rtl ? n - 1 - i : i];
+            float cx = g.rowLeft * d + (i * (g.btnW + g.gap) + g.btnW / 2f) * d;
+            float cy = g.rowCentreY * d;
+            boolean play = "play".equals(kind);
+            int colour = play ? accent : 0xE0FFFFFF;
+            drawGlyph(c, play && playing ? "pause" : kind, cx, cy, g.glyph * d, colour, g.rtl && !play, d);
+        }
+    }
 
-    private static Bitmap tallCard(Canvas c, Bitmap out, float w, float h, float d,
-                                   int ink, int inkSoft, int accent, Bitmap art,
-                                   String title, String artist, boolean playing, float progress,
-                                   long posMs, long durMs, String idle, java.util.List<RectF> boxes) {
-        float pad = PAD_DP * d;
-        float cover = h - 2 * pad - 30 * d;
-        RectF well = new RectF(pad, pad, pad + cover, pad + cover);
-        drawDisc(c, well, d, accent, art, artist);
-        boxes.add(new RectF(well));
-
-        float colX = well.right + pad;
-        float colW = w - colX - pad;
-        Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        text.setTextSize(15 * d);
-        text.setColor(ink);
-        // The widest card gets two lines rather than an ellipsis: "Salam Kada..." on a
-        // 4x2 is the one place there is room and no excuse.
-        float lineH = 18 * d;
-        // Two lines only where the card is tall enough for them: at 110dp the second
-        // line pushed the clock into the ringed play button.
-        int titleLines = (h >= 120 * d && text.measureText(title == null ? "" : title) > colW) ? 2 : 1;
-        float ty = pad + 15 * d;
-        if (titleLines == 1) {
-            c.drawText(ellipsize(title, text, colW), colX, ty, text);
+    /** Every glyph is drawn from a 24-unit box, so one number (its size) places it, and
+     *  mirroring is the same box reflected about the glyph's centre. */
+    private static void drawGlyph(Canvas c, String kind, float cx, float cy, float size, int colour,
+                                  boolean mirror, float d) {
+        float k = size / 24f;
+        float ox = cx - size / 2f, oy = cy - size / 2f;
+        float[][] seg;
+        boolean filled = true;
+        switch (kind) {
+            case "pause":
+                seg = new float[][]{{7, 5, 10.2f, 5, 10.2f, 19, 7, 19}, {13.8f, 5, 17, 5, 17, 19, 13.8f, 19}};
+                break;
+            case "prev":
+                seg = new float[][]{{6, 5, 8.4f, 5, 8.4f, 19, 6, 19}, {20, 5, 20, 19, 9.2f, 12}};
+                break;
+            case "next":
+                seg = new float[][]{{15.6f, 5, 18, 5, 18, 19, 15.6f, 19}, {4, 5, 4, 19, 14.8f, 12}};
+                break;
+            case "play":
+                seg = new float[][]{{8, 5, 19, 12, 8, 19}};
+                break;
+            case "repeat":
+                seg = new float[][]{
+                        {7, 7, 17, 7, 17, 10, 21, 6, 17, 2, 17, 5, 5, 5, 5, 11, 7, 11},
+                        {17, 17, 7, 17, 7, 14, 3, 18, 7, 22, 7, 19, 19, 19, 19, 13, 17, 13}};
+                break;
+            default: // shuffle: two crossing arrows, stroked
+                filled = false;
+                seg = new float[][]{
+                        {16, 3, 21, 3, 21, 8}, {4, 20, 21, 3}, {21, 16, 21, 21, 16, 21},
+                        {15, 15, 21, 21}, {4, 4, 9, 9}};
+        }
+        Path path = new Path();
+        for (float[] poly : seg) {
+            for (int i = 0; i + 1 < poly.length; i += 2) {
+                float px = ox + poly[i] * k, py = oy + poly[i + 1] * k;
+                if (mirror) px = 2 * cx - px;
+                if (i == 0) path.moveTo(px, py); else path.lineTo(px, py);
+            }
+            path.close();
+        }
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(colour);
+        if (filled) {
+            p.setStyle(Paint.Style.FILL);
         } else {
-            String[] two = wrapTwo(title, text, colW);
-            c.drawText(two[0], colX, ty, text);
-            if (two[1] != null) c.drawText(two[1], colX, ty + lineH, text);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1.4f, 1.9f * d));
+            p.setStrokeCap(Paint.Cap.ROUND);
         }
-
-        text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-        text.setTextSize(11.7f * d);
-        text.setColor(inkSoft);
-        ty = ty + (titleLines - 1) * lineH;
-        // Nothing playing: say what to do instead of leaving the line empty
-        String art1 = (artist == null || artist.trim().isEmpty()) ? (idle == null ? "" : idle) : artist;
-        float artW = colW;
-        float pillW = 0;
-        // the pill sits beside the artist line when there is room for both
-        Paint pillText = new Paint(Paint.ANTI_ALIAS_FLAG);
-        pillText.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        pillText.setTextSize(6.5f * d);
-        pillText.setLetterSpacing(0.1f);
-        pillW = pillText.measureText("NOW PLAYING") + 5 * d * 2 + 3.2f * d + 3 * d;
-        // the pill claims something is playing, so it only appears when something is
-        boolean withPill = playing && colW > 110 * d;
-        if (withPill) artW = colW - pillW - 6 * d;
-        c.drawText(ellipsize(art1, text, artW), colX, ty + 15 * d, text);
-        if (withPill) drawPill(c, colX + Math.min(artW + 6 * d, colW - pillW), ty + 11.5f * d, d, accent, ink);
-
-        float barY = ty + 25 * d;
-        drawBar(c, colX, barY, colW, progress, accent, ink);
-        boxes.add(new RectF(colX, pad, colX + colW, barY - 2 * d));      // the words block
-        // the box covers what is actually drawn: the bar, and the clock under it when
-        // there is one - a box that stops short of the times is a check that lies
-        float barBottom = (posMs >= 0 && durMs > 0) ? barY + 19 * d : barY + 10 * d;
-        boxes.add(new RectF(colX, barY, colX + colW, barBottom));
-        if (posMs >= 0 && durMs > 0) {
-            Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
-            t.setTextSize(8 * d);
-            t.setColor(inkSoft);
-            c.drawText(clock(posMs), colX, barY + 12 * d, t);
-            String total = clock(durMs);
-            c.drawText(total, colX + colW - t.measureText(total), barY + 12 * d, t);
-        }
-
-        float cy = h - 4 * d - 15 * d;
-        boxes.add(new RectF(0, cy - 15 * d, w, cy + 15 * d));            // the control row
-        float[] widths = {26 * d, 26 * d, 34 * d, 26 * d, 26 * d};
-        float total = widths[0] + widths[1] + widths[2] + widths[3] + widths[4] + 4 * GAP_DP * d;
-        float x = (w - total) / 2f;
-        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-        g.setColor(ink);
-        g.setStyle(Paint.Style.FILL);
-        drawShuffle(c, g, x + widths[0] / 2f, cy, d);
-        x += widths[0] + GAP_DP * d;
-        drawPrev(c, g, x + widths[1] / 2f, cy, d);
-        x += widths[1] + GAP_DP * d;
-        drawPlayRing(c, x + widths[2] / 2f, cy, 15 * d, d, accent, ink, playing);
-        x += widths[2] + GAP_DP * d;
-        drawNext(c, g, x + widths[3] / 2f, cy, d);
-        x += widths[3] + GAP_DP * d;
-        drawRepeat(c, g, x + widths[4] / 2f, cy, d);
-        return out;
-    }
-
-    private static Bitmap shortCard(Canvas c, Bitmap out, float w, float h, float d,
-                                    int ink, int inkSoft, int accent, Bitmap art,
-                                    String title, String artist, boolean playing, float progress,
-                                    String idle, java.util.List<RectF> boxes) {
-        float pad = PAD_DP * d;
-        boolean wide = shortIsWide(Math.round(w / d));   // 4x1 keeps a column with a bar; 3x1 stacks
-        float cover = SHORT_COVER_DP * d;
-        float coverTop = (h - cover) / 2f;
-        RectF well = new RectF(pad, coverTop, pad + cover, coverTop + cover);
-        drawDisc(c, well, d, accent, art, artist);
-        boxes.add(new RectF(well));
-
-        float colX = well.right + pad;
-        float controlsW = wide ? SHORT_CONTROLS_DP * d : 0;
-        float colW = w - colX - pad - (wide ? controlsW : 0);
-
-        Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        text.setTextSize(14 * d);
-        text.setColor(ink);
-        // The words sit higher than they did: the second line landed on the glyph row
-        float titleY = wide ? 10 * d + 13 * d : 3 * d + 12 * d;
-        c.drawText(ellipsize(title, text, colW), colX, titleY, text);
-        // The artist line goes first at this height: 34dp of cover, a title and a bar
-        // is all a 60dp card holds, and the words must not crowd the bar.
-        boxes.add(new RectF(colX, titleY - 12 * d, colX + colW, titleY + 2 * d));
-
-        // the second line: the artist, or what to do when nothing is playing
-        Paint sub = new Paint(Paint.ANTI_ALIAS_FLAG);
-        sub.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-        sub.setTextSize(10.5f * d);
-        sub.setColor(inkSoft);
-        String second = (artist == null || artist.trim().isEmpty()) ? (idle == null ? "" : idle) : artist;
-        if (!second.isEmpty()) {
-            c.drawText(ellipsize(second, sub, colW), colX, titleY + 13 * d, sub);
-            boxes.add(new RectF(colX, titleY + 4 * d, colX + colW, titleY + 15 * d));
-        }
-
-        if (wide) {
-            // The bar sits above the bottom edge where the capsule has already started
-            // to curve; at 4x1 a 2px 18%-white line inside the curve read as no bar at
-            // all on his phone, so the track is heavier and the row sits 4dp higher.
-            drawBar(c, colX, h - 15 * d, colW, progress, accent, ink);
-            boxes.add(new RectF(colX, h - 17 * d, colX + colW, h - 9 * d));
-            float[] widths = {26 * d, 26 * d, 26 * d};
-            float total = widths[0] + widths[1] + widths[2] + 2 * GAP_DP * d;
-            float x = w - pad - total;
-            float cy = h / 2f;
-            boxes.add(new RectF(w - pad - total, cy - 14 * d, w - pad, cy + 14 * d));
-            Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-            g.setColor(ink);
-            g.setStyle(Paint.Style.FILL);
-            drawPrev(c, g, x + widths[0] / 2f, cy, d);
-            x += widths[0] + GAP_DP * d;
-            drawPlayRing(c, x + widths[1] / 2f, cy, 13 * d, d, accent, ink, playing);
-            x += widths[1] + GAP_DP * d;
-            drawNext(c, g, x + widths[2] / 2f, cy, d);
-        } else {
-            // 3x1: the glyphs go under the words in the column, never beside them
-            float[] widths = {24 * d, 26 * d, 24 * d};
-            float x = colX + 2 * d;
-            float cy = h - 6 * d - 13 * d;
-            boxes.add(new RectF(colX, cy - 13 * d, colX + 80 * d, cy + 13 * d));
-            Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-            g.setColor(ink);
-            g.setStyle(Paint.Style.FILL);
-            drawPrev(c, g, x + widths[0] / 2f, cy, d);
-            x += widths[0] + 6 * d;
-            drawPlayRing(c, x + widths[1] / 2f, cy, 12 * d, d, accent, ink, playing);
-            x += widths[1] + 6 * d;
-            drawNext(c, g, x + widths[2] / 2f, cy, d);
-        }
-        return out;
-    }
-
-    private static Bitmap squareCard(Canvas c, Bitmap out, float w, float h, float d,
-                                     int ink, int inkSoft, int accent, Bitmap art,
-                                     String title, String artist, boolean playing, float progress,
-                                     String idle, java.util.List<RectF> boxes) {
-        float pad = PAD_DP * d;
-        float cover = 36 * d;
-        RectF well = new RectF(pad, pad, pad + cover, pad + cover);
-        drawDisc(c, well, d, accent, art, artist);
-        boxes.add(new RectF(well));
-
-        float colW = w - 2 * pad;
-        Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        text.setTextSize(12 * d);
-        text.setColor(ink);
-        float titleY = well.bottom + 4 * d + 11 * d;
-        c.drawText(ellipsize(title, text, colW), pad, titleY, text);
-        boxes.add(new RectF(pad, titleY - 11 * d, pad + colW, titleY + 2 * d));
-        Paint sub = new Paint(Paint.ANTI_ALIAS_FLAG);
-        sub.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-        sub.setTextSize(9.5f * d);
-        sub.setColor(inkSoft);
-        String second = (artist == null || artist.trim().isEmpty()) ? (idle == null ? "" : idle) : artist;
-        if (!second.isEmpty()) {
-            c.drawText(ellipsize(second, sub, colW), pad, titleY + 11 * d, sub);
-            boxes.add(new RectF(pad, titleY + 3 * d, pad + colW, titleY + 12 * d));
-        }
-        drawBar(c, pad, titleY + 14 * d, colW, progress, accent, ink);
-        boxes.add(new RectF(pad, titleY + 12 * d, pad + colW, titleY + 18 * d));
-
-        float[] widths = {24 * d, 26 * d, 24 * d};
-        float total = widths[0] + widths[1] + widths[2] + 2 * 6 * d;
-        float x = (w - total) / 2f;
-        float cy = h - 6 * d - 13 * d;
-        boxes.add(new RectF(0, cy - 13 * d, w, cy + 13 * d));
-        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-        g.setColor(ink);
-        g.setStyle(Paint.Style.FILL);
-        drawPrev(c, g, x + widths[0] / 2f, cy, d);
-        x += widths[0] + 6 * d;
-        drawPlayRing(c, x + widths[1] / 2f, cy, 12 * d, d, accent, ink, playing);
-        x += widths[1] + 6 * d;
-        drawNext(c, g, x + widths[2] / 2f, cy, d);
-        return out;
+        c.drawPath(path, p);
     }
 
     // ---------- small helpers ---------------------------------------------------
 
-    private static boolean tallComposition(int heightDp) { return heightDp >= 96; }
-
-    public static boolean isSquare(int widthDp, int heightDp) { return widthDp < 150; }
-
-    /** Whether a short card has room for a text column beside its controls.
-     *
-     *  This used to be a flat 220dp, which put a real 3x1 (210-240dp on most
-     *  launchers) on the wide side: 90dp of the card went to the controls and the
-     *  title was left with 66dp, so a normal title ellipsized to a few letters. The
-     *  test is now the thing that actually matters - whether a title fits beside
-     *  the controls - and the provider asks this same question, so the tap targets
-     *  and the drawing cannot disagree about the shape. */
-    public static boolean shortIsWide(int widthDp) {
-        float textColumn = widthDp - (2 * PAD_DP + SHORT_COVER_DP) - PAD_DP - SHORT_CONTROLS_DP;
-        return textColumn >= MIN_TITLE_DP;
-    }
-
-    private static String clock(long ms) {
-        long total = Math.max(0, ms) / 1000;
-        long m = total / 60, sec = total % 60;
-        return m + ":" + (sec < 10 ? "0" : "") + sec;
-    }
-
-    private static int accentOf(int primary) { return lighten(primary); }
+    private static int clamp255(int v) { return Math.max(0, Math.min(255, v)); }
 
     private static int lighten(int color) {
-        int r = Math.min(255, android.graphics.Color.red(color) + 55);
-        int g = Math.min(255, android.graphics.Color.green(color) + 20);
-        int b = Math.max(0, android.graphics.Color.blue(color) - 10);
+        int r = Math.min(255, android.graphics.Color.red(color) + 62);
+        int g = Math.min(255, android.graphics.Color.green(color) + 40);
+        int b = Math.min(255, android.graphics.Color.blue(color) + 34);
         return android.graphics.Color.rgb(r, g, b);
     }
 
     private static int withAlpha(int color, int alpha) {
         return (color & 0x00ffffff) | ((alpha & 0xff) << 24);
-    }
-
-    private static Bitmap squareCrop(Bitmap src) {
-        int size = Math.min(src.getWidth(), src.getHeight());
-        int x = (src.getWidth() - size) / 2;
-        int y = (src.getHeight() - size) / 2;
-        return Bitmap.createBitmap(src, x, y, size, size);
-    }
-
-    /** Two lines, breaking on a space where it can; the second is null if it all fits. */
-    private static String[] wrapTwo(String s, Paint p, float maxWidth) {
-        String text = s == null ? "" : s;
-        if (p.measureText(text) <= maxWidth) return new String[]{text, null};
-        String[] words = text.split(" ");
-        String first = "", second = "";
-        for (String w : words) {
-            if (first.isEmpty()) { first = w; continue; }
-            if (second.isEmpty() && p.measureText(first + " " + w) <= maxWidth) first += " " + w;
-            else second = second.isEmpty() ? w : second + " " + w;
-        }
-        return new String[]{ellipsize(first, p, maxWidth), ellipsize(second, p, maxWidth)};
     }
 
     private static String ellipsize(String s, Paint p, float maxWidth) {
@@ -551,93 +360,5 @@ public final class WidgetCard {
         String cut = s;
         while (cut.length() > 1 && p.measureText(cut + "\u2026") > maxWidth) cut = cut.substring(0, cut.length() - 1);
         return cut + "\u2026";
-    }
-
-    /** The play triangle and the pause bars, both given as a half-height so the caller
-     *  can fit them to whatever they sit inside. */
-    private static void drawPlayPause(Canvas c, Paint p, float cx, float cy, float hh, boolean playing) {
-        if (playing) {
-            float bw = hh * 0.44f, gap = hh * 0.26f;
-            c.drawRoundRect(new RectF(cx - gap / 2f - bw, cy - hh, cx - gap / 2f, cy + hh), 1.4f, 1.4f, p);
-            c.drawRoundRect(new RectF(cx + gap / 2f, cy - hh, cx + gap / 2f + bw, cy + hh), 1.4f, 1.4f, p);
-        } else {
-            float halfW = hh * 0.78f;
-            float ox = -hh * 0.07f;          // a triangle's mass sits right of its box
-            Path t = new Path();
-            t.moveTo(cx + ox - halfW, cy - hh);
-            t.lineTo(cx + ox + halfW, cy);
-            t.lineTo(cx + ox - halfW, cy + hh);
-            t.close();
-            c.drawPath(t, p);
-        }
-    }
-
-    private static void drawPrev(Canvas c, Paint p, float cx, float cy, float d) {
-        float s = 7f * d;
-        c.drawRect(cx - s * 0.9f, cy - s, cx - s * 0.55f, cy + s, p);
-        Path t = new Path();
-        t.moveTo(cx + s * 0.8f, cy - s);
-        t.lineTo(cx - s * 0.45f, cy);
-        t.lineTo(cx + s * 0.8f, cy + s);
-        t.close();
-        c.drawPath(t, p);
-    }
-
-    private static void drawNext(Canvas c, Paint p, float cx, float cy, float d) {
-        float s = 7f * d;
-        c.drawRect(cx + s * 0.55f, cy - s, cx + s * 0.9f, cy + s, p);
-        Path t = new Path();
-        t.moveTo(cx - s * 0.8f, cy - s);
-        t.lineTo(cx + s * 0.45f, cy);
-        t.lineTo(cx - s * 0.8f, cy + s);
-        t.close();
-        c.drawPath(t, p);
-    }
-
-    private static void drawShuffle(Canvas c, Paint p, float cx, float cy, float d) {
-        float s = 7f * d;
-        Paint line = new Paint(p);
-        line.setStyle(Paint.Style.STROKE);
-        line.setStrokeWidth(1.6f * d);
-        line.setStrokeCap(Paint.Cap.ROUND);
-        c.drawLine(cx - s, cy + s * 0.8f, cx + s, cy - s * 0.8f, line);
-        c.drawLine(cx - s, cy - s * 0.8f, cx + s, cy + s * 0.8f, line);
-        c.drawLine(cx + s * 0.45f, cy - s * 0.8f, cx + s, cy - s * 0.8f, line);
-        c.drawLine(cx + s * 0.45f, cy + s * 0.8f, cx + s, cy + s * 0.8f, line);
-    }
-
-    /** Two arrows chasing each other round a loop. The shape before this was a
-     *  rounded rectangle with a stub on one corner, which at 26dp reads as a hollow
-     *  square - he saw exactly that next to a shuffle glyph that draws correctly. */
-    private static void drawRepeat(Canvas c, Paint p, float cx, float cy, float d) {
-        float size = 15f * d;
-        float k = size / 24f;
-        float x0 = cx - size / 2f, y0 = cy - size / 2f;
-        Path t = new Path();
-        // the top arrow, pointing right
-        t.moveTo(x0 + 7 * k, y0 + 7 * k);
-        t.lineTo(x0 + 17 * k, y0 + 7 * k);
-        t.lineTo(x0 + 17 * k, y0 + 10 * k);
-        t.lineTo(x0 + 21 * k, y0 + 6 * k);
-        t.lineTo(x0 + 17 * k, y0 + 2 * k);
-        t.lineTo(x0 + 17 * k, y0 + 5 * k);
-        t.lineTo(x0 + 5 * k, y0 + 5 * k);
-        t.lineTo(x0 + 5 * k, y0 + 11 * k);
-        t.lineTo(x0 + 7 * k, y0 + 11 * k);
-        t.close();
-        // the bottom arrow, pointing left
-        t.moveTo(x0 + 17 * k, y0 + 17 * k);
-        t.lineTo(x0 + 7 * k, y0 + 17 * k);
-        t.lineTo(x0 + 7 * k, y0 + 14 * k);
-        t.lineTo(x0 + 3 * k, y0 + 18 * k);
-        t.lineTo(x0 + 7 * k, y0 + 22 * k);
-        t.lineTo(x0 + 7 * k, y0 + 19 * k);
-        t.lineTo(x0 + 19 * k, y0 + 19 * k);
-        t.lineTo(x0 + 19 * k, y0 + 13 * k);
-        t.lineTo(x0 + 17 * k, y0 + 13 * k);
-        t.close();
-        Paint f = new Paint(p);
-        f.setStyle(Paint.Style.FILL);
-        c.drawPath(t, f);
     }
 }

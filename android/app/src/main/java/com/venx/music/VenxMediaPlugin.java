@@ -622,6 +622,13 @@ public class VenxMediaPlugin extends Plugin {
     @PluginMethod
     public void setAppLocale(PluginCall call) {
         final String tag = call.getString("tag", "ar");
+        // the widget has to know which way the app reads, and it is drawn with the
+        // process dead, so the choice is written where the provider can find it
+        try {
+            getContext().getSharedPreferences("venx_prefs", android.content.Context.MODE_PRIVATE)
+                    .edit().putString("appLang", tag == null ? "ar" : tag).apply();
+            com.venx.music.VenxWidgetProvider.refreshAll(getContext());
+        } catch (Throwable ignored) {}
         onMain(() -> {
             try {
                 androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(

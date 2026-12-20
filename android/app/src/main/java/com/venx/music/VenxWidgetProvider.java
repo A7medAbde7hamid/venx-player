@@ -37,7 +37,6 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_SHUFFLE = "com.venx.music.WIDGET_SHUFFLE";
     public static final String ACTION_REPEAT = "com.venx.music.WIDGET_REPEAT";
 
-    /** Below this width the five-control row does not fit, so the compact card is used. */
     /** The artwork corner, in dp; matches venx_widget_art_bg. */
     private static final int ART_RADIUS_DP = 16;
 
@@ -390,9 +389,21 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         // Which of the four compositions this instance is. The drawing code owns the
         // rule, so the layout cannot disagree with the bitmap about the shape or the
         // cover - the cover is one number, computed once, inside render().
-        int layout = (heightDp >= 96)
-                ? (WidgetCard.isSquare(widthDp, heightDp) ? R.layout.venx_widget_square : R.layout.venx_widget)
-                : (WidgetCard.shortIsWide(widthDp) ? R.layout.venx_widget_short : R.layout.venx_widget_mini);
+        // Arabic mirrors the whole card, so the tap targets come in two directions too.
+        boolean rtl = isRtl(context);
+        int comp = WidgetCard.composition(widthDp, heightDp);
+        // Five controls only where the drawing puts five; a narrow 3x1 gets the three-
+        // control layout, which is a different file because the buttons are wider and
+        // the row has its own spacing.
+        boolean five = comp == WidgetCard.TALL
+                || (comp == WidgetCard.SHORT && widthDp >= WidgetCard.FIVE_FIT_DP);
+        int layout = comp == WidgetCard.TALL
+                ? (rtl ? R.layout.venx_widget_rtl : R.layout.venx_widget)
+                : comp == WidgetCard.SQUARE
+                    ? (rtl ? R.layout.venx_widget_square_rtl : R.layout.venx_widget_square)
+                    : !five
+                        ? (rtl ? R.layout.venx_widget_short3_rtl : R.layout.venx_widget_short3)
+                        : (rtl ? R.layout.venx_widget_short_rtl : R.layout.venx_widget_short);
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
 
         // One bitmap holds the whole card: gradient field, cover, words and glyphs.
@@ -400,16 +411,15 @@ public class VenxWidgetProvider extends AppWidgetProvider {
             Bitmap card = WidgetCard.render(context, widthDp, heightDp, sPalette,
                     sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle,
                     sArtist, sPlaying, sArt, sProgress, sPosMs, sDurMs,
-                    context.getString(R.string.widget_idle));
+                    context.getString(R.string.widget_idle), rtl);
             if (card != null) views.setImageViewBitmap(R.id.widget_card, card);
         } catch (Throwable err) {
             NativeDiag.record(context, "widget-card", err);
         }
 
-        // Controls are dropped rather than squeezed: five where the card is wide, three
-        // where it is not, and the invisible buttons line up with the drawn glyphs
-        // because both divide the same area into equal slices.
-        boolean five = tall && widthDp >= 220;   // five only on the 4x2; three elsewhere
+        // Controls are dropped rather than squeezed: five where the drawing puts five,
+        // three where it does not, and the invisible buttons line up with the drawn
+        // glyphs because both are generated from WidgetCard.geo().
         int gone = android.view.View.GONE, shown = android.view.View.VISIBLE;
         try { views.setViewVisibility(R.id.widget_shuffle, five ? shown : gone); } catch (Throwable ignored) {}
         try { views.setViewVisibility(R.id.widget_repeat, five ? shown : gone); } catch (Throwable ignored) {}
@@ -452,6 +462,30 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         setIfPresent(context, views, R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4));
         setIfPresent(context, views, R.id.widget_repeat, pending(context, ACTION_REPEAT, 5));
         return views;
+    }
+
+    /** Rebuilds every placed card. Called when the language changes, because the card
+     *  mirrors and the tap targets move with it. */
+    public static void refreshAll(Context context) {
+        try {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class));
+            for (int id : ids) {
+                try { manager.updateAppWidget(id, build(context, id)); } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /** The language the app itself is in. The widget is part of the app, so it follows
+     *  the app's choice, not the phone's. */
+    static boolean isRtl(Context context) {
+        try {
+            String tag = context.getSharedPreferences("venx_prefs", Context.MODE_PRIVATE)
+                    .getString("appLang", "ar");
+            return tag != null && tag.startsWith("ar");
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     /** The size the launcher gave this instance, or a sane default. */
