@@ -160,6 +160,31 @@ export const native = {
     }
   },
 
+  // POST through the OS, the same route httpGet uses: the page cannot make this
+  // request itself (CORS), the native client is not subject to it.
+  async httpPost(url, body, headers = {}) {
+    if (!this.available()) return null;
+    const Http = cap()?.Plugins?.CapacitorHttp;
+    if (!Http) return null;
+    try {
+      const res = await Http.post({ url, data: body, headers: { 'content-type': 'application/json', ...headers }, connectTimeout: 12000, readTimeout: 15000 });
+      return { ok: res.status >= 200 && res.status < 400, status: res.status, data: typeof res.data === 'string' ? res.data : JSON.stringify(res.data) };
+    } catch (e) {
+      return { ok: false, status: 0, data: '' };
+    }
+  },
+
+  // Hands a converter page to a hidden WebView in the app and waits for the file.
+  async fetchAudio({ pageUrl, name }) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().fetchAudio({ pageUrl, name }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
+  async audioStatus(id) {
+    if (!this.available()) return { state: 'web' };
+    try { return await plugin().audioStatus({ id }); } catch (e) { return { state: 'error', error: String(e?.message || e) }; }
+  },
+
   async equalizerInfo() {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().equalizerInfo(); } catch (e) { return { ok: false, error: String(e?.message || e) }; }

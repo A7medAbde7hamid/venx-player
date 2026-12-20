@@ -621,17 +621,92 @@ function drawSearchResults() {
   viewState.context = 'Search';
   if (!results.length) {
     host.innerHTML = `<div class="empty"><svg class="ico"><use href="#i-search"/></svg><h3>${t('emptyNoMatches')}</h3><p>${t('emptyNoMatchesBody')(esc(q))}</p></div>
-      <div id="catSection"></div>`;
+      <div id="catSection"></div><div id="ytSection"></div>`;
     drawCatalogSection(q);
+    drawYoutubeSection(q);
     return;
   }
   host.innerHTML = `<div class="lib-stats" style="margin-top:16px">${fmtCount(results.length, 'result')}</div><div class="tracks" id="trackList"></div>
-    <div id="catSection"></div>`;
+    <div id="catSection"></div><div id="ytSection"></div>`;
   const mount = $('#trackList');
   if (viewState.vlist) viewState.vlist.destroy();
   viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
   viewState.vlist.set(results);
   drawCatalogSection(q);
+  drawYoutubeSection(q);
+}
+
+// YouTube is the part of the search that can actually be downloaded. It answers
+// from the same screen so he never has to leave the app to find the song.
+let ytSeq = 0;
+async function drawYoutubeSection(q) {
+  const host = document.getElementById('ytSection');
+  if (!host) return;
+  const seq = ++ytSeq;
+  host.innerHTML = `<div class="section"><div class="section-head"><h2 class="section-title">${esc(t('ytSection'))}</h2></div>
+    <p class="cat-note" id="ytNote">${esc(t('ytLooking'))}</p><div id="ytList" class="cat-results"></div></div>`;
+  let items = [];
+  try {
+    const { searchYoutube } = await import('./ytsearch.js');
+    items = await searchYoutube(q, 20);
+  } catch { items = null; }
+  if (seq !== ytSeq) return;
+  const note = document.getElementById('ytNote');
+  const list = document.getElementById('ytList');
+  if (!list) return;
+  if (items === null) { if (note) note.textContent = t('ytFailed'); return; }
+  if (!items.length) { if (note) note.textContent = t('ytNone'); return; }
+  if (note) note.textContent = '';
+  list.innerHTML = items.map((r) => `<div class="cat-row" data-yt-id="${esc(r.id)}">
+      <div class="cat-row-main"><div class="cat-row-title" dir="auto">${esc(r.title)}</div>
+      <div class="cat-row-sub"><bdi dir="auto">${esc(r.channel)}</bdi>${r.duration ? ` · ${esc(r.duration)}` : ''}</div></div>
+      <button class="chip" data-yt-get="${esc(r.id)}">${esc(t('ytGet'))}</button></div>`).join('');
+  list.querySelectorAll('[data-yt-get]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-yt-get');
+      const row = items.find((x) => x.id === id);
+      if (row) startDownload(row, btn, note);
+    });
+  });
+}
+
+// One converter at a time, in order, and the page never reaches his screen. A site
+// that answers is remembered; the list only grows with sites that have been run.
+async function startDownload(row, btn, note) {
+  if (btn.dataset.busy) return;
+  btn.dataset.busy = '1';
+  const label = btn.textContent;
+  btn.textContent = t('ytWorking');
+  const say = (m) => { if (note) note.textContent = m; };
+  try {
+    const { native } = await import('./native.js');
+    const { CONVERTERS } = await import('./ytsearch.js');
+    for (const site of CONVERTERS) {
+      const res = await native.fetchAudio({ pageUrl: site.url(row.id), name: `${row.title} - ${row.channel}` });
+      if (!res?.ok) continue;
+      const id = res.id;
+      for (let i = 0; i < 90; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const st = await native.audioStatus(id);
+        if (st?.state === 'done') {
+          say(t('ytSaved'));
+          btn.textContent = label;
+          delete btn.dataset.busy;
+          if (typeof window.refreshLibrary === 'function') window.refreshLibrary();
+          else window.dispatchEvent(new CustomEvent('venx:rescan'));
+          return;
+        }
+        if (st?.state === 'failed' || st?.state === 'error') break;
+      }
+    }
+    say(t('ytFailedFile'));
+    btn.textContent = label;
+    delete btn.dataset.busy;
+  } catch {
+    say(t('ytFailedFile'));
+    btn.textContent = label;
+    delete btn.dataset.busy;
+  }
 }
 
 // The catalog lives on this screen rather than behind a button: his library is

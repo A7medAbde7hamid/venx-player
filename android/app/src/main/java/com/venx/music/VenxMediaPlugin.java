@@ -20,6 +20,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.webkit.CookieManager;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.app.DownloadManager;
+import android.os.Environment;
 
 import androidx.core.content.ContextCompat;
 
@@ -86,6 +91,85 @@ public class VenxMediaPlugin extends Plugin {
         result.put("ok", reason == null);
         if (reason != null) result.put("reason", reason);
         call.resolve(result);
+    }
+
+    // The converter sites sit behind a browser check and hand the file to a page
+    // download, so the only thing that can complete one is a real WebView. It is
+    // never shown: no layout, no ads on his screen, and it is destroyed the moment
+    // the file starts. The download itself goes through the system downloader so it
+    // survives the WebView and lands in the public music folder.
+    private WebView downloadWeb;
+
+    @PluginMethod
+    public void fetchAudio(PluginCall call) {
+        final String pageUrl = call.getString("pageUrl");
+        final String name = call.getString("name", "track");
+        if (pageUrl == null || pageUrl.isEmpty()) { JSObject r = new JSObject(); r.put("ok", false); r.put("error", "no url"); call.resolve(r); return; }
+        onMain(() -> {
+            try {
+                if (downloadWeb != null) { try { downloadWeb.destroy(); } catch (Throwable ignored) {} }
+                WebView web = new WebView(getContext());
+                downloadWeb = web;
+                WebSettings st = web.getSettings();
+                st.setJavaScriptEnabled(true);
+                st.setDomStorageEnabled(true);
+                st.setUserAgentString(st.getUserAgentString());
+                final String safe = name.replaceAll("[^\\p{L}\\p{N} _-]", "").trim();
+                web.setDownloadListener((url, ua, cd, mime, len) -> {
+                    try {
+                        String cookies = CookieManager.getInstance().getCookie(url);
+                        DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+                        if (cookies != null) req.addRequestHeader("Cookie", cookies);
+                        if (ua != null) req.addRequestHeader("User-Agent", ua);
+                        if (mime != null) req.setMimeType(mime);
+                        req.setTitle(safe);
+                        req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN);
+                        req.setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, "Venx/" + safe + ".mp3");
+                        DownloadManager dm = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+                        long id = dm.enqueue(req);
+                        JSObject r = new JSObject(); r.put("ok", true); r.put("id", String.valueOf(id)); r.put("name", safe);
+                        call.resolve(r);
+                    } catch (Throwable e) {
+                        JSObject r = new JSObject(); r.put("ok", false); r.put("error", String.valueOf(e.getMessage()));
+                        call.resolve(r);
+                    } finally {
+                        try { web.stopLoading(); web.destroy(); } catch (Throwable ignored) {}
+                        downloadWeb = null;
+                    }
+                });
+                web.loadUrl(pageUrl);
+            } catch (Throwable e) {
+                JSObject r = new JSObject(); r.put("ok", false); r.put("error", String.valueOf(e.getMessage()));
+                call.resolve(r);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void audioStatus(PluginCall call) {
+        String id = call.getString("id");
+        JSObject r = new JSObject();
+        try {
+            DownloadManager dm = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+            DownloadManager.Query q = new DownloadManager.Query().setFilterById(Long.parseLong(id));
+            Cursor c = dm.query(q);
+            String state = "running";
+            String path = null;
+            if (c != null && c.moveToFirst()) {
+                int s = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                int reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                path = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI));
+                if (s == DownloadManager.STATUS_SUCCESSFUL) state = "done";
+                else if (s == DownloadManager.STATUS_FAILED) { state = "failed"; r.put("reason", reason); }
+                c.close();
+            }
+            r.put("state", state);
+            if (path != null) r.put("path", path);
+        } catch (Throwable e) {
+            r.put("state", "failed");
+            r.put("error", String.valueOf(e.getMessage()));
+        }
+        call.resolve(r);
     }
 
     @PluginMethod
