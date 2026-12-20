@@ -929,3 +929,16 @@ Not observed, because there is no device or emulator here: how the launcher crop
 the cover column, and whether the rounded corner really follows the cover on the
 card's left edge (the card clips its children, so it should). What settles it: the
 two short sizes on his home screen.
+
+## 0.2.158 (versionCode 167) - the short cards give the cover its corners back
+
+His correction: the cover keeps its own rounded corners at 4x1 and 3x1 rather than
+being clipped square into the card's edge.
+
+The cover column stays 64dp wide and full height; the cover itself is inset 4dp so
+its 16dp radius is visible against the card, which keeps its own 20dp radius on top.
+The words start 72dp from the card's edge so they clear the inset column. The tight
+centred control group, the column width and the untouched 4x2 and 2x2 all stand.
+
+Not observed: how the launcher draws the rounded bitmap against the card's own
+corner at these sizes. What settles it: the two short sizes on his screen.

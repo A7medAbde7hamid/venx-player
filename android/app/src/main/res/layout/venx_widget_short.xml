@@ -20,18 +20,21 @@
         android:src="@drawable/venx_widget_bg"
         android:contentDescription="@string/app_name" />
 
+    <!-- the cover keeps its own corners: inset 4dp so the 16dp radius is visible
+         against the card, which keeps its own 20dp radius on top of it -->
     <ImageView
         android:id="@+id/widget_art"
         android:layout_width="64dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
+        android:layout_margin="4dp"
         android:scaleType="centerCrop"
         android:contentDescription="@string/app_name" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginStart="64dp"
+        android:layout_marginStart="72dp"
         android:orientation="vertical"
         android:gravity="center_vertical"
         android:paddingStart="9dp"
