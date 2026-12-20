@@ -703,6 +703,7 @@ function wire() {
         const res = await lib2.addFromDriveLink(url);
         if (res.ok) { toast(t('tLinkDone')(res.added)); await loadLibrary(); await render(); }
         else if (res.reason === 'not-shared') toast(t('driveNotShared'), 7000);
+        else if (res.reason === 'no-space') toast(t('noSpaceForDownload'), 6000);
         else toast(t('tLinkFail')(res.reason || 'error'), 6000);
         return;
       }
@@ -977,7 +978,7 @@ async function handleAction(act, el) {
           if (!yes) return;
           const result = await applyLibraryRestore(plan);
           await initLang();
-  try { native.setAppLocale?.(lang); } catch { /* no native side */ }
+  try { native.setAppLocale?.(lang()); } catch { /* no native side */ }
           applyStatic();
           await applyTheme();
           await render();
@@ -1457,7 +1458,7 @@ async function boot() {
   // at boot, not only from the picker: on Android 12 and older AppCompat has nowhere
   // to persist the choice, so without this a cold start hands the notification, the
   // widget labels and the permission prompts back to the phone's language
-  try { native.setAppLocale?.(lang); } catch { /* no native side */ }
+  try { native.setAppLocale?.(lang()); } catch { /* no native side */ }
   // an error that kills a screen must leave a trace the app can show, because a
   // silent failure is indistinguishable from "the button does nothing"
   window.addEventListener('error', (e) => {
@@ -1467,14 +1468,17 @@ async function boot() {
   });
   // A full store used to fail silently: the write simply did not happen. Say it once,
   // in Arabic, and stop pretending the data is safe.
-  let saidNoSpace = false;
+  let saidNoSpaceAt = 0;
   const noteQuota = (err) => {
     const name = String(err?.name || '') + ' ' + String(err?.message || err || '');
     if (!/QuotaExceeded|quota/i.test(name)) return false;
-    // already said: still a quota error, so it must not fall through to the generic
-    // message - one sentence per kind, not one per launch
-    if (saidNoSpace) return true;
-    saidNoSpace = true;
+    // One sentence, not one per failed write: a bulk import failing fifty times says
+    // it once. But ten seconds later a second failure is a fresh thing he did and got
+    // no answer for, so it speaks again. Either way it is a quota error, so it never
+    // falls through to the generic message.
+    const now = Date.now();
+    if (now - saidNoSpaceAt < 10000) return true;
+    saidNoSpaceAt = now;
     import('./i18n.js').then(({ t }) => toast(t('storageFull'), 6000)).catch(() => {});
     return true;
   };
