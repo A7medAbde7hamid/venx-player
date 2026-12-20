@@ -328,7 +328,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         // cover - the cover is one number, computed once, inside render().
         int layout = (heightDp >= 96)
                 ? (WidgetCard.isSquare(widthDp, heightDp) ? R.layout.venx_widget_square : R.layout.venx_widget)
-                : (widthDp >= 220 ? R.layout.venx_widget_short : R.layout.venx_widget_mini);
+                : (WidgetCard.shortIsWide(widthDp) ? R.layout.venx_widget_short : R.layout.venx_widget_mini);
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
 
         // One bitmap holds the whole card: gradient field, cover, words and glyphs.

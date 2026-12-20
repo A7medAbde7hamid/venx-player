@@ -28,6 +28,10 @@ public final class WidgetCard {
 
     private static final float PAD_DP = 8f;
     private static final float GAP_DP = 6f;
+    private static final float SHORT_COVER_DP = 34f;
+    private static final float SHORT_CONTROLS_DP = 90f;
+    /** A title column narrower than this is a few letters and an ellipsis. */
+    private static final float MIN_TITLE_DP = 108f;
 
     private WidgetCard() {}
 
@@ -366,15 +370,15 @@ public final class WidgetCard {
                                     String title, String artist, boolean playing, float progress,
                                     String idle, java.util.List<RectF> boxes) {
         float pad = PAD_DP * d;
-        boolean wide = w >= 220 * d;          // 4x1 keeps a column with a bar; 3x1 stacks
-        float cover = 34 * d;
+        boolean wide = shortIsWide(Math.round(w / d));   // 4x1 keeps a column with a bar; 3x1 stacks
+        float cover = SHORT_COVER_DP * d;
         float coverTop = (h - cover) / 2f;
         RectF well = new RectF(pad, coverTop, pad + cover, coverTop + cover);
         drawDisc(c, well, d, accent, art, artist);
         boxes.add(new RectF(well));
 
         float colX = well.right + pad;
-        float controlsW = wide ? 90 * d : 0;
+        float controlsW = wide ? SHORT_CONTROLS_DP * d : 0;
         float colW = w - colX - pad - (wide ? controlsW : 0);
 
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -487,6 +491,19 @@ public final class WidgetCard {
     private static boolean tallComposition(int heightDp) { return heightDp >= 96; }
 
     public static boolean isSquare(int widthDp, int heightDp) { return widthDp < 150; }
+
+    /** Whether a short card has room for a text column beside its controls.
+     *
+     *  This used to be a flat 220dp, which put a real 3x1 (210-240dp on most
+     *  launchers) on the wide side: 90dp of the card went to the controls and the
+     *  title was left with 66dp, so a normal title ellipsized to a few letters. The
+     *  test is now the thing that actually matters - whether a title fits beside
+     *  the controls - and the provider asks this same question, so the tap targets
+     *  and the drawing cannot disagree about the shape. */
+    public static boolean shortIsWide(int widthDp) {
+        float textColumn = widthDp - (2 * PAD_DP + SHORT_COVER_DP) - PAD_DP - SHORT_CONTROLS_DP;
+        return textColumn >= MIN_TITLE_DP;
+    }
 
     private static String clock(long ms) {
         long total = Math.max(0, ms) / 1000;
