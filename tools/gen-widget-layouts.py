@@ -80,10 +80,10 @@ def layout(g, rtl, path):
     for i, k in enumerate(order):
         if i:
             if centred:
-                kids.append('        <Space\n            android:layout_width="%sdp"\n'
+                kids.append('        <FrameLayout\n            android:layout_width="%sdp"\n'
                             '            android:layout_height="1dp" />' % dp(g['gap']))
             else:
-                kids.append('        <Space\n            android:layout_width="0dp"\n'
+                kids.append('        <FrameLayout\n            android:layout_width="0dp"\n'
                             '            android:layout_height="1dp"\n'
                             '            android:layout_weight="1" />')
         kids.append('        <ImageButton\n            android:id="@+id/%s"\n'
@@ -162,7 +162,7 @@ def check(path, g):
 
     # the children, in file order
     kids = []
-    for tag in re.finditer(r'<(ImageButton|Space)\b(.*?)/>', block, re.S):
+    for tag in re.finditer(r'<(ImageButton|Space|FrameLayout)\b(.*?)/>', block, re.S):
         kind, body = tag.group(1), tag.group(2)
         wv = attr('android:layout_width', body)
         wv = float(wv[:-2]) if wv and wv.endswith('dp') else None
