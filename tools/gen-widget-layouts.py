@@ -138,72 +138,151 @@ def layout(g, rtl, path):
 def check(path, g):
     """Read the layout back and ask Android's question: which glyph does each button sit on?
 
-    The row's own layoutDirection decides the on-screen order, so a row that says rtl is
-    modelled as reversed. The button's action must be the glyph drawn at its centre.
+    Everything this compares is read out of the file - the row's direction, its width
+    rule, the margins, every button's width and every spacer - so a hand-edited width
+    fails here instead of shipping. Only the drawn side comes from geo(), because that is
+    the other half of the claim: the bitmap the user sees.
     """
     s = open(path).read()
-    n = int(g['count'])
-    btn, row, w = g['btnW'], g['rowW'], g['w']
-    rowdir = re.search(r'layoutDirection="(ltr|rtl)"[^>]*\n\s*android:orientation="horizontal"', s)
-    rowdir = rowdir.group(1) if rowdir else 'MISSING'
-    ml = float(re.search(r'android:layout_marginLeft="([\d.]+)dp"', s).group(1))
-    mr = float(re.search(r'android:layout_marginRight="([\d.]+)dp"', s).group(1))
-    mb = float(re.search(r'android:layout_marginBottom="([\d.]+)dp"', s).group(1))
-    ids = re.findall(r'android:id="@\+id/(widget_(?:shuffle|prev|play|next|repeat))"', s)
+    row = re.search(r'(<LinearLayout\s+android:id="@\+id/widget_controls".*?</LinearLayout>)', s, re.S)
+    if not row:
+        print('  FAIL %-34s no widget_controls row in the file' % os.path.basename(path))
+        return ['no controls row']
+    block = row.group(1)
 
-    # the row's box, and therefore where each child lands
-    box_left = ml if w - (ml + row) <= ml + row else mr       # the side the margins put it
-    box_left = ml
-    box_w = w - ml - mr
-    gap = (box_w - n * btn) / (n - 1) if n > 1 else 0.0
-    onscreen = list(reversed(ids)) if rowdir == 'rtl' else ids
+    def attr(name, text):
+        m = re.search(name + r'="([^"]+)"', text)
+        return m.group(1) if m else None
 
-    # what the drawing puts at each centre
-    drawn = [g['rowLeft'] + i * (btn + gap) + btn / 2.0 for i in range(n)]
-    drawn_kind = [LOGICAL5 if n == 5 else LOGICAL3][0]
+    rowdir = attr('android:layoutDirection', block)
+    roww = attr('android:layout_width', block)
+    ml = attr('android:layout_marginLeft', block)
+    mr = attr('android:layout_marginRight', block)
+    mb = attr('android:layout_marginBottom', block)
+
+    # the children, in file order
+    kids = []
+    for tag in re.finditer(r'<(ImageButton|Space)\b(.*?)/>', block, re.S):
+        kind, body = tag.group(1), tag.group(2)
+        wv = attr('android:layout_width', body)
+        wv = float(wv[:-2]) if wv and wv.endswith('dp') else None
+        if kind == 'ImageButton':
+            wid = attr('android:id', body) or ''
+            kids.append(('button', wid.replace('@+id/', ''), wv, 0.0))
+        else:
+            wgt = attr('android:layout_weight', body)
+            kids.append(('space', None, wv, float(wgt) if wgt else 0.0))
 
     problems = []
     if rowdir != 'ltr':
         problems.append('row layoutDirection is %s' % rowdir)
-    if abs(box_left - g['rowLeft']) > 0.51:
-        problems.append('row starts at %.2fdp, drawing puts it at %.2fdp' % (box_left, g['rowLeft']))
-    if abs(box_w - row) > 0.51:
-        problems.append('row is %.2fdp wide, drawing uses %.2fdp' % (box_w, row))
-    if abs((g['h'] - mb - 14) - g['rowCentreY']) > 0.51:
-        problems.append('row centre %.2fdp from the top, drawing puts it at %.2fdp'
-                        % (g['h'] - mb - 14, g['rowCentreY']))
-    for i, wid in enumerate(onscreen):
-        want = drawn_kind[i]
-        got = KIND.get(wid)
-        if got != want:
-            problems.append('button %d (centre %.1fdp) is %s, the glyph there is %s'
-                            % (i + 1, drawn[i], got, want))
-
-    name = os.path.basename(path)
+    if roww not in ('match_parent', 'wrap_content'):
+        problems.append('row width is %s' % roww)
+    if None in (ml, mr, mb):
+        problems.append('row is missing a margin')
     if problems:
-        print('  FAIL %-34s %s' % (name, '; '.join(problems)))
+        print('  FAIL %-34s %s' % (os.path.basename(path), '; '.join(problems)))
         return problems
-    print('  ok   %-34s row %s, %s, buttons %s' %
-          (name, rowdir, ' '.join('%.0f' % c for c in drawn), ' '.join(KIND[i] for i in onscreen)))
+
+    ml, mr, mb = float(ml[:-2]), float(mr[:-2]), float(mb[:-2])
+    n = sum(1 for k in kids if k[0] == 'button')
+    if n != int(g['count']):
+        problems.append('%d buttons in the file, the drawing draws %d' % (n, int(g['count'])))
+
+    # where Android puts them: fixed widths first, the slack split between the spacers
+    available = g['w'] - ml - mr
+    fixed = sum(k[2] for k in kids if k[2])
+    weights = sum(k[3] for k in kids if k[0] == 'space' and k[3])
+    slack = available - fixed
+    if roww == 'wrap_content':
+        box_left, slack = ml + (available - fixed) / 2.0, 0.0
+    else:
+        box_left = ml
+    if slack < -0.51:
+        problems.append('the row needs %.2fdp but has %.2fdp' % (fixed, available))
+    x = box_left
+    boxes = []
+    for kind, wid, wv, wgt in kids:
+        w_here = wv if wv else 0.0
+        if wgt and weights:
+            w_here = max(0.0, slack) * wgt / weights
+        if kind == 'button':
+            boxes.append((x, w_here, wid))
+        x += w_here
+    if rowdir == 'rtl':
+        boxes = list(reversed(boxes))
+
+    if abs((g['h'] - mb - 14) - g['rowCentreY']) > 0.51:
+        problems.append('row centre %.2fdp from the top, the drawing puts it at %.2fdp'
+                        % (g['h'] - mb - 14, g['rowCentreY']))
+
+    drawn_kind = LOGICAL5 if int(g['count']) == 5 else LOGICAL3
+    gap = g['gap']
+    for i, (bx, bw, wid) in enumerate(boxes):
+        cx = bx + bw / 2.0
+        want_x = g['rowLeft'] + i * (g['btnW'] + gap) + g['btnW'] / 2.0
+        if abs(cx - want_x) > 0.51:
+            problems.append('button %d sits at %.2fdp, the glyph is at %.2fdp' % (i + 1, cx, want_x))
+        if KIND.get(wid) != drawn_kind[i]:
+            problems.append('button %d is %s, the glyph there is %s'
+                            % (i + 1, KIND.get(wid), drawn_kind[i]))
+
+    if problems:
+        print('  FAIL %-34s %s' % (os.path.basename(path), '; '.join(problems)))
+        return problems
+    print('  ok   %-34s row %s %s, buttons at %s = %s' %
+          (os.path.basename(path), rowdir, roww,
+           ' '.join('%.0f' % (b[0] + b[1] / 2.0) for b in boxes),
+           ' '.join(KIND[b[2]] for b in boxes)))
     return []
 
 
 def mutate():
-    """Flip one row to rtl and show that the check catches it. A check that cannot fail
-    is not a check, so this runs every time the script runs."""
+    """Break the file in the ways a hand edit breaks it, and show that check() says so.
+
+    A check that cannot fail is not a check, so every run of this script proves the four
+    ways it has been caught failing: a reversed row, a hand-edited button width, a moved
+    margin, a deleted direction, and two buttons swapped in an otherwise correct row.
+    """
     path = os.path.join(RES, 'venx_widget_rtl.xml')
-    before = open(path).read()
-    broken = before.replace('android:layoutDirection="ltr"', 'android:layoutDirection="rtl"', 1)
-    open(path, 'w').write(broken)
+    good = open(path).read()
     rows = geo()
     g = rows[(250, 110, True)]
-    print('mutation: venx_widget_rtl.xml with the row set to rtl (the bug the reviewer found)')
-    problems = check(path, g)
-    open(path, 'w').write(before)
-    if not problems:
-        print('  the check did NOT catch a reversed row - it is not a check')
+
+    def swap_buttons(text):
+        a = re.search(r'\s*<ImageButton\s+android:id="@\+id/widget_shuffle".*?/>', text, re.S).group(0)
+        b = re.search(r'\s*<ImageButton\s+android:id="@\+id/widget_repeat".*?/>', text, re.S).group(0)
+        return text.replace(a, '\u0000').replace(b, a).replace('\u0000', b)
+
+    cases = [
+        ('the row set to rtl', lambda t: t.replace('android:layoutDirection="ltr"',
+                                                   'android:layoutDirection="rtl"', 1)),
+        ('a button hand-widened to 30dp', lambda t: t.replace(
+            'android:id="@+id/widget_shuffle"\n            android:layout_width="20dp"',
+            'android:id="@+id/widget_shuffle"\n            android:layout_width="30dp"', 1)),
+        ('a margin moved by 4dp', lambda t: t.replace('android:layout_marginLeft="12dp"',
+                                                      'android:layout_marginLeft="16dp"', 1)),
+        ('the direction attribute deleted', lambda t: t.replace(
+            '\n        android:layoutDirection="ltr"', '', 1)),
+        ('two buttons swapped in an ltr row', swap_buttons),
+    ]
+    print('mutation: does the check catch a hand edit?')
+    bad = 0
+    for label, edit in cases:
+        broken = edit(good)
+        if broken == good:
+            print('  could not apply: %s' % label)
+            bad += 1
+            continue
+        open(path, 'w').write(broken)
+        caught = bool(check(path, g))
+        open(path, 'w').write(good)
+        print('  %-38s %s' % (label, 'caught' if caught else 'MISSED'))
+        if not caught:
+            bad += 1
+    if bad:
+        print('  the check missed %d of %d - it is not a check' % (bad, len(cases)))
         sys.exit(1)
-    print('  caught, as it should be. File restored.')
 
 
 def main():
