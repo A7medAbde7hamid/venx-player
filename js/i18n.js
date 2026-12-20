@@ -1547,3 +1547,5 @@ Object.assign(STR.en, {
 });
 Object.assign(STR.ar, { noSpaceForDownload: 'مساحة التليفون خلصت. فضّي شوية وبعدين جرّب تاني. مفيش حاجة اتحملت.' });
 Object.assign(STR.en, { noSpaceForDownload: 'There is not enough free space on the phone. Free some up and try again. Nothing was downloaded.' });
+Object.assign(STR.ar, { storageFull: 'مساحة التخزين في التطبيق خلصت، فالتغيير ده مش اتحفظ. امسح شوية أغاني من المكتبة أو فضّي مساحة على التليفون.' });
+Object.assign(STR.en, { storageFull: 'The app has run out of storage, so that change was not saved. Remove some music from the library or free space on the phone.' });

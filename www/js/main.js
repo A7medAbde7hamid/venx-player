@@ -1459,7 +1459,18 @@ async function boot() {
     // logged and spoken: a failure only in the log is still a dead button
     reportFailure('', e.error || e.message);
   });
+  // A full store used to fail silently: the write simply did not happen. Say it once,
+  // in Arabic, and stop pretending the data is safe.
+  let saidNoSpace = false;
+  const noteQuota = (err) => {
+    const name = String(err?.name || '') + ' ' + String(err?.message || err || '');
+    if (saidNoSpace || !/QuotaExceeded|quota/i.test(name)) return false;
+    saidNoSpace = true;
+    import('./i18n.js').then(({ t }) => toast(t('storageFull'), 6000)).catch(() => {});
+    return true;
+  };
   window.addEventListener('unhandledrejection', (e) => {
+    if (noteQuota(e.reason)) return;
     const m = e.reason && (e.reason.message || e.reason);
     import('./diag.js').then((d) => d.log('error', { message: String(m || '').slice(0, 200), where: 'promise' })).catch(() => {});
     reportFailure('', e.reason || m);

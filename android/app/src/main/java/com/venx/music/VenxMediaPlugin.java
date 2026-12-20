@@ -460,7 +460,16 @@ public class VenxMediaPlugin extends Plugin {
         return i > 0 ? path.substring(0, i) : "";
     }
 
-    private static final java.util.HashMap<String, String> ART_CACHE = new java.util.HashMap<>();
+    // Covers are held as data URLs, so an entry is hundreds of kilobytes: a plain
+    // HashMap kept every cover he ever scrolled past until the process died. This is
+    // an LRU with a ceiling - the least recently asked for cover goes first.
+    private static final int ART_CACHE_MAX = 120;
+    private static final java.util.LinkedHashMap<String, String> ART_CACHE =
+            new java.util.LinkedHashMap<String, String>(16, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
+                    return size() > ART_CACHE_MAX;
+                }
+            };
 
     @PluginMethod
     public void getArtwork(PluginCall call) {
