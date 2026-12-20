@@ -211,9 +211,17 @@ function wireRing(svg) {
 function paintRing(pct) {
   const circle = document.getElementById('seekRingProg');
   if (circle) {
+    // The dash used to be a full-length dash shifted backwards by the offset. At the
+    // very start of a track that shift lands on the pattern seam, and the renderer
+    // then paints a stray arc on the far side of the ring - the extra orange he saw
+    // at 0%. A dash that starts at the path start and a gap that follows it cannot
+    // wrap: the fill only ever grows clockwise from twelve o'clock.
     const C = 2 * Math.PI * 48;
-    circle.style.strokeDasharray = String(C);
-    circle.style.strokeDashoffset = String(C * (1 - pct));
+    const len = Math.max(0, Math.min(1, pct)) * C;
+    circle.style.strokeDashoffset = '0';
+    circle.style.strokeDasharray = `${len.toFixed(3)} ${C.toFixed(3)}`;
+    circle.style.strokeLinecap = len < C * 0.03 ? 'butt' : 'round';
+    circle.style.opacity = len < 0.05 ? '0' : '1';
   }
   const knob = document.getElementById('seekRingKnob');
   if (knob) {
