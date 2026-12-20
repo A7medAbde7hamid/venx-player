@@ -85,7 +85,7 @@ export async function startJob({ batch = Infinity } = {}) {
     } else {
       state.failed += 1;
       state.lastError = res?.error || 'unknown';
-      if (state.failed <= 3) import('./diag.js').then((d) => d.log('loud-fail', { uri, error: state.lastError })).catch(() => {});
+      if (state.failed <= 3) import('./diag.js').then((d) => d.log('loud-fail', { error: state.lastError })).catch(() => {});
     }
     processed += 1;
     if (processed % 5 === 0) await saveState(state);

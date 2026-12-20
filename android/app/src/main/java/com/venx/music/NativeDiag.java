@@ -28,13 +28,30 @@ public final class NativeDiag {
         note(context, where, what);
     }
 
+    /**
+     * A diagnostic is read off a screenshot or pasted into a report, so it carries a
+     * count and a status, not something private. An error message is the one place a
+     * path or a file name arrives on its own - a recording folder is named after
+     * whoever was on the call - so paths and file names are replaced here, at the one
+     * door every line goes through, rather than trusted to each caller.
+     */
+    public static String scrub(String what) {
+        if (what == null) return "";
+        String s = what;
+        s = s.replaceAll("content://\\S+", "[path]");
+        s = s.replaceAll("(?:[A-Za-z]:\\\\|/)(?:[^\\s/\\\\]+[/\\\\])+[^\\s/\\\\]*", "[path]");
+        s = s.replaceAll("\\b[\\w .'-]+\\.(mp3|m4a|aac|flac|wav|ogg|opus|wma|amr|3gp|mp4|m4b|mka)\\b",
+                "[file]");
+        return s;
+    }
+
     public static void note(Context context, String where, String what) {
         try {
             android.content.SharedPreferences p =
                     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             String all = p.getString(KEY, "");
             StringBuilder sb = new StringBuilder();
-            sb.append(where).append(": ").append(trim(what));
+            sb.append(where).append(": ").append(trim(scrub(what)));
             if (all != null && !all.isEmpty()) {
                 String[] lines = all.split("\n");
                 int from = Math.max(0, lines.length - (MAX - 1));

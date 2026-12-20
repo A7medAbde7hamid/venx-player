@@ -1573,7 +1573,7 @@ async function boot() {
   // the generic sentence he cannot act on.
   setFailureLabelProvider(screenLabel);
   window.addEventListener('error', (e) => {
-    import('./diag.js').then((d) => d.log('error', { message: String(e.message || '').slice(0, 200), where: String(e.filename || '').slice(-40) })).catch(() => {});
+    import('./diag.js').then((d) => d.log('error', { message: String(e.message || '').slice(0, 200), where: 'window' })).catch(() => {});
     // logged and spoken: a failure only in the log is still a dead button
     reportFailure(screenLabel(), e.error || e.message, { screen: true });
   });

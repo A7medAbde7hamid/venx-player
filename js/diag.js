@@ -16,9 +16,34 @@ function write(list) {
   try { localStorage.setItem(KEY, JSON.stringify(list.slice(-MAX))); } catch { /* storage full */ }
 }
 
+// A diagnostic is read off a screenshot or pasted into a report, so it carries
+// counts and status, never something private: not a track title, not a file name,
+// not a path. A recording folder is named after whoever was on the call, and the
+// log is the easiest place for that name to leave the phone.
+const PRIVATE_KEYS = new Set(['track', 'title', 'name', 'uri', 'path', 'file', 'filename', 'album', 'artist', 'displayName', 'number']);
+
+/** Strip paths and file names out of free text, keeping the rest of the sentence. */
+export function safeText(value, max = 120) {
+  if (value == null) return '';
+  let s = String(value);
+  s = s.replace(/content:\/\/\S+/gi, '[path]')
+    .replace(/(?:[A-Za-z]:\\|\/)(?:[^\s/\\]+[/\\])+[^\s/\\]*/g, '[path]')
+    .replace(/\b[\w .'-]+\.(mp3|m4a|aac|flac|wav|ogg|opus|wma|amr|3gp|mp4|m4b|mka)\b/gi, '[file]');
+  return s.slice(0, max);
+}
+
+function clean(data) {
+  const out = {};
+  for (const [k, v] of Object.entries(data || {})) {
+    if (PRIVATE_KEYS.has(k)) continue;
+    out[k] = typeof v === 'string' ? safeText(v) : v;
+  }
+  return out;
+}
+
 export function log(kind, data = {}) {
   const list = read();
-  list.push({ t: Date.now(), kind, ...data });
+  list.push({ t: Date.now(), kind, ...clean(data) });
   write(list);
 }
 

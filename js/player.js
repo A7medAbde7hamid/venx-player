@@ -168,7 +168,7 @@ export function initPlayer({ resolve }) {
         if (player._pressAt) {
           const ms = Math.round(performance.now() - player._pressAt);
           player._pressAt = 0;
-          import('./diag.js').then((d2) => d2.playback('started', { ms, track: player.current?.title || '' })).catch(() => {});
+          import('./diag.js').then((d2) => d2.playback('started', { ms })).catch(() => {});
         }
       }
       bus.emit('time', { t: player._pos, d: player._dur });
@@ -188,6 +188,7 @@ export function initPlayer({ resolve }) {
       bus.emit('track', player.current);
       setMediaSession(player.current);
       syncPlayState();
+      topUpNativeWindow();
     });
     native.onError((msg) => {
       player.lastError = msg;
@@ -260,9 +261,14 @@ export function windowAfter(queue, start, repeat, size = 20) {
   const out = [list[at]];
   for (let k = 1; k < size; k++) {
     const i = at + k;
-    const t = i < list.length ? list[i] : (repeat === 'all' ? list[i % list.length] : null);
-    if (!t || t.id === list[at].id) break;
-    out.push(t);
+    if (i < list.length) { out.push(list[i]); continue; }
+    // Past the end only repeat all has anywhere to go, and it stops when it comes
+    // back round to the track it started on - by position, not by id, because a
+    // queue may legitimately hold the same track twice.
+    if (repeat !== 'all') break;
+    const j = i % list.length;
+    if (j === at) break;
+    out.push(list[j]);
   }
   return out;
 }
@@ -313,21 +319,21 @@ function landFullQueue(track, pressAt) {
       // numbers, so the next report says which of the two it was.
       import('./diag.js').then((d) => d.playback('queue-push', {
         ok: !!res?.ok, sent: player.queue.length, got: Number(res?.count || 0),
-        error: String(res?.error || ''), track: track.title || '',
+        error: String(res?.error || ''),
       })).catch(() => {});
       if (!res?.ok) throw new Error('queue push refused');
       if (Number(res?.count || 0) < Math.min(player.queue.length, 2)) throw new Error('queue landed short');
       if (player.current !== track) return;
       player._nativeQueue = true;
       const ms = Math.round(performance.now() - pressAt);
-      import('./diag.js').then((d) => d.playback('queue-ready', { ms, track: track.title || '' })).catch(() => {});
+      import('./diag.js').then((d) => d.playback('queue-ready', { ms, items: player.queue.length })).catch(() => {});
       logTimeline('queue-landed');
     }).catch(() => {
       // One failed push used to leave the service holding a single item for the rest of
       // the session, and with one item the shade offers no next button. Keep trying a
       // few times, then say so where Device check can read it.
       if (++tries <= 3 && player.current === track) { setTimeout(attempt, 500); return; }
-      import('./diag.js').then((d) => d.playback('queue-failed', { tries, track: track.title || '' })).catch(() => {});
+      import('./diag.js').then((d) => d.playback('queue-failed', { tries })).catch(() => {});
     });
   };
   setTimeout(attempt, 60);
@@ -355,10 +361,7 @@ async function handQueueToNative() {
     // No artwork here: it used to be fetched before the items were built, which put
     // 50-300ms in front of the first sample on a large cover. The cover is pushed
     // onto the playing track afterwards.
-    const item = (t) => ({
-      uri: t.uri || `content://media/external/audio/media/${t.nativeId}`,
-      title: t.title || '', artist: sessionArtist(t), album: t.album || '',
-    });
+    const item = nativeItem;
     // The queue lands behind the sound, not in front of it - and so does the work of
     // building it. Mapping the whole library (473 items on his phone) and pushing it
     // across the bridge used to happen before the first sample, which is where a
@@ -477,12 +480,19 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       // and an artwork read in front of the first sample; now the item is built and
       // started, and the cover is pushed onto it once it exists.
       const artPromise = native.artDataUrl(track).catch(() => null);
-      const res = await native.load({
-        uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
-        title: track.title, artist: sessionArtist(track), album: track.album || '',
-        position: seek || 0,
-        t0: player._pressAt || 0,
-      });
+      // A skip lands here, and this used to send one item - which put the phone back
+      // in exactly the state that stopped playback in the background. The window goes
+      // over again, so a skip keeps the timeline it had.
+      const seedTracks = windowAfter(player.queue, player.index, player.repeat, 20);
+      player._seedEnd = player.index + seedTracks.length;
+      const res = seedTracks.length > 1
+        ? await native.setPlaylist(seedTracks.map(nativeItem), 0, seek || 0, player._pressAt || 0)
+        : await native.load({
+          uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
+          title: track.title, artist: sessionArtist(track), album: track.album || '',
+          position: seek || 0,
+          t0: player._pressAt || 0,
+        });
       if (token !== loadToken) return;          // it began, but a newer tap wins
       if (!res?.ok) throw new Error(res?.message || 'native load failed');
       artPromise.then((art) => { if (art && token === loadToken) native.setArt?.(art); }).catch(() => {});
@@ -498,7 +508,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
     } catch (err) {
       console.warn('native playback failed', err);
       player.lastError = String(err?.message || err);
-      import('./diag.js').then((d) => d.log('playback-error', { where: 'load', message: player.lastError, track: track?.title || null })).catch(() => {});
+      import('./diag.js').then((d) => d.log('playback-error', { where: 'load', message: player.lastError })).catch(() => {});
       // Last resort: stage the one track in cache and let the web view play it.
       // It keeps sound working while the app is on screen, and the error stays
       // visible so the native path can be fixed rather than hidden.
@@ -668,7 +678,7 @@ export function toggle() { if (player.playing) pause(); else play(); }
 export function play() {
   const expect = player._pausedAt ?? 0;
   import('./diag.js').then((d) => {
-    d.playback('resume', { pos: Math.round(position() * 10) / 10, expect, native: isNative(), track: player.current?.title || '' });
+    d.playback('resume', { pos: Math.round(position() * 10) / 10, expect, native: isNative() });
   }).catch(() => {});
   if (isNative()) { native.play(); player.playing = true; syncPlayState(); return; }
   audio().play().catch(() => {});
@@ -676,7 +686,7 @@ export function play() {
 export function pause() {
   player._pausedAt = Math.round(position() * 10) / 10;
   import('./diag.js').then((d) => {
-    d.playback('pause', { pos: player._pausedAt, native: isNative(), track: player.current?.title || '' });
+    d.playback('pause', { pos: player._pausedAt, native: isNative() });
   }).catch(() => {});
   if (isNative()) { native.pause(); player.playing = false; syncPlayState(); return; }
   audio().pause();
@@ -710,14 +720,35 @@ export function prev() {
 }
 
 let lastAdvanceAt = 0;
+let advancedFor = null;
+
+// The phone holds a window of twenty, so a long album would run out of next item
+// after the twentieth track if the full queue never landed. When the window gets
+// short, the rows that follow it are appended instead of the queue being replaced,
+// which would restart the track that is playing.
+function topUpNativeWindow() {
+  if (!isNative() || player._nativeQueue) return;
+  const end = Number(player._seedEnd) || 0;
+  if (player.repeat === 'all') return;            // wrapping inside the window is the phone's job
+  if (end >= player.queue.length) return;
+  if (end - player.index > 4) return;
+  const more = windowAfter(player.queue, end, 'off', 20);
+  if (!more.length) return;
+  player._seedEnd = end + more.length;
+  Promise.resolve(native.getState()).then((s) => {
+    const at = Number(s?.count) || 0;
+    return native.insertQueueItems(at, more.map(nativeItem));
+  }).catch(() => {});
+}
 
 function onEnded() {
   if (player.sleep?.mode === 'track') { stopSleep(); pause(); seekTo(0); return; }
-  // The service watches the end too and may ask for the same move a moment later.
-  // Two advances in the same second would skip a track he never heard.
-  const now = performance.now();
-  if (now - lastAdvanceAt < 1200) return;
-  lastAdvanceAt = now;
+  // The end can arrive twice for one track. Remember which track was advanced for
+  // rather than timing it: a stopwatch guard swallowed a real end on any track
+  // shorter than the guard, which is a sting or a broken file, not a duplicate.
+  if (advancedFor === player.current) return;
+  advancedFor = player.current;
+  lastAdvanceAt = performance.now();
   next(true);
 }
 

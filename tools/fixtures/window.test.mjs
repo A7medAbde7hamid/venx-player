@@ -42,3 +42,11 @@ test('an out-of-range start is clamped, not crashed', async () => {
   const w = windowAfter(q(3), 99, 'off', 20);
   assert.equal(w[0].id, 't2');
 });
+
+test('a queue holding the same track twice keeps both, and repeat all still stops at the start', async () => {
+  const { windowAfter } = await import('../../js/player.js');
+  const q2 = [{ id: 'a' }, { id: 'b' }, { id: 'a' }, { id: 'c' }];
+  assert.deepEqual(windowAfter(q2, 0, 'off', 20).map((t) => t.id), ['a', 'b', 'a', 'c']);
+  assert.deepEqual(windowAfter(q2, 0, 'all', 6).map((t) => t.id), ['a', 'b', 'a', 'c']);
+  assert.deepEqual(windowAfter(q2, 2, 'all', 6).map((t) => t.id), ['a', 'c', 'a', 'b']);
+});
