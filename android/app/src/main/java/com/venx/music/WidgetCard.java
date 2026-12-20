@@ -141,6 +141,17 @@ public final class WidgetCard {
     public static Bitmap render(Context context, int widthDp, int heightDp, int[] palette,
                                 String title, String artist, boolean playing, Bitmap art,
                                 float progress, long posMs, long durMs, String idle, boolean rtl) {
+        return render(context, widthDp, heightDp, palette, title, artist, playing, art,
+                progress, posMs, durMs, idle, rtl, 0);
+    }
+
+    /** The same card, with one frame of the little equaliser that moves while it plays.
+     *  A widget cannot run an animation, so the frames are drawn and swapped on the
+     *  service's one-second tick: motion he can see, at a rate the launcher accepts. */
+    public static Bitmap render(Context context, int widthDp, int heightDp, int[] palette,
+                                String title, String artist, boolean playing, Bitmap art,
+                                float progress, long posMs, long durMs, String idle, boolean rtl,
+                                int eqFrame) {
         float density = context.getResources().getDisplayMetrics().density;
         int w = Math.max(60, Math.round(widthDp * density));
         int h = Math.max(40, Math.round(heightDp * density));
@@ -170,7 +181,10 @@ public final class WidgetCard {
         String t = title == null ? "" : title;
         String a = (artist == null || artist.trim().isEmpty()) ? (idle == null ? "" : idle) : artist;
 
-        drawWords(c, g, t, a, d);
+        // the bars take the end of the title line, so the title is measured against
+        // what is left of it: a title that runs under the bars is a title half read
+        drawWords(c, g, t, a, d, playing ? EQ_RESERVE_DP : 0f);
+        if (playing) drawEq(c, g, accent, d, eqFrame);
         drawBar(c, g, progress, accent, d);
         drawControls(c, g, playing, accent, d);
         return out;
@@ -245,8 +259,14 @@ public final class WidgetCard {
 
     // ---------- words, bar, glyphs ----------------------------------------------
 
+    private static final float EQ_RESERVE_DP = 13f;
+
     private static void drawWords(Canvas c, Geo g, String title, String artist, float d) {
-        float colLeft = g.colLeft * d, colW = g.colW * d;
+        drawWords(c, g, title, artist, d, 0f);
+    }
+
+    private static void drawWords(Canvas c, Geo g, String title, String artist, float d, float reserveDp) {
+        float colLeft = g.colLeft * d, colW = Math.max(20f * d, g.colW * d - reserveDp * d);
 
         Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -268,6 +288,36 @@ public final class WidgetCard {
     private static float alignX(String s, Paint p, float colLeft, float colW, boolean rtl, boolean centre) {
         if (centre) return colLeft + (colW - p.measureText(s)) / 2f;
         return rtl ? colLeft + colW - p.measureText(s) : colLeft;
+    }
+
+    // Three bars that rise and fall on the tick. Heights are a fixed table, not a
+    // measurement of the audio: a widget has no access to the waveform, and a fake
+    // that looks alive is honest about being decoration.
+    private static final float[][] EQ_FRAMES = {
+            {0.45f, 1.00f, 0.62f},
+            {0.78f, 0.52f, 0.92f},
+            {1.00f, 0.68f, 0.44f},
+            {0.58f, 0.88f, 0.74f},
+    };
+
+    private static void drawEq(Canvas c, Geo g, int accent, float d, int frame) {
+        try {
+            float barW = 2.2f * d, gap = 2.4f * d;
+            float maxH = Math.max(6f * d, g.titleSize * d * 0.62f);
+            float totalW = barW * 3 + gap * 2;
+            float x = g.rtl ? g.colLeft * d + 1.5f * d : (g.colLeft + g.colW) * d - totalW - 1.5f * d;
+            float baseY = g.titleY * d + g.titleSize * d * 0.72f;
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor((accent & 0x00FFFFFF) | 0xCC000000);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeWidth(barW);
+            float[] hs = EQ_FRAMES[Math.abs(frame) % EQ_FRAMES.length];
+            for (int i = 0; i < 3; i++) {
+                float hh = maxH * hs[i];
+                float cx = x + i * (barW + gap) + barW / 2f;
+                c.drawLine(cx, baseY, cx, baseY - hh, p);
+            }
+        } catch (Throwable ignored) { /* decoration never breaks the card */ }
     }
 
     private static void drawBar(Canvas c, Geo g, float progress, int accent, float d) {

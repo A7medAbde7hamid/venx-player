@@ -271,7 +271,8 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                 .append(sPlaying ? '1' : '0').append('\u0001')
                 .append(isRtl(context) ? 'r' : 'l').append('\u0001')
                 .append(context.getString(R.string.widget_idle)).append('\u0001')
-                .append(progressStep());
+                .append(progressStep())
+                .append('\u0001').append(sPlaying ? sEqFrame : -1);
         int[] p = sPalette;
         if (p == null) {
             b.append("\u0001-");
@@ -302,6 +303,9 @@ public class VenxWidgetProvider extends AppWidgetProvider {
 
     /** Called by the service whenever what is playing changes. */
     private static volatile boolean sArtDirty = false;
+    // one step of the little equaliser per redraw; the service redraws once a second
+    // while it plays, so the bars move at a rate a widget can afford
+    private static volatile int sEqFrame = 0;
     private static volatile float sProgress = 0f;
     private static volatile long sPosMs = -1;
     private static volatile long sDurMs = -1;
@@ -348,6 +352,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         final String sig = signature(context);
         if (sig.equals(sLastSig)) return;
         sLastSig = sig;
+        if (sPlaying) sEqFrame = (sEqFrame + 1) % 4;
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class));
@@ -510,7 +515,8 @@ public class VenxWidgetProvider extends AppWidgetProvider {
             Bitmap card = WidgetCard.render(context, widthDp, heightDp, sPalette,
                     sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle,
                     sArtist, sPlaying, sArt, sProgress, sPosMs, sDurMs,
-                    context.getString(R.string.widget_idle), rtl);
+                    context.getString(R.string.widget_idle), rtl,
+                    sPlaying ? sEqFrame : 0);
             if (card != null) views.setImageViewBitmap(R.id.widget_card, card);
         } catch (Throwable err) {
             NativeDiag.record(context, "widget-card", err);
