@@ -102,23 +102,42 @@ public class VenxWidgetProvider extends AppWidgetProvider {
 
     private void command(Context context, String action) {
         WidgetDiag.record(context, "tap", action);
-        // A tap no longer opens the app just because the service is not up. Connecting
-        // a controller starts the session, which is what the media buttons already do;
-        // the old isAlive() gate meant a killed process turned shuffle and repeat into
-        // "open the app", which is exactly what he reported.
+        // A tap must never end in silence. The fallback is armed before anything that
+        // can fail: if the controller does not connect, or connecting throws, the app
+        // opens. Before this the fallback was armed last, so a throw in the first two
+        // lines - the token, the builder - meant the tap did nothing at all and wrote
+        // nothing down.
+        final java.util.concurrent.atomic.AtomicBoolean landed =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        final android.os.Handler slow = new android.os.Handler(android.os.Looper.getMainLooper());
+        final Runnable openIfSlow = () -> { if (!landed.get()) openApp(context); };
+        slow.postDelayed(openIfSlow, 3500);
         try {
             SessionToken token = new SessionToken(context,
                     new ComponentName(context, MediaPlaybackService.class));
             com.google.common.util.concurrent.ListenableFuture<MediaController> future =
                     new MediaController.Builder(context, token).buildAsync();
-            final java.util.concurrent.atomic.AtomicBoolean landed =
-                    new java.util.concurrent.atomic.AtomicBoolean(false);
-            final android.os.Handler slow = new android.os.Handler(android.os.Looper.getMainLooper());
-            final Runnable openIfSlow = () -> { if (!landed.get()) openApp(context); };
             future.addListener(() -> {
                 try {
                     MediaController controller = future.get();
                     try {
+                        // Nothing in the session: the service has just been started by
+                        // this tap, so its player is empty and every command below would
+                        // be a no-op - which is exactly what he reported as a dead
+                        // button. Put the last track back first, the same way the
+                        // headphone route receiver does, then run the command.
+                        boolean empty = controller.getMediaItemCount() == 0
+                                && controller.getCurrentMediaItem() == null;
+                        if (empty) {
+                            if (!restoreLast(context, controller)) {
+                                // nothing to restore: the only useful thing left is the app
+                                WidgetDiag.record(context, "tap-empty", action);
+                                landed.set(true);
+                                slow.removeCallbacks(openIfSlow);
+                                openApp(context);
+                                return;
+                            }
+                        }
                         if (ACTION_NEXT.equals(action)) controller.seekToNextMediaItem();
                         else if (ACTION_PREV.equals(action)) controller.seekToPreviousMediaItem();
                         else if (ACTION_SHUFFLE.equals(action)) controller.setShuffleModeEnabled(!controller.getShuffleModeEnabled());
@@ -136,14 +155,41 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                     } finally {
                         controller.release();
                     }
-                } catch (Throwable ignored) { slow.removeCallbacks(openIfSlow); openApp(context); }
+                } catch (Throwable err) {
+                    WidgetDiag.record(context, "tap-failed", action + ": " + err);
+                    slow.removeCallbacks(openIfSlow);
+                    openApp(context);
+                }
             }, androidx.core.content.ContextCompat.getMainExecutor(context));
-            // A tap that lands must never also open the app, and a controller that never
-            // connects must never swallow the tap. A cold session can take longer than
-            // two seconds to connect, so the fallback waits longer and is cancelled the
-            // moment the action has been applied.
-            slow.postDelayed(openIfSlow, 3500);
-        } catch (Throwable ignored) { /* a widget tap must never crash the app */ }
+        } catch (Throwable err) {
+            WidgetDiag.record(context, "tap-failed", action + ": " + err);
+            slow.removeCallbacks(openIfSlow);
+            openApp(context);
+        }
+    }
+
+    /** Puts the last track back into an empty session. Returns false when there is
+     *  nothing remembered to put back. */
+    private static boolean restoreLast(Context context, MediaController controller) {
+        try {
+            android.content.SharedPreferences sp =
+                    context.getSharedPreferences("venx_prefs", Context.MODE_PRIVATE);
+            String uri = sp.getString("lastUri", null);
+            if (uri == null || uri.isEmpty()) return false;
+            androidx.media3.common.MediaMetadata md = new androidx.media3.common.MediaMetadata.Builder()
+                    .setTitle(sp.getString("lastTitle", ""))
+                    .setArtist(sp.getString("lastArtist", ""))
+                    .build();
+            controller.setMediaItem(new androidx.media3.common.MediaItem.Builder()
+                    .setUri(android.net.Uri.parse(uri))
+                    .setMediaMetadata(md)
+                    .build(), Math.max(0L, sp.getLong("lastPosMs", 0)));
+            controller.prepare();
+            WidgetDiag.record(context, "restore", uri);
+            return true;
+        } catch (Throwable err) {
+            return false;
+        }
     }
 
     /** Called by the service whenever what is playing changes. */
@@ -352,18 +398,41 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         views.setContentDescription(R.id.widget_play,
                 context.getString(sPlaying ? R.string.widget_pause : R.string.widget_play));
 
-        setIfPresent(views, R.id.widget_prev, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, 3));
-        setIfPresent(views, R.id.widget_play, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 1));
-        setIfPresent(views, R.id.widget_next, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_NEXT, 2));
-        setIfPresent(views, R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4));
-        setIfPresent(views, R.id.widget_repeat, pending(context, ACTION_REPEAT, 5));
-
         Intent open = new Intent(context, MainActivity.class)
                 .putExtra("venx.open", "player")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent openPi = PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        setIfPresent(views, R.id.widget_card, openPi);
+        setIfPresent(context, views, R.id.widget_card, openPi);
+
+        // Nothing loaded and nothing remembered: there is no track to shuffle, skip or
+        // play and no last track to restore, so the controls open the app instead,
+        // through the activity intent the card uses. With a remembered track the
+        // commands are wired even on an empty card - the tap restores and plays.
+        boolean canRestore = false;
+        try {
+            canRestore = context.getSharedPreferences("venx_prefs", Context.MODE_PRIVATE)
+                    .getString("lastUri", null) != null;
+        } catch (Throwable ignored) {}
+        if (sTitle.isEmpty() && !canRestore) {
+            setIfPresent(context, views, R.id.widget_prev, openPi);
+            setIfPresent(context, views, R.id.widget_play, openPi);
+            setIfPresent(context, views, R.id.widget_next, openPi);
+            setIfPresent(context, views, R.id.widget_shuffle, openPi);
+            setIfPresent(context, views, R.id.widget_repeat, openPi);
+            return views;
+        }
+
+        // A track is loaded, so the controls are commands. All five go through our own
+        // receiver with distinct request codes; the three transport buttons used to be
+        // synthetic media-button broadcasts to media3's receiver, a path that needs a
+        // resolvable session and an allowed background service start and drops the tap
+        // silently when either is missing.
+        setIfPresent(context, views, R.id.widget_prev, pending(context, ACTION_PREV, 1));
+        setIfPresent(context, views, R.id.widget_play, pending(context, ACTION_PLAY_PAUSE, 2));
+        setIfPresent(context, views, R.id.widget_next, pending(context, ACTION_NEXT, 3));
+        setIfPresent(context, views, R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4));
+        setIfPresent(context, views, R.id.widget_repeat, pending(context, ACTION_REPEAT, 5));
         return views;
     }
 
@@ -377,9 +446,14 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     }
 
     /** A click listener is only set on a view the layout actually has. */
-    private static void setIfPresent(RemoteViews views, int id, PendingIntent pi) {
+    private static void setIfPresent(Context context, RemoteViews views, int id, PendingIntent pi) {
         if (pi == null) return;
-        try { views.setOnClickPendingIntent(id, pi); } catch (Throwable ignored) { /* not in this layout */ }
+        try { views.setOnClickPendingIntent(id, pi); }
+        catch (Throwable err) {
+            // Not in this layout, or the RemoteViews refused it. Either way the button
+            // is dead, so it goes in the record Device check reads instead of vanishing.
+            WidgetDiag.record(context, "wire", "id " + id + ": " + err);
+        }
     }
 
     private static Bitmap rounded(Context context, Bitmap source) {
@@ -418,24 +492,6 @@ public class VenxWidgetProvider extends AppWidgetProvider {
      * receiver of ours is alive, which is exactly the case where the old path
      * fell back to "open the app" and looked like a dead button.
      */
-    private static PendingIntent transport(Context context, long keyCode, int code) {
-        try {
-            // A media button is a broadcast to media3's own receiver, which starts the
-            // session the way a headset button does. It used to be a foreground-service
-            // intent straight at our service: media3 only calls startForeground once
-            // playback actually begins, so a tap that changed nothing within five
-            // seconds risked ForegroundServiceDidNotStartInTimeException on Android 12+.
-            Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
-            intent.setClass(context, androidx.media3.session.MediaButtonReceiver.class);
-            intent.putExtra(Intent.EXTRA_KEY_EVENT, new android.view.KeyEvent(
-                    android.view.KeyEvent.ACTION_DOWN, (int) keyCode));
-            return PendingIntent.getBroadcast(context, code, intent,
-                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        } catch (Throwable err) {
-            WidgetDiag.record(context, "transport-" + keyCode, "intent failed: " + err.getMessage());
-            return null;
-        }
-    }
 
     private static PendingIntent pending(Context context, String action, int code) {
         Intent intent = new Intent(context, VenxWidgetProvider.class).setAction(action);
