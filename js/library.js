@@ -1126,19 +1126,22 @@ export async function refreshLibrary() {
         try {
           const scanned = await native.scan();
           const known = lib.tracks.filter((t) => t.sourceId === src.id && t.fp).length;
-          // A scan that comes back with a fraction of the library is a permission or
-          // storage problem, not four hundred deleted files. Below half of what we hold,
-          // nothing is marked: a partial answer must never turn the library grey.
-          const partial = !Array.isArray(scanned) || !scanned.length
-            || (known > 8 && scanned.length < known * 0.5);
+          // A short scan is a hint, never proof: a permission that lapsed or busy
+          // storage looks exactly like deleted files. So a row is only called missing
+          // after the phone has been asked about that row on its own.
+          const partial = !Array.isArray(scanned) || !scanned.length;
           if (!partial) {
             const present = new Set(scanned.map((r) => `native:${r.id}|${r.size || 0}`));
             const hereIds = new Set(lib.tracks.filter((t) => t.sourceId === src.id && t.fp).map((t) => t.fp));
             for (const t of lib.tracks) {
               if (t.sourceId !== src.id || !t.fp || !hereIds.has(t.fp)) continue;
               const gone = !present.has(t.fp);
-              if (gone && !t.missing) { t.missing = true; marked++; await db.put('tracks', t); }
-              else if (!gone && t.missing) { t.missing = false; restored++; await db.put('tracks', t); }
+              if (gone && !t.missing) {
+                const check = await native.exists(t.uri || `content://media/external/audio/media/${t.nativeId}`);
+                if (check && check.ok && check.exists === false) {
+                  t.missing = true; marked++; await db.put('tracks', t);
+                }
+              } else if (!gone && t.missing) { t.missing = false; restored++; await db.put('tracks', t); }
             }
           }
         } catch { /* a scan that cannot run marks nothing, and removes nothing */ }

@@ -386,6 +386,12 @@ export const native = {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().setTail({ items, gen }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
+  /** Whether one row's file is still on the phone. Asked per row, never assumed from a
+   *  scan that came back short. */
+  async exists(uri) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().exists({ uri }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
   /** Rows added to the end of the phone's timeline. No index to race with. */
   async appendQueueItems(items, gen = 0) {
     if (!this.available()) return { ok: false, error: 'web' };

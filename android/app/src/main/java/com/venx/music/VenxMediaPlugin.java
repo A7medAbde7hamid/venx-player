@@ -1333,6 +1333,32 @@ public class VenxMediaPlugin extends Plugin {
     /** Rows appended to the end of the phone's timeline, for a given selection. No
      *  index is read and then used, so there is nothing for a concurrent change to
      *  move them past. */
+    /** Whether one row's file is still there. A scan can come back short for reasons
+     *  that have nothing to do with his files - a permission that lapsed, storage that
+     *  was busy - so a row is only ever called missing after it has been asked about on
+     *  its own. */
+    @PluginMethod
+    public void exists(PluginCall call) {
+        final String uri = call.getString("uri", "");
+        final JSObject ret = new JSObject();
+        if (uri == null || uri.isEmpty()) { ret.put("ok", false); ret.put("error", "uri"); call.resolve(ret); return; }
+        new Thread(() -> {
+            try {
+                android.database.Cursor c = getContext().getContentResolver()
+                        .query(Uri.parse(uri), new String[]{"_id"}, null, null, null);
+                boolean there = c != null && c.getCount() > 0;
+                if (c != null) c.close();
+                ret.put("ok", true);
+                ret.put("exists", there);
+            } catch (Throwable e) {
+                // A query that throws is not evidence the file is gone.
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(e.getMessage()));
+            }
+            call.resolve(ret);
+        }, "venx-exists").start();
+    }
+
     @PluginMethod
     public void appendQueueItems(PluginCall call) {
         final JSArray items = call.getArray("items");
