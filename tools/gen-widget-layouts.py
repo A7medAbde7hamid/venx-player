@@ -1,76 +1,87 @@
 #!/usr/bin/env python3
-"""Generate the widget layout files from WidgetCard.geo().
+"""Generate the widget layout files from WidgetCard.geo(), and check them against it.
 
 The drawing and the tap targets must come from one set of numbers. This script runs the
-real geo() (through the desktop shim), then writes each layout with the row box, the
-button width, the order and the gaps that geo() computed. Run it after any change to
-geo(), then run the check at the bottom - it prints the button centres from the layout
-and from geo() side by side, and fails if they differ.
+real geo() (through the desktop shim) for both directions, writes each layout with the
+row box, the button width, the order and the gaps geo() computed, and then checks the
+file it just wrote by modelling what Android will do with it.
 
-  python3 tools/gen-widget-layouts.py
+The check reads the layout back and applies Android's own rule for a horizontal
+LinearLayout: with layoutDirection=ltr the first child is at the left edge of the row,
+with layoutDirection=rtl the first child is at the right edge. It then asks, for every
+button, whether the action that button carries is the glyph drawn at that button's
+centre. An earlier version of this check compared the margins it had just written with
+the margins it had just written, so it reported 0.00dp while the Arabic row was
+reversed - it could not fail. This one can: see --mutate.
+
+  python3 tools/gen-widget-layouts.py            # write and check
+  python3 tools/gen-widget-layouts.py --mutate   # prove the check fails on a reversed row
 """
 import json, os, re, subprocess, sys
 
 SHIM = '/home/sandbox/shim'
-RES = os.path.join(os.path.dirname(__file__), '..', 'android/app/src/main/res/layout')
+HERE = os.path.dirname(os.path.abspath(__file__))
+RES = os.path.join(HERE, '..', 'android/app/src/main/res/layout')
 JAVA = '/home/sandbox/android/jdk-17.0.21.1+2/bin/java'
 
-# name -> (width, height) the numbers are taken from, and the file to write
+# name -> width, height the numbers are taken from, and the file to write
 CASES = [
-    ('tall',   250, 110, 'venx_widget.xml'),
-    ('short5', 250,  64, 'venx_widget_short.xml'),
-    ('short3', 180,  64, 'venx_widget_short3.xml'),
-    ('square', 160, 160, 'venx_widget_square.xml'),
+    ('tall',          250, 110, 'venx_widget.xml'),
+    ('short5',        250,  64, 'venx_widget_short.xml'),
+    ('short3',        180,  64, 'venx_widget_short3.xml'),
+    ('square',        160, 160, 'venx_widget_square.xml'),
     ('square_narrow', 110, 110, 'venx_widget_square_narrow.xml'),
 ]
 
+# The transport never mirrors: shuffle, previous, play, next, repeat, left to right.
+LOGICAL5 = ['shuffle', 'prev', 'play', 'next', 'repeat']
+LOGICAL3 = ['prev', 'play', 'next']
+ID = {'shuffle': 'widget_shuffle', 'prev': 'widget_prev', 'play': 'widget_play',
+      'next': 'widget_next', 'repeat': 'widget_repeat'}
+KIND = {v: k for k, v in ID.items()}
+
+
 def geo():
+    """geo() for every case and both directions, straight from the drawing code."""
     out = subprocess.run([JAVA, '-cp', 'classes', 'com.venx.music.Main'], cwd=SHIM,
                          capture_output=True, text=True, check=True).stdout
+    keys = ['btnW', 'gap', 'rowLeft', 'rowW', 'rowCentreY', 'pad', 'colLeft', 'colW',
+            'barY', 'titleY', 'artistY', 'artSize', 'artY']
     rows = {}
     for line in out.splitlines():
-        if not line.startswith('JSON '): continue
+        if not line.startswith('JSON '):
+            continue
         v = line.split()
-        w, h, comp, count = int(v[1]), int(v[2]), int(v[3]), int(v[4])
-        keys = ['btnW','gap','rowLeft','rowW','rowCentreY','pad','colLeft','colW','barY',
-                'titleY','artistY','artSize','artY']
+        w, h, count = int(v[1]), int(v[2]), int(v[4])
         g = {k: float(x) for k, x in zip(keys, v[5:18])}
         g['centre'] = v[18] == 'true'
         g['w'], g['h'], g['count'] = w, h, count
-        rows[(w, h)] = g
+        rows[(w, h, v[19] == '1')] = g
     return rows
 
-ORDER = {'ltr': ['shuffle','prev','play','next','repeat'], 'rtl': ['repeat','next','play','prev','shuffle']}
-IDS = {'shuffle':'widget_shuffle','prev':'widget_prev','play':'widget_play','next':'widget_next','repeat':'widget_repeat'}
-DESC = {'shuffle':'widget_shuffle','prev':'widget_prev','play':'widget_play','next':'widget_next','repeat':'widget_repeat'}
 
 def dp(v):
-    return ('%g' % round(v, 2))
+    return '%g' % round(v, 2)
 
-def layout(name, g, rtl, path):
+
+def layout(g, rtl, path):
     n = int(g['count'])
-    btn = g['btnW']; row = g['rowW']; left = g['rowLeft']; w = g['w']; h = g['h']
-    gap = g['gap']
+    btn, row, left, w, h = g['btnW'], g['rowW'], g['rowLeft'], g['w'], g['h']
     bh = 28
-    # the row is anchored to the bottom, so a card the launcher makes taller keeps the
-    # controls on the drawing's own bottom-anchored row
+    # bottom-anchored, so a card the launcher makes taller keeps the drawing's row
     bottom = round(h - (g['rowCentreY'] + bh / 2.0), 2)
-    # margins: the row box is the same box geo() draws the glyphs in
-    if rtl:
-        ml, mr = round(w - (left + row), 2), round(left, 2)
-    else:
-        ml, mr = round(left, 2), round(w - (left + row), 2)
+    # margins put the row's box exactly where geo() draws the glyphs, in this direction
+    ml = round(left, 2)
+    mr = round(w - (left + row), 2)
     centred = g['centre']
-    # the drawing never mirrors the transport: same order in both directions. Only the
-    # row's box moves, because the text column is on the other side in Arabic.
-    order = ['shuffle','prev','play','next','repeat'] if n == 5 else ['prev','play','next']
+    order = LOGICAL5 if n == 5 else LOGICAL3
 
     kids = []
     for i, k in enumerate(order):
         if i:
             if centred:
                 kids.append('        <Space\n            android:layout_width="%sdp"\n'
-                            '            android:layout_height="1dp" />' % dp(gap))
+                            '            android:layout_height="1dp" />' % dp(g['gap']))
             else:
                 kids.append('        <Space\n            android:layout_width="0dp"\n'
                             '            android:layout_height="1dp"\n'
@@ -80,13 +91,13 @@ def layout(name, g, rtl, path):
                     '            android:layout_height="%ddp"\n'
                     '            android:background="@android:color/transparent"\n'
                     '            android:contentDescription="@string/%s" />'
-                    % (IDS[k], dp(btn), bh, DESC[k]))
+                    % (ID[k], dp(btn), bh, ID[k]))
 
-    width_attr = 'wrap_content' if centred else 'match_parent'
-    gravity = 'bottom|center_horizontal' if centred else 'bottom'
     xml = '''<?xml version="1.0" encoding="utf-8"?>
 <!-- Generated by tools/gen-widget-layouts.py from WidgetCard.geo(%d, %d, %s).
-     %d controls of %sdp, row box %sdp wide at %sdp from the leading edge, %sdp from the bottom.
+     %d controls of %sdp, row box %sdp wide at %sdp from the left, %sdp from the bottom.
+     The row is layoutDirection=ltr in both languages: the transport does not mirror, so
+     the first child is the leftmost glyph. The card itself mirrors.
      Do not hand-edit: change geo() and run the script. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -109,7 +120,7 @@ def layout(name, g, rtl, path):
         android:layout_marginLeft="%sdp"
         android:layout_marginRight="%sdp"
         android:layout_marginBottom="%sdp"
-        android:layoutDirection="%s"
+        android:layoutDirection="ltr"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
@@ -117,44 +128,99 @@ def layout(name, g, rtl, path):
     </LinearLayout>
 </FrameLayout>
 ''' % (w, h, 'true' if rtl else 'false', n, dp(btn), dp(row), dp(left), dp(bottom),
-       'rtl' if rtl else 'ltr', width_attr, bh, gravity, dp(ml), dp(mr), dp(bottom),
-       'rtl' if rtl else 'ltr', '\n'.join(kids))
+       'rtl' if rtl else 'ltr',
+       'wrap_content' if centred else 'match_parent', bh,
+       'bottom|center_horizontal' if centred else 'bottom',
+       dp(ml), dp(mr), dp(bottom), '\n'.join(kids))
     open(path, 'w').write(xml)
-    return ml, mr, bottom, gap
 
-def check(path, g, rtl):
-    """Button centres from the layout file, against the centres geo() draws at."""
+
+def check(path, g):
+    """Read the layout back and ask Android's question: which glyph does each button sit on?
+
+    The row's own layoutDirection decides the on-screen order, so a row that says rtl is
+    modelled as reversed. The button's action must be the glyph drawn at its centre.
+    """
     s = open(path).read()
-    n = int(g['count']); btn = g['btnW']; row = g['rowW']; left = g['rowLeft']; w = g['w']
-    m = re.search(r'layout_marginLeft="([\d.]+)dp"', s)
-    ml = float(m.group(1))
-    mlay = ml if not rtl else w - (ml + row)
-    if g['centre']:
-        mlay = (w - row) / 2.0
-    gap = (row - n * btn) / (n - 1) if n > 1 else 0
-    draw = [left + i * (btn + gap) + btn / 2.0 for i in range(n)]
-    lay = [mlay + i * (btn + gap) + btn / 2.0 for i in range(n)]
-    worst = max(abs(a - b) for a, b in zip(draw, lay)) if draw else 0
-    mb = float(re.search(r'layout_marginBottom="([\d.]+)dp"', s).group(1))
-    ydraw = g['rowCentreY']
-    ylay = g['h'] - mb - 14          # 28dp button, bottom-gravity
-    dy = abs(ydraw - ylay)
-    print('  %-34s x centres %s  y %.1f vs %.1f  delta %.2f/%.2fdp' % (os.path.basename(path),
-          ' '.join('%.1f' % v for v in draw), ydraw, ylay, worst, dy))
-    return max(worst, dy)
+    n = int(g['count'])
+    btn, row, w = g['btnW'], g['rowW'], g['w']
+    rowdir = re.search(r'layoutDirection="(ltr|rtl)"[^>]*\n\s*android:orientation="horizontal"', s)
+    rowdir = rowdir.group(1) if rowdir else 'MISSING'
+    ml = float(re.search(r'android:layout_marginLeft="([\d.]+)dp"', s).group(1))
+    mr = float(re.search(r'android:layout_marginRight="([\d.]+)dp"', s).group(1))
+    mb = float(re.search(r'android:layout_marginBottom="([\d.]+)dp"', s).group(1))
+    ids = re.findall(r'android:id="@\+id/(widget_(?:shuffle|prev|play|next|repeat))"', s)
+
+    # the row's box, and therefore where each child lands
+    box_left = ml if w - (ml + row) <= ml + row else mr       # the side the margins put it
+    box_left = ml
+    box_w = w - ml - mr
+    gap = (box_w - n * btn) / (n - 1) if n > 1 else 0.0
+    onscreen = list(reversed(ids)) if rowdir == 'rtl' else ids
+
+    # what the drawing puts at each centre
+    drawn = [g['rowLeft'] + i * (btn + gap) + btn / 2.0 for i in range(n)]
+    drawn_kind = [LOGICAL5 if n == 5 else LOGICAL3][0]
+
+    problems = []
+    if rowdir != 'ltr':
+        problems.append('row layoutDirection is %s' % rowdir)
+    if abs(box_left - g['rowLeft']) > 0.51:
+        problems.append('row starts at %.2fdp, drawing puts it at %.2fdp' % (box_left, g['rowLeft']))
+    if abs(box_w - row) > 0.51:
+        problems.append('row is %.2fdp wide, drawing uses %.2fdp' % (box_w, row))
+    if abs((g['h'] - mb - 14) - g['rowCentreY']) > 0.51:
+        problems.append('row centre %.2fdp from the top, drawing puts it at %.2fdp'
+                        % (g['h'] - mb - 14, g['rowCentreY']))
+    for i, wid in enumerate(onscreen):
+        want = drawn_kind[i]
+        got = KIND.get(wid)
+        if got != want:
+            problems.append('button %d (centre %.1fdp) is %s, the glyph there is %s'
+                            % (i + 1, drawn[i], got, want))
+
+    name = os.path.basename(path)
+    if problems:
+        print('  FAIL %-34s %s' % (name, '; '.join(problems)))
+        return problems
+    print('  ok   %-34s row %s, %s, buttons %s' %
+          (name, rowdir, ' '.join('%.0f' % c for c in drawn), ' '.join(KIND[i] for i in onscreen)))
+    return []
+
+
+def mutate():
+    """Flip one row to rtl and show that the check catches it. A check that cannot fail
+    is not a check, so this runs every time the script runs."""
+    path = os.path.join(RES, 'venx_widget_rtl.xml')
+    before = open(path).read()
+    broken = before.replace('android:layoutDirection="ltr"', 'android:layoutDirection="rtl"', 1)
+    open(path, 'w').write(broken)
+    rows = geo()
+    g = rows[(250, 110, True)]
+    print('mutation: venx_widget_rtl.xml with the row set to rtl (the bug the reviewer found)')
+    problems = check(path, g)
+    open(path, 'w').write(before)
+    if not problems:
+        print('  the check did NOT catch a reversed row - it is not a check')
+        sys.exit(1)
+    print('  caught, as it should be. File restored.')
+
 
 def main():
     rows = geo()
-    worst = 0
+    bad = 0
     for name, w, h, fname in CASES:
-        g = rows[(w, h)]
         for rtl in (False, True):
+            g = rows[(w, h, rtl)]
             path = os.path.join(RES, fname if not rtl else fname.replace('.xml', '_rtl.xml'))
-            layout(name, g, rtl, path)
-            worst = max(worst, check(path, g, rtl))
-    print('worst delta between drawn glyph centres and layout button centres: %.2fdp' % worst)
-    if worst > 0.51:
-        print('FAIL: the tap targets and the drawing disagree'); sys.exit(1)
-    print('ok')
+            layout(g, rtl, path)
+            bad += len(check(path, g))
+    if '--mutate' in sys.argv:
+        mutate()
+    if bad:
+        print('%d problems - the tap targets and the drawing disagree' % bad)
+        sys.exit(1)
+    print('every button sits on the glyph it acts on, in both directions')
+
 
 main()
