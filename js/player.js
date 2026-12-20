@@ -774,11 +774,29 @@ export async function removeFromQueue(i) {
 }
 
 async function pushQueueToPlayer() {
-  try {
-    if (!native.available()) return;
+  const push = async () => {
+    if (!native.available()) return { ok: true };
     const pos = player._pos || 0;
-    await native.setPlaylist(player.queue.map(nativeItem), player.index, Math.round(pos * 1000));
-  } catch { /* the list stays right even if the phone refuses */ }
+    return await native.setPlaylist(player.queue.map(nativeItem), player.index, Math.round(pos * 1000));
+  };
+  try {
+    let res = await push();
+    if (!res?.ok) {
+      // The service is often just not up yet - after a process kill, or while it
+      // is starting. One retry covers that; the old code threw the answer away
+      // and left the screen showing an order the phone had never been told.
+      await new Promise((r) => setTimeout(r, 250));
+      res = await push();
+    }
+    if (!res?.ok) {
+      bus.emit('queueStale');
+      return false;
+    }
+    return true;
+  } catch {
+    bus.emit('queueStale');
+    return false;
+  }
 }
 
 // ---------- sleep timer ----------

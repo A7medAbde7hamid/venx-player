@@ -1252,6 +1252,9 @@ function wirePlayer() {
     // refresh the visible list so the playing row shows its equaliser
     if (V.viewState.vlist) V.viewState.vlist.draw(true);
   });
+  // A queue edit that never reached the player: say so, because the screen is
+  // showing the new order and the phone is playing the old one.
+  bus.on('queueStale', () => { toast(t('queueAppliesNext')); });
   bus.on('state', () => { V.syncButtons(); V.renderPlayerBar(); if (V.viewState.vlist) V.viewState.vlist.draw(true); });
   bus.on('time', ({ t, d }) => { V.updateTimes(t, d); lyricsTick(t); pageTick(t); });
   bus.on('volume', (v) => {

@@ -960,3 +960,39 @@ says so instead of waiting to be photographed.
 Not observed, because there is no device or emulator here: the native recording
 itself. The string and the line are in place and the app compiles; what settles it
 is a Device check after one of those failures has actually happened.
+
+## 0.2.160 and 0.2.161 - review pass 1 and 2 answers
+
+Fixed:
+- The widget's controls no longer all announce as "Venx": shuffle, previous,
+  next, repeat and the cover have their own descriptions, and play says play or
+  pause depending on what it will do (0.2.160).
+- The artwork cache is a bounded map (24 entries, least recently used out), not a
+  static HashMap that grows for the life of the process (0.2.160).
+- `allowBackup` is false. The library database was being sent to cloud backup and
+  restored with paths that no longer exist (0.2.160).
+- The installer permission is checked before the handoff: when the phone has not
+  allowed installing from this app, the app says so and opens that setting instead
+  of blaming the installer (0.2.161).
+- A version file without a SHA-256 is no longer installable: the check is
+  mandatory and a missing hash is treated as an invalid release (0.2.161).
+- A queue edit that never reached the player now says so instead of leaving the
+  screen and the phone disagreeing (0.2.161).
+- The web-asset copy is part of the build now (a Gradle task before preBuild), not
+  a step someone remembers to run by hand.
+
+Already closed before the review, verified in the current tree:
+- `stageFile` and `prepareTrack` exist as plugin methods.
+- The Wi-Fi handler reads headers and body from one buffered stream, caps
+  Content-Length through WifiTransferPolicy.length, and sanitises the name through
+  WifiTransferPolicy.safeName; a short read throws from copyExactly, so a
+  truncated upload answers 400 and the partial file is deleted.
+- The transfer page does not print the code; it asks the user to type the code
+  shown on the phone.
+- Downloads go through MediaStore with RELATIVE_PATH and IS_PENDING, not the raw
+  file API, which is what the missing WRITE_EXTERNAL_STORAGE requires.
+
+Open, next: storage-full handling (QuotaExceededError) on the writes that matter,
+the JS side of a truncated upload counting as success, and a release-signed build
+(the keystore is not present in this environment, so every APK so far is a debug
+build).

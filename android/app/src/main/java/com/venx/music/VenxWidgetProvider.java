@@ -286,6 +286,9 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_artist, sArtist);
         views.setImageViewResource(R.id.widget_play,
                 sPlaying ? R.drawable.ic_widget_pause : R.drawable.ic_widget_play);
+        // a screen reader hears what the control does, not the app's name five times
+        views.setContentDescription(R.id.widget_play,
+                context.getString(sPlaying ? R.string.widget_pause : R.string.widget_play));
         if (sArt != null) views.setImageViewBitmap(R.id.widget_art, rounded(context, sArt));
         else views.setImageViewResource(R.id.widget_art, R.drawable.ic_stat_venx);
 

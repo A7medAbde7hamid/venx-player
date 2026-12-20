@@ -98,7 +98,10 @@ export async function downloadAndInstall(info, { onProgress = null } = {}) {
     const got = await native.updateDownload(url, name);
     if (!got?.ok) return { ok: false, reason: 'offline' };
     if (info.size && Number(info.size) !== Number(got.size)) return { ok: false, reason: 'size', got: got.size };
-    if (info.sha256 && String(got.sha256).toLowerCase() !== String(info.sha256).toLowerCase()) {
+    if (!/^[0-9a-f]{64}$/.test(String(info.sha256 || '').toLowerCase())) {
+      return { ok: false, reason: 'hash-missing' };
+    }
+    if (String(got.sha256).toLowerCase() !== String(info.sha256).toLowerCase()) {
       return { ok: false, reason: 'hash', got: got.sha256 };
     }
     if (onProgress) onProgress(1);
@@ -132,9 +135,14 @@ export async function downloadAndInstall(info, { onProgress = null } = {}) {
     return { ok: false, reason: 'offline' };
   }
   if (info.size && Number(info.size) !== buffer.byteLength) return { ok: false, reason: 'size' };
-  if (info.sha256) {
+  // A release that does not say what its own hash is cannot be checked, so it is
+  // not offered at all. Before this, a version file without sha256 installed
+  // whatever came back.
+  const expected = String(info.sha256 || '').toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(expected)) return { ok: false, reason: 'hash-missing' };
+  {
     const got = await sha256Hex(buffer);
-    if (got !== String(info.sha256).toLowerCase()) return { ok: false, reason: 'hash', got };
+    if (got !== expected) return { ok: false, reason: 'hash', got };
   }
   // A verified file. The phone writes it where the installer can read it.
   if (!native.available()) return { ok: true, verified: true, bytes: buffer.byteLength, name, browser: true };

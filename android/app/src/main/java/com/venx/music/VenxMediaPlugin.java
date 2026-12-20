@@ -1992,6 +1992,26 @@ public class VenxMediaPlugin extends Plugin {
             try {
                 java.io.File file = new java.io.File(String.valueOf(path));
                 if (!file.isFile()) { ret.put("ok", false); ret.put("error", "missing"); call.resolve(ret); return; }
+                // Installing an app the phone did not get from its store needs the
+                // user's permission for this app. Without asking, Android refuses
+                // silently and the only thing the screen could say was "the
+                // installer did not open", which blames the wrong thing.
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
+                        && !getContext().getPackageManager().canRequestPackageInstalls()) {
+                    ret.put("ok", false);
+                    ret.put("needsPermission", true);
+                    try {
+                        android.content.Intent settings = new android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                android.net.Uri.parse("package:" + getContext().getPackageName()));
+                        settings.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                        getContext().startActivity(settings);
+                    } catch (Throwable err) {
+                        NativeDiag.record(getContext(), "install-permission", err);
+                    }
+                    call.resolve(ret);
+                    return;
+                }
                 android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
                         getContext(), getContext().getPackageName() + ".fileprovider", file);
                 android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW);
