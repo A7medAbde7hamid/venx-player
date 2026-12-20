@@ -389,7 +389,9 @@ body[data-playing="false"] .eq i{animation-play-state:paused}
   position:fixed;left:10px;right:10px;bottom:calc(var(--tab-h) + var(--safe-b) + 8px);
   z-index:30;height:58px;display:grid;grid-template-columns:1fr auto;align-items:center;
   gap:6px;padding:0 8px 0 7px;border-radius:16px;
-  background:var(--glass-strong);border:1px solid var(--line);
+  /* one surface: the tint that comes from the cover carries across the whole bar,
+     so the artwork does not sit on a differently coloured strip */
+  background:color-mix(in srgb, var(--bg) 74%, transparent);border:1px solid var(--line);
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   box-shadow:0 14px 34px -18px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.07);
   animation:barIn .4s var(--ease-out) both;
@@ -397,11 +399,16 @@ body[data-playing="false"] .eq i{animation-play-state:paused}
 }
 @keyframes barIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
 .pb-glow{
-  position:absolute;inset:-40% 0 auto 0;height:120%;pointer-events:none;
-  background:radial-gradient(60% 120% at 20% 50%,rgb(var(--a1)/.22),transparent 70%);
-  opacity:.9;
+  position:absolute;inset:0;pointer-events:none;
+  /* anchored on the side the cover is on, fading the other way: a dark cover and a
+     bright one both leave the far end of the bar the same colour */
+  background:
+    radial-gradient(120% 190% at var(--pb-glow-x, 16%) 50%, rgb(var(--a1)/.40), rgb(var(--a2)/.20) 46%, transparent 82%),
+    linear-gradient(to var(--pb-glow-dir, right), transparent 55%, rgb(var(--a1)/.10));
+  opacity:.95;
 }
 .pb-main{display:flex;align-items:center;gap:10px;min-width:0;position:relative;z-index:1;text-align:start}
+[dir="rtl"] .playerbar{ --pb-glow-x:84%; --pb-glow-dir:left; }
 .pb-art{
   width:42px;height:42px;border-radius:9px;overflow:hidden;flex:none;position:relative;
   background:linear-gradient(150deg,rgb(var(--a1)/.5),rgb(var(--a2)/.7));

@@ -93,9 +93,16 @@ public final class WidgetCard {
             g.rowLeft = (w - g.rowW) / 2f;
             g.artX = (w - g.artSize) / 2f;
         } else {
-            g.pad = 10; g.artSize = 44; g.artY = 10;
-            g.colW = Math.max(70, w - 64 - 10);
-            g.colLeft = rtl ? 10 : 64;
+            // A one-row card is about 40dp tall. A fixed 44dp cover starting 10dp down
+            // therefore ended 14dp below the card, and the card's own bounds sliced it:
+            // the cover sat flush on the bottom edge with the card's fill beside it,
+            // which is exactly what he photographed. The cover now fits the height it
+            // has, centred, and the text column starts after whatever width it takes.
+            g.pad = 10;
+            g.artSize = Math.max(22f, Math.min(44f, h - 16));
+            g.artY = (h - g.artSize) / 2f;
+            g.colW = Math.max(56, w - 2 * g.pad - g.artSize - 10);
+            g.colLeft = rtl ? g.pad : g.pad + g.artSize + 10;
             g.titleY = 6; g.titleSize = 13; g.artistY = 21; g.artistSize = 10.5f;
             g.glyph = 18;
             g.barY = h - 30; g.rowCentreY = h - 15;

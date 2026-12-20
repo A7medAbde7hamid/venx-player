@@ -1271,12 +1271,25 @@ export async function renderSettings() {
 }
 
 // ---------- player bar + now playing ----------
+// A title and an artist line that both end in an ellipsis read as broken rather than
+// as a long name. The mini player gives up the parenthetical first - "Zalam Kadaba"
+// is the name, "From The TV Series ..." is the description - and the artist line
+// below keeps its full width.
+const LONG_NAME = /\s+[-–—]\s+|\s*[\(\[（]\s*/;
+function shortForBar(title) {
+  const s = String(title || '').trim();
+  if (s.length <= 22) return s;
+  const parts = s.split(LONG_NAME);
+  const head = (parts[0] || '').trim().replace(/[\s,;:]+$/, '');
+  return head.length >= 6 ? head : s;
+}
+
 export function renderPlayerBar() {
   const bar = $('#playerbar');
   const t = player.current;
   if (!t) { bar.hidden = true; return; }
   bar.hidden = false;
-  $('#pbTitle').textContent = t.title;
+  $('#pbTitle').textContent = shortForBar(t.title);
   updateSleepChip();
   $('#pbArtist').textContent = [t.artist, t.album].filter(Boolean).join(' · ');
   const art = $('#pbArt');
