@@ -541,14 +541,12 @@ public class VenxWidgetProvider extends AppWidgetProvider {
             canRestore = context.getSharedPreferences("venx_prefs", Context.MODE_PRIVATE)
                     .getString("lastUri", null) != null;
         } catch (Throwable ignored) {}
-        if (sTitle.isEmpty() && !canRestore) {
-            setIfPresent(context, views, R.id.widget_prev, openPi);
-            setIfPresent(context, views, R.id.widget_play, openPi);
-            setIfPresent(context, views, R.id.widget_next, openPi);
-            setIfPresent(context, views, R.id.widget_shuffle, openPi);
-            setIfPresent(context, views, R.id.widget_repeat, openPi);
-            return views;
-        }
+        // Every transport control keeps its OWN command, even on a card with nothing
+        // loaded. It used to fall back to the open-the-app intent, so play, previous
+        // and next all just launched Venx - he pressed them and ended up inside the app.
+        // The receiver already handles an empty session: it puts the last track back and
+        // then runs the command, and only opens the app when there is nothing at all to
+        // play. Opening the app belongs to the card body alone.
 
         // A track is loaded, so the controls are commands. All five go through our own
         // receiver with distinct request codes; the three transport buttons used to be

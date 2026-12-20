@@ -1799,6 +1799,8 @@ Object.assign(STR.en, {
   nameUntagged: 'Name untagged folders',
   nameUntaggedNote: 'These folders have no album name. Name one and every track inside it gets that name at once.',
   unknownFolder: 'Unknown folder', instrumentalWord: 'Instrumental', unknownArtist: 'Unknown artist',
+  emptyAllTagged: 'Every track already has an album name.', emptyAllCovered: 'Every track already has a cover.',
+  emptyNoFav: 'Nothing is marked as a favourite yet.', emptyNothingBody: 'Nothing to show.',
   byArtist: '{title} by {artist}',
   greetLate: 'Late night', greetMorning: 'Good morning', greetAfternoon: 'Good afternoon', greetEvening: 'Good evening',
 });
@@ -1811,6 +1813,8 @@ Object.assign(STR.ar, {
   nameUntagged: 'سمّي المجلدات اللي من غير ألبوم',
   nameUntaggedNote: 'المجلدات دي من غير اسم ألبوم. سمّي واحد وكل أغنية جواه هتاخد الاسم ده مرة واحدة.',
   unknownFolder: 'مجلد غير معروف', instrumentalWord: 'موسيقى', unknownArtist: 'فنان غير معروف',
+  emptyAllTagged: 'كل الأغاني عندها اسم ألبوم خلاص.', emptyAllCovered: 'كل الأغاني عندها غلاف خلاص.',
+  emptyNoFav: 'لسه مفيش حاجة متحطة في المفضلة.', emptyNothingBody: 'مفيش حاجة تتعرض.',
   byArtist: '{title} لـ {artist}',
   greetLate: 'آخر الليل', greetMorning: 'صباح الخير', greetAfternoon: 'نهارك سعيد', greetEvening: 'مسا الخير',
 });

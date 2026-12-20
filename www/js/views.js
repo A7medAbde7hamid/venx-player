@@ -407,10 +407,12 @@ export async function renderLibrary() {
   const list = sortedTracks(base, s.sort, s.sortDir);
   viewState.list = list;
   viewState.context = 'Library';
-  const emptyMsg = filter === 'untagged' ? 'Every track already has an album name.'
-    : filter === 'nocover' ? 'Every track already has a cover.'
-    : filter === 'fav' ? 'Nothing is marked as a favourite yet.'
-    : 'Nothing to show.';
+  // These four sentences live where the state is decided, not in the dictionary, so a
+  // key sweep never saw them and they stayed English on an Arabic screen.
+  const emptyMsg = filter === 'untagged' ? t('emptyAllTagged')
+    : filter === 'nocover' ? t('emptyAllCovered')
+    : filter === 'fav' ? t('emptyNoFav')
+    : t('emptyNothingBody');
   view.innerHTML = list.length
     ? `${head}<div class="tracks" id="trackList"></div>`
     : `${head}<div class="empty"><h3>${t('emptyNothing')}</h3><p>${esc(emptyMsg)}</p>

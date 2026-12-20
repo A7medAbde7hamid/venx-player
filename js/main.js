@@ -221,8 +221,8 @@ async function render(opts = {}) {
     case 'catalog': V.renderCatalog(); $('#viewTitle').textContent = t('catalogTitle'); break;
     case 'album': V.renderAlbum(route.param); $('#viewTitle').textContent = V.albumTitleFor(route.param) || 'Album'; break;
     case 'artist': V.renderArtist(route.param); $('#viewTitle').textContent = V.artistNameFor(route.param) || 'Artist'; break;
-    case 'folder': V.renderFolder(route.param); $('#viewTitle').textContent = 'Folder'; break;
-    case 'genre': V.renderGenre(route.param); $('#viewTitle').textContent = 'Genre'; break;
+    case 'folder': V.renderFolder(route.param); $('#viewTitle').textContent = t('kFolder'); break;
+    case 'genre': V.renderGenre(route.param); $('#viewTitle').textContent = t('kGenre'); break;
     case 'playlist': await V.renderPlaylist(route.param); $('#viewTitle').textContent = 'Playlist'; break;
     default: location.hash = '#/library';
   }
