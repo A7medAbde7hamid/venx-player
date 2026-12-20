@@ -407,7 +407,7 @@ async function handQueueToNative() {
     player._nativeRows = seedRows;
     player._nativeBase = seedRows[0] ?? start;
     player._seedEnd = at + seedRows.length;
-    const pending = native.setPlaylist(seed, 0, 0, pressAt);
+    const pending = native.setPlaylist(seed, 0, 0, pressAt, player._queueGen);
     const res = await Promise.race([pending, new Promise((r) => setTimeout(() => r(null), 150))]);
     if (res && !res.ok && res.error !== 'superseded') return false;
     if (res && res.error === 'superseded') return true;      // a newer tap owns the player
@@ -771,7 +771,12 @@ function handTailToService(token) {
   if (!isNative() || player._nativeQueue) return;
   const from = Number(player._seedEnd) || 0;
   const order = playbackOrder();
-  const rest = order.slice(from, from + 400).map((qi) => player.queue[qi]).filter(Boolean);
+  // With repeat all the rows after the window are not the end of the queue: they wrap
+  // to the start, so the phone keeps playing instead of stopping at the last row.
+  const rows = player.repeat === 'all'
+    ? windowOf(order, from, 'all', 400)
+    : order.slice(from, from + 400);
+  const rest = rows.map((qi) => player.queue[qi]).filter(Boolean);
   if (!rest.length) return;
   const gen = player._queueGen;
   Promise.resolve(native.setTail?.(rest.map(nativeItem), gen)).then((res) => {
@@ -794,8 +799,7 @@ function handTailToService(token) {
 function topUpNativeWindow() {
   if (!isNative() || player._nativeQueue) return;
   const end = Number(player._seedEnd) || 0;
-  if (player.repeat === 'all') return;            // wrapping inside the window is the phone's job
-  if (end >= player.queue.length) return;
+  if (player.repeat !== 'all' && end >= player.queue.length) return;
   if (end - player.index > 4) return;
   const order = playbackOrder();
   const rows = windowOf(order, end, 'off', 20);
@@ -1092,7 +1096,7 @@ async function pushQueueToPlayer() {
   const push = async () => {
     if (!native.available()) return { ok: true };
     const pos = player._pos || 0;
-    return await native.setPlaylist(player.queue.map(nativeItem), player.index, Math.round(pos * 1000));
+    return await native.setPlaylist(player.queue.map(nativeItem), player.index, Math.round(pos * 1000), 0, player._queueGen);
   };
   try {
     let res = await push();

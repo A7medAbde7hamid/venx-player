@@ -1002,6 +1002,7 @@ public class VenxMediaPlugin extends Plugin {
         // against that, so "press play, wait three seconds" can be split into the part
         // before the service exists and the part inside it.
         Double t0 = call.getDouble("t0", 0d);
+        final int gen = call.getInt("gen", 0);
         playTapAtMs = (t0 != null && t0 > 0) ? t0.longValue() : System.currentTimeMillis();
         playServiceMs = -1;
         try { MediaPlaybackService svc0 = MediaPlaybackService.get(); if (svc0 != null) svc0.markLoadStart(); } catch (Throwable ignored) {}
@@ -1011,6 +1012,10 @@ public class VenxMediaPlugin extends Plugin {
         // the session on a worker, then come back here for the rest.
         new Thread(() -> {
             boolean started = ensureService();
+            try {
+                MediaPlaybackService svcGen = MediaPlaybackService.get();
+                if (svcGen != null) { svcGen.setQueueGeneration(gen); svcGen.setTail(new java.util.ArrayList<>(), gen); }
+            } catch (Throwable ignored) {}
             playServiceMs = System.currentTimeMillis() - playTapAtMs;
             if (!started) {
                 ret.put("error", "service");
@@ -1243,6 +1248,11 @@ public class VenxMediaPlugin extends Plugin {
                             "sent=" + plan.sent + " kept=" + list.size());
                 }
                 endedSent = false;
+                // Bound here, on the thread that sets the items and before this call
+                // resolves: the tail the page sends next is stamped with the same
+                // generation, and the service compares them when it appends.
+                MediaPlaybackService svcGen = MediaPlaybackService.get();
+                if (svcGen != null) svcGen.setQueueGeneration(gen);
                 attachErrorListener(p);
                 attachItemListener(p);
                 int index = plan.start;
@@ -2867,6 +2877,12 @@ public class VenxMediaPlugin extends Plugin {
             ExoPlayer p = player();
             if (p != null) {
                 p.stop();
+                // A stop is the end of this selection's rows: nothing from it may be
+                // appended behind whatever comes next.
+                try {
+                    MediaPlaybackService svcGen = MediaPlaybackService.get();
+                    if (svcGen != null) svcGen.setQueueGeneration(svcGen.queueGeneration() + 1);
+                } catch (Throwable ignored) {}
                 p.clearMediaItems();
             }
             call.resolve();

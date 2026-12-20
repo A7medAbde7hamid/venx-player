@@ -267,10 +267,10 @@ export const native = {
     } catch { return null; }
   },
 
-  async load({ uri, title, artist, album, artUrl, position = 0 }) {
+  async load({ uri, title, artist, album, artUrl, position = 0, gen = 0 }) {
     if (!this.available()) return false;
     try {
-      const res = await plugin().load({ uri, title, artist, album, artUrl: artUrl || null, position });
+      const res = await plugin().load({ uri, title, artist, album, artUrl: artUrl || null, position, gen });
       if (res && res.error) {
         this.lastError = res.message || res.error;
         return { ok: false, message: this.lastError };

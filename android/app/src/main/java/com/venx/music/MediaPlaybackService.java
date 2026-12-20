@@ -652,44 +652,27 @@ public class MediaPlaybackService extends MediaSessionService {
     }
 
     public int sessionId() { return stateSessionId; }
-    // The rows the page did not hand over in the first window. The service keeps them
-    // and appends them itself as the player nears the end of what it holds, so a long
-    // album keeps playing with the page asleep or suspended - the same order, the same
-    // rows, and no second owner of the queue.
-    private final java.util.List<androidx.media3.common.MediaItem> tail =
-            new java.util.ArrayList<>();
-    private volatile int tailCursor = 0;
-    // Which selection the tail belongs to. A tail mapped while he tapped another
-    // album must not land behind the new one, so the service drops a tail whose
-    // generation is not the selection it is playing.
-    private volatile int queueGeneration = 0;
-    private volatile int tailGeneration = -1;
+    // The rows the page did not hand over in the first window, and which selection they
+    // belong to. TailStore holds both, so a tail mapped for one album can never be
+    // appended behind another - the check happens where the rows are taken.
+    private final TailStore<androidx.media3.common.MediaItem> tailStore = new TailStore<>();
     private static final int TAIL_CHUNK = 20;
 
-    /** Replace the stored tail. Called from a worker thread; the list is copied. */
-    /** The generation of the selection now playing. Called when a queue is set. */
-    public int queueGeneration() { return queueGeneration; }
-
+    /** The generation of the selection now playing. Called on the same thread that sets
+     *  the queue, before the bridge call resolves, so the tail that follows matches. */
     public void setQueueGeneration(int generation) {
-        queueGeneration = generation;
+        tailStore.setGeneration(generation);
     }
 
+    public int queueGeneration() { return tailStore.generation(); }
+
+    /** Accept the rest of the queue for a selection, or drop it as stale. */
     public void setTail(java.util.List<androidx.media3.common.MediaItem> rest, int generation) {
-        if (generation != queueGeneration) return;      // a newer selection owns the player
-        synchronized (tail) {
-            tail.clear();
-            if (rest != null) tail.addAll(rest);
-            tailCursor = 0;
-            tailGeneration = generation;
-        }
-        // The player belongs to the main thread; a caller on a worker thread must not
-        // touch it, so the append is posted rather than run here.
+        if (!tailStore.accept(rest, generation)) return;
         new android.os.Handler(android.os.Looper.getMainLooper()).post(this::appendFromTail);
     }
 
-    public int tailRemaining() {
-        synchronized (tail) { return Math.max(0, tail.size() - tailCursor); }
-    }
+    public int tailRemaining() { return tailStore.remaining(); }
 
     /** Append the next chunk when fewer than five rows are left ahead of the current
      *  one. Nothing is replaced, so the track that is playing is never restarted. */
@@ -698,15 +681,8 @@ public class MediaPlaybackService extends MediaSessionService {
             ExoPlayer p = player;
             if (p == null) return;
             int ahead = p.getMediaItemCount() - (p.getCurrentMediaItemIndex() + 1);
-            java.util.List<androidx.media3.common.MediaItem> chunk;
-            synchronized (tail) {
-                if (tailGeneration != queueGeneration) return;   // stale rows, never appended
-                int take = com.venx.music.playback.NativeQueue.tailChunk(
-                        ahead, tail.size() - tailCursor, TAIL_CHUNK);
-                if (take <= 0) return;
-                chunk = new java.util.ArrayList<>(tail.subList(tailCursor, tailCursor + take));
-                tailCursor += take;
-            }
+            java.util.List<androidx.media3.common.MediaItem> chunk = tailStore.take(ahead, TAIL_CHUNK);
+            if (chunk.isEmpty()) return;
             p.addMediaItems(chunk);
         } catch (Throwable ignored) { /* a tail that cannot be appended must not stop the sound */ }
     }
