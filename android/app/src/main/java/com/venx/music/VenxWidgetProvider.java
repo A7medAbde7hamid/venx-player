@@ -243,16 +243,13 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         int widthDp = Math.round(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) / density);
         int heightDp = Math.round(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 64) / density);
         boolean tall = heightDp >= 96;
-        boolean roomy = heightDp >= 72;
 
-        // One composition at three densities, chosen by the height the launcher
-        // actually gave the card: a 120dp card, a 76dp card and a 64dp card all
-        // draw the field, the cover square, the words and the control row - the
-        // short ones just have less room between them. The arrangement never
-        // changes shape, only its proportions.
+        // Two arrangements, one card: the tall card (4x2, 2x2) keeps the cover as a
+        // square inside the field with the controls along the bottom; the short one
+        // (4x1, 3x1) pins the cover to the side at full height and gathers the
+        // controls into one close group, which is what he asked for at those sizes.
         RemoteViews views = new RemoteViews(context.getPackageName(),
-                tall ? R.layout.venx_widget
-                     : (roomy ? R.layout.venx_widget_wide : R.layout.venx_widget_short));
+                tall ? R.layout.venx_widget : R.layout.venx_widget_short);
 
         // Controls are dropped, never squeezed: five when there is room for five
         // comfortable targets, three when there is room for three, one when the card

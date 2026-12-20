@@ -907,3 +907,25 @@ the roomier arrangement when the launcher gives it.
 
 Not observed, because there is no device or emulator here: how a launcher reports
 the height for a 1-cell card, and how the three densities look on his home screen.
+
+## 0.2.157 (versionCode 166) - the short cards take the cover at the side
+
+His instruction, and the scope he fixed: 4x1 and 3x1 only. The cover is pinned to
+the side and runs the card's full height, flush to the edge, so the card's rounded
+corner on that side is the cover's corner; and the controls are one group with
+even, close 6dp gaps, centred in the space the cover leaves, instead of spread
+across the whole width. 4x2 and 2x2 are untouched, exactly as they were in 0.2.156.
+
+The short card: cover 64dp wide, full height (26% of a 4x1 card, 36% of a 3x1),
+words in the space beside it, controls 30dp tall with 28dp buttons and 6dp gaps.
+The cover is drawn with centerCrop, so a wide or square cover fills the column
+instead of leaving bars.
+
+The taller 1-cell variant from 0.2.156 is gone: with the cover pinned to the side
+the card reads correctly at 64dp, so there is no reason to keep a second short
+layout. Two arrangements now, tall and short.
+
+Not observed, because there is no device or emulator here: how the launcher crops
+the cover column, and whether the rounded corner really follows the cover on the
+card's left edge (the card clips its children, so it should). What settles it: the
+two short sizes on his home screen.
