@@ -286,6 +286,18 @@ export function windowAfter(queue, start, repeat, size = 20) {
   return windowOf(list, start, repeat, size);
 }
 
+/** The album around a single tapped song, or the library when it has none. */
+async function widenSingle(track) {
+  try {
+    const { lib } = await import('./library.js');
+    const all = (lib.tracks || []).filter((x) => x && x.id && !x.missing);
+    if (!track) return [];
+    const sameAlbum = all.filter((x) => x.album && track.album && x.album === track.album && (x.artist || '') === (track.artist || ''));
+    const pool = sameAlbum.length > 1 ? sameAlbum : all;
+    return pool.slice().sort((a, b) => (a.trackNo || 0) - (b.trackNo || 0) || String(a.title || '').localeCompare(String(b.title || '')));
+  } catch { return []; }
+}
+
 /** The queue indices in the order they will play: his shuffle order when shuffle is
  *  on, the library order when it is not. The phone is given rows from this order, so a
  *  backgrounded app plays the same next track the screen would have played. */
@@ -295,6 +307,17 @@ function playbackOrder() {
 }
 
 export async function setQueue(tracks, startIndex = 0, context = 'Library', { autoplay = true } = {}) {
+  // One song tapped on its own used to be a queue of one: no next, no previous, and a
+  // notification that honestly offered neither. If he tapped a single song, the album
+  // it belongs to (or the library, when it belongs to no album) is the queue.
+  if (tracks.length === 1) {
+    const widened = await widenSingle(tracks[0]);
+    if (widened.length > 1) {
+      const at = Math.max(0, widened.findIndex((x) => x.id === tracks[0].id));
+      tracks = widened;
+      startIndex = at;
+    }
+  }
   player.queue = tracks.slice();
   player.context = context;
   player.index = clamp(startIndex, 0, tracks.length - 1);
@@ -529,6 +552,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
           title: track.title, artist: sessionArtist(track), album: track.album || '',
           position: seek || 0,
           t0: player._pressAt || 0,
+          gen: player._queueGen,
         });
       if (token !== loadToken) return;          // it began, but a newer tap wins
       if (!res?.ok) throw new Error(res?.message || 'native load failed');
@@ -806,10 +830,9 @@ function topUpNativeWindow() {
   if (!rows.length) return;
   player._seedEnd = end + rows.length;
   const items = rows.map((qi) => nativeItem(player.queue[qi]));
-  Promise.resolve(native.getState()).then((s) => {
-    const at = Number(s?.count) || 0;
-    return native.insertQueueItems(at, items, player._queueGen);
-  }).catch(() => {});
+  // Appended, not inserted at a counted index: the index was read and then used, so a
+  // change in between put the rows one place off. Appending has no index to get wrong.
+  Promise.resolve(native.appendQueueItems?.(items, player._queueGen)).catch(() => {});
 }
 
 function onEnded() {

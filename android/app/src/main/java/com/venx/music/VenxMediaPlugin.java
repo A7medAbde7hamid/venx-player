@@ -1330,6 +1330,48 @@ public class VenxMediaPlugin extends Plugin {
         });
     }
 
+    /** Rows appended to the end of the phone's timeline, for a given selection. No
+     *  index is read and then used, so there is nothing for a concurrent change to
+     *  move them past. */
+    @PluginMethod
+    public void appendQueueItems(PluginCall call) {
+        final JSArray items = call.getArray("items");
+        final int gen = call.getInt("gen", 0);
+        onMain(() -> {
+            JSObject ret = new JSObject();
+            try {
+                MediaPlaybackService svcGen = MediaPlaybackService.get();
+                if (svcGen != null && gen != svcGen.queueGeneration()) {
+                    ret.put("ok", false); ret.put("error", "stale"); call.resolve(ret); return;
+                }
+                ExoPlayer p = player();
+                if (p == null || items == null || items.length() == 0) {
+                    ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return;
+                }
+                java.util.List<MediaItem> list = new java.util.ArrayList<>();
+                for (int i = 0; i < items.length(); i++) {
+                    org.json.JSONObject row = items.getJSONObject(i);
+                    String uri = row.optString("uri", null);
+                    if (uri == null || uri.isEmpty()) continue;
+                    MediaMetadata.Builder meta = new MediaMetadata.Builder()
+                            .setTitle(row.optString("title", ""))
+                            .setArtist(row.optString("artist", ""))
+                            .setAlbumTitle(row.optString("album", ""));
+                    list.add(new MediaItem.Builder().setUri(Uri.parse(uri))
+                            .setMediaMetadata(meta.build()).build());
+                }
+                p.addMediaItems(list);
+                ret.put("ok", true);
+                ret.put("count", list.size());
+            } catch (Throwable e) {
+                lastError = "appendQueueItems: " + e;
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(e.getMessage()));
+            }
+            call.resolve(ret);
+        });
+    }
+
     @PluginMethod
     public void insertQueueItems(PluginCall call) {
         final JSArray items = call.getArray("items");

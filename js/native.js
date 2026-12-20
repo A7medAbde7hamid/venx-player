@@ -386,6 +386,11 @@ export const native = {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().setTail({ items, gen }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
+  /** Rows added to the end of the phone's timeline. No index to race with. */
+  async appendQueueItems(items, gen = 0) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().appendQueueItems({ items, gen }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
   async insertQueueItems(index, items, gen = 0) {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().insertQueueItems({ index, items, gen }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }

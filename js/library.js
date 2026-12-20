@@ -1117,7 +1117,27 @@ export async function refreshLibrary() {
   let restored = 0;
   for (const src of lib.sources.slice()) {
     try {
-      if (src.kind === 'native') { await importNativeLibrary(); continue; }
+      if (src.kind === 'native') {
+        await importNativeLibrary();
+        // The Android side needs the same treatment as a folder: a row whose file is
+        // gone from the phone's media store is marked and kept, not dropped. Before
+        // this, a deleted file was only noticed when he tried to play it, and the
+        // "not in place" sentence could never appear on his phone at all.
+        try {
+          const scanned = await native.scan();
+          if (Array.isArray(scanned) && scanned.length) {
+            const present = new Set(scanned.map((r) => `native:${r.id}|${r.size || 0}`));
+            const hereIds = new Set(lib.tracks.filter((t) => t.sourceId === src.id && t.fp).map((t) => t.fp));
+            for (const t of lib.tracks) {
+              if (t.sourceId !== src.id || !t.fp || !hereIds.has(t.fp)) continue;
+              const gone = !present.has(t.fp);
+              if (gone && !t.missing) { t.missing = true; marked++; await db.put('tracks', t); }
+              else if (!gone && t.missing) { t.missing = false; restored++; await db.put('tracks', t); }
+            }
+          }
+        } catch { /* a scan that cannot run marks nothing, and removes nothing */ }
+        continue;
+      }
       if (src.kind !== 'dir' || !src.handle) continue;
       const found = [];
       await walkDirectory(src.handle, '', found, 0);
