@@ -131,7 +131,13 @@ async function fetchText(url, { json = false } = {}) {
     if (!res?.ok) throw new Error(`HTTP ${res?.status}`);
     return json ? JSON.parse(res.data) : res.data;
   }
-  const res = await fetch(url, { headers: { Accept: json ? 'application/json' : 'text/html' } });
+  // Offline, a fetch can hang for as long as the radio wants to try. Eight seconds of
+  // "…" is indistinguishable from a broken screen, so give up early and let the caller
+  // say the offline sentence.
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 4000) : null;
+  const res = await fetch(url, { headers: { Accept: json ? 'application/json' : 'text/html' }, signal: ctl ? ctl.signal : undefined })
+    .finally(() => { if (timer) clearTimeout(timer); });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return json ? res.json() : res.text();
 }

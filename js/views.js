@@ -1351,8 +1351,13 @@ function sleepCountdown() {
 }
 
 // The header names where playback came from. A filesystem path is never a name.
+const STR_DEMO = { ar: 'مكتبة تجريبية', en: 'Demo library' };
 function sourceLabel(track) {
   const ctx = String(player.context || '');
+  // The demo import stamped its label in whatever language the app was in at that
+  // moment, so an install that imported in Arabic kept «مكتبة تجريبية» in English mode.
+  // The label is a known one, so it is translated at the moment it is shown.
+  if (ctx && (ctx === STR_DEMO.ar || ctx === STR_DEMO.en)) return t('demoLibrary');
   const leaf = (v) => String(v || '').split('/').filter(Boolean).pop() || '';
   if (ctx && !ctx.includes('/') && !/^library$/i.test(ctx)) return ctx;
   if (track?.album) return track.album;
@@ -2651,7 +2656,7 @@ export async function openBackupsSheet() {
   openSheet({
     title: t('backupsTitle'),
     body: `<div class="bk-body">
-      <p class="ef-note">${rows.length ? esc(tf('backupsCount', { n: rows.length, size: size(rows.reduce((n, r) => n + r.bytes, 0)) })) : esc(t('backupsNone'))}</p>
+      <p class="ef-note">${rows.length ? esc(tf(rows.length === 1 ? 'backupsCountOne' : 'backupsCount', { n: rows.length, size: size(rows.reduce((n, r) => n + r.bytes, 0)) })) : esc(t('backupsNone'))}</p>
       <div class="bk-list" id="bkList"></div>
       <button class="btn btn-primary bk-now" id="bkNow">${esc(t('backupsNow'))}</button>
       <p class="ef-note">${esc(t('backupsNote'))}</p>

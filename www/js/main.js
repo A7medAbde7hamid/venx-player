@@ -1479,6 +1479,9 @@ async function boot() {
   }
   // Installing an older build over a newer one would leave records this build
   // does not understand. Say so plainly and touch nothing.
+  // The language has to be in place before anything is spoken: this screen appears when
+  // the app refuses to start, which is the worst moment to hand him the wrong language.
+  await initLang();
   const newer = await (await import('./db.js')).newerLibraryVersion();
   if (newer) {
     const host = document.getElementById('view') || document.body;
@@ -1489,7 +1492,6 @@ async function boot() {
     return;
   }
   (await import('./db.js')).recordSchemaVersion().catch(() => {});
-  await initLang();
   // at boot, not only from the picker: on Android 12 and older AppCompat has nowhere
   // to persist the choice, so without this a cold start hands the notification, the
   // widget labels and the permission prompts back to the phone's language
