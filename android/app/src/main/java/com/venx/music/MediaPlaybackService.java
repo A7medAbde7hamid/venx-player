@@ -359,6 +359,10 @@ public class MediaPlaybackService extends MediaSessionService {
             // the case he hit - is the press handed to the page, which owns the list.
             @Override
             public void seekToNext() {
+                NativeDiag.note(MediaPlaybackService.this, "skip",
+                        "next items=" + (player == null ? -1 : player.getMediaItemCount())
+                        + " index=" + (player == null ? -1 : player.getCurrentMediaItemIndex())
+                        + " has=" + (player != null && player.hasNextMediaItem()));
                 if (player != null && player.hasNextMediaItem()) { player.seekToNext(); return; }
                 MainActivity.callJs("window.__venxSkip&&window.__venxSkip(1);");
             }
@@ -371,6 +375,10 @@ public class MediaPlaybackService extends MediaSessionService {
 
             @Override
             public void seekToPrevious() {
+                NativeDiag.note(MediaPlaybackService.this, "skip",
+                        "prev items=" + (player == null ? -1 : player.getMediaItemCount())
+                        + " index=" + (player == null ? -1 : player.getCurrentMediaItemIndex())
+                        + " has=" + (player != null && player.hasPreviousMediaItem()));
                 if (player != null && player.hasPreviousMediaItem()) { player.seekToPrevious(); return; }
                 MainActivity.callJs("window.__venxSkip&&window.__venxSkip(-1);");
             }
@@ -590,7 +598,9 @@ public class MediaPlaybackService extends MediaSessionService {
                 + " state=" + statePlaybackState
                 + " items=" + stateItemCount
                 + " index=" + stateIndex
-                + " session=" + (session != null);
+                + " session=" + (session != null)
+                + " next=" + stateHasNext
+                + " queue=" + (player == null ? -1 : player.getMediaItemCount());
     }
 
     public int sessionId() { return stateSessionId; }
