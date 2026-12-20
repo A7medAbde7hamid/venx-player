@@ -1178,3 +1178,29 @@ Play path, instrumented rather than guessed:
 Not measured: the numbers themselves. There is no device here, so what I can say is
 that the instrument exists and where it reports; the values are his to read from
 Device check after one track.
+
+## 0.2.171 (versionCode 180) - the widget is one bitmap, not a translation
+
+Four rounds of RemoteViews lost the cover size, the gradient, the spacing and a
+control, because a launcher widget can only compose stock views at fixed dp. The
+card is now drawn once, in WidgetCard.java, on a Canvas at the launcher's own dp:
+
+- the field is the palette gradient with the 20dp corners cut into it;
+- the cover is the card's full height on the left, inset 4dp, with its own 16dp
+  corners - 112dp in a 4x2, 56dp in a 4x1 or 3x1, 48dp in a 2x2;
+- the words sit beside it, vertically centred in the space above the controls;
+- the controls divide the area right of the cover into equal slices, five where the
+  card is wide and three where it is not, and each glyph is drawn in its slice.
+
+The layout is one ImageView plus a row of invisible buttons over the same slices, so
+a tap lands on the glyph it looks like it lands on, and the whole card still opens
+the app. The bitmap is regenerated on every refresh from the saved state, so a
+killed process still draws the right card.
+
+This also fixes the three faults from his screenshot: the cover is sized from the
+card rather than a row, the cover no longer runs past the card's left edge (the
+inset is in the drawing), and 3x1 shows three controls rather than one.
+
+Not verified: how a launcher draws a match_parent ImageView with a bitmap - whether
+it stretches it (fitXY is set, so it should fill exactly) - and whether the invisible
+buttons land where the glyphs are on his grid. Both need his phone.

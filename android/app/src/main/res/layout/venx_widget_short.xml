@@ -1,127 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The short card: 4x1 and 3x1. Same field, same type, same controls as the tall
-     card, with two things he asked for: the cover is pinned to the side and runs
-     the card's full height, flush to the edge, so the card's rounded corner on
-     that side is the cover's corner; and the controls are a group with even, close
-     gaps, centred in the space the cover leaves, instead of being spread across
-     the whole width.
-
-     The cover is fixed at 64dp wide here, which is 26% of a 4x1 card and 36% of a
-     3x1 card; the words take what is left. Nothing else changes shape. -->
+<!-- The card is one bitmap, drawn by WidgetCard at the launcher's own dp, with a row
+     of invisible buttons over the controls. RemoteViews cannot hold this design: it
+     can only compose stock views at fixed dp, which is why every earlier attempt
+     lost the cover size, the gradient and a control. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
     <ImageView
-        android:id="@+id/widget_bg"
+        android:id="@+id/widget_card"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY"
-        android:src="@drawable/venx_widget_bg"
         android:contentDescription="@string/app_name" />
 
-    <!-- the cover keeps its own corners: inset 4dp so the 16dp radius is visible
-         against the card, which keeps its own 20dp radius on top of it -->
-    <ImageView
-        android:id="@+id/widget_art"
-        android:layout_width="64dp"
-        android:layout_height="match_parent"
-        android:layout_gravity="start"
-        android:layout_margin="4dp"
-        android:scaleType="centerCrop"
-        android:contentDescription="@string/widget_cover" />
-
+    <!-- equal slices over the area right of the 112dp cover, matching the drawn glyphs -->
     <LinearLayout
+        android:id="@+id/widget_controls"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginStart="72dp"
-        android:orientation="vertical"
-        android:gravity="center_vertical"
-        android:paddingStart="9dp"
-        android:paddingEnd="6dp">
+        android:layout_height="34dp"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="56dp"
+        android:layout_marginBottom="4dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
-        <TextView
-            android:id="@+id/widget_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:singleLine="true"
-            android:ellipsize="end"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:includeFontPadding="false"
-            android:textColor="#ffffff" />
-
-        <TextView
-            android:id="@+id/widget_artist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:singleLine="true"
-            android:ellipsize="end"
-            android:textSize="9.5sp"
-            android:includeFontPadding="false"
-            android:visibility="gone"
-            android:textColor="#ccffffff" />
-
-        <!-- a group with even, close gaps, centred in the space the cover leaves -->
-        <LinearLayout
-            android:id="@+id/widget_controls"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="3dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <ImageButton
-                android:id="@+id/widget_shuffle"
-                android:layout_width="28dp"
-                android:layout_height="match_parent"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_shuffle"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/app_name" />
-
-            <ImageButton
-                android:id="@+id/widget_prev"
-                android:layout_width="28dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_prev"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/app_name" />
-
-            <ImageButton
-                android:id="@+id/widget_play"
-                android:layout_width="32dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_play"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/widget_shuffle" />
-
-            <ImageButton
-                android:id="@+id/widget_next"
-                android:layout_width="28dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_next"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/widget_prev" />
-
-            <ImageButton
-                android:id="@+id/widget_repeat"
-                android:layout_width="28dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_repeat"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/widget_play" />
-        </LinearLayout>
+        <ImageButton android:id="@+id/widget_shuffle" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:contentDescription="@string/widget_shuffle" />
+        <ImageButton android:id="@+id/widget_prev" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:contentDescription="@string/widget_prev" />
+        <ImageButton android:id="@+id/widget_play" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:contentDescription="@string/widget_play" />
+        <ImageButton android:id="@+id/widget_next" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:contentDescription="@string/widget_next" />
+        <ImageButton android:id="@+id/widget_repeat" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:contentDescription="@string/widget_repeat" />
     </LinearLayout>
 </FrameLayout>

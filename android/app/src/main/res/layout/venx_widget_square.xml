@@ -1,142 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The square card: 2x2. The same centred control group as the tall card, and the
-     cover at a fixed size because a cover the row's height would take most of the
-     width and starve the words. -->
-<!-- The tall card: 4x2 and 2x2. The field is the cover's colour, the cover is a
-     rounded square inside it, the words sit beside the cover and the controls run
-     along the bottom. The wide card is venx_widget_wide.xml and differs only in
-     where the controls sit, because a 64dp card has no room for a second row.
-
-     The fill is an ImageView behind everything, not the root's background: a
-     launcher widget cannot be handed a new drawable, only a recoloured view, so
-     the rounded shape lives in venx_widget_bg and the colour is a filter on it. -->
+<!-- 2x2: the same drawn card with a 48dp cover and three controls. -->
+<!-- The card is one bitmap, drawn by WidgetCard at the launcher's own dp, with a row
+     of invisible buttons over the controls. RemoteViews cannot hold this design: it
+     can only compose stock views at fixed dp, which is why every earlier attempt
+     lost the cover size, the gradient and a control. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
     <ImageView
-        android:id="@+id/widget_bg"
+        android:id="@+id/widget_card"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY"
-        android:src="@drawable/venx_widget_bg"
         android:contentDescription="@string/app_name" />
 
+    <!-- equal slices over the area right of the 112dp cover, matching the drawn glyphs -->
     <LinearLayout
+        android:id="@+id/widget_controls"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:padding="9dp">
+        android:layout_height="34dp"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="48dp"
+        android:layout_marginBottom="4dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <!-- 2x2 only: the cover keeps a fixed 52dp. Sized from the row height it
-                 would be 68dp of a 110dp card and leave the words 14dp. -->
-            <ImageView
-                android:id="@+id/widget_art"
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:background="@drawable/venx_widget_art_bg"
-                android:scaleType="fitCenter"
-                android:contentDescription="@string/widget_cover" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="10dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/widget_title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:maxLines="2"
-                    android:ellipsize="end"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:includeFontPadding="false"
-                    android:textColor="#ffffff" />
-
-                <TextView
-                    android:id="@+id/widget_artist"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:maxLines="1"
-                    android:singleLine="true"
-                    android:ellipsize="end"
-                    android:textSize="11sp"
-                    android:includeFontPadding="false"
-                    android:textColor="#ccffffff" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Evenly spread by weight, so a card that drops shuffle and repeat has
-             three controls in the same rhythm rather than three huddled on one side. -->
-        <!-- a centred group with even, close gaps, the way the short card does it,
-             rather than five buttons weighted across the whole width -->
-        <LinearLayout
-            android:id="@+id/widget_controls"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:layout_gravity="center_horizontal"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <ImageButton
-                android:id="@+id/widget_shuffle"
-                android:layout_width="36dp"
-                android:layout_height="match_parent"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_shuffle"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/app_name" />
-
-            <ImageButton
-                android:id="@+id/widget_prev"
-                android:layout_width="36dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_prev"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/app_name" />
-
-            <ImageButton
-                android:id="@+id/widget_play"
-                android:layout_width="44dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_play"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/widget_shuffle" />
-
-            <ImageButton
-                android:id="@+id/widget_next"
-                android:layout_width="36dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_next"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/widget_prev" />
-
-            <ImageButton
-                android:id="@+id/widget_repeat"
-                android:layout_width="36dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_widget_repeat"
-                android:scaleType="centerInside"
-                android:contentDescription="@string/widget_play" />
-        </LinearLayout>
+        <ImageButton android:id="@+id/widget_prev" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:contentDescription="@string/widget_prev" />
+        <ImageButton android:id="@+id/widget_play" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:contentDescription="@string/widget_play" />
+        <ImageButton android:id="@+id/widget_next" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:contentDescription="@string/widget_next" />
     </LinearLayout>
 </FrameLayout>

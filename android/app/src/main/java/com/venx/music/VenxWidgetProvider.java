@@ -246,7 +246,6 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    /** The cover's colour, from the same rules the app's now-playing screen uses. */
     private static int[] paletteOf(Bitmap art) {
         try {
             int size = Math.min(art.getWidth(), art.getHeight());
@@ -267,68 +266,38 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         int heightDp = Math.round(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 64) / density);
         boolean tall = heightDp >= 96;
 
-        // Two arrangements, one card: the tall card (4x2, 2x2) keeps the cover as a
-        // square inside the field with the controls along the bottom; the short one
-        // (4x1, 3x1) pins the cover to the side at full height and gathers the
-        // controls into one close group, which is what he asked for at those sizes.
-        // three arrangements, one family: the tall card (4x2) sizes its cover from the
-        // row height, the square card (2x2) keeps a fixed cover so the words keep their
-        // room, and the short card (4x1, 3x1) pins the cover to the side.
-        int layout = tall
-                ? (widthDp >= 180 ? R.layout.venx_widget : R.layout.venx_widget_square)
-                : R.layout.venx_widget_short;
+        // Which of the four compositions this instance is, and the cover width the
+        // layout and the drawing have to agree on.
+        int layout;
+        int coverW;
+        if (tall) {
+            if (widthDp >= 180) { layout = R.layout.venx_widget; coverW = 112; }        // 4x2
+            else { layout = R.layout.venx_widget_square; coverW = 48; }                 // 2x2
+        } else {
+            layout = R.layout.venx_widget_short; coverW = 56;                            // 4x1, 3x1
+        }
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
 
-        // Controls are dropped, never squeezed: five when there is room for five
-        // comfortable targets, three when there is room for three, one when the card
-        // is too small for anything else.
-        boolean five = widthDp >= 220;
-        boolean three = tall ? widthDp >= 100 : widthDp >= 150;
-        int gone = android.view.View.GONE, shown = android.view.View.VISIBLE;
-        views.setViewVisibility(R.id.widget_shuffle, five ? shown : gone);
-        views.setViewVisibility(R.id.widget_repeat, five ? shown : gone);
-        views.setViewVisibility(R.id.widget_prev, three ? shown : gone);
-        views.setViewVisibility(R.id.widget_next, three ? shown : gone);
-        // the words come before the cover: at the narrowest size a cover would leave
-        // the title about ten dp, so the cover is the thing that goes
-        // a tall card always has room for the cover square; a wide one only if it is wide
-        views.setViewVisibility(R.id.widget_art, (tall || widthDp >= 130) ? shown : gone);
-
-        // The field is the cover's colour, flat, and the words are white or near-black
-        // by the palette's own luminance - the same rule the now-playing screen uses.
-        int[] p = sPalette;
-        int field = p == null ? 0xE60B0B0F : android.graphics.Color.rgb(p[0], p[1], p[2]);
-        int ink = p == null ? 0xffffffff : ArtPalette.onColor(field & 0xffffff);
-        int soft = (ink == 0xffffffff) ? 0xccffffff : 0xb30b0b0f;
+        // One bitmap holds the whole card: gradient field, cover, words and glyphs.
         try {
-            views.setInt(R.id.widget_bg, "setColorFilter", field);
-            for (int vid : new int[]{R.id.widget_shuffle, R.id.widget_prev, R.id.widget_play,
-                    R.id.widget_next, R.id.widget_repeat}) {
-                views.setInt(vid, "setColorFilter", ink);
-            }
-            views.setTextColor(R.id.widget_title, ink);
-            views.setTextColor(R.id.widget_artist, soft);
-        } catch (Throwable ignored) { /* a launcher that refuses the filter keeps the plain card */ }
+            Bitmap card = WidgetCard.render(context, widthDp, heightDp, coverW, sPalette,
+                    sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle,
+                    sArtist, sPlaying, sArt);
+            if (card != null) views.setImageViewBitmap(R.id.widget_card, card);
+        } catch (Throwable err) {
+            NativeDiag.record(context, "widget-card", err);
+        }
 
-        views.setTextViewText(R.id.widget_title, sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle);
-        views.setTextViewText(R.id.widget_artist, sArtist);
-        views.setImageViewResource(R.id.widget_play,
-                sPlaying ? R.drawable.ic_widget_pause : R.drawable.ic_widget_play);
-        // A screen reader hears what each control does. These are set here, by id,
-        // because the layout's own attributes were shifted one button along: shuffle
-        // announced "Venx", play announced "Shuffle", next announced "Previous".
-        views.setContentDescription(R.id.widget_shuffle, context.getString(R.string.widget_shuffle));
-        views.setContentDescription(R.id.widget_prev, context.getString(R.string.widget_prev));
-        views.setContentDescription(R.id.widget_next, context.getString(R.string.widget_next));
-        views.setContentDescription(R.id.widget_repeat, context.getString(R.string.widget_repeat));
-        views.setContentDescription(R.id.widget_art, context.getString(R.string.widget_cover));
+        // Controls are dropped rather than squeezed: five where the card is wide, three
+        // where it is not, and the invisible buttons line up with the drawn glyphs
+        // because both divide the same area into equal slices.
+        boolean five = widthDp >= 220;
+        int gone = android.view.View.GONE, shown = android.view.View.VISIBLE;
+        try { views.setViewVisibility(R.id.widget_shuffle, five ? shown : gone); } catch (Throwable ignored) {}
+        try { views.setViewVisibility(R.id.widget_repeat, five ? shown : gone); } catch (Throwable ignored) {}
         views.setContentDescription(R.id.widget_play,
                 context.getString(sPlaying ? R.string.widget_pause : R.string.widget_play));
-        if (sArt != null) views.setImageViewBitmap(R.id.widget_art, rounded(context, sArt));
-        else views.setImageViewResource(R.id.widget_art, R.drawable.ic_stat_venx);
 
-        // Every glyph is wired to the action it draws: previous goes back, next
-        // advances, the middle one plays or pauses.
         setIfPresent(views, R.id.widget_prev, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, 3));
         setIfPresent(views, R.id.widget_play, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 1));
         setIfPresent(views, R.id.widget_next, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_NEXT, 2));
@@ -340,9 +309,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent openPi = PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        setIfPresent(views, R.id.widget_art, openPi);
-        setIfPresent(views, R.id.widget_title, openPi);
-        setIfPresent(views, R.id.widget_artist, openPi);
+        setIfPresent(views, R.id.widget_card, openPi);
         return views;
     }
 
@@ -361,7 +328,6 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         try { views.setOnClickPendingIntent(id, pi); } catch (Throwable ignored) { /* not in this layout */ }
     }
 
-    /** The artwork, cut to the card's corner radius so it cannot bleed outside it. */
     private static Bitmap rounded(Context context, Bitmap source) {
         try {
             int size = Math.min(source.getWidth(), source.getHeight());
