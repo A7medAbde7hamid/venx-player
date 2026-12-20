@@ -1101,7 +1101,12 @@ export async function refreshLibrary() {
 export async function importNativeLibrary() {
   const info = await native.requestPermission();
   if (!info.ok) {
-    toast(info?.granted === false ? t('permissionNeeded') : (info?.message ? t('permissionNeeded') : t('permissionNeeded')));
+    // three different failures, three different sentences: a granted permission with a
+    // failed scan is not a permission problem, and telling him it is sends him to fix
+    // the wrong thing
+    if (info?.granted === false) toast(t('permissionNeeded'));
+    else if (info?.message) toast(t('scanFailed'));
+    else toast(t('permissionNeeded'));
     return 0;
   }
   let found = await native.scan();

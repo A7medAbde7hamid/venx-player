@@ -674,6 +674,8 @@ function wire() {
           await render();
         } else if (res?.ok) {
           toast(t('archiveSavedPrivate'), 6000);
+        } else if (res?.reason === 'no-space') {
+          toast(t('noSpaceForDownload'), 6000);
         } else {
           toast(t('tLinkFail')(res?.reason || 'error'), 5000);
         }
@@ -1452,6 +1454,10 @@ async function boot() {
   }
   (await import('./db.js')).recordSchemaVersion().catch(() => {});
   await initLang();
+  // at boot, not only from the picker: on Android 12 and older AppCompat has nowhere
+  // to persist the choice, so without this a cold start hands the notification, the
+  // widget labels and the permission prompts back to the phone's language
+  try { native.setAppLocale?.(lang); } catch { /* no native side */ }
   // an error that kills a screen must leave a trace the app can show, because a
   // silent failure is indistinguishable from "the button does nothing"
   window.addEventListener('error', (e) => {
@@ -1464,7 +1470,10 @@ async function boot() {
   let saidNoSpace = false;
   const noteQuota = (err) => {
     const name = String(err?.name || '') + ' ' + String(err?.message || err || '');
-    if (saidNoSpace || !/QuotaExceeded|quota/i.test(name)) return false;
+    if (!/QuotaExceeded|quota/i.test(name)) return false;
+    // already said: still a quota error, so it must not fall through to the generic
+    // message - one sentence per kind, not one per launch
+    if (saidNoSpace) return true;
     saidNoSpace = true;
     import('./i18n.js').then(({ t }) => toast(t('storageFull'), 6000)).catch(() => {});
     return true;

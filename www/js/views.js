@@ -2264,7 +2264,7 @@ export function openEditInfo(track) {
           if (player.current) { renderPlayerBar(); syncButtons(); }
           if (!writeFile) {
             closeSheet();
-            toast(tf('savedTracks', { n }));
+            toast(tf(n === 1 ? 'savedOne' : n === 2 ? 'savedTwo' : (n >= 3 && n <= 10 ? 'savedFew' : 'savedTracks'), { n }));
             return;
           }
           const key = track.albumKey || albumKeyOf(track);
@@ -2382,7 +2382,7 @@ function openFolderNamer(group) {
         const album = body.querySelector('#fnAlbum')?.value.trim() || group.name;
         const artist = body.querySelector('#fnArtist')?.value.trim() || 'Unknown artist';
         const n = await updateTrackInfo(ids, { album, artist, albumArtist: artist }, { wholeAlbum: false });
-        toast(tf('namedTracks', { n }));
+        toast(tf(n === 1 ? 'namedOne' : n === 2 ? 'namedTwo' : (n >= 3 && n <= 10 ? 'namedFew' : 'namedTracks'), { n }));
         if (player.current) { renderPlayerBar(); syncButtons(); }
         openCleanupSheet();
       });

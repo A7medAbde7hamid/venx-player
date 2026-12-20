@@ -40,14 +40,15 @@ export function isNewer(info, installedCode = versionCodeOf()) {
 // One sentence per failure, never a stack trace in his face.
 export function updateSentence(reason) {
   switch (reason) {
-    case 'offline': return 'Could not reach the update page. Nothing was downloaded.';
-    case 'empty': return 'The update page had nothing in it. Nothing was downloaded.';
-    case 'size': return 'The download did not match the size it should be. Nothing was installed.';
-    case 'hash': return 'The download did not match its checksum. Nothing was installed.';
-    case 'install': return 'The download finished but the installer did not open.';
-    case 'permission': return 'Android blocked the installer. Allow Venx to install apps, then try again. The file is downloaded and waiting.';
+    case 'offline': return t('updOffline');
+    case 'empty': return t('updEmpty');
+    case 'size': return t('updSize');
+    case 'hash': return t('updHash');
+    case 'hash-missing': return t('updHashMissing');
+    case 'install': return t('updInstall');
+    case 'permission': return t('updPermission');
     case 'no-space': return t('noSpaceForDownload');
-    default: return 'The update could not be checked. Nothing was changed.';
+    default: return t('updDefault');
   }
 }
 

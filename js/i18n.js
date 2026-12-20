@@ -1531,6 +1531,8 @@ Object.assign(STR.ar, {
   permissionNeeded: 'محتاج إذن عشان أقرا الأغاني اللي على تليفونك',
   savedTracks: 'اتحفظوا {n} أغنية',
   namedTracks: 'اتسمّوا {n} أغنية',
+  savedFew: 'اتحفظوا {n} أغاني',
+  namedFew: 'اتسمّوا {n} أغاني',
 });
 Object.assign(STR.en, {
   shuffleOn: 'Shuffle on',
@@ -1547,6 +1549,8 @@ Object.assign(STR.en, {
   permissionNeeded: 'Venx needs permission to read your music',
   savedTracks: 'Saved {n} tracks',
   namedTracks: 'Named {n} tracks',
+  savedFew: 'Saved {n} tracks',
+  namedFew: 'Named {n} tracks',
 });
 Object.assign(STR.ar, { noSpaceForDownload: 'مساحة التليفون خلصت. فضّي شوية وبعدين جرّب تاني. مفيش حاجة اتحملت.' });
 Object.assign(STR.en, { noSpaceForDownload: 'There is not enough free space on the phone. Free some up and try again. Nothing was downloaded.' });
@@ -1635,4 +1639,34 @@ Object.assign(STR.en, {
   eqNoteBrowser: "The equaliser shapes the phone's own audio, so it works in the app rather than in a browser tab. In this browser the sliders will move and the sound will not change.",
   eqNoteNoSession: 'This phone did not give Venx an audio session to shape, so the sliders will move but the sound will not change.',
   eqTurnOn: 'Turn the equaliser on',
+});
+Object.assign(STR.ar, {
+  scanFailed: 'المسح ما كملش. جرّب تاني، ولو فضل كده اقفل التطبيق وافتحه.',
+  savedOne: 'اتحفظت أغنية واحدة',
+  savedTwo: 'اتحفظت أغنيتين',
+  namedOne: 'اتسمّت أغنية واحدة',
+  namedTwo: 'اتسمّت أغنيتين',
+  updOffline: 'مش قادر أوصل لصفحة التحديث. مفيش حاجة اتنزلت.',
+  updEmpty: 'صفحة التحديث فاضية. مفيش حاجة اتنزلت.',
+  updSize: 'الملف اللي اتنزل مش بالحجم اللي المفروض يكون. مفيش حاجة اتركبت.',
+  updHash: 'الملف اللي اتنزل مش مطابق للبصمة بتاعته. مفيش حاجة اتركبت.',
+  updHashMissing: 'صفحة التحديث مفيهاش بصمة للملف، فمش هقدر أتأكد منه. مفيش حاجة اتركبت.',
+  updInstall: 'التنزيل خلص بس المثبّت مفتحش.',
+  updPermission: 'أندرويد منع المثبّت. اسمح لفينكس إنه يثبّت تطبيقات، وبعدين جرّب تاني. الملف اتنزل ومستني.',
+  updDefault: 'مش قادر أشوف لو فيه تحديث. مفيش حاجة اتغيرت.',
+});
+Object.assign(STR.en, {
+  scanFailed: 'The scan did not finish. Try again, and if it keeps happening close the app and open it.',
+  savedOne: 'Saved 1 track',
+  savedTwo: 'Saved 2 tracks',
+  namedOne: 'Named 1 track',
+  namedTwo: 'Named 2 tracks',
+  updOffline: 'Could not reach the update page. Nothing was downloaded.',
+  updEmpty: 'The update page had nothing in it. Nothing was downloaded.',
+  updSize: 'The download did not match the size it should be. Nothing was installed.',
+  updHash: 'The download did not match its checksum. Nothing was installed.',
+  updHashMissing: 'The update page has no checksum, so the download cannot be verified. Nothing was installed.',
+  updInstall: 'The download finished but the installer did not open.',
+  updPermission: 'Android blocked the installer. Allow Venx to install apps, then try again. The file is downloaded and waiting.',
+  updDefault: 'The update could not be checked. Nothing was changed.',
 });
