@@ -1869,3 +1869,13 @@ Object.assign(STR.en, {
 Object.assign(STR.ar, {
   screenFailed: 'شاشة {screen} مش عايزة تفتح. جرّبها تاني، ولو حصلت تاني اضغط التفاصيل وابعتلي اللي فيها.',
 });
+
+// ---------- the three numbers that looked like one ----------
+Object.assign(STR.en, {
+  diagLibraryLoad: 'Library load: {ms} ms — {tracks} rows read, {usable} playable now',
+  diagUpgradeKept: 'At the upgrade: {tracks} tracks, {covers} covers and {timed} timed lyric sets were kept',
+});
+Object.assign(STR.ar, {
+  diagLibraryLoad: 'تحميل المكتبة: {ms} مللي — {tracks} صف مقروء، و{usable} جاهزة للتشغيل دلوقتي',
+  diagUpgradeKept: 'وقت الترقية: اتساب {tracks} أغنية و{covers} غلاف و{timed} كلمات متوقّتة',
+});

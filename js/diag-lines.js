@@ -115,7 +115,10 @@ export async function diagLines(d, sum) {
 
   // how long the library took to load on this phone, with its size
   if (sum.load && sum.load.ms >= 0) {
-    push(tf('diagLibraryLoad', { ms: sum.load.ms, tracks: sum.load.tracks }));
+    // Three different numbers for the same library is what he saw: 473 in the header,
+    // 475 rows read here, 505 at the upgrade. They are three different things and the
+    // screen now says which is which instead of leaving him to guess.
+    push(tf('diagLibraryLoad', { ms: sum.load.ms, tracks: sum.load.tracks, usable: lib.tracks.length }));
   }
 
   // the join between tracks: counted by the phone, not claimed by us

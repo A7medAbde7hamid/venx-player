@@ -113,6 +113,35 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         super.onAppWidgetOptionsChanged(context, manager, id, newOptions);
     }
 
+    /**
+     * The host tells us when a card is gone. Without this the provider kept a binding
+     * it had no card for: Device check showed "cards updated 1/1" for a widget that was
+     * removed from the home screen, which reads as a working widget and is not one.
+     * The last card leaving also clears the state, so a later process draws a fresh
+     * card instead of yesterday's track.
+     */
+    @Override
+    public void onDeleted(Context context, int[] ids) {
+        super.onDeleted(context, ids);
+        try {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] left = manager.getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class));
+            WidgetDiag.record(context, "deleted", (ids == null ? 0 : ids.length) + " removed, " + (left == null ? 0 : left.length) + " left");
+            if (left == null || left.length == 0) {
+                sLastSig = null;
+                sTitle = "";
+                sArtist = "";
+                sPlaying = false;
+                sArt = null;
+                sPalette = null;
+                sProgress = 0f;
+                sPosMs = -1;
+                sDurMs = -1;
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+            }
+        } catch (Throwable ignored) { }
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
