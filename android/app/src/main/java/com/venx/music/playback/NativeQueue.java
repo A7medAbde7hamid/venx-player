@@ -78,6 +78,18 @@ public final class NativeQueue {
         return STOP;
     }
 
+    /**
+     * How many rows of the stored tail to append now. The phone keeps at least five
+     * rows ahead of the sound, so a transition always has somewhere to go; the tail is
+     * appended in chunks rather than all at once so a long album costs nothing until it
+     * is needed.
+     */
+    public static int tailChunk(int ahead, int remaining, int chunk) {
+        if (remaining <= 0) return 0;
+        if (ahead > 5) return 0;
+        return Math.min(remaining, chunk);
+    }
+
     /** Where a wrap lands. A single row wraps to itself, which is the same row played
      *  again rather than a second item invented to point at it. */
     public static int wrapTarget(int size) { return 0; }

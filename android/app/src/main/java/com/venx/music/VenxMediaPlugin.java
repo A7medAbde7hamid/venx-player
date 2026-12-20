@@ -1132,6 +1132,53 @@ public class VenxMediaPlugin extends Plugin {
     private static final java.util.concurrent.atomic.AtomicInteger queueSeq =
             new java.util.concurrent.atomic.AtomicInteger();
 
+    /**
+     * The rest of the queue, for the service to append itself. Mapped off the main
+     * thread and stored without touching the player, so it cannot sit in front of the
+     * first sample: the seed has already started the sound by the time this arrives.
+     */
+    @PluginMethod
+    public void setTail(PluginCall call) {
+        final JSArray items = call.getArray("items");
+        if (items == null || items.length() == 0) {
+            MediaPlaybackService svc = MediaPlaybackService.get();
+            if (svc != null) svc.setTail(new java.util.ArrayList<>());
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("count", 0);
+            call.resolve(ret);
+            return;
+        }
+        new Thread(() -> {
+            try {
+                java.util.List<MediaItem> list = new java.util.ArrayList<>();
+                for (int i = 0; i < items.length(); i++) {
+                    org.json.JSONObject row = items.getJSONObject(i);
+                    String uri = row.optString("uri", null);
+                    if (uri == null || uri.isEmpty()) continue;
+                    MediaMetadata.Builder meta = new MediaMetadata.Builder()
+                            .setTitle(row.optString("title", ""))
+                            .setArtist(row.optString("artist", ""))
+                            .setAlbumTitle(row.optString("album", ""));
+                    list.add(new MediaItem.Builder().setUri(Uri.parse(uri))
+                            .setMediaMetadata(meta.build()).build());
+                }
+                MediaPlaybackService svc = MediaPlaybackService.get();
+                if (svc != null) svc.setTail(list);
+                JSObject ret = new JSObject();
+                ret.put("ok", svc != null);
+                ret.put("count", list.size());
+                call.resolve(ret);
+            } catch (Throwable e) {
+                lastError = "setTail: " + e;
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(e.getMessage()));
+                call.resolve(ret);
+            }
+        }, "venx-tail").start();
+    }
+
     public void setPlaylist(PluginCall call) {
         // Two quick taps start two of these. Whichever lands last used to win, which
         // could be the older album, so the newest call is the only one allowed to

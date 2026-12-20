@@ -177,8 +177,11 @@ export function initPlayer({ resolve }) {
     });
     native.onEnded(() => onEnded());
     native.onItemChanged?.((d) => {
-      if (!player._nativeQueue) return;
-      const i = Number(d?.index);
+      // The phone's timeline does not have to start at the first row of the queue: a
+      // seeded window starts at the track he tapped. The base says which queue row
+      // the phone's item 0 is, so a transition maps back to the right track.
+      const base = Number(player._nativeBase) || 0;
+      const i = base + Number(d?.index);
       if (!Number.isFinite(i) || i === player.index || !player.queue[i]) return;
       player.index = i;
       player._orderPos = Math.max(0, player._order.indexOf(i));
@@ -325,6 +328,7 @@ function landFullQueue(track, pressAt) {
       if (Number(res?.count || 0) < Math.min(player.queue.length, 2)) throw new Error('queue landed short');
       if (player.current !== track) return;
       player._nativeQueue = true;
+      player._nativeBase = 0;            // the whole queue is on the phone, from row 0
       const ms = Math.round(performance.now() - pressAt);
       import('./diag.js').then((d) => d.playback('queue-ready', { ms, items: player.queue.length })).catch(() => {});
       logTimeline('queue-landed');
@@ -376,6 +380,7 @@ async function handQueueToNative() {
     // ends with the app in the background, which is the whole point - and the rest of
     // the queue still follows behind the sound.
     const seed = windowAfter(player.queue, start, player.repeat, 20).map(item);
+    player._nativeBase = start;          // the phone's item 0 is the track he tapped
     const pending = native.setPlaylist(seed, 0, 0, pressAt);
     const res = await Promise.race([pending, new Promise((r) => setTimeout(() => r(null), 150))]);
     if (res && !res.ok && res.error !== 'superseded') return false;
@@ -448,6 +453,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   const pressAt = performance.now();
   player._pressAt = pressAt;
   player.current = track;
+  advancedFor = null;
   player._trackStartAt = performance.now();
   // The screen switches on the tap, not when Android has finished preparing the
   // file. Waiting for the bridge (artwork read + load round trip) is what made
@@ -485,6 +491,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       // over again, so a skip keeps the timeline it had.
       const seedTracks = windowAfter(player.queue, player.index, player.repeat, 20);
       player._seedEnd = player.index + seedTracks.length;
+      player._nativeBase = player.index;
       const res = seedTracks.length > 1
         ? await native.setPlaylist(seedTracks.map(nativeItem), 0, seek || 0, player._pressAt || 0)
         : await native.load({
@@ -496,6 +503,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       if (token !== loadToken) return;          // it began, but a newer tap wins
       if (!res?.ok) throw new Error(res?.message || 'native load failed');
       artPromise.then((art) => { if (art && token === loadToken) native.setArt?.(art); }).catch(() => {});
+      handTailToService(token);
       // the screen was already switched on the tap; this only settles the state
       player._pos = seek || 0;
       player._dur = track.duration || 0;
@@ -676,6 +684,9 @@ export async function applyEqualizer() {
 
 export function toggle() { if (player.playing) pause(); else play(); }
 export function play() {
+  // A track that starts again may end for real, so the end guard is cleared here and
+  // on every load: it exists to catch the same end arriving twice, not a replay.
+  advancedFor = null;
   const expect = player._pausedAt ?? 0;
   import('./diag.js').then((d) => {
     d.playback('resume', { pos: Math.round(position() * 10) / 10, expect, native: isNative() });
@@ -721,6 +732,21 @@ export function prev() {
 
 let lastAdvanceAt = 0;
 let advancedFor = null;
+
+// The rest of the queue, handed to the service so it can keep going on its own. This
+// runs after the seed has already started the sound: the rows are mapped on a worker
+// thread on the native side, and nothing here waits for it, so the tap-to-first-sound
+// path is untouched.
+function handTailToService(token) {
+  if (!isNative() || player._nativeQueue) return;
+  const from = Number(player._seedEnd) || 0;
+  const rest = player.queue.slice(from, from + 400);
+  if (!rest.length) return;
+  Promise.resolve(native.setTail?.(rest.map(nativeItem))).then((res) => {
+    if (token !== loadToken) return;
+    if (res && res.ok) player._tailRows = Number(res.count) || rest.length;
+  }).catch(() => {});
+}
 
 // The phone holds a window of twenty, so a long album would run out of next item
 // after the twentieth track if the full queue never landed. When the window gets

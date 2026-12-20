@@ -379,6 +379,13 @@ export const native = {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().removeQueueItem({ index }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
+  /** The rows the page will not hand over in the first window. The service keeps them
+   *  and appends them itself as the player nears the end of what it holds, so playback
+   *  continues with the page asleep - which is the whole point of the window. */
+  async setTail(items) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().setTail({ items }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
   async insertQueueItems(index, items) {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().insertQueueItems({ index, items }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }

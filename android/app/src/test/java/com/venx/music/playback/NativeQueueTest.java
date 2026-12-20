@@ -90,4 +90,13 @@ public class NativeQueueTest {
         assertEquals(2, NativeQueue.repeatMode("all"));
         assertEquals(0, NativeQueue.repeatMode("nonsense"));
     }
+
+    @Test public void theTailIsAppendedOnlyWhenTheTimelineRunsShort() {
+        assertEquals(0, NativeQueue.tailChunk(20, 400, 20));   // plenty ahead
+        assertEquals(0, NativeQueue.tailChunk(6, 400, 20));    // still more than five ahead
+        assertEquals(20, NativeQueue.tailChunk(5, 400, 20));   // five ahead: top up a chunk
+        assertEquals(20, NativeQueue.tailChunk(0, 400, 20));
+        assertEquals(3, NativeQueue.tailChunk(0, 3, 20));      // the tail itself runs out
+        assertEquals(0, NativeQueue.tailChunk(0, 0, 20));
+    }
 }

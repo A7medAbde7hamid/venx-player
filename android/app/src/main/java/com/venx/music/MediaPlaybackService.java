@@ -421,6 +421,8 @@ public class MediaPlaybackService extends MediaSessionService {
                 if (sawBuffering) rebufferJoins++;
                 sawBuffering = false;
                 if (crossfadeMs > 0) { fadeGain = 0f; applyVolume(); startFadeLoop(); }
+                // Keep the phone's timeline ahead of the sound without the page.
+                appendFromTail();
                 snapshot();
             }
             @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
@@ -604,6 +606,50 @@ public class MediaPlaybackService extends MediaSessionService {
     }
 
     public int sessionId() { return stateSessionId; }
+    // The rows the page did not hand over in the first window. The service keeps them
+    // and appends them itself as the player nears the end of what it holds, so a long
+    // album keeps playing with the page asleep or suspended - the same order, the same
+    // rows, and no second owner of the queue.
+    private final java.util.List<androidx.media3.common.MediaItem> tail =
+            new java.util.ArrayList<>();
+    private volatile int tailCursor = 0;
+    private static final int TAIL_CHUNK = 20;
+
+    /** Replace the stored tail. Called from a worker thread; the list is copied. */
+    public void setTail(java.util.List<androidx.media3.common.MediaItem> rest) {
+        synchronized (tail) {
+            tail.clear();
+            if (rest != null) tail.addAll(rest);
+            tailCursor = 0;
+        }
+        // The player belongs to the main thread; a caller on a worker thread must not
+        // touch it, so the append is posted rather than run here.
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(this::appendFromTail);
+    }
+
+    public int tailRemaining() {
+        synchronized (tail) { return Math.max(0, tail.size() - tailCursor); }
+    }
+
+    /** Append the next chunk when fewer than five rows are left ahead of the current
+     *  one. Nothing is replaced, so the track that is playing is never restarted. */
+    private void appendFromTail() {
+        try {
+            ExoPlayer p = player;
+            if (p == null) return;
+            int ahead = p.getMediaItemCount() - (p.getCurrentMediaItemIndex() + 1);
+            java.util.List<androidx.media3.common.MediaItem> chunk;
+            synchronized (tail) {
+                int take = com.venx.music.playback.NativeQueue.tailChunk(
+                        ahead, tail.size() - tailCursor, TAIL_CHUNK);
+                if (take <= 0) return;
+                chunk = new java.util.ArrayList<>(tail.subList(tailCursor, tailCursor + take));
+                tailCursor += take;
+            }
+            p.addMediaItems(chunk);
+        } catch (Throwable ignored) { /* a tail that cannot be appended must not stop the sound */ }
+    }
+
     public boolean hasNext() { return stateHasNext; }
     public void markLoadStart() { loadStartedAt = System.currentTimeMillis(); firstAudioAt = 0; loadLatencyMs = -1; }
     public long loadLatency() { return loadLatencyMs; }
