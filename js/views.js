@@ -1907,8 +1907,8 @@ export function openQueue() {
     ${t.artId ? `<img data-art="${esc(t.artId)}" alt="">` : `<span class="qa"></span>`}
     <span class="track-meta"><span class="track-name" dir="auto">${esc(t.title)}</span><span class="track-sub">${esc(artistLabel(t.artist))}</span></span>
     <span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
-    <button class="iconbtn q-del" data-qdel="${i}" aria-label="${t('removeFromQueue')}"><svg class="ico"><use href="#i-x"/></svg></button>
-    <span class="q-grab" data-grab="${i}" aria-label="${t('reorderWord')}">≡</span>
+    <button class="iconbtn q-del" data-qdel="${i}" aria-label="${tr('removeFromQueue')}"><svg class="ico"><use href="#i-x"/></svg></button>
+    <span class="q-grab" data-grab="${i}" aria-label="${tr('reorderWord')}">≡</span>
   </div>`;
   openSheet({
     title: `${t('queue')} · ${player.queue.length}`,
