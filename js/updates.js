@@ -146,10 +146,32 @@ export async function downloadAndInstall(info, { onProgress = null } = {}) {
 
 // The automatic check: after the app is up, never during. Silent unless there is
 // something newer to say.
+// A build he has already said "not now" to is not raised again for a week: an
+// offer that reappears on every launch is a nag, not a feature. A manual check
+// always asks, because that is him asking.
+export const DISMISS_DAYS = 7;
+
+export async function dismissedRecently(info, now = Date.now()) {
+  try {
+    const { getMeta } = await import('./db.js');
+    const d = await getMeta('updateDismissed');
+    if (!d || Number(d.code) !== Number(info?.versionCode)) return false;
+    return now - Number(d.at || 0) < DISMISS_DAYS * 864e5;
+  } catch { return false; }
+}
+
+export async function rememberDismissed(info) {
+  try {
+    const { setMeta } = await import('./db.js');
+    await setMeta('updateDismissed', { code: Number(info?.versionCode) || 0, at: Date.now() });
+  } catch { /* a forgotten dismissal only means one more offer */ }
+}
+
 export function scheduleUpdateCheck(delay = 4000) {
   const run = async () => {
     const info = await checkForUpdate().catch(() => null);
     if (!info || !isNewer(info)) return;
+    if (await dismissedRecently(info)) return;
     const { showUpdateReady } = await import('./updates-ui.js');
     showUpdateReady(info);
   };

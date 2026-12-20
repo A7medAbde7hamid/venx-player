@@ -2,7 +2,7 @@
 // a sheet that only appears when there is genuinely a newer build.
 import { t, tf } from './i18n.js';
 import { $, openSheet, closeSheet, toast, escapeHtml as esc } from './ui.js';
-import { checkForUpdate, downloadAndInstall, isNewer, updateSentence, versionCodeOf, versionNameOf } from './updates.js';
+import { checkForUpdate, downloadAndInstall, isNewer, updateSentence, versionCodeOf, versionNameOf, rememberDismissed } from './updates.js';
 
 export async function showUpdateReady(info) {
   if (!isNewer(info)) return false;
@@ -18,7 +18,7 @@ export async function showUpdateReady(info) {
       </div></div>`,
     onMount: (body) => {
       body.addEventListener('click', async (e) => {
-        if (e.target.closest('[data-update-later]')) { closeSheet(); return; }
+        if (e.target.closest('[data-update-later]')) { await rememberDismissed(info); closeSheet(); return; }
         if (!e.target.closest('[data-update-go]')) return;
         const go = body.querySelector('[data-update-go]');
         const line = body.querySelector('#updateProgress');

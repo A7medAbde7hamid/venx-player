@@ -803,3 +803,13 @@ offer the update; accepting it calls the native download and then the installer
 with the cache path; a download whose hash does not match reports "The download
 did not match its checksum. Nothing was installed." and never calls the
 installer.
+
+## 0.2.153 - the update offer stops nagging
+- `js/updates.js`, `js/updates-ui.js` - "Not now" is remembered for that build
+  for a week. The automatic check skips a build he has already declined; a manual
+  check always asks, because that is him asking.
+
+Also the build that proves the chain: 0.2.152 was the first build that could see
+a release at all (0.2.151 asked with a WebView fetch, which a GitHub release asset
+refuses for lack of a CORS header), so 0.2.153 is what a device on 0.2.152 should
+find by itself.
