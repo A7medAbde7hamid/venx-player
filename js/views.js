@@ -1619,7 +1619,27 @@ export async function updateNowPlaying(track) {
   artEl.classList.add('is-swapping');
   titlesEl?.classList.add('is-swapping');
   setTimeout(() => {
-    if (bgEl) bgEl.style.backgroundImage = url ? `url("${url}")` : 'none';
+    // The whole screen takes its colour from the cover, so the change of colour is the
+    // biggest thing that happens on a track change. A cut there reads as a flash; the
+    // new wash fades in over the old one and the old layer is dropped when it lands.
+    if (bgEl) {
+      const next = url ? `url("${url}")` : 'none';
+      if (bgEl.style.backgroundImage && bgEl.style.backgroundImage !== next) {
+        const wash = bgEl.cloneNode(false);
+        wash.id = '';
+        wash.style.backgroundImage = next;
+        wash.style.opacity = '0';
+        wash.style.transition = 'opacity .55s var(--ease-soft)';
+        bgEl.parentNode.insertBefore(wash, bgEl.nextSibling);
+        requestAnimationFrame(() => { wash.style.opacity = ''; });
+        setTimeout(() => {
+          bgEl.style.backgroundImage = next;
+          wash.remove();
+        }, 620);
+      } else {
+        bgEl.style.backgroundImage = next;
+      }
+    }
     if (url) {
       artEl.className = 'np-art';
       artEl.innerHTML = `<img src="${url}" alt="">`;
@@ -1703,6 +1723,13 @@ export function initPbSeek() {
   bar.addEventListener('pointerup', end);
   bar.addEventListener('pointercancel', end);
   bar.addEventListener('click', (e) => e.stopPropagation());
+  // The bar's ends depend on which side the text is on, so a change of language moves
+  // them. Without this the line keeps the old side's geometry until something else
+  // happens to reposition it.
+  try {
+    new MutationObserver(() => positionPbProgress()).observe(document.documentElement,
+      { attributes: true, attributeFilter: ['dir', 'lang'] });
+  } catch { /* no observer, no harm: resize still repositions */ }
   bar.addEventListener('keydown', (e) => {
     const d = duration();
     if (!d) return;

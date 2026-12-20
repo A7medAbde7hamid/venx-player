@@ -276,6 +276,20 @@ function openNP() {
   // the screen can be opened long after the track event fired (from the card,
   // for instance), so it paints what is playing now rather than waiting.
   if (player.current) import('./views.js').then((m) => m.updateNowPlaying(player.current)).catch(() => {});
+  // The screen is a place, not a page: it arrives in the order it is read - cover,
+  // then the words, then the controls - instead of all at once. Each part fades and
+  // rises a few pixels, so the eye is led rather than jumped at.
+  const parts = ['.np-head', '.np-titles', '.np-timeline', '.np-controls', '.np-row'];
+  if (!motionOff()) {
+    parts.forEach((sel, i) => {
+      const el = document.querySelector(sel);
+      if (!el) return;
+      el.animate(
+        [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 340, delay: 90 + i * 55, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' },
+      );
+    });
+  }
   const from = $('#pbArt').getBoundingClientRect();
   const to = $('#npArt').getBoundingClientRect();
   if (from.width && to.width && !motionOff()) {
@@ -292,7 +306,36 @@ function openNP() {
 function closeNP() {
   const np = $('#np');
   if (np.getAttribute('aria-hidden') === 'true') return;
-  np.setAttribute('aria-hidden', 'true');
+  // Going back is the same journey in reverse: the cover returns to the bar it came
+  // from, and the screen follows it down. Closing with no motion is what made the
+  // screen feel like it vanished rather than like it was put away.
+  const from = $('#npArt').getBoundingClientRect();
+  const to = $('#pbArt').getBoundingClientRect();
+  const bar = $('#playerbar');
+  const canFly = !motionOff() && from.width && to.width && bar && !bar.hidden;
+  if (canFly) {
+    const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+    const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+    const scale = to.width / from.width;
+    $('#npArt').animate(
+      [{ transform: 'none', borderRadius: '18px' }, { transform: `translate(${dx}px,${dy}px) scale(${scale})`, borderRadius: '9px' }],
+      { duration: 340, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' },
+    );
+    document.querySelectorAll('.np-head, .np-titles, .np-timeline, .np-controls, .np-row').forEach((el) => {
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
+    });
+    np.style.transition = 'transform .34s cubic-bezier(.4,0,1,1)';
+    setTimeout(() => {
+      np.setAttribute('aria-hidden', 'true');
+      np.style.transition = '';
+      document.querySelectorAll('.np-head, .np-titles, .np-timeline, .np-controls, .np-row').forEach((el) => {
+        el.getAnimations?.().forEach((a) => a.cancel());
+      });
+      $('#npArt').getAnimations?.().forEach((a) => a.cancel());
+    }, 340);
+  } else {
+    np.setAttribute('aria-hidden', 'true');
+  }
   document.body.classList.remove('no-scroll');
 }
 
