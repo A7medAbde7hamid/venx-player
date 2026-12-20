@@ -1679,9 +1679,13 @@ function pinProgressLine() {
   const title = document.getElementById('pbTitle');
   const next = document.getElementById('pbNext');
   if (!bar || !line || !title || !next || bar.hidden) return;
-  const icon = next.querySelector('svg') || next;
+  const icon = next.querySelector('svg, i, img');
   const t = title.getBoundingClientRect();
-  const n = icon.getBoundingClientRect();
+  // The glyph, not the 40px touch box: the line ends where the icon ends. If the glyph
+  // has not been drawn yet, the button is inset to where the 22px glyph would sit.
+  const nb = next.getBoundingClientRect();
+  const n = icon ? icon.getBoundingClientRect()
+    : { left: nb.left + (nb.width - 22) / 2, right: nb.right - (nb.width - 22) / 2, width: 22 };
   if (!t.width || !n.width) return;
   const rtl = document.documentElement.dir === 'rtl';
   const left = rtl ? n.left : t.left;
@@ -1706,7 +1710,7 @@ function pinProgressLine() {
   }
   pinProgressLine();
   window.addEventListener('resize', pinProgressLine);
-  const repin = () => { requestAnimationFrame(pinProgressLine); setTimeout(pinProgressLine, 350); setTimeout(pinProgressLine, 900); };
+  const repin = () => { requestAnimationFrame(pinProgressLine); setTimeout(pinProgressLine, 350); setTimeout(pinProgressLine, 900); setTimeout(pinProgressLine, 1500); };
   bus.on('track', repin);
   bus.on('state', repin);
   bus.on('lang', repin);

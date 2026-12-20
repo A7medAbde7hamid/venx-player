@@ -637,6 +637,10 @@ export function applyStatic(root = document) {
   for (const el of root.querySelectorAll('[data-i18n]')) {
     const key = el.dataset.i18n;
     if (!key) continue;
+    // Some elements carry a key for their empty state but hold live text once a track
+    // is playing. Re-reading the static text on a language change used to replace the
+    // song with "nothing playing".
+    if (el.hasAttribute('data-i18n-live')) continue;
     // the markup writes some keys in capitals; the tables are camelCase
     const camel = key.charAt(0).toLowerCase() + key.slice(1);
     const text = t(key) || t(camel);
