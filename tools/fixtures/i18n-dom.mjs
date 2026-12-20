@@ -23,7 +23,12 @@ for (const p of ['/home/sandbox/shot/node_modules/puppeteer-core/lib/esm/puppete
   'puppeteer-core']) {
   try { puppeteer = (await import(p)).default; break; } catch { /* try the next one */ }
 }
-if (!puppeteer) { console.log('i18n DOM: skipped, no browser driver available'); process.exit(0); }
+if (!puppeteer) {
+  // A skip that exits 0 is indistinguishable from a pass in any CI log. This one
+  // fails loudly so nobody reads a green run as evidence the screen was checked.
+  console.error('i18n DOM: FAILED - no browser driver, so the screen was NOT checked');
+  process.exit(1);
+}
 
 const server = createServer(async (req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);

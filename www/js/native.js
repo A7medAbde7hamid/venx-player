@@ -260,6 +260,10 @@ export const native = {
     catch (e) { return { ok: false, reason: String(e?.message || e) }; }
   },
   async setRate(rate) { try { await plugin().setRate({ rate }); } catch {} },
+  onModes(cb) {
+    try { plugin().addListener('modes', (data) => cb(data || {})); } catch { /* no native */ }
+  },
+
   onProgress(cb) {
     if (!this.available()) return;
     plugin().addListener('progress', (data) => cb(data));

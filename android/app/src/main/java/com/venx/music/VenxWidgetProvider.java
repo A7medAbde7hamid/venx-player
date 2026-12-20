@@ -286,7 +286,14 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_artist, sArtist);
         views.setImageViewResource(R.id.widget_play,
                 sPlaying ? R.drawable.ic_widget_pause : R.drawable.ic_widget_play);
-        // a screen reader hears what the control does, not the app's name five times
+        // A screen reader hears what each control does. These are set here, by id,
+        // because the layout's own attributes were shifted one button along: shuffle
+        // announced "Venx", play announced "Shuffle", next announced "Previous".
+        views.setContentDescription(R.id.widget_shuffle, context.getString(R.string.widget_shuffle));
+        views.setContentDescription(R.id.widget_prev, context.getString(R.string.widget_prev));
+        views.setContentDescription(R.id.widget_next, context.getString(R.string.widget_next));
+        views.setContentDescription(R.id.widget_repeat, context.getString(R.string.widget_repeat));
+        views.setContentDescription(R.id.widget_art, context.getString(R.string.widget_cover));
         views.setContentDescription(R.id.widget_play,
                 context.getString(sPlaying ? R.string.widget_pause : R.string.widget_play));
         if (sArt != null) views.setImageViewBitmap(R.id.widget_art, rounded(context, sArt));

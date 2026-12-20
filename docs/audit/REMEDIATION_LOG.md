@@ -1119,3 +1119,34 @@ Language (0.2.168):
 
 Open, next: shuffle and repeat have two owners (session and JS); normalisation
 fights the volume slider; duration probing never asks the platform.
+
+## 0.2.169 (versionCode 178) - one owner for the modes, one gain for the volume
+
+R-24, shuffle and repeat: the session owns the modes and the app now reads them
+back. The ticker reports shuffle and repeat whenever either changes, the page
+mirrors them into player.shuffle and player.repeat, and the buttons redraw from
+that. Before this, a shuffle tapped on the widget changed what the phone did while
+the app's own button still showed off.
+
+R-26, the volume path: normalisation no longer writes the player's volume. A cut is
+a gain the service multiplies into baseVolume * fadeGain * normGain, so the slider,
+the fade and the normalisation stop overwriting each other; a boost goes through the
+enhancer and no longer resets the volume to full. Slider at 20% on a quiet track
+stays at 20%.
+
+R-28, the staging on every track change: normaliseTrack now checks for a stored
+measurement before staging the file, so a track that has already been measured does
+not copy its audio into the cache again on every change.
+
+R-07, the widget's screen-reader labels: they are set by id in Java now, because the
+layout's own attributes were shifted one button along - shuffle announced "Venx",
+play announced "Shuffle", next announced "Previous track".
+
+The DOM language test now fails when no browser driver is available instead of
+printing "skipped" and exiting 0, so a machine without a browser cannot produce a
+green run that proves nothing.
+
+Not done, and known: 32 toast() calls still pass English sentences straight in
+(the four playback failures, the shuffle and repeat confirmations, the permission
+prompt), and there is no values-ar/ resource, so every Android-side string is
+English in the Arabic app.

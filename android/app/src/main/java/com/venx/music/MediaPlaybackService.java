@@ -100,6 +100,8 @@ public class MediaPlaybackService extends MediaSessionService {
     // top of it, so the fade keeps working with the screen off.
     private static volatile long crossfadeMs = 0;
     private volatile float baseVolume = 1f;
+    /** Normalisation's cut, kept here so the slider and the fade cannot overwrite it. */
+    private volatile float normGain = 1f;
     private volatile float fadeGain = 1f;
     private final android.os.Handler fadeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable fadeTick = null;
@@ -202,8 +204,16 @@ public class MediaPlaybackService extends MediaSessionService {
     private void applyVolume() {
         ExoPlayer p = player;
         if (p == null) return;
-        try { p.setVolume(baseVolume * fadeGain); } catch (Throwable ignored) {}
+        try { p.setVolume(baseVolume * fadeGain * normGain); } catch (Throwable ignored) {}
     }
+
+    /** The normaliser's cut. A boost goes through the enhancer; a cut comes here. */
+    public void setNormGain(float g) {
+        normGain = Math.max(0f, Math.min(4f, g));
+        applyVolume();
+    }
+
+    public float normGain() { return normGain; }
 
     // Where the fade should be right now, read from the player's own clock: down
     // over the last N ms of a track, up over the first N ms of the next. Same

@@ -114,14 +114,17 @@ export async function normaliseTrack(track) {
   if (!track) return null;
   if (!(await normaliseEnabled())) return null;
   const { player } = await import('./player.js');
-  let blob = null;
-  let path = null;
-  try {
-    if (native.available() && track.uri) path = await native.stageFile(track.uri);
-    else if (track.file instanceof Blob) blob = track.file;
-    else if (track.blob instanceof Blob) blob = track.blob;
-  } catch { path = null; }
+  // The measurement is already stored for most tracks. Staging the file first and
+  // only then noticing meant every track change copied the whole audio file into the
+  // cache - on a twelve-track album, twelve full write-and-delete cycles.
   if (!Number.isFinite(track.loudDb)) {
+    let blob = null;
+    let path = null;
+    try {
+      if (native.available() && track.uri) path = await native.stageFile(track.uri);
+      else if (track.file instanceof Blob) blob = track.file;
+      else if (track.blob instanceof Blob) blob = track.blob;
+    } catch { path = null; }
     const got = await ensureLoudness(track, path || blob);
     if (got === null) return null;
   }

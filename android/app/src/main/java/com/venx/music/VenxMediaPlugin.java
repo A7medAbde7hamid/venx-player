@@ -61,6 +61,8 @@ public class VenxMediaPlugin extends Plugin {
     private PluginCall permissionCall;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable ticker;
+    private boolean lastShuffleReported = false;
+    private String lastRepeatReported = "off";
     private boolean endedSent = false;
     private static String lastError = null;
     private Equalizer equalizer = null;
@@ -2131,15 +2133,22 @@ public class VenxMediaPlugin extends Plugin {
                 if (gainDb > 0.05) {
                     loudness.setTargetGain((int) Math.round(gainDb * 100));
                     loudness.setEnabled(true);
-                    p.setVolume(1f);
+                    // the player's volume belongs to the slider and the fade; a boost
+                    // must not reset it to full
+                    MediaPlaybackService svc = MediaPlaybackService.get();
+                    if (svc != null) svc.setNormGain(1f);
                     ret.put("path", "enhancer");
                     ret.put("applied", gainDb);
                 } else {
                     loudness.setEnabled(false);
                     double factor = Math.pow(10, gainDb / 20.0);
                     float v = (float) Math.max(0, Math.min(1, factor));
-                    p.setVolume(v);
-                    ret.put("path", "volume");
+                    // the cut is a gain the service multiplies in, not the player's
+                    // volume: writing that directly meant the slider and every fade
+                    // tick silently undid the normalisation
+                    MediaPlaybackService svc = MediaPlaybackService.get();
+                    if (svc != null) svc.setNormGain(v);
+                    ret.put("path", "service-gain");
                     ret.put("applied", gainDb);
                     ret.put("volume", v);
                 }
@@ -2267,6 +2276,12 @@ public class VenxMediaPlugin extends Plugin {
                 ret.put("position", p.getCurrentPosition() / 1000.0);
                 ret.put("duration", p.getDuration() > 0 ? p.getDuration() / 1000.0 : 0);
                 ret.put("playing", p.isPlaying());
+                // the session owns shuffle and repeat - the widget writes them there -
+                // so the app has to read them back or its buttons tell a second story
+                ret.put("shuffle", p.getShuffleModeEnabled());
+                int mode = p.getRepeatMode();
+                ret.put("repeat", mode == androidx.media3.common.Player.REPEAT_MODE_ONE ? "one"
+                        : mode == androidx.media3.common.Player.REPEAT_MODE_ALL ? "all" : "off");
             }
             call.resolve(ret);
         });
@@ -2297,6 +2312,22 @@ public class VenxMediaPlugin extends Plugin {
                 ev.put("duration", p.getDuration() > 0 ? p.getDuration() / 1000.0 : 0);
                 ev.put("playing", p.isPlaying());
                 notifyListeners("progress", ev);
+
+                // Shuffle and repeat can be changed from the widget, which talks to
+                // the session and never to the page. Without this the app's own
+                // buttons kept showing a mode the phone had already left.
+                boolean sh = p.getShuffleModeEnabled();
+                int rm = p.getRepeatMode();
+                String repeat = rm == androidx.media3.common.Player.REPEAT_MODE_ONE ? "one"
+                        : rm == androidx.media3.common.Player.REPEAT_MODE_ALL ? "all" : "off";
+                if (sh != lastShuffleReported || !repeat.equals(lastRepeatReported)) {
+                    lastShuffleReported = sh;
+                    lastRepeatReported = repeat;
+                    JSObject modes = new JSObject();
+                    modes.put("shuffle", sh);
+                    modes.put("repeat", repeat);
+                    notifyListeners("modes", modes);
+                }
 
                 if (p.getPlaybackState() == Player.STATE_ENDED && !endedSent) {
                     endedSent = true;

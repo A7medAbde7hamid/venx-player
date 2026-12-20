@@ -134,6 +134,7 @@ export function initPlayer({ resolve }) {
   });
 
   if (isNative()) {
+    native.onModes?.((m) => mirrorModes(m));
     native.onProgress((d) => {
       player._pos = d.position || 0;
       player._dur = d.duration || player.current?.duration || 0;
@@ -685,6 +686,17 @@ function applyRate() {
   const a = audio();
   if (a) a.playbackRate = player.rate;
   a?.preservesPitch !== undefined && (a.preservesPitch = true);
+}
+
+// The session owns shuffle and repeat: the widget writes them there, and a tap on
+// the card can leave the app's own flags behind. This keeps the page's idea of the
+// mode equal to the phone's, so the button never shows a mode that is not playing.
+export function mirrorModes({ shuffle, repeat }) {
+  let changed = false;
+  if (typeof shuffle === 'boolean' && player.shuffle !== shuffle) { player.shuffle = shuffle; changed = true; }
+  if (repeat && player.repeat !== repeat) { player.repeat = repeat; changed = true; }
+  if (changed) bus.emit('state');
+  return changed;
 }
 
 export function toggleShuffle() {
