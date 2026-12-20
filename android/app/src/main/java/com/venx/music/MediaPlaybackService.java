@@ -119,10 +119,27 @@ public class MediaPlaybackService extends MediaSessionService {
     // service so it works with the app in the background or closed.
     private android.content.BroadcastReceiver routeReceiver;
 
+    /** The card's progress bar only needs to move every couple of seconds, and it
+     *  must not cost anything while the music is paused. */
+    private final Runnable widgetTick = new Runnable() {
+        @Override public void run() {
+            try {
+                ExoPlayer p = player;
+                if (p != null && p.isPlaying()) {
+                    androidx.media3.common.MediaMetadata meta = p.getMediaMetadata();
+                    VenxWidgetProvider.refresh(MediaPlaybackService.this, meta, true, null,
+                            p.getCurrentPosition(), p.getDuration());
+                }
+            } catch (Throwable ignored) { /* a card is never worth breaking playback for */ }
+            fadeHandler.postDelayed(this, 2000);
+        }
+    };
+
     @Override
     public void onCreate() {
         super.onCreate();
         instance = this;
+        fadeHandler.postDelayed(widgetTick, 2000);
         try {
             buildPlayer();
         } catch (Throwable e) {
@@ -396,7 +413,8 @@ public class MediaPlaybackService extends MediaSessionService {
                 if (data != null && data.length > 0) {
                     art = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length);
                 }
-                VenxWidgetProvider.refresh(this, meta, player.isPlaying(), art);
+                VenxWidgetProvider.refresh(this, meta, player.isPlaying(), art,
+                        player.getCurrentPosition(), player.getDuration());
             } catch (Throwable err) { /* a widget update must never break playback */
                 NativeDiag.record(this, "widget-refresh", err);
             }

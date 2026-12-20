@@ -147,7 +147,28 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     }
 
     /** Called by the service whenever what is playing changes. */
+    private static volatile float sProgress = 0f;
+    private static volatile long sPosMs = -1;
+    private static volatile long sDurMs = -1;
+
     public static void refresh(Context context, MediaMetadata meta, boolean playing, Bitmap art) {
+        refresh(context, meta, playing, art, -1, -1);
+    }
+
+    /** The playhead, so the card can draw where the track is. Called at most every two
+     *  seconds while playing, and never while paused: a card that re-renders for a bar
+     *  that has not moved is a battery cost with no picture. */
+    public static void refresh(Context context, MediaMetadata meta, boolean playing, Bitmap art,
+                               long posMs, long durMs) {
+        if (posMs >= 0 && durMs > 0) {
+            sPosMs = posMs;
+            sDurMs = durMs;
+            sProgress = Math.max(0f, Math.min(1f, posMs / (float) durMs));
+        } else if (durMs <= 0) {
+            sPosMs = -1;
+            sDurMs = -1;
+            sProgress = 0f;
+        }
         if (meta != null) {
             String fromMeta = meta.title == null ? "" : meta.title.toString();
             sTitle = sAppTitle.isEmpty() ? fromMeta : sAppTitle;
@@ -285,8 +306,16 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         load(context);
         Bundle options = optionsOf(context, id);
         float density = context.getResources().getDisplayMetrics().density;
-        int widthDp = Math.round(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) / density);
-        int heightDp = Math.round(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 64) / density);
+        // The card is drawn at the size the launcher will actually give it. The minimum
+        // is the guaranteed size, but a launcher usually hands out more, and drawing at
+        // the minimum left the bitmap short of the view - which is how a second row of
+        // buttons appeared to sit below the card on his home screen.
+        int widthPx = Math.max(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0));
+        int heightPx = Math.max(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 64),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0));
+        int widthDp = Math.round(widthPx / density);
+        int heightDp = Math.round(heightPx / density);
         boolean tall = heightDp >= 96;
 
         // Which of the four compositions this instance is. The drawing code owns the
@@ -294,14 +323,14 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         // cover - the cover is one number, computed once, inside render().
         int layout = (heightDp >= 96)
                 ? (WidgetCard.isSquare(widthDp, heightDp) ? R.layout.venx_widget_square : R.layout.venx_widget)
-                : R.layout.venx_widget_short;
+                : (widthDp >= 220 ? R.layout.venx_widget_short : R.layout.venx_widget_mini);
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
 
         // One bitmap holds the whole card: gradient field, cover, words and glyphs.
         try {
             Bitmap card = WidgetCard.render(context, widthDp, heightDp, sPalette,
                     sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle,
-                    sArtist, sPlaying, sArt);
+                    sArtist, sPlaying, sArt, sProgress, sPosMs, sDurMs);
             if (card != null) views.setImageViewBitmap(R.id.widget_card, card);
         } catch (Throwable err) {
             NativeDiag.record(context, "widget-card", err);
