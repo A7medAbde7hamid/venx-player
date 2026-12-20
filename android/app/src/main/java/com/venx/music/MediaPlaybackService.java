@@ -343,7 +343,21 @@ public class MediaPlaybackService extends MediaSessionService {
                         new SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED));
             }
         };
-        session = new MediaSession.Builder(this, player)
+        // The card draws one button per action the session says it can perform, and a
+        // player with a single item honestly reports that it cannot seek to next - so
+        // Android dropped the next button entirely and left him with previous and play.
+        // The session now always advertises both directions; with nothing to move to,
+        // the press simply does nothing, which is better than a missing button.
+        Player advertised = new androidx.media3.common.ForwardingPlayer(player) {
+            @Override
+            public Player.Commands getAvailableCommands() {
+                return super.getAvailableCommands().buildUpon()
+                        .addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                                Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                        .build();
+            }
+        };
+        session = new MediaSession.Builder(this, advertised)
                 .setSessionActivity(contentIntent)
                 .setCallback(callback)
                 .build();
@@ -454,10 +468,14 @@ public class MediaPlaybackService extends MediaSessionService {
             // What the app declares, recorded on the device itself: this is the line
             // Device check prints, so "how many buttons" is answered from his phone
             // rather than from our guess about the shade.
+            Player.Commands cmds = session.getPlayer().getAvailableCommands();
             NativeDiag.note(this, "shade-buttons",
                     "declared=" + row.size() + " order=shuffle,previous,play/pause,next,speed"
                     + " playing=" + (player != null && player.isPlaying())
-                    + " state=" + (player == null ? -1 : player.getPlaybackState()));
+                    + " state=" + (player == null ? -1 : player.getPlaybackState())
+                    + " next=" + cmds.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                    + " prev=" + cmds.contains(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                    + " items=" + (player == null ? 0 : player.getMediaItemCount()));
         } catch (Throwable err) {
             NativeDiag.record(this, "notification-buttons", err);
         }

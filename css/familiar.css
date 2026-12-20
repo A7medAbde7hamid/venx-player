@@ -291,7 +291,7 @@ body[data-scrolled="true"] .topbar{ background:var(--bg); }
    the second line of text. It now begins where the cover ends - mirrored with the
    language, because in Arabic the cover is on the right - and it sits in the four
    dp the taller bar gave it, below the text instead of through it. */
-.pb-progress{ bottom:7px; inset-inline-start:calc(7px + 42px + 10px); inset-inline-end:16px; height:2px; border-radius:2px; }
+.pb-progress{ bottom:7px; inset-inline-start:53px; inset-inline-end:16px; height:2px; border-radius:2px; }
 
 /* ---------- motion: slower, softer, nothing snaps ---------- */
 :root{ --ease-soft:cubic-bezier(.33,0,.15,1); }
@@ -1701,7 +1701,7 @@ html[dir="rtl"] .scroller{
    Six dp of air under a 2dp line is not air he can see - the line read as pinned to
    the card's bottom edge, which is what he sent a crop of. Ten dp reads as inset at
    arm's length, and the card keeps the same height. */
-.pb-progress{ left:12px; right:64px; bottom:10px; height:2px; border-radius:2px; }
+.pb-progress{ inset-inline-start:53px; inset-inline-end:16px; bottom:7px; height:2px; border-radius:2px; }
 .pb-progress i{ border-radius:2px; }
 
 /* The file-write block in the edit sheet: what this file can hold, said before
@@ -1870,3 +1870,11 @@ html.light .toast{ background:#fff; border-color:rgba(0,0,0,.10); }
 .yt-row[data-phase="failed"] .yt-row-note{ color:var(--danger, #ff8f8f); }
 .yt-row[data-phase="saved"] .yt-row-note{ color:var(--accent); }
 .yt-get[disabled]{ opacity:.55; }
+
+/* His numbers, not mine: the line begins 5px clear of the artwork - 6px padding plus
+   a 42px cover plus 5px on the left, 8px padding plus 42 plus 5 on the right, because
+   the bar's padding is not the same on both sides - and the artist line moves up 3px.
+   The lift is a transform, so it moves the text and not the block around it. */
+.pb-progress{ left:53px; right:16px; }
+[dir="rtl"] .pb-progress{ left:16px; right:55px; }
+.pb-artist{ transform:translateY(-3px); }
