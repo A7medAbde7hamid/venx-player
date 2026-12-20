@@ -176,21 +176,6 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    /** Below this width shuffle and repeat are hidden, not moved elsewhere. */
-    private static final int FIVE_CONTROL_WIDTH_DP = 300;
-
-    private static boolean isNarrow(Context context, int id) {
-        try {
-            Bundle options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id);
-            int minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
-            if (minWidth <= 0) return false;
-            float density = context.getResources().getDisplayMetrics().density;
-            return (minWidth / density) < FIVE_CONTROL_WIDTH_DP;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
     /** Writes down what the card shows, for whatever process draws it next. */
     private static void save(Context context) {
         try {
@@ -251,38 +236,51 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    /** The app's dark tint: the cover's hue, darkened until white text sits on it. */
-    private static int tintOf(int[] p) {
-        try {
-            double[] hsl = ArtPalette.rgbToHsl(p[0], p[1], p[2]);
-            int[] rgb = ArtPalette.hslToRgb(hsl[0],
-                    ArtPalette.clamp(hsl[1] * 0.55, 0.10, 0.30), 0.055);
-            return android.graphics.Color.rgb(rgb[0], rgb[1], rgb[2]);
-        } catch (Throwable ignored) {
-            return 0xE60B0B0F;
-        }
-    }
-
     private static RemoteViews build(Context context, int id) {
-        boolean narrow = isNarrow(context, id);
-        // one layout at every size: the card must not change shape with the grid
         load(context);
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.venx_widget);
-        // The card takes the cover's colour: a near-black field in the cover's own
-        // hue, and the play button in the cover's colour, exactly as the app's
-        // now-playing screen does it. Without a palette the card keeps its own
-        // dark fill rather than inventing a colour.
+        Bundle options = optionsOf(context, id);
+        float density = context.getResources().getDisplayMetrics().density;
+        int widthDp = Math.round(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) / density);
+        int heightDp = Math.round(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 64) / density);
+        boolean tall = heightDp >= 96;
+
+        // Two arrangements, one family: the tall card puts the controls on their own
+        // row, the wide card keeps everything on one line because 64dp has no room
+        // for a second. Same field, same cover square, same type scale, same radius.
+        RemoteViews views = new RemoteViews(context.getPackageName(),
+                tall ? R.layout.venx_widget : R.layout.venx_widget_wide);
+
+        // Controls are dropped, never squeezed: five when there is room for five
+        // comfortable targets, three when there is room for three, one when the card
+        // is too small for anything else.
+        boolean five = tall ? widthDp >= 220 : widthDp >= 260;
+        boolean three = tall ? widthDp >= 100 : widthDp >= 170;
+        int gone = android.view.View.GONE, shown = android.view.View.VISIBLE;
+        views.setViewVisibility(R.id.widget_shuffle, five ? shown : gone);
+        views.setViewVisibility(R.id.widget_repeat, five ? shown : gone);
+        views.setViewVisibility(R.id.widget_prev, three ? shown : gone);
+        views.setViewVisibility(R.id.widget_next, three ? shown : gone);
+        // the words come before the cover: at the narrowest size a cover would leave
+        // the title about ten dp, so the cover is the thing that goes
+        // a tall card always has room for the cover square; a wide one only if it is wide
+        views.setViewVisibility(R.id.widget_art, (tall || widthDp >= 130) ? shown : gone);
+
+        // The field is the cover's colour, flat, and the words are white or near-black
+        // by the palette's own luminance - the same rule the now-playing screen uses.
+        int[] p = sPalette;
+        int field = p == null ? 0xE60B0B0F : android.graphics.Color.rgb(p[0], p[1], p[2]);
+        int ink = p == null ? 0xffffffff : ArtPalette.onColor(field & 0xffffff);
+        int soft = (ink == 0xffffffff) ? 0xccffffff : 0xb30b0b0f;
         try {
-            int[] p = sPalette;
-            views.setInt(R.id.widget_bg, "setColorFilter", p == null ? 0xE60B0B0F : tintOf(p));
-            if (p != null) {
-                views.setInt(R.id.widget_play, "setColorFilter",
-                        android.graphics.Color.rgb(p[0], p[1], p[2]));
+            views.setInt(R.id.widget_bg, "setColorFilter", field);
+            for (int vid : new int[]{R.id.widget_shuffle, R.id.widget_prev, R.id.widget_play,
+                    R.id.widget_next, R.id.widget_repeat}) {
+                views.setInt(vid, "setColorFilter", ink);
             }
-        } catch (Throwable ignored) { /* an old launcher that refuses the filter keeps the plain card */ }
-        int hidden = narrow ? android.view.View.GONE : android.view.View.VISIBLE;
-        views.setViewVisibility(R.id.widget_shuffle, hidden);
-        views.setViewVisibility(R.id.widget_repeat, hidden);
+            views.setTextColor(R.id.widget_title, ink);
+            views.setTextColor(R.id.widget_artist, soft);
+        } catch (Throwable ignored) { /* a launcher that refuses the filter keeps the plain card */ }
+
         views.setTextViewText(R.id.widget_title, sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle);
         views.setTextViewText(R.id.widget_artist, sArtist);
         views.setImageViewResource(R.id.widget_play,
@@ -291,8 +289,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         else views.setImageViewResource(R.id.widget_art, R.drawable.ic_stat_venx);
 
         // Every glyph is wired to the action it draws: previous goes back, next
-        // advances, the middle one plays or pauses. The compact card carries
-        // previous, play and next, so all three are wired at both sizes.
+        // advances, the middle one plays or pauses.
         setIfPresent(views, R.id.widget_prev, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, 3));
         setIfPresent(views, R.id.widget_play, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 1));
         setIfPresent(views, R.id.widget_next, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_NEXT, 2));
@@ -304,10 +301,19 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent openPi = PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        views.setOnClickPendingIntent(R.id.widget_art, openPi);
-        views.setOnClickPendingIntent(R.id.widget_title, openPi);
-        views.setOnClickPendingIntent(R.id.widget_artist, openPi);
+        setIfPresent(views, R.id.widget_art, openPi);
+        setIfPresent(views, R.id.widget_title, openPi);
+        setIfPresent(views, R.id.widget_artist, openPi);
         return views;
+    }
+
+    /** The size the launcher gave this instance, or a sane default. */
+    private static Bundle optionsOf(Context context, int id) {
+        try {
+            Bundle b = AppWidgetManager.getInstance(context).getAppWidgetOptions(id);
+            if (b != null) return b;
+        } catch (Throwable ignored) { /* fall through */ }
+        return new Bundle();
     }
 
     /** A click listener is only set on a view the layout actually has. */

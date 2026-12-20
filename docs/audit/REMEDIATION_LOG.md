@@ -853,3 +853,34 @@ Not observed, because there is no device or emulator here: how a launcher render
 a colour filter on the card fill, and whether the palette survives a real process
 kill. What settles it: the card's colour after a track change with the app closed,
 and again after the app has been killed.
+
+## 0.2.155 (versionCode 164) - the widget, direction B, at four sizes
+
+He chose the palette-is-the-card direction. The field is the cover's dominant
+colour as a flat fill (a launcher cannot take a gradient, so the mock and the
+build agree), the cover sits inside as a rounded square, and the words and glyphs
+take white or near-black by the palette's own luminance.
+
+Four sizes, one family - same 20dp radius, same padding, same type scale:
+- 4x2 (250x120dp): cover 56dp square, title and artist beside it, five controls
+  along the bottom.
+- 4x1 (250x64dp): the wide card - cover 44dp, words, three controls in the same row.
+- 2x2 (110x120dp): tall card again, three controls, cover 56dp.
+- 2x1 (110x64dp): wide card, play only, and the cover is hidden because at 110dp
+  it would leave the title about ten dp - the fault he photographed.
+
+Controls are dropped rather than squeezed: five at 220dp and wider (tall) or 260dp
+(wide), three at 100dp (tall) or 170dp (wide), one below that.
+
+Two arrangements, not one: the tall card puts the controls on their own row, the
+wide card keeps everything on one line. A 64dp card has no room for a second row,
+and faking it with a squeezed row is what made the old card look like two designs.
+
+The card's fill is an ImageView behind the content, recoloured with a filter,
+because RemoteViews cannot be handed a new drawable. The palette and the rest of
+the state are read back from disk, so a fresh process draws the same card.
+
+Not observed, because there is no device or emulator here: how a launcher renders
+the colour filter and the dropped controls at each size, and whether the palette
+survives a real process kill. What settles it: the four sizes on his home screen,
+and the card's colour after a track change with the app killed.
