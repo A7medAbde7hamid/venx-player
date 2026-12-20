@@ -279,7 +279,9 @@ public final class WidgetCard {
         // The widest card gets two lines rather than an ellipsis: "Salam Kada..." on a
         // 4x2 is the one place there is room and no excuse.
         float lineH = 18 * d;
-        int titleLines = text.measureText(title == null ? "" : title) <= colW ? 1 : 2;
+        // Two lines only where the card is tall enough for them: at 110dp the second
+        // line pushed the clock into the ringed play button.
+        int titleLines = (h >= 120 * d && text.measureText(title == null ? "" : title) > colW) ? 2 : 1;
         float ty = pad + 15 * d;
         if (titleLines == 1) {
             c.drawText(ellipsize(title, text, colW), colX, ty, text);
@@ -310,7 +312,10 @@ public final class WidgetCard {
         float barY = ty + 25 * d;
         drawBar(c, colX, barY, colW, progress, accent, ink);
         boxes.add(new RectF(colX, pad, colX + colW, barY - 2 * d));      // the words block
-        boxes.add(new RectF(colX, barY, colX + colW, barY + 10 * d));    // the bar and its times
+        // the box covers what is actually drawn: the bar, and the clock under it when
+        // there is one - a box that stops short of the times is a check that lies
+        float barBottom = (posMs >= 0 && durMs > 0) ? barY + 19 * d : barY + 10 * d;
+        boxes.add(new RectF(colX, barY, colX + colW, barBottom));
         if (posMs >= 0 && durMs > 0) {
             Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
             t.setTextSize(8 * d);

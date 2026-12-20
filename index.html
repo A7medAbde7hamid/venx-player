@@ -215,9 +215,12 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
   <p class="lyr-word-note" id="lyrWordNote" hidden></p>
   <div class="lyr-view" id="lyrView"><div class="lyr-list" id="lyrList"></div></div>
   <div class="lyr-offset" id="lyrOffset" hidden>
-    <button class="lyr-off-btn" id="lyrOffMinus" aria-label="Earlier">−0.2</button>
-    <span class="lyr-off-val" id="lyrOffVal">0.0s</span>
-    <button class="lyr-off-btn" id="lyrOffPlus" aria-label="Later">+0.2</button>
+    <span class="lyr-off-label" id="lyrOffLabel"></span>
+    <div class="lyr-off-row">
+      <button class="lyr-off-btn" id="lyrOffMinus" aria-label="Earlier">−0.2s</button>
+      <span class="lyr-off-val" id="lyrOffVal">0.0s</span>
+      <button class="lyr-off-btn" id="lyrOffPlus" aria-label="Later">+0.2s</button>
+    </div>
   </div>
   <div class="lyr-none" id="lyrNone" hidden>
     <p id="lyrNoneText">مفيش كلام متسجل للأغنية دي</p>

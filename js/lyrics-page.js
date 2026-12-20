@@ -79,9 +79,7 @@ export async function openLyricsPage() {
     const note = document.getElementById('lyrWordNote');
     if (note) {
       note.hidden = false;
-      note.textContent = words
-        ? 'This lyric carries a time for every word, so the words follow the voice.'
-        : 'This lyric has a time for each line, not for each word, so the whole line lights up.';
+      note.textContent = words ? tr('lyrNoteWords') : tr('lyrNoteLines');
     }
     wireTranslation(lines.map((l) => l.text), requestId, t.id);
   } else {
@@ -97,6 +95,7 @@ export async function openLyricsPage() {
   bindScroll();
   lastIdx = linesAt(record, position()).index;
   paintActive(lastIdx);
+  syncPausedClass();
   centerOn(Math.max(0, lastIdx), false);
 }
 
@@ -180,7 +179,11 @@ function setupOffset(rec) {
   if (!box || !val) return;
   if (!rec?.lines?.length) { box.hidden = true; return; }
   box.hidden = false;
-  const show = () => { val.textContent = `${(record?.offset || 0).toFixed(1)}s`; };
+  const label = $('#lyrOffLabel');
+  if (label && !label.textContent) label.textContent = tr('lyrOffsetLabel');
+  // one format for all three: the unit on every number, sign always shown
+  const fmt = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}s`;
+  const show = () => { val.textContent = fmt(record?.offset || 0); };
   show();
   const bump = async (d) => {
     if (!record || !track) return;
@@ -226,13 +229,22 @@ export function lyricsPageOpen() {
 
 export function lyricsTick(t) {
   if (!lyricsPageOpen() || player.current?.id !== track?.id || !record?.lines?.length) return;
+  syncPausedClass();
   const { index } = linesAt(record, t);
   if (index !== lastIdx) {
     lastIdx = index;
     paintActive(index);
   }
   paintWords(index, t);
+  // Nothing moves while the track is paused: a screen that keeps drifting reads as
+  // broken, and he is looking at it long enough to notice.
+  if (!player.playing) return;
   if (index >= 0 && !activePointer && Date.now() >= holdUntil) centerOn(index, true);
+}
+
+function syncPausedClass() {
+  const page = $('#lyrPage');
+  if (page) page.classList.toggle('is-paused', !player.playing);
 }
 
 function paintActive(index) {

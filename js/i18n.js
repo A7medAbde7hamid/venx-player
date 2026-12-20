@@ -1475,3 +1475,13 @@ Object.assign(STR.en, {
 });
 Object.assign(STR.ar, { efPlaying: 'الأغنية دي شغالة دلوقتي. وقّفها الأول، وبعدين احفظ.' });
 Object.assign(STR.en, { efPlaying: 'This track is playing. Pause it, then save.' });
+Object.assign(STR.ar, {
+  lyrNoteWords: 'الكلام ده متسجل لكل كلمة لوحدها، فالكلمات بتمشي مع الصوت.',
+  lyrNoteLines: 'الكلام ده متسجل لكل سطر، مش لكل كلمة، فالسطر كله بينوّر مع بعضه.',
+  lyrOffsetLabel: 'قدّم أو أخّر الكلام',
+});
+Object.assign(STR.en, {
+  lyrNoteWords: 'This lyric carries a time for every word, so the words follow the voice.',
+  lyrNoteLines: 'This lyric has a time for each line, not for each word, so the whole line lights up.',
+  lyrOffsetLabel: 'Shift the words earlier or later',
+});

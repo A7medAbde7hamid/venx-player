@@ -147,6 +147,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     }
 
     /** Called by the service whenever what is playing changes. */
+    private static volatile boolean sArtDirty = false;
     private static volatile float sProgress = 0f;
     private static volatile long sPosMs = -1;
     private static volatile long sDurMs = -1;
@@ -180,6 +181,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
             if (art != null) {
                 sArt = scaleForCard(art, context);
                 sPalette = paletteOf(sArt);
+                sArtDirty = true;
             }
         } else {
             sPlaying = playing;
@@ -232,7 +234,10 @@ public class VenxWidgetProvider extends AppWidgetProvider {
             e.putString(K_PALETTE, p == null ? ""
                     : p[0] + "," + p[1] + "," + p[2] + "," + p[3] + "," + p[4] + "," + p[5]);
             e.apply();
-            if (sArt != null) {
+            // The cover is a PNG compress and a file write, and the progress tick calls
+            // this every two seconds: only write it when the art actually changed.
+            if (sArt != null && sArtDirty) {
+                sArtDirty = false;
                 java.io.File out = new java.io.File(context.getFilesDir(), K_ART_FILE);
                 try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
                     sArt.compress(Bitmap.CompressFormat.PNG, 100, fos);
