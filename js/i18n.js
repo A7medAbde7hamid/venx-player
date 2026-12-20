@@ -1451,3 +1451,13 @@ Object.assign(STR.en, {
   tFolderCreated: 'Made {where} on your phone.',
   tFolderPending: 'The folder {where} is ready. It appears on your phone with the first song you save into it.',
 });
+Object.assign(STR.ar, {
+  diagFirstFrame: 'أول صورة ظهرت: {ms} مللي ثانية',
+  diagBootTotal: 'من الدوس على الأيقونة لحد ما التطبيق بقى جاهز: {ms} مللي ثانية',
+  diagLastTaps: 'آخر الضغطات، من اللمس لحد الصوت: {list} مللي ثانية',
+});
+Object.assign(STR.en, {
+  diagFirstFrame: 'First frame: {ms} ms',
+  diagBootTotal: 'App open to ready: {ms} ms',
+  diagLastTaps: 'Last taps, finger to sound: {list} ms',
+});

@@ -9,6 +9,22 @@ export async function diagLines(d, sum) {
   const L = [];
   const push = (s) => { if (s) L.push(s); };
 
+  // The three numbers he is asked for when he says "it is slow": how long the first
+  // frame took, how long the app took to be ready, and how long the last ten taps
+  // took from the finger to the sound. Labelled in the app's own language so he can
+  // read two of them out without hunting.
+  try {
+    const boot = (typeof window !== 'undefined' && window.__venxBoot && window.__venxBoot.steps) || null;
+    if (boot && Number.isFinite(boot.render)) push(tf('diagFirstFrame', { ms: Math.round(boot.render) }));
+    if (boot && Number.isFinite(boot.total)) push(tf('diagBootTotal', { ms: Math.round(boot.total) }));
+    const diag = await import('./diag.js');
+    const taps = diag.entries('playback')
+      .filter((e) => e.action === 'started' && Number.isFinite(e.ms))
+      .slice(-10)
+      .map((e) => Math.round(e.ms));
+    if (taps.length) push(tf('diagLastTaps', { list: taps.join(' · ') }));
+  } catch { /* the screen still works without them */ }
+
   // what the phone says about the player itself
   if (d.session && d.session !== 'no service') {
     let s = tf('diagPlayback', { state: d.session });
