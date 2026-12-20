@@ -54,6 +54,9 @@ public final class WidgetCard {
      *  room they need read better than five squeezed together. */
     public static final int FIVE_FIT_DP = 198;
 
+    /** Below this a square card is too narrow for the wide three-control row. */
+    public static final int SQUARE_WIDE_DP = 146;
+
     public static Geo geo(int w, int h, boolean rtl) {
         Geo g = new Geo();
         g.w = w; g.h = h; g.rtl = rtl;
@@ -67,17 +70,23 @@ public final class WidgetCard {
             g.barY = h - 46; g.rowCentreY = h - 26;
             spread(g);
         } else if (comp == SQUARE) {
-            // One design, drawn at whatever square the launcher reports: the artwork and
-            // the words scale with the cell, the controls keep their real dp so the tap
-            // targets stay exactly where the glyphs are.
+            // One design at 160dp. The artwork and the words scale with the cell but stop
+            // before they reach the bar; the controls keep their real dp, so the tap
+            // targets sit exactly on the glyphs, and they narrow below 146dp where the
+            // wide row would run off a small card.
             float k = Math.min(w, h) / 160f;
+            float kt = Math.min(k, Math.max(0.4f, (h - 58) / 101f));
             g.centre = true;
-            g.pad = 10; g.artSize = 62 * k; g.artY = 12 * k;
+            g.pad = 10; g.artSize = 62 * kt; g.artY = 12 * kt;
             g.colW = w - 20; g.colLeft = 10;
-            g.titleY = 84 * k; g.titleSize = 14.5f * k;
-            g.artistY = 102 * k; g.artistSize = 11 * k;
+            g.titleY = 84 * kt; g.titleSize = 14.5f * kt;
+            g.artistY = 102 * kt; g.artistSize = 11 * kt;
             g.barY = h - 38;
-            g.count = 3; g.btnW = 26; g.glyph = 18; g.gap = 24;
+            g.count = 3;
+            boolean wide = w >= SQUARE_WIDE_DP;
+            g.btnW = wide ? 26 : 22;
+            g.gap = wide ? 24 : 12;
+            g.glyph = wide ? 18 : 16;
             g.rowCentreY = h - 20;
             g.rowW = 3 * g.btnW + 2 * g.gap;
             g.rowLeft = (w - g.rowW) / 2f;

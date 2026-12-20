@@ -400,7 +400,9 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         int layout = comp == WidgetCard.TALL
                 ? (rtl ? R.layout.venx_widget_rtl : R.layout.venx_widget)
                 : comp == WidgetCard.SQUARE
-                    ? (rtl ? R.layout.venx_widget_square_rtl : R.layout.venx_widget_square)
+                    ? (widthDp >= WidgetCard.SQUARE_WIDE_DP
+                        ? (rtl ? R.layout.venx_widget_square_rtl : R.layout.venx_widget_square)
+                        : (rtl ? R.layout.venx_widget_square_narrow_rtl : R.layout.venx_widget_square_narrow))
                     : !five
                         ? (rtl ? R.layout.venx_widget_short3_rtl : R.layout.venx_widget_short3)
                         : (rtl ? R.layout.venx_widget_short_rtl : R.layout.venx_widget_short);

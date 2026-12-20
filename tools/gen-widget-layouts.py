@@ -21,6 +21,7 @@ CASES = [
     ('short5', 250,  64, 'venx_widget_short.xml'),
     ('short3', 180,  64, 'venx_widget_short3.xml'),
     ('square', 160, 160, 'venx_widget_square.xml'),
+    ('square_narrow', 110, 110, 'venx_widget_square_narrow.xml'),
 ]
 
 def geo():
