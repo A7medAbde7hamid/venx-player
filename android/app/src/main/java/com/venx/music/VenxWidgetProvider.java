@@ -164,11 +164,16 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         final java.util.concurrent.atomic.AtomicBoolean landed =
                 new java.util.concurrent.atomic.AtomicBoolean(false);
         final android.os.Handler slow = new android.os.Handler(android.os.Looper.getMainLooper());
+        // A transport press never opens the app - not when the controller is slow, not
+        // when it fails. Opening the app is the card body's job, and a press that
+        // suddenly fills the screen is not a transport command; it reads as the widget
+        // being broken. A failure is written down instead, and the card is redrawn.
         final Runnable openIfSlow = () -> {
             if (landed.get()) return;
             WidgetDiag.record(context, "no-controller",
                     action + " after " + (System.currentTimeMillis() - tapAt) + "ms");
-            openApp(context);
+            landed.set(true);
+            refreshFromPrefs(context);
         };
         slow.postDelayed(openIfSlow, 3500);
         try {
@@ -191,12 +196,12 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                         if (empty) {
                             String why = restoreLast(context, controller);
                             if (why != null) {
-                                // nothing to restore, and the reason is written down so an
-                                // empty preference and a broken one do not read the same
-                                WidgetDiag.record(context, "app-opened", action + ": nothing to restore (" + why + ")");
+                                // Nothing to restore: the press still does not open the app.
+                                // The reason is written down, so an empty preference and a
+                                // broken one do not read the same.
+                                WidgetDiag.record(context, "nothing-to-restore", action + ": " + why);
                                 landed.set(true);
                                 slow.removeCallbacks(openIfSlow);
-                                openApp(context);
                                 return;
                             }
                             restored = true;
@@ -224,16 +229,30 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                         controller.release();
                     }
                 } catch (Throwable err) {
-                    WidgetDiag.record(context, "app-opened", action + ": " + err);
+                    WidgetDiag.record(context, "command-failed", action + ": " + err);
+                    landed.set(true);
                     slow.removeCallbacks(openIfSlow);
-                    openApp(context);
                 }
             }, androidx.core.content.ContextCompat.getMainExecutor(context));
         } catch (Throwable err) {
-            WidgetDiag.record(context, "app-opened", action + ": " + err);
+            WidgetDiag.record(context, "command-failed", action + ": " + err);
+            landed.set(true);
             slow.removeCallbacks(openIfSlow);
-            openApp(context);
         }
+    }
+
+    /** Redraw the cards from what was last shown, so a press that could not be carried
+     *  out leaves the card honest instead of stale. */
+    static void refreshFromPrefs(Context context) {
+        try {
+            android.content.SharedPreferences p = context.getSharedPreferences("venx_prefs", Context.MODE_PRIVATE);
+            String title = p.getString("lastTitle", null);
+            String artist = p.getString("lastArtist", null);
+            boolean playing = p.getBoolean("lastPlaying", false);
+            refresh(context, title == null ? null : new androidx.media3.common.MediaMetadata.Builder()
+                    .setTitle(title).setArtist(artist == null ? "" : artist).build(), playing, null,
+                    0, 0);
+        } catch (Throwable ignored) { /* the card is never worth breaking playback for */ }
     }
 
     /** Puts the last track back into an empty session. Returns false when there is

@@ -1125,7 +1125,13 @@ export async function refreshLibrary() {
         // "not in place" sentence could never appear on his phone at all.
         try {
           const scanned = await native.scan();
-          if (Array.isArray(scanned) && scanned.length) {
+          const known = lib.tracks.filter((t) => t.sourceId === src.id && t.fp).length;
+          // A scan that comes back with a fraction of the library is a permission or
+          // storage problem, not four hundred deleted files. Below half of what we hold,
+          // nothing is marked: a partial answer must never turn the library grey.
+          const partial = !Array.isArray(scanned) || !scanned.length
+            || (known > 8 && scanned.length < known * 0.5);
+          if (!partial) {
             const present = new Set(scanned.map((r) => `native:${r.id}|${r.size || 0}`));
             const hereIds = new Set(lib.tracks.filter((t) => t.sourceId === src.id && t.fp).map((t) => t.fp));
             for (const t of lib.tracks) {

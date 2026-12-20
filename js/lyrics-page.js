@@ -116,9 +116,11 @@ export async function openLyricsPage() {
   const lines = rec?.state === 'synced' ? (rec.lines || []) : [];
   const plain = rec?.state === 'plain' ? plainToLines(rec.plain || '') : [];
   if (!lines.length && !plain.length) {
+    // A lookup that never came back is not a song without words: saying so sends him
+    // looking for a track that is fine. Offline and empty read differently.
     $('#lyrNoneText').textContent = rec?.state === 'instrumental'
       ? tr('lyrNoneInstrumental')
-      : tr('lyrNonePlain');
+      : (rec ? tr('lyrNonePlain') : tr('lyrOffline'));
     none.hidden = false;
     view.hidden = true;
     reveal();

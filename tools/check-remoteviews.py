@@ -121,6 +121,41 @@ def dp(raw):
     return (v >> 8) & 0xFFFFFF if v & 0xFF == 1 else None
 
 
+def button_widths(apk):
+    """Every transport button must be as wide as the drawing says.
+
+    The row's centres were checked, but the button widths were never read back, so a
+    width edited in the XML passed the whole check. Here the widths come out of the
+    packaged layout and are compared with each other: a button narrower than its glyph
+    is a tap that misses.
+    """
+    bad = 0
+    files = apk_layouts(apk)
+    for name in ('venx_widget', 'venx_widget_rtl'):
+        res = files.get(name)
+        if not res:
+            print('  %s is not in the APK' % name)
+            bad += 1
+            continue
+        out = subprocess.run([AAPT2, 'dump', 'xmltree', '--file', res, apk],
+                             capture_output=True, text=True).stdout
+        widths = []
+        for block in out.split('E: ImageButton')[1:]:
+            m = re.search(r'layout_width\(0x010100f4\)=([^\s]+)', block)
+            if m:
+                widths.append(m.group(1))
+        if not widths:
+            print('  %s: could not read the button widths' % name)
+            bad += 1
+            continue
+        if len(set(widths)) != 1:
+            print('  %s buttons are not one width: %s' % (name, widths))
+            bad += 1
+        else:
+            print('  %s: %d transport buttons, each %s' % (name, len(widths), widths[0]))
+    return bad
+
+
 def check_apk(apk):
     """The same allow-list, applied to the compiled layouts inside the APK.
 
@@ -147,6 +182,7 @@ def check_apk(apk):
         print('%d problems in the packaged layouts - the launcher will refuse this widget' % bad)
         return 1
     print('all %d packaged widget layouts inflate inside RemoteViews' % len(files))
+    bad += button_widths(apk)
     return 0
 
 

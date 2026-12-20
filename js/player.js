@@ -811,6 +811,13 @@ function handTailToService(token) {
     import('./diag.js').then((d) => d.playback('tail', {
       ok, count: ok ? player._tailRows : 0, error: ok ? '' : String(res?.error || 'absent'),
     })).catch(() => {});
+    // Said once, not every track: if the phone did not get the rest of the queue, next
+    // and previous stop working with the app closed, and silence would leave him
+    // pressing a button that looks fine.
+    if (!ok && !player._tailTold) {
+      player._tailTold = true;
+      toast(t('queueTailFailed'), 5000);
+    }
   }).catch((err) => {
     import('./diag.js').then((d) => d.playback('tail', { ok: false, count: 0, error: 'bridge' })).catch(() => {});
   });

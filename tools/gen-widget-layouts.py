@@ -86,7 +86,9 @@ def layout(g, rtl, path):
                 kids.append('        <LinearLayout\n            android:layout_width="0dp"\n'
                             '            android:layout_height="1dp"\n'
                             '            android:layout_weight="1" />')
-        kids.append('        <ImageButton\n            android:id="@+id/%s"\n'
+        kids.append('        <ImageButton
+            android:clickable="true"
+            android:focusable="false"\n            android:id="@+id/%s"\n'
                     '            android:layout_width="%sdp"\n'
                     '            android:layout_height="%ddp"\n'
                     '            android:background="@android:color/transparent"\n'
