@@ -232,6 +232,8 @@ export const native = {
   async pause() { try { await plugin().pause(); } catch {} },
   async seek(position) { try { await plugin().seek({ position }); } catch {} },
   async setVolume(volume) { try { await plugin().setVolume({ volume }); } catch {} },
+  // Bring the playback session up before it is needed.
+  async warmService() { try { await plugin().warmService(); } catch {} },
   // shuffle and repeat are the session's, so the app and the widget write the same
   // flag. Each returns the mode the phone actually holds afterwards, or null when
   // there is no native side to ask.

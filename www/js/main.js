@@ -1240,17 +1240,24 @@ async function runSelfCheck(reason) {
 }
 
 // ---------- player wiring ----------
+let loudnessTimer = 0;
 function wirePlayer() {
   bus.on('track', async (t) => {
     V.updateNowPlaying(t);
     import('./player.js').then((m) => m.applyEqualizer());
-    // Loudness waits until the track is actually playing. Measuring a track that
-    // has never been measured copies the whole file into the cache and decodes it,
-    // and doing that at the moment of the tap put a file copy in front of the first
-    // sample - the biggest single cost in a slow start. 1200 ms is after the sound
-    // is up and before anyone would notice the level settling.
-    setTimeout(() => {
-      import('./loudness.js').then((m) => m.normaliseTrack(t)).catch(() => {});
+    // Loudness waits until the track is actually playing: measuring a track that has
+    // never been measured copies the whole file into the cache and decodes it, and
+    // doing that at the moment of the tap put a file copy in front of the first
+    // sample. One timer, not one per tap - five fast skips used to queue five
+    // measures, and the last one to finish set the gain for a track he had already
+    // left. The gain belongs to the session, so it must belong to the current track.
+    clearTimeout(loudnessTimer);
+    loudnessTimer = setTimeout(() => {
+      import('./loudness.js').then(async (m) => {
+        const { player } = await import('./player.js');
+        if (player.current !== t || !player.playing) return;
+        await m.normaliseTrack(t);
+      }).catch(() => {});
     }, 1200);
     seekUI.mount();
     refreshLyrics(t);
@@ -1446,6 +1453,9 @@ async function boot() {
     if (open === 'player') setTimeout(() => window.__venxOpenPlayer?.(), 250);
   }).catch(() => {});
   initPlayer({ resolve: (t) => resolveUrl(t) });
+  // The session is what a tap waits for on a cold process. Start it now, while the
+  // page is still painting, so the first tap does not pay for it.
+  try { native.warmService?.(); } catch { /* no native side */ }
   try { const { resumeSleepAfterBackground } = await import('./player.js'); await resumeSleepAfterBackground(); } catch { /* no stored timer */ }
 
   document.addEventListener('visibilitychange', () => {

@@ -570,14 +570,47 @@ public class VenxMediaPlugin extends Plugin {
         if (controller != null && controller.isConnected()) return controller;
         Context ctx = getContext();
         try {
-            SessionToken token = new SessionToken(ctx, new ComponentName(ctx, MediaPlaybackService.class));
-            controllerFuture = new MediaController.Builder(ctx, token).buildAsync();
+            // Reuse the connection that was started when the app opened: building a
+            // second one here made the first tap pay for a cold session twice.
+            if (controllerFuture == null || controllerFuture.isCancelled()) {
+                SessionToken token = new SessionToken(ctx, new ComponentName(ctx, MediaPlaybackService.class));
+                controllerFuture = new MediaController.Builder(ctx, token).buildAsync();
+            }
             controller = controllerFuture.get(ms, TimeUnit.MILLISECONDS);
             return controller;
         } catch (Throwable e) {
             lastError = "controller: " + e;
+            controllerFuture = null;      // a failed future is not worth reusing
             return null;
         }
+    }
+
+    /** Brings the session up ahead of the first tap. Called when the plugin loads,
+     *  so a cold process is connecting while the page paints its shell instead of
+     *  during the tap. Resolves at once; the connect finishes in the background. */
+    private void warmSession() {
+        try {
+            Context ctx = getContext();
+            try { ctx.startService(new Intent(ctx, MediaPlaybackService.class)); } catch (Throwable ignored) {}
+            if (controller == null || !controller.isConnected()) {
+                if (controllerFuture == null) {
+                    SessionToken token = new SessionToken(ctx, new ComponentName(ctx, MediaPlaybackService.class));
+                    controllerFuture = new MediaController.Builder(ctx, token).buildAsync();
+                }
+                final ListenableFuture<MediaController> f = controllerFuture;
+                f.addListener(() -> {
+                    try { controller = f.get(); } catch (Throwable ignored) { /* the tap retries */ }
+                }, androidx.core.content.ContextCompat.getMainExecutor(ctx));
+            }
+        } catch (Throwable e) {
+            lastError = "warm: " + e;
+        }
+    }
+
+    @PluginMethod
+    public void warmService(PluginCall call) {
+        warmSession();
+        call.resolve();
     }
 
     private boolean ensureService() {
@@ -2461,6 +2494,8 @@ public class VenxMediaPlugin extends Plugin {
         } catch (Throwable e) {
             tagConsentLauncher = null;
         }
+        // the page calls this too, but the plugin loads before the page is ready
+        try { warmSession(); } catch (Throwable ignored) {}
     }
 
     // Reading a media-library file into the page. A tag edit is built in the
