@@ -264,6 +264,9 @@ async function handQueueToNative() {
       // set current, playing and loading, and setQueue had returned without ever calling
       // loadCurrent. Fall back to the single-item path instead of a dead tap.
       if (late && !late.ok && late.error !== 'superseded') {
+        // A tap he has already left must not start playing over the one he is on:
+        // handQueueToNative never supersedes a load, so nothing else guards this.
+        if (player.current !== track) return;
         player._nativeQueue = false;
         loadCurrent({ autoplay: true }).catch((err) => {
           player.loading = false;
