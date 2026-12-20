@@ -640,15 +640,16 @@ export function setCrossfade(sec) {
 }
 
 function applyGain(track) {
-  let settings = null;
-  try { settings = player._settings || null; } catch { settings = null; }
-  const g = gainFor(track, settings || { normalise: player.normalise !== false });
-  const effective = clamp(player.volume * g, 0, 1);
-  // On the phone the service multiplies its own fade on top of this level, so
-  // the fade and the volume slider never overwrite each other. In a tab the
-  // page applies the fade itself.
-  if (isNative()) native.setVolume(effective);
-  else { try { audio().volume = effective * fadeFactor(); } catch { /* noop */ } }
+  // One owner for the measured gain: the service's normGain, written by setLoudness.
+  // Sending volume*gain here as well applied every cut twice - a 6 dB cut played at
+  // 0.25 instead of 0.5 - while boosts took the enhancer path and were not doubled,
+  // so the two directions disagreed. The slider and the fade own this number.
+  const v = clamp(player.volume, 0, 1);
+  if (isNative()) native.setVolume(v);
+  else {
+    const g = gainFor(track, player._settings || { normalise: player.normalise !== false });
+    try { audio().volume = clamp(v * g, 0, 1) * fadeFactor(); } catch { /* noop */ }
+  }
 }
 
 export function gainFor(track, settings) {
@@ -697,22 +698,48 @@ function applyRate() {
 // mode equal to the phone's, so the button never shows a mode that is not playing.
 export function mirrorModes({ shuffle, repeat }) {
   let changed = false;
-  if (typeof shuffle === 'boolean' && player.shuffle !== shuffle) { player.shuffle = shuffle; changed = true; }
+  let orderStale = false;
+  if (typeof shuffle === 'boolean' && player.shuffle !== shuffle) {
+    player.shuffle = shuffle;
+    orderStale = true;
+    changed = true;
+  }
   if (repeat && player.repeat !== repeat) { player.repeat = repeat; changed = true; }
-  if (changed) bus.emit('state');
+  // The order has to follow the mode. Adopting the flag without rebuilding left the
+  // shuffle button telling the truth about the phone while the queue still played
+  // in the order it had before the tap.
+  if (orderStale) buildShuffleOrder();
+  if (changed) bus.emit('state', player);
   return changed;
 }
 
 export function toggleShuffle() {
-  player.shuffle = !player.shuffle;
-  buildShuffleOrder();
-  bus.emit('state', player);
-  toast(player.shuffle ? 'Shuffle on' : 'Shuffle off', 1200);
+  const want = !player.shuffle;
+  if (isNative() && native.setShuffleMode) {
+    // No local flip: the session sets it, reports back, and the page takes that
+    // answer. A second owner is exactly what made the two disagree. The promise
+    // resolves after the mode has landed, so a caller that builds a queue right
+    // after this gets a shuffled order and not the old one.
+    toast(want ? 'Shuffle on' : 'Shuffle off', 1200);
+    return native.setShuffleMode(want).then((m) => { if (m) mirrorModes(m); return want; }).catch(() => want);
+  } else {
+    player.shuffle = want;
+    buildShuffleOrder();
+    bus.emit('state', player);
+  }
+  toast(want ? 'Shuffle on' : 'Shuffle off', 1200);
 }
+
 export function cycleRepeat() {
-  player.repeat = player.repeat === 'off' ? 'all' : player.repeat === 'all' ? 'one' : 'off';
-  bus.emit('state', player);
-  toast(player.repeat === 'off' ? 'Repeat off' : player.repeat === 'all' ? 'Repeat queue' : 'Repeat one', 1200);
+  const want = player.repeat === 'off' ? 'all' : player.repeat === 'all' ? 'one' : 'off';
+  if (isNative() && native.setRepeatMode) {
+    toast(want === 'off' ? 'Repeat off' : want === 'all' ? 'Repeat queue' : 'Repeat one', 1200);
+    return native.setRepeatMode(want).then((m) => { if (m) mirrorModes(m); return want; }).catch(() => want);
+  } else {
+    player.repeat = want;
+    bus.emit('state', player);
+  }
+  toast(want === 'off' ? 'Repeat off' : want === 'all' ? 'Repeat queue' : 'Repeat one', 1200);
 }
 
 // ---------- the queue as something he can change ----------

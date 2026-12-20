@@ -232,6 +232,15 @@ export const native = {
   async pause() { try { await plugin().pause(); } catch {} },
   async seek(position) { try { await plugin().seek({ position }); } catch {} },
   async setVolume(volume) { try { await plugin().setVolume({ volume }); } catch {} },
+  // shuffle and repeat are the session's, so the app and the widget write the same
+  // flag. Each returns the mode the phone actually holds afterwards, or null when
+  // there is no native side to ask.
+  async setShuffleMode(on) {
+    try { return (await plugin().setShuffleMode({ on: !!on })) || null; } catch { return null; }
+  },
+  async setRepeatMode(mode) {
+    try { return (await plugin().setRepeatMode({ mode })) || null; } catch { return null; }
+  },
   // the fade at the join is applied on the phone, not in the page: the page's
   // timers stop the moment Android throttles it, which is exactly when a fade
   // with the screen off has to keep going

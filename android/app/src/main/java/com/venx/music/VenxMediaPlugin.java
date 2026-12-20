@@ -2256,6 +2256,56 @@ public class VenxMediaPlugin extends Plugin {
         });
     }
 
+    // Shuffle and repeat belong to the session, not to the page. The widget already
+    // writes them there through a MediaController; these two give the app the same
+    // door, so there is one owner instead of two flags that drift apart. Each one
+    // resolves with what the player actually holds afterwards, which is what the
+    // page then shows - not what it hoped to set.
+    @PluginMethod
+    public void setShuffleMode(PluginCall call) {
+        final boolean on = call.getBoolean("on", false);
+        onMain(() -> {
+            JSObject out = new JSObject();
+            try {
+                ExoPlayer p = player();
+                if (p != null) p.setShuffleModeEnabled(on);
+                out.put("shuffle", p != null && p.getShuffleModeEnabled());
+                out.put("repeat", repeatName(p));
+            } catch (Throwable e) {
+                lastError = "setShuffleMode: " + e;
+            }
+            call.resolve(out);
+        });
+    }
+
+    @PluginMethod
+    public void setRepeatMode(PluginCall call) {
+        final String mode = call.getString("mode", "off");
+        onMain(() -> {
+            JSObject out = new JSObject();
+            try {
+                ExoPlayer p = player();
+                if (p != null) {
+                    p.setRepeatMode("one".equals(mode) ? androidx.media3.common.Player.REPEAT_MODE_ONE
+                            : "all".equals(mode) ? androidx.media3.common.Player.REPEAT_MODE_ALL
+                            : androidx.media3.common.Player.REPEAT_MODE_OFF);
+                }
+                out.put("shuffle", p != null && p.getShuffleModeEnabled());
+                out.put("repeat", repeatName(p));
+            } catch (Throwable e) {
+                lastError = "setRepeatMode: " + e;
+            }
+            call.resolve(out);
+        });
+    }
+
+    private static String repeatName(ExoPlayer p) {
+        if (p == null) return "off";
+        int rm = p.getRepeatMode();
+        return rm == androidx.media3.common.Player.REPEAT_MODE_ONE ? "one"
+                : rm == androidx.media3.common.Player.REPEAT_MODE_ALL ? "all" : "off";
+    }
+
     @PluginMethod
     public void setRate(PluginCall call) {
         final double r = call.getDouble("rate", 1d);
@@ -2332,9 +2382,7 @@ public class VenxMediaPlugin extends Plugin {
                 // the session and never to the page. Without this the app's own
                 // buttons kept showing a mode the phone had already left.
                 boolean sh = p.getShuffleModeEnabled();
-                int rm = p.getRepeatMode();
-                String repeat = rm == androidx.media3.common.Player.REPEAT_MODE_ONE ? "one"
-                        : rm == androidx.media3.common.Player.REPEAT_MODE_ALL ? "all" : "off";
+                String repeat = repeatName(p);
                 if (sh != lastShuffleReported || !repeat.equals(lastRepeatReported)) {
                     lastShuffleReported = sh;
                     lastRepeatReported = repeat;

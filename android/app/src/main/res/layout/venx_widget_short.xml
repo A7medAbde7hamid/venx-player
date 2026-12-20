@@ -9,7 +9,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY"
-        android:contentDescription="@string/app_name" />
+        android:contentDescription="@string/widget_cover" />
 
     <!-- one tight group with even 6dp gaps, centred in the card - the same widths and
          the same centring the drawing uses, so a tap lands on the glyph it covers -->
@@ -23,38 +23,24 @@
         android:gravity="center_vertical">
 
         <ImageButton
-            android:id="@+id/widget_shuffle"
-            android:layout_width="22dp"
-            android:layout_height="match_parent"
-            android:background="@android:color/transparent"
-            android:contentDescription="@string/widget_shuffle" />
-        <ImageButton
             android:id="@+id/widget_prev"
-            android:layout_width="22dp"
+            android:layout_width="32dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="4dp"
             android:background="@android:color/transparent"
             android:contentDescription="@string/widget_prev" />
         <ImageButton
             android:id="@+id/widget_play"
-            android:layout_width="26dp"
+            android:layout_width="34dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="4dp"
+            android:layout_marginStart="6dp"
             android:background="@android:color/transparent"
             android:contentDescription="@string/widget_play" />
         <ImageButton
             android:id="@+id/widget_next"
-            android:layout_width="22dp"
+            android:layout_width="32dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="4dp"
+            android:layout_marginStart="6dp"
             android:background="@android:color/transparent"
             android:contentDescription="@string/widget_next" />
-        <ImageButton
-            android:id="@+id/widget_repeat"
-            android:layout_width="22dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="4dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="@string/widget_repeat" />
     </LinearLayout>
 </FrameLayout>

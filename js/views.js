@@ -2146,7 +2146,7 @@ export function openAlbumMenu(a) {
         if (btn.dataset.am === 'queue') { const { insertNext } = await import('./player.js'); await insertNext(a.tracks); toast(t('tAlbumQueued')); }
         else {
           const shuffled = a.tracks.slice().sort(() => Math.random() - 0.5);
-          import('./player.js').then(({ setQueue, toggleShuffle }) => { if (!player.shuffle) toggleShuffle(); setQueue(shuffled, 0, a.album); });
+          import('./player.js').then(async ({ setQueue, toggleShuffle }) => { if (!player.shuffle) await toggleShuffle(); await setQueue(shuffled, 0, a.album); });
         }
       });
     },

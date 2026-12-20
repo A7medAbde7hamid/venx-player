@@ -266,21 +266,17 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         int heightDp = Math.round(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 64) / density);
         boolean tall = heightDp >= 96;
 
-        // Which of the four compositions this instance is, and the cover width the
-        // layout and the drawing have to agree on.
-        int layout;
-        int coverW;
-        if (tall) {
-            if (widthDp >= 180) { layout = R.layout.venx_widget; coverW = 112; }        // 4x2
-            else { layout = R.layout.venx_widget_square; coverW = 48; }                 // 2x2
-        } else {
-            layout = R.layout.venx_widget_short; coverW = 56;                            // 4x1, 3x1
-        }
+        // Which of the four compositions this instance is. The drawing code owns the
+        // rule, so the layout cannot disagree with the bitmap about the shape or the
+        // cover - the cover is one number, computed once, inside render().
+        int layout = (heightDp >= 96)
+                ? (WidgetCard.isSquare(widthDp, heightDp) ? R.layout.venx_widget_square : R.layout.venx_widget)
+                : R.layout.venx_widget_short;
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
 
         // One bitmap holds the whole card: gradient field, cover, words and glyphs.
         try {
-            Bitmap card = WidgetCard.render(context, widthDp, heightDp, coverW, sPalette,
+            Bitmap card = WidgetCard.render(context, widthDp, heightDp, sPalette,
                     sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle,
                     sArtist, sPlaying, sArt);
             if (card != null) views.setImageViewBitmap(R.id.widget_card, card);
@@ -291,7 +287,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         // Controls are dropped rather than squeezed: five where the card is wide, three
         // where it is not, and the invisible buttons line up with the drawn glyphs
         // because both divide the same area into equal slices.
-        boolean five = widthDp >= 220;
+        boolean five = tall && widthDp >= 220;   // five only on the 4x2; three elsewhere
         int gone = android.view.View.GONE, shown = android.view.View.VISIBLE;
         try { views.setViewVisibility(R.id.widget_shuffle, five ? shown : gone); } catch (Throwable ignored) {}
         try { views.setViewVisibility(R.id.widget_repeat, five ? shown : gone); } catch (Throwable ignored) {}

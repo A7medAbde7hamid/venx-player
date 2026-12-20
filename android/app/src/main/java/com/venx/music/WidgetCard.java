@@ -37,12 +37,13 @@ public final class WidgetCard {
 
     /** The number of controls the card shows at this size. */
     public static int controlCount(int widthDp, int heightDp) {
-        if (widthDp >= 220) return 5;   // 4x2, 4x1
-        if (widthDp >= 150) return 3;   // 3x1
-        return 3;                        // 2x2
+        // Five only on the 4x2, where there is room for five and a readable title.
+        // Everywhere else three: the title has to read as a word, and shuffle and
+        // repeat are still in the app and on the 4x2.
+        return (heightDp >= 96 && widthDp >= 220) ? 5 : 3;
     }
 
-    public static Bitmap render(Context context, int widthDp, int heightDp, int coverWdp, int[] palette,
+    public static Bitmap render(Context context, int widthDp, int heightDp, int[] palette,
                                 String title, String artist, boolean playing, Bitmap art) {
         float density = context.getResources().getDisplayMetrics().density;
         int w = Math.max(60, Math.round(widthDp * density));
@@ -79,33 +80,16 @@ public final class WidgetCard {
         // space above the control row, on a short card the whole card is the row. It
         // is a square tile with margin around it, which is the shape he approved -
         // a slab running edge to edge is what made the last one stop looking like it.
-        boolean squareCard = widthDp < 150;
+        boolean squareCard = isSquare(widthDp, heightDp);
         // 4x2: the row above the controls. 4x1 and 3x1: the card's height. 2x2: a
         // 56dp tile at the top, because a taller one leaves the words nowhere.
         float coverH = tallComposition(heightDp) ? (h - 2 * pad - controlH)
-                : (squareCard ? 44 * density : (widthDp < 200 ? 40 * density : 48 * density));
+                : (squareCard ? 40 * density : (widthDp < 200 ? 40 * density : 48 * density));
         float coverW = coverH;
         float coverTop = (tallComposition(heightDp) || squareCard) ? pad : inset;
         float coverLeft = (tallComposition(heightDp) || squareCard) ? pad : inset;
         RectF cover = new RectF(coverLeft, coverTop, coverLeft + coverW, coverTop + coverH);
         float cr = COVER_RADIUS_DP * density;
-        if (art != null) {
-            Paint img = new Paint(Paint.ANTI_ALIAS_FLAG);
-            Bitmap square = squareCrop(art);
-            float sx = coverW / square.getWidth();
-            float sy = coverH / square.getHeight();
-            img.setShader(new android.graphics.BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-                    .getClass() == null ? null : null);
-            android.graphics.Matrix m = new android.graphics.Matrix();
-            m.setScale(sx, sy);
-            android.graphics.BitmapShader sh = new android.graphics.BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            sh.setLocalMatrix(m);
-            img.setShader(sh);
-            c.drawRoundRect(cover, cr, cr, img);
-        } else {
-            p.setColor(0x33ffffff);
-            c.drawRoundRect(cover, cr, cr, p);
-        }
 
         int controls = controlCount(widthDp, heightDp);
         float controlsTop = h - inset - controlH;
@@ -117,42 +101,110 @@ public final class WidgetCard {
         // a short card has less width to share, so its glyphs are drawn smaller: the
         // title has to stay readable, and a control is a target, not a picture
         boolean shortCard = !tallComposition(heightDp) && !squareCard;
+        // 4x2 keeps its 15sp; 4x1 14sp; 3x1 13sp; 2x2 12sp on two lines
+        float titleSize = (square ? 12f : (tallComposition(heightDp) ? 15f : (widthDp >= 220 ? 14f : 13f))) * density;
+        float artistSize = titleSize * 0.78f;
+        // a short card has no room for a second line: the artist is the first thing
+        // to go, before the cover and long before the words
+        boolean showArtist = !square && !shortCard && textWidth > 60 * density;
         float[] widths = controls == 5
-                ? (shortCard ? new float[]{22, 22, 26, 22, 22} : new float[]{26, 26, 32, 26, 26})
-                : (shortCard ? new float[]{26, 30, 26} : new float[]{30, 36, 30});
+                ? new float[]{26, 26, 32, 26, 26}
+                : (shortCard ? new float[]{32, 34, 32} : new float[]{28, 30, 28});
         float total = 0;
         for (float x : widths) total += x * density;
         total += (shortCard ? 4f : GAP_DP) * density * (widths.length - 1);
         float gx = shortCard ? (w - total - pad) : (w - total) / 2f;
         if (shortCard) textWidth = Math.max(10, (gx - pad) - textLeft);
+        // The words win. Ten characters at this size is the floor he set, and a title
+        // that reads "A..." is worse than no cover at all: shrink the cover to its
+        // 36dp floor first, and only then take it away.
+        float needed = 10f * titleSize * 0.55f;
+        boolean keepCover = true;
+        if (textWidth < needed) {
+            float floor = 36 * density;
+            if (coverW > floor) {
+                coverW = floor; coverH = floor;
+                cover.set(coverLeft, coverTop, coverLeft + coverW, coverTop + coverH);
+                textLeft = cover.right + pad;
+                textWidth = (shortCard ? (gx - pad) : (w - pad)) - textLeft;
+            }
+            if (textWidth < needed) {
+                keepCover = false;
+                if (shortCard) {                      // smaller targets buy the words room
+                    widths = new float[]{26, 28, 26};
+                    total = 0;
+                    for (float x : widths) total += x * density;
+                    total += 4f * density * (widths.length - 1);
+                    gx = w - total - pad;
+                }
+                textLeft = pad;
+                textWidth = (shortCard ? gx - pad : w - pad) - pad;
+            }
+        }
         float cy = shortCard ? (h / 2f) : (controlsTop + controlH / 2f);
-        float titleSize = (square ? 13f : (tallComposition(heightDp) ? 15f : 12f)) * density;
-        float artistSize = titleSize * 0.78f;
-        boolean showArtist = !square && textWidth > 60 * density;
+
+        if (keepCover) {
+            if (art != null) {
+                Paint img = new Paint(Paint.ANTI_ALIAS_FLAG);
+                Bitmap squareArt = squareCrop(art);
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                m.setScale(coverW / squareArt.getWidth(), coverH / squareArt.getHeight());
+                android.graphics.BitmapShader sh = new android.graphics.BitmapShader(
+                        squareArt, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                sh.setLocalMatrix(m);
+                img.setShader(sh);
+                c.drawRoundRect(cover, cr, cr, img);
+            } else {
+                p.setColor(0x33ffffff);
+                c.drawRoundRect(cover, cr, cr, p);
+            }
+        }
 
         float coverCentre = coverTop + coverH / 2f;
+
+        // ---- the words, with the rule enforced rather than hoped for -------------
+        // The block sits against the cover on the tall and short cards; at 2x2 it is
+        // beside the cover on two lines. Whatever the size, the block's bottom never
+        // crosses the control row - that is the bug that put the title through the
+        // glyphs at 2x2, and it is asserted here rather than left to arithmetic that
+        // happens to work at one size.
+        int lines = square ? 2 : 1;
+        float lineHeight = titleSize * 1.2f;
+        float blockH = lines * lineHeight + (showArtist ? artistSize * 1.45f : 0);
+        float blockTop = square ? coverTop
+                : (keepCover ? coverCentre - blockH / 2f
+                             : (shortCard ? (h - blockH) / 2f : (h - controlH) / 2f - blockH / 2f));
+        // on a short card the controls sit in the middle of the row, not along its bottom,
+        // so the words are bounded by the row itself and not by that band
+        float limit = shortCard ? (h - pad) : (controlsTop - 2 * density);
+        if (blockTop + blockH > limit) {
+            if (showArtist) { showArtist = false; blockH = lines * lineHeight; }   // artist first
+            if (blockTop + blockH > limit && lines > 1) { lines = 1; blockH = lineHeight; }
+            if (blockTop + blockH > limit) blockTop = Math.max(coverTop, limit - blockH);
+        }
+        if (blockTop + blockH > limit) {          // still nothing fits: the cover goes
+            textLeft = pad;
+            textWidth = w - 2 * pad;
+            blockTop = Math.max(pad, limit - blockH);
+        }
 
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         text.setTextSize(titleSize);
         text.setColor(ink);
-        // the block's centre is the cover's centre: the title's baseline sits above it
-        // and the artist's below, so the two read as one block against the tile
-        float baseline = coverCentre - artistSize * 0.1f;
-        if (square) {
-            // the words go under the tile at 2x2: beside it there is no room for a word
-            textLeft = coverLeft;
-            textWidth = w - coverLeft - pad;
-            baseline = cover.bottom + titleSize * 1.05f;
-            showArtist = false;
+        if (lines > 1) {
+            String[] two = wrapTwo(title, text, textWidth);
+            c.drawText(two[0], textLeft, blockTop + titleSize, text);
+            if (two[1] != null) c.drawText(two[1], textLeft, blockTop + titleSize + lineHeight, text);
+        } else {
+            c.drawText(ellipsize(title, text, textWidth), textLeft, blockTop + titleSize, text);
         }
-        c.drawText(ellipsize(title, text, textWidth), textLeft, baseline, text);
-        text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
         if (showArtist) {
+            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
             text.setTextSize(artistSize);
             text.setColor(inkSoft);
             c.drawText(ellipsize(artist == null ? "" : artist, text, textWidth), textLeft,
-                    baseline + artistSize * 1.45f, text);
+                    blockTop + lines * lineHeight + artistSize, text);
         }
 
         // One tight group with even 6dp gaps, centred in the card - not a row spread
@@ -181,11 +233,29 @@ public final class WidgetCard {
 
     private static boolean tallComposition(int heightDp) { return heightDp >= 96; }
 
+    /** The 2x2 composition. One rule, shared with the provider so the layout and the
+     *  drawing can never pick different shapes for the same instance. */
+    public static boolean isSquare(int widthDp, int heightDp) { return widthDp < 150; }
+
     private static Bitmap squareCrop(Bitmap src) {
         int size = Math.min(src.getWidth(), src.getHeight());
         int x = (src.getWidth() - size) / 2;
         int y = (src.getHeight() - size) / 2;
         return Bitmap.createBitmap(src, x, y, size, size);
+    }
+
+    /** Two lines, breaking on a space where it can; the second is null if it all fits. */
+    private static String[] wrapTwo(String s, Paint p, float maxWidth) {
+        String text = s == null ? "" : s;
+        if (p.measureText(text) <= maxWidth) return new String[]{text, null};
+        String[] words = text.split(" ");
+        String first = "", second = "";
+        for (String w : words) {
+            if (first.isEmpty()) { first = w; continue; }
+            if (second.isEmpty() && p.measureText(first + " " + w) <= maxWidth) first += " " + w;
+            else second = second.isEmpty() ? w : second + " " + w;
+        }
+        return new String[]{ellipsize(first, p, maxWidth), ellipsize(second, p, maxWidth)};
     }
 
     private static String ellipsize(String s, Paint p, float maxWidth) {

@@ -78,12 +78,23 @@ export async function ensureLoudness(track, blobOrPath) {
   return db_;
 }
 
+// The service keeps the last gain until something writes it, so a track with no
+// measurement, or normalisation turned off, has to say "no gain" out loud instead
+// of returning quietly and inheriting the previous track's cut.
+async function clearGain(el) {
+  if (native.available() && typeof native.setLoudness === 'function') {
+    try { await native.setLoudness(0); } catch { /* the next track tries again */ }
+    return;
+  }
+  if (el) { try { el.volume = Number.isFinite(el.__baseVolume) ? el.__baseVolume : 1; } catch { /* noop */ } }
+}
+
 // Put the gain on the real audio path.
 export async function applyLoudness(track, el) {
   const st = await getSettings();
-  if (st.normalise === false) return { applied: 0, reason: 'off' };
+  if (st.normalise === false) { await clearGain(el); return { applied: 0, reason: 'off' }; }
   const gain = Number.isFinite(track?.loudGain) ? track.loudGain : (Number.isFinite(track?.loudDb) ? gainFor(track.loudDb) : 0);
-  if (!gain) return { applied: 0, reason: 'none' };
+  if (!gain) { await clearGain(el); return { applied: 0, reason: 'none' }; }
   if (native.available() && typeof native.setLoudness === 'function') {
     const res = await native.setLoudness(gain);
     return { applied: gain, native: true, res };
@@ -112,7 +123,7 @@ export async function setNormalise(on) {
 // that cannot be measured is left at its own level rather than guessed at.
 export async function normaliseTrack(track) {
   if (!track) return null;
-  if (!(await normaliseEnabled())) return null;
+  if (!(await normaliseEnabled())) { await clearGain(null); return null; }
   const { player } = await import('./player.js');
   // The measurement is already stored for most tracks. Staging the file first and
   // only then noticing meant every track change copied the whole audio file into the
@@ -126,7 +137,7 @@ export async function normaliseTrack(track) {
       else if (track.blob instanceof Blob) blob = track.blob;
     } catch { path = null; }
     const got = await ensureLoudness(track, path || blob);
-    if (got === null) return null;
+    if (got === null) { await clearGain(null); return null; }
   }
   const el = !native.available() ? document.getElementById('audio') : null;
   return applyLoudness(track, el || player?._el || null);

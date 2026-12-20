@@ -881,7 +881,7 @@ async function handleAction(act, el) {
     }
     case 'shuffle-list': {
       const list = V.viewState.list.slice().sort(() => Math.random() - 0.5);
-      if (list.length) { if (!player.shuffle) toggleShuffle(); await setQueue(list, 0, V.viewState.context); }
+      if (list.length) { if (!player.shuffle) await toggleShuffle(); await setQueue(list, 0, V.viewState.context); }
       break;
     }
     case 'track-menu': {
