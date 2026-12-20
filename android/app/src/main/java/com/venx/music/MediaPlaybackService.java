@@ -133,58 +133,10 @@ public class MediaPlaybackService extends MediaSessionService {
     // His standard: the line moves on its own, every second, with the app closed.
     private static final long WIDGET_TICK_MS = 1000;
 
-    // A song that reaches its end in the background must move on by itself. The page
-    // advances on the audio element's own "ended" event, and that is the part that goes
-    // quiet when the screen is off and the phone is in his pocket - which is exactly
-    // what he described with the headphones on. So the service watches the end of the
-    // track too: it asks the page to move on, and if the page does not answer in three
-    // seconds it moves the native queue itself.
-    private int endedTicks = 0;
-    private long lastEndedAsk = 0;
-
-    private void watchTrackEnd(ExoPlayer p) {
-        try {
-            long dur = p.getDuration();
-            long pos = p.getCurrentPosition();
-            boolean ended = p.getPlaybackState() == androidx.media3.common.Player.STATE_ENDED;
-            boolean atEnd = ended || (dur > 0 && pos >= dur - 700 && p.getPlayWhenReady());
-            if (!atEnd) { endedTicks = 0; return; }
-            endedTicks++;
-            if (endedTicks == 1) {
-                NativeDiag.note(this, "auto-advance",
-                        (ended ? "ended " : "near-end ") + pos + "/" + dur
-                        + " items=" + p.getMediaItemCount()
-                        + " repeat=" + p.getRepeatMode());
-                MainActivity.callJs("window.__venxSkip&&window.__venxSkip(1);");
-                lastEndedAsk = System.currentTimeMillis();
-                return;
-            }
-            // the page did not move: take the next item natively if there is one
-            if (endedTicks >= 3 && System.currentTimeMillis() - lastEndedAsk > 2500) {
-                if (p.hasNextMediaItem()) {
-                    NativeDiag.note(this, "auto-advance", "native next after " + endedTicks + " ticks");
-                    p.seekToNext();
-                } else if (p.getRepeatMode() == androidx.media3.common.Player.REPEAT_MODE_ALL
-                        && p.getMediaItemCount() > 0) {
-                    // the end of the list with repeat on is a loop, not a stop
-                    NativeDiag.note(this, "auto-advance", "native wrap to the first item");
-                    p.seekToDefaultPosition(0);
-                    p.play();
-                } else {
-                    // the end of the list with repeat off is the end: stop and say so
-                    NativeDiag.note(this, "auto-advance", "queue ended, nothing after it");
-                }
-                endedTicks = 0;
-            }
-        } catch (Throwable ignored) { /* the end of a track is never worth a crash */ }
-    }
-
     private final Runnable widgetTick = new Runnable() {
         @Override public void run() {
             boolean again = false;
             try {
-                ExoPlayer p0 = player;
-                if (p0 != null) watchTrackEnd(p0);
                 ExoPlayer p = player;
                 // Nothing to advance while paused, and nothing to advance for when no
                 // card is on any home screen: the ticker used to reschedule itself

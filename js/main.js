@@ -255,9 +255,14 @@ async function renderSidebarPlaylists() {
 // track the same way it gets any other, and the notification follows.
 window.__venxSkip = (dir) => {
   try {
+    // the page may have advanced on its own a moment before the service asked
+    const now = performance.now();
+    if (now - window.__venxSkipAt < 1200) return;
+    window.__venxSkipAt = now;
     if (dir > 0) next(); else prev();
   } catch { /* nothing playing: nothing to skip */ }
 };
+window.__venxSkipAt = 0;
 
 window.__venxOpenPlayer = async () => {
   try {

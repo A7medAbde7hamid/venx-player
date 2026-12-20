@@ -249,6 +249,24 @@ async function restore() {
 }
 
 // ---------- queue ----------
+/** The bounded window the phone is given before the sound starts: the track he asked
+ *  for and the ones after it, up to `size`. Repeat all wraps; repeat off stops at the
+ *  end of the list, because inventing a track past the end is not the same as playing
+ *  one. Pure, so the window can be tested without a phone. */
+export function windowAfter(queue, start, repeat, size = 20) {
+  const list = Array.isArray(queue) ? queue : [];
+  if (!list.length) return [];
+  const at = Math.max(0, Math.min(start, list.length - 1));
+  const out = [list[at]];
+  for (let k = 1; k < size; k++) {
+    const i = at + k;
+    const t = i < list.length ? list[i] : (repeat === 'all' ? list[i % list.length] : null);
+    if (!t || t.id === list[at].id) break;
+    out.push(t);
+  }
+  return out;
+}
+
 export async function setQueue(tracks, startIndex = 0, context = 'Library', { autoplay = true } = {}) {
   player.queue = tracks.slice();
   player.context = context;
@@ -347,7 +365,15 @@ async function handQueueToNative() {
     // 1.4-second tap came from. One item goes over now; the rest follows once sound
     // is coming out.
     const pressAt = player._pressAt || performance.now();
-    const pending = native.setPlaylist([item(track)], 0, 0, pressAt);
+    // The phone is given the track he asked for and the one after it, before the sound
+    // starts. One item alone meant that a song ending in the background had nowhere to
+    // go until the page woke up - which is exactly the report.
+    // A bounded window, not one item: the track he asked for and the ones after it,
+    // up to twenty. The phone can then move to the next track on its own when a song
+    // ends with the app in the background, which is the whole point - and the rest of
+    // the queue still follows behind the sound.
+    const seed = windowAfter(player.queue, start, player.repeat, 20).map(item);
+    const pending = native.setPlaylist(seed, 0, 0, pressAt);
     const res = await Promise.race([pending, new Promise((r) => setTimeout(() => r(null), 150))]);
     if (res && !res.ok && res.error !== 'superseded') return false;
     if (res && res.error === 'superseded') return true;      // a newer tap owns the player
@@ -657,6 +683,7 @@ export function pause() {
 }
 
 export function next(auto = false) {
+  if (auto) lastAdvanceAt = performance.now();
   if (!player.queue.length) return;
   if (auto && player.repeat === 'one') { seekTo(0); play(); return; }
   if (player.shuffle) {
@@ -682,8 +709,15 @@ export function prev() {
   else seekTo(0);
 }
 
+let lastAdvanceAt = 0;
+
 function onEnded() {
   if (player.sleep?.mode === 'track') { stopSleep(); pause(); seekTo(0); return; }
+  // The service watches the end too and may ask for the same move a moment later.
+  // Two advances in the same second would skip a track he never heard.
+  const now = performance.now();
+  if (now - lastAdvanceAt < 1200) return;
+  lastAdvanceAt = now;
   next(true);
 }
 

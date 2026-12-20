@@ -146,9 +146,8 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         String action = intent.getAction();
-        // Transport commands are not this receiver's business any more: they go to the
-        // private VenxWidgetCommands, so this one can stay the widget lifecycle receiver
-        // it has to be and nothing else.
+        // Nothing to do here for transport actions: the buttons target the private
+        // VenxWidgetCommands receiver, and this one only handles the widget lifecycle.
     }
 
     /** The one path a widget button takes. Package-visible so the private command
@@ -673,28 +672,10 @@ public class VenxWidgetProvider extends AppWidgetProvider {
      * fell back to "open the app" and looked like a dead button.
      */
 
-    /** A value only this app can put into a widget intent. The receiver has to be
-     *  exported for the launcher to deliver its buttons at all, so the commands are
-     *  gated on something a foreign app cannot guess rather than on the exported flag. */
-    private static String widgetToken(Context context) {
-        try {
-            android.content.SharedPreferences sp = context.getSharedPreferences("venx_prefs", Context.MODE_PRIVATE);
-            String t = sp.getString("widgetToken", null);
-            if (t == null || t.length() < 16) {
-                t = java.util.UUID.randomUUID().toString().replace("-", "");
-                sp.edit().putString("widgetToken", t).apply();
-            }
-            return t;
-        } catch (Throwable err) {
-            return "";
-        }
-    }
-
     private static PendingIntent pending(Context context, String action, int code) {
         // Explicit, immutable, and aimed at the private command receiver: the launcher
         // relays our own intent, and nothing else can send to it.
-        Intent intent = new Intent(context, VenxWidgetCommands.class).setAction(action)
-                .putExtra("venx.widgetToken", widgetToken(context));
+        Intent intent = new Intent(context, VenxWidgetCommands.class).setAction(action);
         return PendingIntent.getBroadcast(context, code, intent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
