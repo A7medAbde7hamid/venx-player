@@ -1353,8 +1353,8 @@ function wirePlayer() {
     });
   });
   bus.on('import', (p) => {
-    if (p.phase === 'read') toast(`Reading ${p.done} of ${p.total}`, 1200);
-    if (p.phase === 'scan' && p.found > 200) toast(`Found ${p.found} files…`, 1500);
+    if (p.phase === 'read') toast(tf('readingProgress', { done: p.done, total: p.total }), 1200);
+    if (p.phase === 'scan' && p.found > 200) toast(tf('foundFiles', { n: p.found }), 1500);
   });
   bus.on('permission', (s) => { if (s === 'granted') toast(t('tReconnected')); });
   bus.on('track', (tr) => {

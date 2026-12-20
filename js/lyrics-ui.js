@@ -164,7 +164,7 @@ function wireLyricsSheet(host, track) {
       const delta = (what === 'plus' ? 0.1 : -0.1);
       current = await setOffset(track, Math.round(((current.offset || 0) + delta) * 10) / 10);
       openLyricsSheet();
-      toast(`Offset ${current.offset > 0 ? '+' : ''}${current.offset.toFixed(1)}s`, 1200);
+      toast(tf('lyrOffsetToast', { v: `${current.offset > 0 ? '+' : ''}${current.offset.toFixed(1)}s` }), 1200);
     }
     if (what === 'retry') {
       closeSheet();

@@ -1580,7 +1580,7 @@ export async function openAddToPlaylist(trackIds) {
           if (!name) return;
           const p = await createPlaylist(name.trim());
           await addToPlaylist(p.id, trackIds);
-          toast(`Added to ${p.name}`);
+          toast(tf('addedToPlaylist', { name: p.name }));
         } else {
           await addToPlaylist(btn.dataset.pl, trackIds);
           toast(t('tAddedToPlaylist'));

@@ -1493,3 +1493,23 @@ Object.assign(STR.en, {
 });
 Object.assign(STR.ar, { lyrOffEarlier: 'قدّم الكلام شوية', lyrOffLater: 'أخّر الكلام شوية' });
 Object.assign(STR.en, { lyrOffEarlier: 'Shift the words earlier', lyrOffLater: 'Shift the words later' });
+Object.assign(STR.ar, {
+  lyrOffsetToast: 'التوقيت اتظبط على {v}',
+  readingProgress: 'بيقرا {done} من {total}',
+  foundFiles: 'لقيت {n} ملف…',
+  cantPlay: 'مش قادر أشغّل "{title}". يمكن الملف اتنقل.',
+  playbackErrorMsg: 'حصلت مشكلة في التشغيل: {msg}',
+  playbackFailed: 'التشغيل وقف: {msg}',
+  couldntOpen: 'مش قادر أفتح "{title}". جرّب توصل المكتبة تاني.',
+  addedToPlaylist: 'اتضافت في {name}',
+});
+Object.assign(STR.en, {
+  lyrOffsetToast: 'Timing shifted to {v}',
+  readingProgress: 'Reading {done} of {total}',
+  foundFiles: 'Found {n} files…',
+  cantPlay: 'Cannot play "{title}". The file may have moved.',
+  playbackErrorMsg: 'Playback problem: {msg}',
+  playbackFailed: 'Playback stopped: {msg}',
+  couldntOpen: 'Cannot open "{title}". Try reconnecting the library.',
+  addedToPlaylist: 'Added to {name}',
+});

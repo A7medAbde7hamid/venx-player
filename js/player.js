@@ -1,5 +1,5 @@
 // Venx — the player. One audio element, a queue, and the small extras that
-import { t } from './i18n.js';
+import { t, tf } from './i18n.js';
 // make a phone player feel finished: speed, volume, sleep timer, media keys.
 import { bus, clamp, fmtTime, toast, ensureArt } from './ui.js';
 import { getMeta, setMeta, getSettings, setSettings } from './db.js';
@@ -128,7 +128,7 @@ export function initPlayer({ resolve }) {
   a.addEventListener('error', () => {
     if (!player.current) return;
     console.warn('audio error', a.error);
-    toast(`Can't play "${player.current.title}". The file may have moved.`);
+    toast(tf('cantPlay', { title: player.current.title }));
     player.playing = false;
     syncPlayState();
   });
@@ -172,7 +172,7 @@ export function initPlayer({ resolve }) {
       setLoading(false);
       syncPlayState();
       bus.emit('playback-error', msg);
-      toast(`Playback error: ${msg}`, 5000);
+      toast(tf('playbackErrorMsg', { msg }), 5000);
     });
   }
 
@@ -392,7 +392,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       player.playing = false;
       syncPlayState();
       bus.emit('playback-error', player.lastError);
-      toast(`Playback failed: ${player.lastError}`, 6000);
+      toast(tf('playbackFailed', { msg: player.lastError }), 6000);
       return;
     }
   }
@@ -418,7 +418,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
     }
   } catch (err) {
     console.warn('resolve failed', err);
-    toast(`Couldn't open "${track.title}". Try reconnecting the library.`);
+    toast(tf('couldntOpen', { title: track.title }));
     player.playing = false;
     syncPlayState();
     return;
