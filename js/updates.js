@@ -44,6 +44,7 @@ export function updateSentence(reason) {
     case 'size': return 'The download did not match the size it should be. Nothing was installed.';
     case 'hash': return 'The download did not match its checksum. Nothing was installed.';
     case 'install': return 'The download finished but the installer did not open.';
+    case 'permission': return 'Android blocked the installer. Allow Venx to install apps, then try again. The file is downloaded and waiting.';
     default: return 'The update could not be checked. Nothing was changed.';
   }
 }
@@ -106,7 +107,11 @@ export async function downloadAndInstall(info, { onProgress = null } = {}) {
     }
     if (onProgress) onProgress(1);
     const opened = await native.installApk(got.path);
-    return { ok: !!opened?.ok, verified: true, path: got.path, opened: !!opened?.ok, reason: opened?.ok ? null : 'install' };
+    // "the installer did not open" is the wrong thing to say when Android refused
+    // the install and we have just sent him to the screen that fixes it
+    if (opened?.ok) return { ok: true, verified: true, path: got.path, opened: true, reason: null };
+    return { ok: false, verified: true, path: got.path, opened: false,
+             reason: opened?.needsPermission ? 'permission' : 'install' };
   }
   let buffer;
   try {

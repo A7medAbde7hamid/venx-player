@@ -1199,11 +1199,12 @@ public class VenxMediaPlugin extends Plugin {
         new Thread(() -> {
             JSObject ret = new JSObject();
             java.net.HttpURLConnection conn = null;
+            java.io.File out = null;
             try {
                 java.io.File dir = new java.io.File(getContext().getFilesDir(), "downloads");
                 if (!dir.exists()) dir.mkdirs();
                 String safe = name.replaceAll("[\\\\/:*?\"<>|]", "_");
-                java.io.File out = new java.io.File(dir, System.currentTimeMillis() + "-" + safe);
+                out = new java.io.File(dir, System.currentTimeMillis() + "-" + safe);
                 java.net.URL u = new java.net.URL(url);
                 for (int hop = 0; hop < 6; hop++) {
                     conn = (java.net.HttpURLConnection) u.openConnection();
@@ -1276,6 +1277,9 @@ public class VenxMediaPlugin extends Plugin {
                 ret.put("ok", false);
                 ret.put("reason", "network");
                 ret.put("error", String.valueOf(t.getMessage()));
+                // a half-written file is not a download: it fills the disk and shows
+                // up as a track that will not play
+                try { if (out != null && out.exists()) out.delete(); } catch (Throwable ignored) {}
             } finally {
                 try { if (conn != null) conn.disconnect(); } catch (Throwable ignored) {}
             }
@@ -1757,7 +1761,11 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void shareFile(PluginCall call) {
-        final String name = call.getString("name", "venx-file");
+        // the caller supplies this string, so it is reduced to a bare file name:
+        // a name with a slash in it used to build a path inside the cache
+        String raw = call.getString("name", "venx-file");
+        if (raw == null || raw.trim().isEmpty()) raw = "venx-file";
+        final String name = new java.io.File(raw).getName().replaceAll("[\\\\/:*?\"<>|]", "_");
         final String text = call.getString("data", "");
         final String base64 = call.getString("base64", null);
         final String mime = call.getString("mime", "application/octet-stream");

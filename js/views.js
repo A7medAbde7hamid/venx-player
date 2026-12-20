@@ -440,7 +440,7 @@ function nativeOnboarding() {
   return `<div class="onboard">
     <div class="onboard-kicker">Venx</div>
     <h2>Your music.<br><em>This phone.</em></h2>
-    <p class="lede">Venx reads the music already on this device. Nothing is uploaded, nothing is copied, and no account is needed.</p>
+    <p class="lede">Venx reads the music already on this device. No account is needed and your files are never uploaded. The one thing that leaves the phone is what you ask for: a search or a lyrics lookup sends that word, and the track's title and artist, to the service that answers it.</p>
     <div class="onboard-actions">
       <button class="btn btn-primary" data-act="import-native"><svg class="ico"><use href="#i-phone"/></svg>Allow access and scan</button>
     </div>

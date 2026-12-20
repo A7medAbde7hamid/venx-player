@@ -1244,7 +1244,14 @@ function wirePlayer() {
   bus.on('track', async (t) => {
     V.updateNowPlaying(t);
     import('./player.js').then((m) => m.applyEqualizer());
-    import('./loudness.js').then((m) => m.normaliseTrack(t)).catch(() => {});
+    // Loudness waits until the track is actually playing. Measuring a track that
+    // has never been measured copies the whole file into the cache and decodes it,
+    // and doing that at the moment of the tap put a file copy in front of the first
+    // sample - the biggest single cost in a slow start. 1200 ms is after the sound
+    // is up and before anyone would notice the level settling.
+    setTimeout(() => {
+      import('./loudness.js').then((m) => m.normaliseTrack(t)).catch(() => {});
+    }, 1200);
     seekUI.mount();
     refreshLyrics(t);
     accentForTrack(t);
