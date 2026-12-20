@@ -249,9 +249,15 @@ function syncPausedClass() {
 
 function paintActive(index) {
   const list = $('#lyrList');
-  list.querySelector('.is-now')?.classList.remove('is-now');
-  const line = list.children[index];
-  line?.classList.add('is-now');
+  list.querySelectorAll('.is-now').forEach((el) => el.classList.remove('is-now'));
+  const lines = record?.lines || [];
+  const at = lines[index]?.t;
+  // Two lines can share one timestamp in a hand-made file. Lighting only the last of
+  // them made the other flash past unread, so a shared time is treated as one moment
+  // and both lines light together - no stacking, no flicker between them.
+  list.querySelectorAll('.lyr-line').forEach((el, i) => {
+    if (i === index || (at != null && lines[i] && lines[i].t === at)) el.classList.add('is-now');
+  });
   // a new line starts with no words sung yet
   list.querySelectorAll('.lyr-w.is-sung').forEach((w) => w.classList.remove('is-sung'));
 }

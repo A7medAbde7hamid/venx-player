@@ -575,9 +575,9 @@ html.light #np .np-bg{ opacity:1; filter:blur(52px) saturate(1.5) brightness(.5)
   letter-spacing:0; opacity:.58; unicode-bidi:plaintext;
   /* a transition, not a snap: the line coming in and the one leaving are both
      mid-change for a moment, which is what reads as movement rather than a switch */
-  transition:opacity .22s ease-out, color .22s ease-out, transform .22s ease-out;
-  will-change:opacity;
+  transition:opacity .22s ease-out, color .22s ease-out;
 }
+.lyr-page .lyr-line.is-now{ will-change:opacity; }   /* three lines, not two hundred */
 .lyr-page.is-paused .lyr-line{ transition:none; }   /* nothing drifts while paused */
 .lyr-page .lyr-line.is-now{ opacity:1; }
 .lyr-view.is-plain .lyr-line{ opacity:.85; }

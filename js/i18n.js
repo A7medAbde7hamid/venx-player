@@ -584,6 +584,12 @@ export async function setLang(next) {
 
 // anything in the static markup can carry data-i18n="key"
 export function applyStatic(root = document) {
+  // an attribute that has to be spoken, not read: aria-labels were the one place a
+  // hardcoded English word survived into an otherwise Arabic screen
+  for (const el of root.querySelectorAll('[data-i18n-aria]')) {
+    const v = STR[lang]?.[el.dataset.i18nAria];
+    if (v) el.setAttribute('aria-label', v);
+  }
   for (const el of root.querySelectorAll('[data-i18n]')) {
     const key = el.dataset.i18n;
     if (!key) continue;
@@ -1485,3 +1491,5 @@ Object.assign(STR.en, {
   lyrNoteLines: 'This lyric has a time for each line, not for each word, so the whole line lights up.',
   lyrOffsetLabel: 'Shift the words earlier or later',
 });
+Object.assign(STR.ar, { lyrOffEarlier: 'قدّم الكلام شوية', lyrOffLater: 'أخّر الكلام شوية' });
+Object.assign(STR.en, { lyrOffEarlier: 'Shift the words earlier', lyrOffLater: 'Shift the words later' });

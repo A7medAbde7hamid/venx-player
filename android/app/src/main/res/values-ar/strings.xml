@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- The Android side speaks Arabic too: these are the strings the system shows on
+     the notification, the widget and the permission prompts, where the web layer
+     cannot reach. -->
+<resources>
+    <string name="app_name">Venx</string>
+    <string name="title_activity_main">Venx</string>
+    <string name="package_name">com.venx.music</string>
+    <string name="custom_url_scheme">com.venx.music</string>
+    <string name="playback_channel_name">التشغيل في فينكس</string>
+    <string name="playback_channel_desc">أزرار التحكم في اللي شغال</string>
+    <string name="widget_play">تشغيل</string>
+    <string name="widget_pause">إيقاف مؤقت</string>
+    <string name="widget_prev">الأغنية اللي قبلها</string>
+    <string name="widget_next">الأغنية اللي بعدها</string>
+    <string name="widget_shuffle">عشوائي</string>
+    <string name="widget_repeat">تكرار</string>
+    <string name="widget_cover">غلاف الألبوم</string>
+</resources>
