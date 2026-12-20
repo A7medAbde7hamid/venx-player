@@ -4,6 +4,7 @@ import { t, tf } from './i18n.js';
 import { bus, clamp, fmtTime, toast, ensureArt } from './ui.js';
 import { getMeta, setMeta, getSettings, setSettings } from './db.js';
 import { native } from './native.js';
+import { Continuation } from './continuation.js';
 
 const audio = () => document.getElementById('audio');
 const isNative = () => native.available();
@@ -391,20 +392,9 @@ async function handQueueToNative() {
   const start = player.index;
   const track = player.queue[start];
   if (!track) return false;
-  // The card in the shade offers previous, play/pause and next. Next only exists
-  // when the player actually has a next item, so a one-track queue is widened to
-  // the library order that contains it - otherwise the button silently vanishes.
-  if (player.queue.length === 1) {
-    try {
-      const { lib, sortedTracks } = await import('./library.js');
-      const order = sortedTracks();
-      const at = order.findIndex((x) => x.id === track.id);
-      if (at >= 0 && order.length > 1) {
-        player.queue = order;
-        player.index = at;
-      }
-    } catch { /* a short queue still plays */ }
-  }
+  // A list of one is played as one. This used to widen a single-row queue to the whole
+  // library so the shade would offer a next button, which changed what he had chosen;
+  // a broader list is only ever used when he opened the song from that list.
   try {
     // No artwork here: it used to be fetched before the items were built, which put
     // 50-300ms in front of the first sample on a large cover. The cover is pushed
@@ -432,6 +422,7 @@ async function handQueueToNative() {
     player._nativeRows = seedRows;
     player._nativeBase = seedRows[0] ?? start;
     player._seedEnd = at + seedRows.length;
+    player._cont = new Continuation(player._queueGen, player._seedEnd);
     const pending = native.setPlaylist(seed, 0, 0, pressAt, player._queueGen);
     const res = await Promise.race([pending, new Promise((r) => setTimeout(() => r(null), 150))]);
     if (res && !res.ok && res.error !== 'superseded') return false;
@@ -546,6 +537,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       const seedRows = windowOf(order, at, player.repeat, 20);
       player._nativeRows = seedRows;
       player._seedEnd = at + seedRows.length;
+      player._cont = new Continuation(player._queueGen, player._seedEnd);
       player._nativeBase = seedRows[0] ?? player.index;
       const res = seedRows.length > 1
         ? await native.setPlaylist(seedRows.map((qi) => nativeItem(player.queue[qi])), 0, seek || 0, player._pressAt || 0, player._queueGen)
@@ -807,9 +799,15 @@ function handTailToService(token) {
   const rest = rows.map((qi) => player.queue[qi]).filter(Boolean);
   if (!rest.length) return;
   const gen = player._queueGen;
+  const cont = player._cont;
+  // Ownership is claimed before the bridge call, not after it: until the phone answers,
+  // the page appends nothing, so a delayed acknowledgement cannot race a fallback.
+  if (cont) cont.claim(gen);
   Promise.resolve(native.setTail?.(rest.map(nativeItem), gen)).then((res) => {
+    if (player._cont !== cont) return;              // a newer selection owns the player now
+    const state = cont ? cont.ack(gen, !!(res && res.ok)) : 'stale';
+    if (state === 'stale') return;
     const ok = !!(res && res.ok);
-    player._tailOk = ok;
     if (ok) player._tailRows = Number(res.count) || rest.length;
     // Named, not swallowed: a tail that never lands is the state that stopped playback
     // in the background, and Device check now says so in one line.
@@ -834,23 +832,27 @@ function handTailToService(token) {
 // which would restart the track that is playing.
 function topUpNativeWindow() {
   if (!isNative() || player._nativeQueue) return;
-  // Two appenders are how a segment gets played twice. When the phone holds the tail it
-  // is the only one that appends; the page only steps in when the tail was refused, and
-  // marks that it has, so the two can never both add the same rows.
-  if (player._tailOk) return;
-  if (player._tailFallbackDone) return;
-  const end = Number(player._seedEnd) || 0;
-  if (player.repeat !== 'all' && end >= player.queue.length) return;
-  if (end - player.index > 4) return;
+  const gen = player._queueGen;
+  const cont = player._cont;
+  // One owner per selection: while the phone holds the tail the page appends nothing,
+  // and while a chunk is in flight a second request cannot send the same rows again.
+  if (!cont || !cont.canAppend(gen)) return;
+  if (player.repeat !== 'all' && cont.cursor >= player.queue.length) return;
+  const ahead = cont.cursor - player.index;
+  if (ahead > 4) return;
   const order = playbackOrder();
-  const rows = windowOf(order, end, 'off', 20);
+  const rows = windowOf(order, cont.cursor, player.repeat === 'all' ? 'all' : 'off', 20);
   if (!rows.length) return;
-  player._seedEnd = end + rows.length;
+  if (!cont.begin(gen)) return;
   const items = rows.map((qi) => nativeItem(player.queue[qi]));
   // Appended, not inserted at a counted index: the index was read and then used, so a
   // change in between put the rows one place off. Appending has no index to get wrong.
-  player._tailFallbackDone = true;
-  Promise.resolve(native.appendQueueItems?.(items, player._queueGen)).catch(() => {});
+  Promise.resolve(native.appendQueueItems?.(items, gen)).then((res) => {
+    if (player._cont !== cont) return;              // a newer selection took over
+    cont.end(gen, items.length, !!(res && res.ok));
+  }).catch(() => {
+    if (player._cont === cont) cont.end(gen, 0, false);
+  });
 }
 
 function onEnded() {
