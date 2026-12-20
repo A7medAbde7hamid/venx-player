@@ -4,7 +4,7 @@ import { player, position } from './player.js';
 import { ensureLyrics, getCached, linesAt, plainToLines, setOffset, sungWords } from './lyrics.js';
 import { getMeta, setMeta } from './db.js';
 import { t as tr } from './i18n.js';
-import { $, escapeHtml as esc, motionOff, bus } from './ui.js';
+import { $, escapeHtml as esc, motionOff, bus, toast } from './ui.js';
 
 let record = null;
 let track = null;
@@ -103,6 +103,8 @@ export async function openLyricsPage() {
   view.classList.remove('is-plain');
   list.innerHTML = '<p class="lyr-line is-now" dir="auto">…</p>';
 
+  wireFindAgain();
+  $('#lyrFindPanel').hidden = true;
   const cached = await getCached(t.id);
   // Nothing cached means a lookup that can take seconds: show the screen now with its
   // placeholder rather than leaving the tap looking dead, and fill it in when it lands.
@@ -135,11 +137,6 @@ export async function openLyricsPage() {
       }
       return `<p class="lyr-line" data-i="${i}" dir="auto">${esc(l.text)}</p>`;
     }).join('');
-    const note = document.getElementById('lyrWordNote');
-    if (note) {
-      note.hidden = false;
-      note.textContent = words ? tr('lyrNoteWords') : tr('lyrNoteLines');
-    }
     wireTranslation(lines.map((l) => l.text), requestId, t.id);
   } else {
     view.classList.add('is-plain');
@@ -234,14 +231,49 @@ async function wireTranslation(texts, requestId, trackId) {
   };
 }
 
+// The lookup can answer with the wrong song, and until now there was no way out of
+// it from this screen: the words were simply wrong with no control in sight. This
+// opens a search he fills in, remembers the words he chose for this track, and
+// re-reads the page with them.
+function wireFindAgain() {
+  const btn = $('#lyrFindAgain');
+  const panel = $('#lyrFindPanel');
+  if (!btn || !panel || btn.dataset.wired) return;
+  btn.dataset.wired = '1';
+  const close = () => { panel.hidden = true; };
+  btn.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    if (panel.hidden) return;
+    const a = $('#lyrFindArtist');
+    const ti = $('#lyrFindTitle');
+    if (a) a.value = track && track.artist && track.artist !== 'Unknown artist' ? track.artist : '';
+    if (ti) ti.value = track?.title || '';
+    (a && !a.value ? a : ti)?.focus();
+  });
+  $('#lyrFindCancel')?.addEventListener('click', close);
+  $('#lyrFindGo')?.addEventListener('click', async () => {
+    const artist = ($('#lyrFindArtist')?.value || '').trim();
+    const title = ($('#lyrFindTitle')?.value || '').trim();
+    if (!track || !title) return;
+    const go = $('#lyrFindGo');
+    if (go) { go.disabled = true; go.textContent = tr('lyrSearching'); }
+    const found = await ensureLyrics(track, { force: true, query: { artist, title } });
+    if (go) { go.disabled = false; go.textContent = tr('lyrSearch'); }
+    close();
+    if (!found || found.state === 'notfound' || found.state === 'offline') {
+      toast(tr('lyrNoFind'), 3200);
+      return;
+    }
+    await openLyricsPage();
+  });
+}
+
 function setupOffset(rec) {
   const box = $('#lyrOffset');
   const val = $('#lyrOffVal');
   if (!box || !val) return;
   if (!rec?.lines?.length) { box.hidden = true; return; }
   box.hidden = false;
-  const label = $('#lyrOffLabel');
-  if (label && !label.textContent) label.textContent = tr('lyrOffsetLabel');
   // one format for all three: the unit on every number, sign always shown
   const fmt = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}${tr('lyrSecUnit')}`;
   const show = () => { val.textContent = fmt(record?.offset || 0); };

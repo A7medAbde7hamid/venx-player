@@ -162,7 +162,15 @@ async function lrclib(track, override = null) {
         const rt = norm(rec?.trackName || '');
         const want = norm(title);
         const sameSong = !rt || !want || rt === want || rt.includes(want) || want.includes(rt);
-        if (rec && sameSong && (rec.syncedLyrics || rec.plainLyrics)) return fromLrclib(rec, 'exact');
+        // The title alone is not the song: "Albi" is a dozen different tracks by a
+        // dozen people, and this path used to accept whichever one the catalogue
+        // answered with. The artist has to match too, and the length has to be the
+        // same song rather than a live version or a remix.
+        const ra = norm(rec?.artistName || '');
+        const wantA = norm(artist);
+        const artistOk = !ra || !wantA || ra === wantA || ra.includes(wantA) || wantA.includes(ra);
+        const lenOk = !dur || !rec?.duration || Math.abs((rec.duration || 0) - dur) <= 10;
+        if (rec && sameSong && artistOk && lenOk && (rec.syncedLyrics || rec.plainLyrics)) return fromLrclib(rec, 'exact');
       } catch { /* try the next shape, then search */ }
     }
   }
@@ -433,10 +441,10 @@ export async function importLrcFile(track, text) {
 }
 
 // The first provider with a real answer wins; the rest are skipped.
-async function firstOf(steps) {
+async function firstOf(steps, arg) {
   for (const step of steps) {
     try {
-      const got = await step();
+      const got = await step(arg);
       if (got) return got;
     } catch { /* next provider */ }
   }
@@ -465,16 +473,19 @@ export async function ensureLyrics(track, { force = false, query = null } = {}) 
     // Providers are tried in order and the first real answer wins; a miss at
     // one site never ends the search, and the record says which one answered.
     const chain = [
-      () => lrclib(track, query),
-      () => lrclibFreeText(track, query),
-      () => lyricsOvh(track, query),
-      () => arabicSites(track, query),
+      (q) => lrclib(track, q),
+      (q) => lrclibFreeText(track, q),
+      (q) => lyricsOvh(track, q),
+      (q) => arabicSites(track, q),
     ];
-    const found = query
-      ? await firstOf(chain)
+    // The name he typed for this track outlives the search that used it: a later
+    // lookup asks for the same song instead of guessing at the file's tags again.
+    const remembered = query || cached?.manual || null;
+    const found = remembered
+      ? await firstOf(chain, remembered)
       : await firstOf([() => embedded(track), () => sidecar(track), ...chain]);
     const record = found
-      ? { id: track.id, offset: cached?.offset || 0, fetchedAt: Date.now(), ...found }
+      ? { id: track.id, offset: cached?.offset || 0, fetchedAt: Date.now(), manual: remembered || undefined, ...found }
       : { id: track.id,
           // "no lyrics found" and "the lookup never reached anyone" are different
           // sentences; saying the first when it was the second sends him looking for

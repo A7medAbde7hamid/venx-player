@@ -206,16 +206,23 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
   <header class="lyr-head">
     <button class="iconbtn" id="lyrClose" data-i18n-aria="ariaCloseLyrics" aria-label="Close lyrics"><svg class="ico"><use href="#i-x"/></svg></button>
     <button class="lyr-off-btn" id="lyrTransBtn" hidden aria-pressed="false"></button>
+    <button class="iconbtn" id="lyrFindAgain" data-i18n-aria="lyrSearchByName" aria-label="Search lyrics"><svg class="ico"><use href="#i-search"/></svg></button>
   </header>
+  <div class="lyr-find" id="lyrFindPanel" hidden>
+    <label><span data-i18n="artist">Artist</span><input id="lyrFindArtist" class="ef-in" dir="auto" autocomplete="off"></label>
+    <label><span data-i18n="title">Title</span><input id="lyrFindTitle" class="ef-in" dir="auto" autocomplete="off"></label>
+    <div class="lyr-find-row">
+      <button class="btn btn-primary" id="lyrFindGo" data-i18n="lyrSearch">Search lyrics</button>
+      <button class="btn btn-ghost" id="lyrFindCancel" data-i18n="cancel">Cancel</button>
+    </div>
+  </div>
   <div id="lyrTranslatePrompt" class="lyr-translate-prompt" hidden>
     <p id="lyrTranslateMessage" role="status"></p>
     <button class="lyr-off-btn" id="lyrTranslateCancel" type="button"></button>
     <button class="lyr-off-btn" id="lyrTranslateGo" type="button"></button>
   </div>
-  <p class="lyr-word-note" id="lyrWordNote" hidden></p>
   <div class="lyr-view" id="lyrView"><div class="lyr-list" id="lyrList"></div></div>
   <div class="lyr-offset" id="lyrOffset" hidden>
-    <span class="lyr-off-label" id="lyrOffLabel"></span>
     <div class="lyr-off-row">
       <button class="lyr-off-btn" id="lyrOffMinus" data-i18n-aria="lyrOffEarlier" data-i18n-aria="ariaEarlier" aria-label="Earlier">−0.2s</button>
       <span class="lyr-off-val" id="lyrOffVal">0.0s</span>

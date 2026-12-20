@@ -293,12 +293,10 @@ public class MediaPlaybackService extends MediaSessionService {
         // The notification is the app's face on the lock screen and in the shade.
         // It gets an explicit channel, an explicit small icon and an explicit id,
         // so nothing depends on a default resource that may not exist in this app.
+        // Our own provider: media3 1.4.1 decides the row itself and trims what we
+        // declare, so the four buttons he asked for are built in VenxNotificationProvider.
         DefaultMediaNotificationProvider provider =
-                new DefaultMediaNotificationProvider.Builder(this)
-                        .setChannelId("venx_playback")
-                        .setChannelName(R.string.playback_channel_name)
-                        .setNotificationId(1041)
-                        .build();
+                new VenxNotificationProvider(this, "venx_playback", R.string.playback_channel_name, 1041);
         provider.setSmallIcon(R.drawable.ic_stat_venx);
         setMediaNotificationProvider(provider);
 
