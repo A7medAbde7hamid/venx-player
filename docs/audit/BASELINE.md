@@ -18,9 +18,10 @@ a phone appears here as verified.
 
 ## What was run today
 
-Fifteen suites, all green: artstore, backup (9), dupes, fade (12), history, i18n
+Sixteen suites, all green: artstore, backup (9), dupes, fade (12), history, i18n
 (611/611), karaoke (14), loudness (12), lyrics-line (16), portable (19), smart,
-snapshots, tags-write, wifi-page (2,801 bytes), and the Java policy test (25).
+snapshots, tags-write, wifi-page (2,801 bytes), the Java policy test (25) and the
+new palette test (11).
 
 That is the whole automated surface. It covers data transforms, not the app.
 
@@ -56,7 +57,14 @@ week's burns: something that could not work, and nothing that said so.
 
 ## Security
 
-- A credential sits in the git remote URL in plain text.
+- A credential sits in the git remote URL in plain text. It has **not** been
+  removed: the environment refuses any change to git remotes from an agent shell
+  ("Do not add, remove, rename, or change git remotes from the agent shell"). The
+  fix is one command for whoever owns the checkout:
+  `git remote set-url origin https://github.com/A7medAbde7hamid/venx.git`
+  The token itself should be rotated when he chooses; rotation is his call, and
+  other work depends on the current token. Pushes and releases already take the
+  token from `VENX_GH_TOKEN` at run time rather than from the config.
 - The update check downloads an APK and hands it to the system installer
   (`REQUEST_INSTALL_PACKAGES`). It compares size and SHA-256 before offering it,
   and it never installs without a tap, but the trust anchor is the host.
