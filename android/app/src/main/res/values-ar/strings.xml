@@ -16,4 +16,5 @@
     <string name="widget_shuffle">عشوائي</string>
     <string name="widget_repeat">تكرار</string>
     <string name="widget_cover">غلاف الألبوم</string>
+    <string name="widget_idle">مفيش حاجة شغالة</string>
 </resources>

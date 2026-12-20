@@ -13,4 +13,5 @@
     <string name="widget_shuffle">Shuffle</string>
     <string name="widget_repeat">Repeat</string>
     <string name="widget_cover">Album cover</string>
+    <string name="widget_idle">Nothing playing</string>
 </resources>

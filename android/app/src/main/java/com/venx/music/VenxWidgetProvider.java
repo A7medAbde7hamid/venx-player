@@ -335,7 +335,8 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         try {
             Bitmap card = WidgetCard.render(context, widthDp, heightDp, sPalette,
                     sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle,
-                    sArtist, sPlaying, sArt, sProgress, sPosMs, sDurMs);
+                    sArtist, sPlaying, sArt, sProgress, sPosMs, sDurMs,
+                    context.getString(R.string.widget_idle));
             if (card != null) views.setImageViewBitmap(R.id.widget_card, card);
         } catch (Throwable err) {
             NativeDiag.record(context, "widget-card", err);
