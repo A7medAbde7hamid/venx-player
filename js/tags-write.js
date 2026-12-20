@@ -218,12 +218,21 @@ export function writeFlac(input, patch) {
 
   const vcBlock = blocks.find((x) => x.type === 4);
   const parsed = vcBlock ? vorbisBlock(vcBlock.data, 0, vcBlock.data.length) : { vendor: te.encode('Venx'), entries: [] };
+  // Only the keys this patch carries are touched. This used to strip every managed
+  // key and put back the four the editor sent, so editing the title of a FLAC also
+  // deleted its album artist, genre and track number - silently, and reported as a
+  // success. The MP3 writer always behaved this way; now all three do.
   const wanted = new Map();
+  const carried = new Set();
   for (const [k, v] of Object.entries(VC_KEY)) {
-    if (patch[k] != null && patch[k] !== '') wanted.set(v, String(patch[k]));
+    if (patch[k] == null) continue;
+    carried.add(v);
+    if (patch[k] !== '') wanted.set(v, String(patch[k]));
   }
-  if (patch.year != null) wanted.set('DATE', String(patch.year));
-  const entries = parsed.entries.filter(([k]) => !MANAGED_VC.has(k.toUpperCase()));
+  const entries = parsed.entries.filter(([k]) => !carried.has(k.toUpperCase()));
+  const removed = parsed.entries
+    .filter(([k]) => carried.has(k.toUpperCase()) && !wanted.has(k.toUpperCase()))
+    .map(([k]) => k.toUpperCase());
   for (const [k, v] of wanted) entries.push([k, v]);
   const finalEntries = entries;
 
@@ -250,6 +259,7 @@ export function writeFlac(input, patch) {
     bytes: concat(parts),
     notes,
     written: [...wanted.keys()].concat(patch.cover ? ['PICTURE'] : []),
+    removed,
     audioBytes: audio.length,
   };
 }
@@ -282,7 +292,35 @@ export function writeWav(input, patch) {
     chunks.push({ id, data: b.subarray(o + 8, o + 8 + size) });
     o = end;
   }
-  const info = buildInfo(patch);
+  // The old chunk is merged, not replaced: a WAV carries comment, date, software,
+  // track number and genre in the same chunk, and replacing it with the three
+  // fields the editor can fill deleted all of them.
+  const existing = [];
+  for (const c of chunks) {
+    if (c.id === 'LIST' && ascii(c.data, 0, 4) === 'INFO') {
+      let p = 4;
+      while (p + 8 <= c.data.length) {
+        const id = ascii(c.data, p, 4);
+        const size = readU32LE(c.data, p + 4);
+        if (p + 8 + size > c.data.length) break;
+        existing.push({ id, value: c.data.subarray(p + 8, p + 8 + size) });
+        p += 8 + size + (size % 2);
+      }
+    }
+  }
+  const replacing = new Set(Object.entries(INFO_KEY).filter(([f]) => patch[f] != null).map(([, id]) => id));
+  const infoParts = [];
+  for (const e of existing) {
+    if (replacing.has(e.id)) continue;          // this patch rewrites it
+    infoParts.push(te.encode(e.id), u8(u32le(e.value.length)), e.value, u8(e.value.length % 2 ? [0] : []));
+  }
+  for (const [field, id] of Object.entries(INFO_KEY)) {
+    if (patch[field] == null || patch[field] === '') continue;
+    const val = te.encode(String(patch[field]));
+    infoParts.push(te.encode(id), u8(u32le(val.length)), val, u8(val.length % 2 ? [0] : []));
+  }
+  const infoBody = concat(infoParts);
+  const info = concat([te.encode('LIST'), u8(u32le(infoBody.length + 4)), te.encode('INFO'), infoBody]);
   const out = [];
   let placed = false;
   for (const c of chunks) {
@@ -299,6 +337,7 @@ export function writeWav(input, patch) {
     bytes: concat([te.encode('RIFF'), u8(u32le(body.length + 4)), te.encode('WAVE'), body]),
     notes: patch.cover ? ['coverNotInWav'] : [],
     written: Object.keys(INFO_KEY).filter((f) => patch[f] != null).map((f) => INFO_KEY[f]),
+    removed: [],
     audioBytes: 0,
   };
 }
@@ -322,6 +361,17 @@ export function writeTags(input, ext, patch) {
   const err = new Error('unsupported');
   err.code = 'formatReadOnly';
   throw err;
+}
+
+/**
+ * What the write took out of the file. Kept separate from the written list so a
+ * confirmation can say "written: title" and "removed: genre" instead of one list
+ * that cannot tell the two apart. A FLAC or WAV edit that names a field with an
+ * empty value removes it, and that is the only case where anything is removed.
+ */
+export function describeRemoved(result) {
+  const names = { TITLE: 'title', ARTIST: 'artist', ALBUM: 'album', ALBUMARTIST: 'albumArtist', GENRE: 'genre', TRACKNUMBER: 'track', DATE: 'year' };
+  return [...new Set((result?.removed || []).map((w) => names[w] || w))];
 }
 
 // Which fields a patch would really change in the file, for the confirmation

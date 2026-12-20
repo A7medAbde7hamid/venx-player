@@ -996,3 +996,27 @@ Open, next: storage-full handling (QuotaExceededError) on the writes that matter
 the JS side of a truncated upload counting as success, and a release-signed build
 (the keystore is not present in this environment, so every APK so far is a debug
 build).
+
+## 0.2.162 (versionCode 171) - an edit no longer deletes the tags it never named
+
+Reported and reproduced: editing a FLAC or WAV wrote the four fields the editor
+sends and took everything else with it. FLAC stripped every managed Vorbis key
+(title, artist, album, album artist, genre, track number, date) and put back only
+what it was given; WAV replaced the whole LIST/INFO chunk, so comment, date,
+software, track number and genre went too. Both reported success, and verification
+only looked at the fields the edit had just written.
+
+- FLAC now removes only the keys the patch actually carries, the way the MP3 writer
+  always did. A field the edit does not mention keeps what the file already said.
+- WAV now merges the new INFO entries into the existing chunk instead of replacing
+  it.
+- The write result carries what was removed as well as what was written
+  (`describeRemoved`), so a confirmation can tell the truth in both directions.
+  Clearing a field the patch does name is still a removal, and it is the only case
+  where anything is removed.
+
+Verified, not reasoned: tools/fixtures/tags-write.test.mjs builds real FLAC and WAV
+files with ffmpeg carrying album artist, genre, track number and comment, patches
+only the title, and reads the result back with ffprobe. Album artist, genre, track
+number and comment all survive, the title changes, and clearing genre removes only
+genre and reports it. 18 new checks; the whole suite is green.

@@ -15,7 +15,7 @@ const { parseTags } = await import(join(root, 'js/tags.js'));
 const dir = mkdtempSync(join(tmpdir(), 'venx-tags-'));
 const src = join(root, 'demo/audio/red01.mp3');
 const probe = (file) => JSON.parse(execFileSync('ffprobe', [
-  '-v', 'error', '-show_entries', 'format=duration:format_tags=title,artist,album',
+  '-v', 'error', '-show_entries', 'format=duration:format_tags=title,artist,album,album_artist,genre,track,comment',
   '-show_entries', 'stream=codec_name:stream_disposition=attached_pic',
   '-of', 'json', file,
 ], { encoding: 'utf8' }));
@@ -94,6 +94,49 @@ const patch = { title: 'Red Room (edited)', artist: 'Ahmed Test', album: 'Tag Te
   check('wav duration kept', Math.abs(Number(after.format.duration) - Number(before.format.duration)) < 0.05);
   const own = parseTags(readFileSync(file).buffer.slice(0), null, 'out.wav');
   check('wav own reader', own.title === patch.title && own.artist === patch.artist, own.title);
+}
+
+
+// ---------- an edit must not delete the tags it never mentioned ----------
+// This is the bug that shipped: FLAC dropped every managed key it was not sent,
+// WAV replaced the whole INFO chunk with three fields. Both reported success.
+{
+  const extra = ['-metadata', 'album_artist=The Album Artist', '-metadata', 'genre=Jazz',
+    '-metadata', 'track=5', '-metadata', 'comment=keep me'];
+
+  const flacIn = join(dir, 'extra.flac');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-c:a', 'flac', ...extra, flacIn]);
+  const flacOut = writeTags(readFileSync(flacIn), 'flac', { title: 'Only The Title' });
+  const flacFile = join(dir, 'extra-out.flac');
+  writeFileSync(flacFile, flacOut.bytes);
+  const f = probe(flacFile).format?.tags || {};
+  check('flac edit keeps album artist', (f.album_artist || '').includes('The Album Artist'), JSON.stringify(f));
+  check('flac edit keeps genre', (f.genre || '').toLowerCase().includes('jazz'), JSON.stringify(f));
+  check('flac edit keeps track number', String(f.track || '').startsWith('5'), JSON.stringify(f));
+  check('flac edit keeps comment', (f.comment || '').includes('keep me'), JSON.stringify(f));
+  // our writer emits upper-case Vorbis keys, ffmpeg writes lower-case ones, so a
+  // file that was edited has both spellings in play
+  check('flac edit sets the title', (f.title || f.TITLE) === 'Only The Title', JSON.stringify(f));
+  check('flac reports nothing removed', (flacOut.removed || []).length === 0, JSON.stringify(flacOut.removed));
+
+  const wavIn = join(dir, 'extra.wav');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-c:a', 'pcm_s16le', ...extra, wavIn]);
+  const wavOut = writeTags(readFileSync(wavIn), 'wav', { title: 'Only The Title' });
+  const wavFile = join(dir, 'extra-out.wav');
+  writeFileSync(wavFile, wavOut.bytes);
+  const w = probe(wavFile).format?.tags || {};
+  check('wav edit keeps genre', (w.genre || '').toLowerCase().includes('jazz'), JSON.stringify(w));
+  check('wav edit keeps comment', (w.comment || '').includes('keep me'), JSON.stringify(w));
+  check('wav edit keeps track number', String(w.track || '').startsWith('5'), JSON.stringify(w));
+  check('wav edit sets the title', (w.title || w.TITLE) === 'Only The Title', JSON.stringify(w));
+
+  // clearing a field the patch does name is a removal, and must be reported
+  const cleared = writeTags(readFileSync(flacIn), 'flac', { title: 'Only The Title', genre: '' });
+  const clearedFile = join(dir, 'cleared.flac');
+  writeFileSync(clearedFile, cleared.bytes);
+  const c = probe(clearedFile).format?.tags || {};
+  check('flac clearing genre removes only genre', !c.genre && (c.album_artist || '').includes('The Album Artist'), JSON.stringify(c));
+  check('flac reports the removal', (cleared.removed || []).includes('GENRE'), JSON.stringify(cleared.removed));
 }
 
 // ---------- refused formats say why ----------

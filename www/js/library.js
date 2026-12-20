@@ -3,7 +3,7 @@
 // Access API) or the Android media id, never a copy of the audio.
 import { db, getSettings, setSettings, getMeta, setMeta, commitLibraryRestore } from './db.js';
 import { parseTags, shrinkArt, isAudioName, extOf } from './tags.js';
-import { canWrite, writeTags, describeWrite } from './tags-write.js';
+import { canWrite, writeTags, describeWrite, describeRemoved } from './tags-write.js';
 import { bus, hash, toast } from './ui.js';
 import { native } from './native.js';
 import { t } from './i18n.js';
@@ -1820,6 +1820,7 @@ async function finishWrite(track, patch, built, extra, cap) {
     verified,
     readBack: rb,
     written: describeWrite(built),
+    removed: describeRemoved(built),
     notes: built.notes || [],
     format: cap.format,
     coverPossible: cap.cover,
