@@ -802,7 +802,16 @@ function handTailToService(token) {
   const cont = player._cont;
   // Ownership is claimed before the bridge call, not after it: until the phone answers,
   // the page appends nothing, so a delayed acknowledgement cannot race a fallback.
-  if (cont) cont.claim(gen);
+  if (cont) {
+    cont.claim(gen);
+    // If the phone is silent past the wait, that is worth knowing - but it is not a
+    // refusal, so ownership stays pending and nothing else appends. A late acceptance
+    // still wins, which is what keeps the rows from being added twice.
+    setTimeout(() => {
+      if (player._cont !== cont || !cont.expired()) return;
+      import('./diag.js').then((d) => d.playback('tail', { ok: false, count: 0, error: 'no-answer' })).catch(() => {});
+    }, 2600);
+  }
   Promise.resolve(native.setTail?.(rest.map(nativeItem), gen)).then((res) => {
     if (player._cont !== cont) return;              // a newer selection owns the player now
     const state = cont ? cont.ack(gen, !!(res && res.ok)) : 'stale';

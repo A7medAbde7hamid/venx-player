@@ -48,15 +48,33 @@ test('an answer for an old selection cannot touch a new one', () => {
   assert.equal(old.cursor, 20, 'the old cursor is unchanged by a newer selection');
 });
 
-test('a tail that never answers hands the queue to the page instead of freezing it', () => {
+test('silence past the wait does not hand the queue to the page', () => {
   let t = 1000;
   const c = new Continuation(8, 20, () => t);
   c.claim(8);
-  t += 1000;
-  assert.equal(c.canAppend(8), false, 'still waiting inside the window');
-  t += 2000;
-  assert.equal(c.canAppend(8), true, 'silence past the wait is a refusal');
-  assert.equal(c.begin(8), true);
-  c.end(8, 20, true);
+  t += 5000;
+  assert.equal(c.expired(), true, 'the wait has passed');
+  assert.equal(c.canAppend(8), false, 'and the page still appends nothing');
+  assert.equal(c.begin(8), false);
+});
+
+test('a success arriving after the wait is still authoritative', () => {
+  let t = 1000;
+  const c = new Continuation(9, 20, () => t);
+  c.claim(9);
+  t += 5000;
+  assert.equal(c.ack(9, true), 'service');
+  assert.equal(c.canAppend(9), false, 'the phone holds the rows, so the page never adds them');
+  assert.equal(c.expired(), false);
+});
+
+test('a refusal arriving after the wait hands the page its chunk', () => {
+  let t = 1000;
+  const c = new Continuation(10, 20, () => t);
+  c.claim(10);
+  t += 5000;
+  assert.equal(c.ack(10, false), 'page');
+  assert.equal(c.begin(10), true);
+  c.end(10, 20, true);
   assert.equal(c.cursor, 40);
 });

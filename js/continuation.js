@@ -39,12 +39,16 @@ export class Continuation {
   /** May the page append right now? */
   canAppend(gen) {
     if (gen !== this.gen || this.busy) return false;
-    // A bridge call that never answers must not leave the queue stuck at the window:
-    // silence past the wait counts as a refusal and the page takes over.
-    if (this.state === 'pending' && this.claimedAt && this.now() - this.claimedAt > this.waitMs) {
-      this.state = 'page';
-    }
+    // Silence never transfers ownership. A slow answer may still be an acceptance that
+    // has not arrived yet, and the phone would then hold rows the page had already
+    // appended - the duplicate this whole object exists to prevent. Only a definite
+    // refusal (ack with false) hands the page the continuation.
     return this.state === 'page';
+  }
+
+  /** True when the phone has been silent past the wait. Used to say so, nothing more. */
+  expired() {
+    return this.state === 'pending' && this.claimedAt > 0 && this.now() - this.claimedAt > this.waitMs;
   }
 
   begin(gen) {
