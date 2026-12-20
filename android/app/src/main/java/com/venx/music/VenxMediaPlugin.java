@@ -23,6 +23,8 @@ import android.util.Base64;
 import android.webkit.CookieManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebChromeClient;
 import android.app.DownloadManager;
 import android.os.Environment;
 
@@ -93,28 +95,68 @@ public class VenxMediaPlugin extends Plugin {
         call.resolve(result);
     }
 
-    // The converter sites sit behind a browser check and hand the file to a page
-    // download, so the only thing that can complete one is a real WebView. It is
-    // never shown: no layout, no ads on his screen, and it is destroyed the moment
-    // the file starts. The download itself goes through the system downloader so it
-    // survives the WebView and lands in the public music folder.
+    // The converter sites sit behind a browser check, so the page has to be a real
+    // browser that really runs: an unattached WebView never gets past the challenge.
+    // It is added underneath the app's own page, so it lays out and paints at full
+    // size while he never sees a pixel of it, and it is torn down the moment the
+    // file is caught or the wait runs out. Nothing in it is ever heard: it needs a
+    // gesture before it may play, and its media elements are muted as it loads.
     private WebView downloadWeb;
+    private final Handler downloadTimer = new Handler(Looper.getMainLooper());
+
+    private void destroyDownloadWeb() {
+        WebView w = downloadWeb;
+        downloadWeb = null;
+        downloadTimer.removeCallbacksAndMessages(null);
+        if (w == null) return;
+        try {
+            android.view.ViewParent parent = w.getParent();
+            if (parent instanceof android.view.ViewGroup) ((android.view.ViewGroup) parent).removeView(w);
+        } catch (Throwable ignored) {}
+        try { w.stopLoading(); w.loadUrl("about:blank"); w.destroy(); } catch (Throwable ignored) {}
+    }
 
     @PluginMethod
     public void fetchAudio(PluginCall call) {
         final String pageUrl = call.getString("pageUrl");
         final String name = call.getString("name", "track");
-        if (pageUrl == null || pageUrl.isEmpty()) { JSObject r = new JSObject(); r.put("ok", false); r.put("error", "no url"); call.resolve(r); return; }
+        final int timeoutMs = call.getInt("timeoutMs", 45000);
+        if (pageUrl == null || pageUrl.isEmpty()) {
+            JSObject r = new JSObject(); r.put("ok", false); r.put("error", "no url"); call.resolve(r); return;
+        }
         onMain(() -> {
+            final java.util.concurrent.atomic.AtomicBoolean settled = new java.util.concurrent.atomic.AtomicBoolean(false);
             try {
-                if (downloadWeb != null) { try { downloadWeb.destroy(); } catch (Throwable ignored) {} }
-                WebView web = new WebView(getContext());
+                destroyDownloadWeb();
+                final WebView web = new WebView(getContext());
                 downloadWeb = web;
                 WebSettings st = web.getSettings();
                 st.setJavaScriptEnabled(true);
                 st.setDomStorageEnabled(true);
-                st.setUserAgentString(st.getUserAgentString());
+                st.setMediaPlaybackRequiresUserGesture(true);
+                web.setSoundEffectsEnabled(false);
                 final String safe = name.replaceAll("[^\\p{L}\\p{N} _-]", "").trim();
+                st.setSupportMultipleWindows(false);
+                web.setWebChromeClient(new WebChromeClient() {
+                    @Override
+                    public boolean onCreateWindow(WebView v, boolean dialog, boolean gesture, android.os.Message resultMsg) {
+                        // their popups and ad tabs are not part of this and never open
+                        return false;
+                    }
+                });
+                web.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView v, String url) {
+                        try {
+                            v.evaluateJavascript("(function(){var m=function(){try{document.querySelectorAll('video,audio').forEach(function(e){e.muted=true;try{e.pause();}catch(x){}});}catch(x){}};m();setInterval(m,1500);})()", null);
+                        } catch (Throwable ignored) {}
+                        // some of these pages wait for a tap on their own download control;
+                        // one bounded attempt, only on something that reads like one
+                        final String tap = "(function(){var re=/(تحميل|تنزيل|download|mp3)/i;var els=Array.prototype.slice.call(document.querySelectorAll('a,button,[role=button]'));for(var i=0;i<els.length;i++){var e=els[i];var s=(e.innerText||e.textContent||'').trim();if(s&&s.length<40&&re.test(s)){var r=e.getBoundingClientRect();if(r.width>0&&r.height>0){try{e.click();}catch(x){}return 'tap';}}}return 'none';})()";
+                        downloadTimer.postDelayed(() -> { try { v.evaluateJavascript(tap, null); } catch (Throwable ignored) {} }, 6000);
+                        downloadTimer.postDelayed(() -> { try { v.evaluateJavascript(tap, null); } catch (Throwable ignored) {} }, 15000);
+                    }
+                });
                 web.setDownloadListener((url, ua, cd, mime, len) -> {
                     try {
                         String cookies = CookieManager.getInstance().getCookie(url);
@@ -127,20 +169,40 @@ public class VenxMediaPlugin extends Plugin {
                         req.setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, "Venx/" + safe + ".mp3");
                         DownloadManager dm = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
                         long id = dm.enqueue(req);
-                        JSObject r = new JSObject(); r.put("ok", true); r.put("id", String.valueOf(id)); r.put("name", safe);
-                        call.resolve(r);
+                        if (settled.compareAndSet(false, true)) {
+                            JSObject r = new JSObject(); r.put("ok", true); r.put("id", String.valueOf(id)); r.put("name", safe);
+                            call.resolve(r);
+                        }
+                        // the request is already the system's; give the page a moment, then go
+                        downloadTimer.postDelayed(this::destroyDownloadWeb, 2500);
                     } catch (Throwable e) {
-                        JSObject r = new JSObject(); r.put("ok", false); r.put("error", String.valueOf(e.getMessage()));
-                        call.resolve(r);
-                    } finally {
-                        try { web.stopLoading(); web.destroy(); } catch (Throwable ignored) {}
-                        downloadWeb = null;
+                        if (settled.compareAndSet(false, true)) {
+                            JSObject r = new JSObject(); r.put("ok", false); r.put("error", String.valueOf(e.getMessage()));
+                            call.resolve(r);
+                        }
+                        destroyDownloadWeb();
                     }
                 });
+                // under the app's own page: full size, fully rendered, never on his screen
+                android.app.Activity act = getActivity();
+                android.view.ViewGroup root = act.findViewById(android.R.id.content);
+                android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+                root.addView(web, 0, lp);
+                downloadTimer.postDelayed(() -> {
+                    if (settled.compareAndSet(false, true)) {
+                        JSObject r = new JSObject(); r.put("ok", false); r.put("error", "timeout");
+                        call.resolve(r);
+                        destroyDownloadWeb();
+                    }
+                }, timeoutMs);
                 web.loadUrl(pageUrl);
             } catch (Throwable e) {
-                JSObject r = new JSObject(); r.put("ok", false); r.put("error", String.valueOf(e.getMessage()));
-                call.resolve(r);
+                if (settled.compareAndSet(false, true)) {
+                    JSObject r = new JSObject(); r.put("ok", false); r.put("error", String.valueOf(e.getMessage()));
+                    call.resolve(r);
+                }
+                destroyDownloadWeb();
             }
         });
     }
