@@ -5,6 +5,7 @@ import { getSettings, setSettings } from './db.js';
 
 const STR = {
   ar: {
+    diagPlayTime: 'التشغيل: {service} مللي للخدمة، {total} مللي للصوت',
     searchKicker: 'دوّر',
     favouritesKicker: 'اختياراتك',
     favouritesEmpty: 'دوس على القلب جنب أي أغنية تحبها تفضل هنا.',
@@ -280,6 +281,7 @@ const STR = {
     seekRing: 'حلقة', seekArc: 'قوس', seekWave: 'موجة', seekSegments: 'بلوكات', seekBar: 'شريط', seekTape: 'شريط بيتحرك',
   },
   en: {
+    diagPlayTime: 'Play: {service} ms to the service, {total} ms to sound',
     searchKicker: 'Find',
     favouritesKicker: 'Your picks',
     favouritesEmpty: 'Tap the heart on a track to keep it here.',

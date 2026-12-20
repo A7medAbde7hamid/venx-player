@@ -62,6 +62,9 @@ public class VenxMediaPlugin extends Plugin {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable ticker;
     private boolean lastShuffleReported = false;
+    /** Where the time went on the last play: from the tap, to the service, to sound. */
+    private volatile long playTapAtMs = 0;
+    private volatile long playServiceMs = -1;
     private String lastRepeatReported = "off";
     private boolean endedSent = false;
     private static String lastError = null;
@@ -389,6 +392,10 @@ public class VenxMediaPlugin extends Plugin {
         MediaPlaybackService svc = MediaPlaybackService.get();
         ret.put("session", svc == null ? "no service" : svc.describe());
         ret.put("loadLatencyMs", svc == null ? -1 : svc.loadLatency());
+        // the play path, split: tap to service up, service up to first sound
+        ret.put("playServiceMs", playServiceMs);
+        ret.put("playTotalMs", (playServiceMs >= 0 && svc != null && svc.loadLatency() >= 0)
+                ? playServiceMs + svc.loadLatency() : -1);
         ret.put("hasNext", svc != null && svc.hasNext());
         ret.put("hasPrev", svc != null && svc.hasPrev());
         ret.put("transitionGapMs", svc == null ? -1 : svc.lastTransitionGap());
@@ -606,8 +613,16 @@ public class VenxMediaPlugin extends Plugin {
     @PluginMethod
     public void load(PluginCall call) {
         final JSObject ret = new JSObject();
+        // The page stamps the moment the finger landed. Everything after it is timed
+        // against that, so "press play, wait three seconds" can be split into the part
+        // before the service exists and the part inside it.
+        Double t0 = call.getDouble("t0", 0d);
+        playTapAtMs = (t0 != null && t0 > 0) ? t0.longValue() : System.currentTimeMillis();
+        playServiceMs = -1;
         try { MediaPlaybackService svc0 = MediaPlaybackService.get(); if (svc0 != null) svc0.markLoadStart(); } catch (Throwable ignored) {}
-        if (!ensureService()) {
+        boolean started = ensureService();
+        playServiceMs = System.currentTimeMillis() - playTapAtMs;
+        if (!started) {
             ret.put("error", "service");
             ret.put("message", lastError != null ? lastError
                     : (MediaPlaybackService.creationError != null ? MediaPlaybackService.creationError

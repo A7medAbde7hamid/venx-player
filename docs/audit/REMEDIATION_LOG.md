@@ -1150,3 +1150,31 @@ Not done, and known: 32 toast() calls still pass English sentences straight in
 (the four playback failures, the shuffle and repeat confirmations, the permission
 prompt), and there is no values-ar/ resource, so every Android-side string is
 English in the Arabic app.
+
+## 0.2.170 (versionCode 179) - the widget he approved, and the play path timed
+
+Widget, against his correction that the tall card was wrong rather than close:
+- The cover is the row's own height now (68dp in a 4x2) instead of a pinned 56dp,
+  which is what left the empty band above and below it. It keeps its own 16dp
+  corners and its 4dp inset on the short card.
+- The five controls are one centred group with even 6dp gaps, play the largest,
+  instead of five buttons weighted edge to edge.
+- The field is a gradient again. It is generated as a bitmap at the card's own
+  proportions - the cover's colour to its second colour, with the 20dp corners cut
+  into the bitmap - because a launcher can be handed a bitmap and cannot be handed
+  a gradient filter. That was the piece I wrongly called impossible this morning.
+- 2x2 has its own layout: same centred controls and gradient, but the cover stays a
+  fixed 52dp, because a cover the row's height would be 68dp of a 110dp card and
+  leave the words 14dp. It is one of the four compositions, not a fifth design.
+
+Play path, instrumented rather than guessed:
+- The page now stamps the moment the finger lands and passes it with the load, the
+  service records when it came up, and Device check reports "Play: N ms to the
+  service, M ms to sound" - the split that says whether the wait is before the
+  service exists or inside it.
+- One real wait removed on the way: the load was awaiting artwork for up to 400 ms
+  in front of the sound. It now waits at most 150 ms and lets the cover arrive late.
+
+Not measured: the numbers themselves. There is no device here, so what I can say is
+that the instrument exists and where it reports; the values are his to read from
+Device check after one track.

@@ -223,6 +223,29 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         } catch (Throwable ignored) { /* an unreadable record just means no colours */ }
     }
 
+    /**
+     * The card's fill: the cover's colour to its second colour, at the card's own
+     * proportions so the 20dp corners stay round when the launcher stretches it.
+     */
+    private static Bitmap cardBackground(Context context, int[] p, int widthDp, int heightDp) {
+        int w = Math.max(32, Math.min(720, widthDp * 3));
+        int h = Math.max(32, Math.min(720, heightDp * 3));
+        try {
+            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(out);
+            int from = p == null ? 0xE60B0B0F : android.graphics.Color.rgb(p[0], p[1], p[2]);
+            int to = p == null ? 0xF00B0B0F : android.graphics.Color.rgb(p[3], p[4], p[5]);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setShader(new android.graphics.LinearGradient(0, 0, w, h, from, to,
+                    android.graphics.Shader.TileMode.CLAMP));
+            float r = 20f * context.getResources().getDisplayMetrics().density * 3f / 3f;
+            canvas.drawRoundRect(new RectF(0, 0, w, h), r, r, paint);
+            return out;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     /** The cover's colour, from the same rules the app's now-playing screen uses. */
     private static int[] paletteOf(Bitmap art) {
         try {
@@ -248,8 +271,13 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         // square inside the field with the controls along the bottom; the short one
         // (4x1, 3x1) pins the cover to the side at full height and gathers the
         // controls into one close group, which is what he asked for at those sizes.
-        RemoteViews views = new RemoteViews(context.getPackageName(),
-                tall ? R.layout.venx_widget : R.layout.venx_widget_short);
+        // three arrangements, one family: the tall card (4x2) sizes its cover from the
+        // row height, the square card (2x2) keeps a fixed cover so the words keep their
+        // room, and the short card (4x1, 3x1) pins the cover to the side.
+        int layout = tall
+                ? (widthDp >= 180 ? R.layout.venx_widget : R.layout.venx_widget_square)
+                : R.layout.venx_widget_short;
+        RemoteViews views = new RemoteViews(context.getPackageName(), layout);
 
         // Controls are dropped, never squeezed: five when there is room for five
         // comfortable targets, three when there is room for three, one when the card
