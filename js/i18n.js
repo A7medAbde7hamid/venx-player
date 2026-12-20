@@ -1112,7 +1112,7 @@ Object.assign(STR.en, {
   lyrTranslationClose: 'Close',
 });
 Object.assign(STR.ar, {
-  lyrTranslation: 'عربي',
+  lyrTranslation: 'العربية',
   lyrTranslating: 'بيترجم…',
   lyrTranslationNotice: 'تبعت الكلمات دي لترجمة Google عشان تترجمها للعربي؟ الصوت مش هيتبعت.',
   lyrTranslationFailed: 'الترجمة ما اشتغلتش. جرب تاني بعدين.',
