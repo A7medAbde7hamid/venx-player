@@ -2,7 +2,7 @@
 import { openDB, getSettings, setSettings, db } from './db.js';
 import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, backfillArt, resolveUrl, toggleFavourite, requestAccess, permissionState, stats, listPlaylists, createPlaylist, clearLibrary, forgetSource } from './library.js';
 import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFraction, seekTo, setVolume, toggleMute, setRate, setSleep, stopSleep, toggleShuffle, cycleRepeat, restoreQueue } from './player.js';
-import { $, $$, bus, toast, reportFailure, reportProblem, toastAction, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic, motionOff } from './ui.js';
+import { $, $$, bus, toast, reportFailure, reportProblem, setFailureLabelProvider, toastAction, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic, motionOff } from './ui.js';
 import * as V from './views.js';
 import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-ui.js';
 import { openLyricsPage, closeLyricsPage, lyricsPageOpen, lyricsTick as pageTick } from './lyrics-page.js';
@@ -1492,6 +1492,10 @@ async function boot() {
     const label = t(n);
     return label && label !== n ? label : '';
   };
+  // a sheet handler that throws is caught inside ui.js, where the route is not
+  // visible: hand it the label of the screen that is up, so it never falls back to
+  // the generic sentence he cannot act on.
+  setFailureLabelProvider(screenLabel);
   window.addEventListener('error', (e) => {
     import('./diag.js').then((d) => d.log('error', { message: String(e.message || '').slice(0, 200), where: String(e.filename || '').slice(-40) })).catch(() => {});
     // logged and spoken: a failure only in the log is still a dead button

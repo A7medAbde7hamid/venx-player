@@ -249,8 +249,15 @@ let toastTimer;
 let lastFailureAt = 0;
 let lastFailure = null;
 
+let failureLabel = () => '';
+export function setFailureLabelProvider(fn) { failureLabel = fn; }
+
 export function reportFailure(label, err, { screen = false } = {}) {
-  const what = String(label || '').trim().slice(0, 40);
+  // A handler that threw inside a sheet reached here with no label at all, which is
+  // exactly the generic "something did not work" he kept seeing on now-playing. Ask
+  // the app which screen is up instead of saying nothing.
+  let what = String(label || '').trim().slice(0, 40);
+  if (!what) { try { what = String(failureLabel() || '').slice(0, 40); } catch { what = ''; } }
   // A screen that will not build is a different sentence from a button that did not
   // work: it names the screen and says what he can do about it. "Something did not
   // work" is how a real bug stays invisible for weeks.

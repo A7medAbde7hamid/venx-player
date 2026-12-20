@@ -1637,8 +1637,8 @@ html[dir="rtl"] .scroller{
    words following it down. The transport is pinned by the timeline's auto
    margin, so it never moves - only the space above it changes. */
 #np .np-timeline{ margin-top:auto; }
-#np .np-art-wrap{ transition:padding .3s cubic-bezier(.22,.61,.36,1); }
-#np.is-paused .np-art-wrap{ padding:0 24%; }
+#np .np-art-wrap{ transition:transform .3s cubic-bezier(.22,.61,.36,1); transform-origin:center center; }
+#np.is-paused .np-art-wrap{ transform:scale(.78); }
 #np .np-titles, #np .np-art{ transition:transform .3s cubic-bezier(.22,.61,.36,1); }
 @media (prefers-reduced-motion:reduce){
   #np .np-art-wrap, #np .np-titles, #np .np-art{ transition:none; }
@@ -1756,7 +1756,7 @@ html[dir="rtl"] .scroller{
   width:100%; max-width:100%; box-sizing:border-box;
   padding-left:11%; padding-right:11%;
 }
-#np.is-paused .np-art-wrap{ padding-left:24%; padding-right:24%; }
+#np.is-paused .np-art-wrap{ transform:scale(.78); }
 #np .np-art{
   width:100%; max-width:min(84vw, 368px); min-width:0;
   aspect-ratio:1; margin-left:auto; margin-right:auto;
@@ -1827,3 +1827,9 @@ html.light .toast{ background:#fff; border-color:rgba(0,0,0,.10); }
   font-size:12.5px; color:var(--muted); text-align:end;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
+
+/* ---------- ring seek: the artwork is the circle, the ring is the control ---------- */
+#np[data-art="circle"] .np-art{ border-radius:50%; box-shadow:0 12px 34px -16px rgba(0,0,0,.7); background:none; }
+#np[data-art="circle"] .np-art img,
+#np[data-art="circle"] .np-art canvas{ border-radius:50%; }
+#np[data-art="circle"] .np-art-wrap{ padding:0; }

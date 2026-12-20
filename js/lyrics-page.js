@@ -4,7 +4,7 @@ import { player, position } from './player.js';
 import { ensureLyrics, getCached, linesAt, plainToLines, setOffset, sungWords } from './lyrics.js';
 import { getMeta, setMeta } from './db.js';
 import { t as tr } from './i18n.js';
-import { $, escapeHtml as esc, motionOff } from './ui.js';
+import { $, escapeHtml as esc, motionOff, bus } from './ui.js';
 
 let record = null;
 let track = null;
@@ -243,7 +243,7 @@ function setupOffset(rec) {
   const label = $('#lyrOffLabel');
   if (label && !label.textContent) label.textContent = tr('lyrOffsetLabel');
   // one format for all three: the unit on every number, sign always shown
-  const fmt = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}s`;
+  const fmt = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}${tr('lyrSecUnit')}`;
   const show = () => { val.textContent = fmt(record?.offset || 0); };
   show();
   const bump = async (d) => {
@@ -398,3 +398,13 @@ function centerOn(index, smooth) {
   };
   frame = requestAnimationFrame(step);
 }
+
+// The page shows whatever is playing now, so it moves with the music: he tapped
+// next, the queue advanced on its own, the widget or the notification changed it, or
+// the service moved on while the app was in the background. It clears the old lines
+// as it rebuilds, and it starts from the new track's own position.
+bus.on('track', (next) => {
+  if (!lyricsPageOpen()) return;
+  if (!next || next.id === track?.id) return;
+  openLyricsPage().catch(() => {});
+});

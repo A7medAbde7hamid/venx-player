@@ -124,6 +124,25 @@ function build() {
         <circle id="seekRingKnob" class="sk-ring-knob" r="2.6"/>
         <circle class="sk-ring-hit" cx="50" cy="50" r="48" fill="none"/>`;
       wrap.appendChild(svg);
+      // The ring belongs to the artwork, not to the row: the wrap is as wide as the
+      // screen and the art is not, so sizing the ring to the wrap drew it far outside
+      // the picture. Measured from the art, it sits 9 dp clear of the edge.
+      const art = document.getElementById('npArt');
+      const sizeToArt = () => {
+        if (!art) return;
+        const wr = wrap.getBoundingClientRect();
+        const a = art.getBoundingClientRect();
+        if (!a.width || !wr.width) return;
+        const gap = 9;
+        const box = a.width + gap * 2;
+        svg.style.left = `${a.left - wr.left - gap}px`;
+        svg.style.top = `${a.top - wr.top - gap}px`;
+        svg.style.width = `${box}px`;
+        svg.style.height = `${box}px`;
+      };
+      sizeToArt();
+      requestAnimationFrame(sizeToArt);
+      window.addEventListener('resize', sizeToArt, { passive: true });
       wireRing(svg);
     }
   } else if (state.kind === 'wave') {
