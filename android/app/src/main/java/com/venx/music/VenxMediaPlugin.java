@@ -376,6 +376,9 @@ public class VenxMediaPlugin extends Plugin {
         ret.put("serviceAlive", MediaPlaybackService.get() != null);
         ret.put("serviceError", MediaPlaybackService.creationError);
         ret.put("lastError", lastError);
+        // what the home-screen widget has actually done: its last tap and its
+        // last rebuild. A frozen card and a working one look identical otherwise.
+        ret.put("widget", WidgetDiag.summary(getContext()));
         // what the media session itself thinks: this is the row that says whether
         // the phone has a notification to show at all
         MediaPlaybackService svc = MediaPlaybackService.get();

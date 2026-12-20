@@ -38,9 +38,8 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_REPEAT = "com.venx.music.WIDGET_REPEAT";
 
     /** Below this width the five-control row does not fit, so the compact card is used. */
-    private static final int COMPACT_WIDTH_DP = 210;
     /** The artwork corner, in dp; matches venx_widget_art_bg. */
-    private static final int ART_RADIUS_DP = 10;
+    private static final int ART_RADIUS_DP = 16;
 
     /**
      * The title the app itself is showing, handed over on every load and queue
@@ -84,6 +83,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     }
 
     private void command(Context context, String action) {
+        WidgetDiag.record(context, "tap", action);
         // Nothing is playing and the service is not up: a control that cannot do
         // anything should still respond, so it opens the app rather than looking
         // dead.
@@ -127,34 +127,55 @@ public class VenxWidgetProvider extends AppWidgetProvider {
             String fromMeta = meta.title == null ? "" : meta.title.toString();
             sTitle = sAppTitle.isEmpty() ? fromMeta : sAppTitle;
             sArtist = meta.artist == null ? "" : meta.artist.toString();
-            // a track with no artwork must clear the previous cover rather than
-            // keep showing the last song's picture on this song's card
-            sArt = art;
+            // A null artwork here used to mean "clear the cover", but the same
+            // call is used after a button tap, where the art simply was not
+            // passed along - so pressing pause wiped the picture. Only a track
+            // change clears it, and a track change always arrives with metadata.
+            if (art != null) sArt = art;
         } else {
             sPlaying = playing;
         }
         sPlaying = playing;
-        AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        int[] ids = manager.getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class));
-        for (int id : ids) manager.updateAppWidget(id, build(context, id));
+        try {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class));
+            int ok = 0;
+            String lastError = null;
+            for (int id : ids) {
+                try { manager.updateAppWidget(id, build(context, id)); ok++; }
+                catch (Throwable err) { lastError = String.valueOf(err.getMessage()); }
+            }
+            // the count and the last failure are what Device check reads: a card
+            // that stopped updating and one that is working look identical from
+            // inside the app otherwise
+            WidgetDiag.recordUpdate(context, ok, ids.length, lastError);
+        } catch (Throwable err) {
+            WidgetDiag.recordUpdate(context, 0, 0, String.valueOf(err.getMessage()));
+        }
     }
 
-    private static boolean isCompact(Context context, int id) {
+    /** Below this width shuffle and repeat are hidden, not moved elsewhere. */
+    private static final int FIVE_CONTROL_WIDTH_DP = 300;
+
+    private static boolean isNarrow(Context context, int id) {
         try {
             Bundle options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id);
             int minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
             if (minWidth <= 0) return false;
             float density = context.getResources().getDisplayMetrics().density;
-            return (minWidth / density) < COMPACT_WIDTH_DP;
+            return (minWidth / density) < FIVE_CONTROL_WIDTH_DP;
         } catch (Throwable ignored) {
             return false;
         }
     }
 
     private static RemoteViews build(Context context, int id) {
-        boolean compact = isCompact(context, id);
-        RemoteViews views = new RemoteViews(context.getPackageName(),
-                compact ? R.layout.venx_widget_compact : R.layout.venx_widget);
+        boolean narrow = isNarrow(context, id);
+        // one layout at every size: the card must not change shape with the grid
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.venx_widget);
+        int hidden = narrow ? android.view.View.GONE : android.view.View.VISIBLE;
+        views.setViewVisibility(R.id.widget_shuffle, hidden);
+        views.setViewVisibility(R.id.widget_repeat, hidden);
         views.setTextViewText(R.id.widget_title, sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle);
         views.setTextViewText(R.id.widget_artist, sArtist);
         views.setImageViewResource(R.id.widget_play,
@@ -165,13 +186,11 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         // Every glyph is wired to the action it draws: previous goes back, next
         // advances, the middle one plays or pauses. The compact card carries
         // previous, play and next, so all three are wired at both sizes.
-        views.setOnClickPendingIntent(R.id.widget_prev, pending(context, ACTION_PREV, 3));
-        views.setOnClickPendingIntent(R.id.widget_play, pending(context, ACTION_PLAY_PAUSE, 1));
-        views.setOnClickPendingIntent(R.id.widget_next, pending(context, ACTION_NEXT, 2));
-        if (!compact) {
-            views.setOnClickPendingIntent(R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4));
-            views.setOnClickPendingIntent(R.id.widget_repeat, pending(context, ACTION_REPEAT, 5));
-        }
+        setIfPresent(views, R.id.widget_prev, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, 3));
+        setIfPresent(views, R.id.widget_play, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 1));
+        setIfPresent(views, R.id.widget_next, transport(context, android.view.KeyEvent.KEYCODE_MEDIA_NEXT, 2));
+        setIfPresent(views, R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4));
+        setIfPresent(views, R.id.widget_repeat, pending(context, ACTION_REPEAT, 5));
 
         Intent open = new Intent(context, MainActivity.class)
                 .putExtra("venx.open", "player")
@@ -182,6 +201,12 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.widget_title, openPi);
         views.setOnClickPendingIntent(R.id.widget_artist, openPi);
         return views;
+    }
+
+    /** A click listener is only set on a view the layout actually has. */
+    private static void setIfPresent(RemoteViews views, int id, PendingIntent pi) {
+        if (pi == null) return;
+        try { views.setOnClickPendingIntent(id, pi); } catch (Throwable ignored) { /* not in this layout */ }
     }
 
     /** The artwork, cut to the card's corner radius so it cannot bleed outside it. */
@@ -212,6 +237,27 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             context.startActivity(open);
         } catch (Throwable ignored) { /* nothing more to do */ }
+    }
+
+    /**
+     * Transport buttons are handed to the media session the way a headset button
+     * is, not through a broadcast of our own. A media-button intent is delivered
+     * to the session even when the app has been killed and no activity or
+     * receiver of ours is alive, which is exactly the case where the old path
+     * fell back to "open the app" and looked like a dead button.
+     */
+    private static PendingIntent transport(Context context, long keyCode, int code) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
+            intent.setClass(context, MediaPlaybackService.class);
+            intent.putExtra(Intent.EXTRA_KEY_EVENT, new android.view.KeyEvent(
+                    android.view.KeyEvent.ACTION_DOWN, (int) keyCode));
+            return PendingIntent.getForegroundService(context, code, intent,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        } catch (Throwable err) {
+            WidgetDiag.record(context, "transport-" + keyCode, "intent failed: " + err.getMessage());
+            return null;
+        }
     }
 
     private static PendingIntent pending(Context context, String action, int code) {

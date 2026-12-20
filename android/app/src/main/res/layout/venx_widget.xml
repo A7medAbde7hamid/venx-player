@@ -1,22 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The home-screen card, built to the proportions of the Samsung Music card he
-     pointed at: one short wide row that fills whatever height the launcher
-     gives it.
+<!-- The home-screen card. One layout at every size, because two layouts is why
+     the two sizes looked like two different apps: same corner radius, same
+     padding, same row, same controls. A card that is too narrow hides shuffle
+     and repeat rather than rearranging itself.
 
-     The cover is sized by the card, not by a number: height match_parent with
-     adjustViewBounds, over an already square bitmap, so it is square at any
-     card height. That is what removes the dead band under the row - the card's
-     height comes from the launcher's grid, and content that does not fill it
-     leaves a gap no dp value can fix.
-
-     Every child fills the height, so nothing can be pinned to the top of a tall
-     card. -->
+     The cover is square and takes the card's full height, so it can never float
+     inside a tall card; the words take whatever the controls leave, with the
+     title weighted to keep the room it needs. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:padding="8dp"
+    android:padding="10dp"
     android:background="@drawable/venx_widget_bg">
 
     <ImageView
@@ -32,8 +28,8 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:layout_marginStart="10dp"
-        android:layout_marginEnd="4dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="6dp"
         android:orientation="vertical"
         android:gravity="center_vertical">
 
@@ -41,8 +37,7 @@
             android:id="@+id/widget_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:singleLine="true"
+            android:maxLines="2"
             android:ellipsize="end"
             android:textSize="14sp"
             android:textStyle="bold"
@@ -53,7 +48,7 @@
             android:id="@+id/widget_artist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="3dp"
             android:maxLines="1"
             android:singleLine="true"
             android:ellipsize="end"
@@ -62,9 +57,11 @@
             android:textColor="#a8a8b0" />
     </LinearLayout>
 
+    <!-- Five controls, evenly spaced, play visibly larger. The two outer ones
+         are hidden on a narrow card instead of the layout changing. -->
     <ImageButton
         android:id="@+id/widget_shuffle"
-        android:layout_width="28dp"
+        android:layout_width="34dp"
         android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_shuffle"
@@ -73,7 +70,7 @@
 
     <ImageButton
         android:id="@+id/widget_prev"
-        android:layout_width="28dp"
+        android:layout_width="34dp"
         android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_prev"
@@ -82,7 +79,7 @@
 
     <ImageButton
         android:id="@+id/widget_play"
-        android:layout_width="34dp"
+        android:layout_width="44dp"
         android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_play"
@@ -91,7 +88,7 @@
 
     <ImageButton
         android:id="@+id/widget_next"
-        android:layout_width="28dp"
+        android:layout_width="34dp"
         android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_next"
@@ -100,7 +97,7 @@
 
     <ImageButton
         android:id="@+id/widget_repeat"
-        android:layout_width="28dp"
+        android:layout_width="34dp"
         android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:src="@drawable/ic_widget_repeat"
