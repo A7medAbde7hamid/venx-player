@@ -1,6 +1,6 @@
 // Venx — IndexedDB layer. One database, small focused stores.
 const DB_NAME = 'venx';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 let _db = null;
 
@@ -35,6 +35,10 @@ export function openDB() {
       // v2: the app's own snapshots of the library, so a backup does not depend
       // on him remembering to make one
       if (!db.objectStoreNames.contains('backups')) db.createObjectStore('backups', { keyPath: 'id' });
+      // v3: the bytes of a track that came in as a file - shared from another app,
+      // a Drive link, a URL. Those have no folder to point at, and holding them in
+      // memory alone made the track a ghost after a restart.
+      if (!db.objectStoreNames.contains('files')) db.createObjectStore('files', { keyPath: 'id' });
       void e;
     };
     req.onsuccess = () => { settled = true; clearTimeout(timer); _db = req.result; resolve(_db); };

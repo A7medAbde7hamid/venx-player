@@ -276,7 +276,7 @@ async function ingestEntries(entries, { source, kind }) {
           t.sourceId = source.id; t.relPath = item.relPath; t.src = kind;
           batch.push(t); updated++;
         }
-        if (kind === 'input') sessionFiles.set(existingId, file);
+        if (kind === 'input') { sessionFiles.set(existingId, file); await putStoredFile(existingId, file); }
         continue;
       }
       const { head, tail } = await readTagBuffers(file);
@@ -308,6 +308,7 @@ async function ingestEntries(entries, { source, kind }) {
       lib.byId.set(id, track);
       lib.tracks.push(track);
       if (kind === 'input') sessionFiles.set(id, file);
+      if (kind === 'input') { sessionFiles.set(id, file); await putStoredFile(id, file); }
       batch.push(track);
       added++;
       if (batch.length >= 40) { await saveTracks(batch.splice(0, batch.length)); }
@@ -383,6 +384,10 @@ export async function resolveUrl(track, { forProbe = false } = {}) {
   const cached = resolvedUrls.get(track.id);
   if (cached) return cached.url;
   if (sessionFiles.has(track.id)) return rememberUrl(track.id, URL.createObjectURL(sessionFiles.get(track.id)));
+  if (track.src === 'input') {
+    const stored = await getStoredFile(track.id);
+    if (stored) { sessionFiles.set(track.id, stored); return rememberUrl(track.id, URL.createObjectURL(stored)); }
+  }
   if (track.src === 'native') {
     // measuring a native track would mean copying the whole song into cache just
     // to read its length, and the media scan already knows it
@@ -843,6 +848,7 @@ export async function markMissing(trackId, missing = true) {
 }
 
 export async function removeTrack(trackId) {
+  await dropStoredFile(trackId);
   const t = lib.byId.get(trackId);
   if (!t) return;
   await db.del('tracks', trackId);
@@ -1267,6 +1273,24 @@ let backfillRunning = false;
 // over the cap is redrawn at 640px and stored as JPEG; if it is still over, it is
 // not stored at all rather than quietly eating the budget.
 export const MAX_ART_BYTES = 400 * 1024;
+
+// A file that arrived from outside the app has no folder to read again, so its
+// bytes are kept in the database. Without this the track played once and then
+// pointed at nothing after a restart.
+export async function putStoredFile(trackId, file) {
+  if (!trackId || !file) return false;
+  try { await db.put('files', { id: trackId, blob: file, size: file.size || 0, at: Date.now() }); return true; }
+  catch { return false; }
+}
+
+export async function getStoredFile(trackId) {
+  try { const row = await db.get('files', trackId); return row?.blob || null; }
+  catch { return null; }
+}
+
+async function dropStoredFile(trackId) {
+  try { await db.delete('files', trackId); } catch { /* already gone */ }
+}
 
 export async function putArt(artId, blob) {
   if (!artId || !blob || !blob.size) return false;
