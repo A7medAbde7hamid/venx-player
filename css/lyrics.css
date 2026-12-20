@@ -422,3 +422,20 @@
 .lyr-line.has-words .lyr-w.is-sung{ color:var(--text); }
 .lyr-line.has-words.is-now .lyr-w{ color:var(--text-dim); }
 .lyr-line.has-words.is-now .lyr-w.is-sung{ color:var(--accent); font-weight:600; }
+
+/* ---------- the preview flows instead of stepping ----------
+   The three-line preview used to be rebuilt on every line change, which replaced the
+   elements: no transition can survive that, so the words jumped. The nodes stay now
+   and only the active class moves, in a window that scrolls the current line to the
+   middle. The mask fades the edges so the next line arrives rather than appearing. */
+.lyr-preview .lyr-scroll{
+  max-height:calc(1.6em * 3.6);
+  overflow-y:auto; overscroll-behavior:contain; scroll-behavior:smooth;
+  scrollbar-width:none; -ms-overflow-style:none;
+  -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
+  mask-image:linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
+}
+.lyr-preview .lyr-scroll::-webkit-scrollbar{ display:none; }
+.lyr-preview .lyr-line{ transition:opacity .26s ease, color .26s ease, transform .26s ease; }
+.lyr-preview .lyr-line.is-now{ transform:none; }
+@media (prefers-reduced-motion: reduce){ .lyr-preview .lyr-scroll{ scroll-behavior:auto; } }

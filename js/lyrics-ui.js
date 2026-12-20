@@ -57,18 +57,28 @@ export function renderPreview() {
       <span class="lyr-badge">${t('lyrPlain')}</span></div>`;
     return;
   }
-  // synced: previous / current / next
+  // synced: the whole song is laid out once and only the active class moves, so the
+  // line eases in and out instead of being replaced by a fresh element every time
   const { index } = linesAt(current, t);
   const lines = current.lines || [];
-  const around = [];
-  for (let i = Math.max(0, index - 1); i <= Math.min(lines.length - 1, index + 2); i++) {
-    if (i < 0) continue;
-    around.push({ i, ...lines[i] });
-  }
   host.innerHTML = `<div class="lyr-preview" data-lyr="open">
-    ${around.map((l) => `<p class="lyr-line ${l.i === index ? 'is-now' : ''}" dir="auto">${esc(l.text)}</p>`).join('')}
+    <div class="lyr-scroll" id="lyrScroll">
+      ${lines.map((l, i) => `<p class="lyr-line ${i === index ? 'is-now' : ''}" data-i="${i}" dir="auto">${esc(l.text)}</p>`).join('')}
+    </div>
     ${current.timedByHand ? `<span class="lyr-badge">${t('lyrTimedByYou')}</span>` : ''}
   </div>`;
+  centrePreview(index, false);
+}
+
+// the preview scrolls the active line to the middle, easing like the full page
+function centrePreview(index, smooth = true) {
+  const box = document.getElementById('lyrScroll');
+  if (!box) return;
+  const el = box.children[index];
+  if (!el) return;
+  const to = Math.max(0, el.offsetTop + el.offsetHeight / 2 - box.clientHeight / 2);
+  if (!smooth || motionOff()) { box.scrollTop = to; return; }
+  box.scrollTo({ top: to, behavior: 'smooth' });
 }
 
 export function onTime(t) {
@@ -77,17 +87,11 @@ export function onTime(t) {
   if (index === lastIndex) return;
   lastIndex = index;
   const host = $('#npLyrics');
-  if (!host || !host.querySelector('.lyr-preview')) return;
-  const lines = current.lines;
-  const around = [];
-  for (let i = Math.max(0, index - 1); i <= Math.min(lines.length - 1, index + 2); i++) {
-    if (i < 0) continue;
-    around.push({ i, ...lines[i] });
-  }
-  host.innerHTML = `<div class="lyr-preview" data-lyr="open">
-    ${around.map((l) => `<p class="lyr-line ${l.i === index ? 'is-now' : ''}" dir="auto">${esc(l.text)}</p>`).join('')}
-    ${current.timedByHand ? `<span class="lyr-badge">${t('lyrTimedByYou')}</span>` : ''}
-  </div>`;
+  const box = document.getElementById('lyrScroll');
+  if (!host || !box) return;
+  // only the class moves; the words stay where they are and ease between states
+  box.querySelectorAll('.lyr-line').forEach((el, i) => el.classList.toggle('is-now', i === index));
+  centrePreview(index, true);
 }
 
 // ---------- full lyrics sheet ----------

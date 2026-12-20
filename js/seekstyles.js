@@ -51,13 +51,22 @@ export function controlMarkup(kind, cur = 0, dur = 0) {
       return `<div class="sk sk-bar"><i class="sk-t"></i><i class="sk-f" style="width:${P}"></i><span class="sk-h" style="left:${P}"></span></div>`;
 
     case 'arc': {
-      const y = 38 - 72 * p + 72 * p * p;
+      // The thumb sits ON the path, from the path's own equation. It used to be
+      // placed with 38 - 72p + 72p^2 while the path is a quadratic Bezier from
+      // (4,38) through (150,-14) to (296,38), whose height is 38 - 104p(1-p): the two
+      // disagree by up to 8 units at the middle, which is the kink and the floating
+      // thumb he saw. x is linear in the same parameter, so the parameter is p.
+      const y = 38 - 104 * p * (1 - p);
+      // the path runs from x=4 to x=296 inside a 300-wide box, so the thumb's left is
+      // that same span, not 0..100%: four units of inset at each end was the rest of
+      // the gap between the handle and the line
+      const left = (4 + 292 * p) / 300 * 100;
       return `<div class="sk sk-arc">
         <svg viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true">
           <path class="sk-arc-t" d="M4 38 Q150 -14 296 38"/>
           <path class="sk-arc-f" d="M4 38 Q150 -14 296 38" pathLength="100" style="stroke-dasharray:100;stroke-dashoffset:${(100 - p * 100).toFixed(3)}"/>
         </svg>
-        <span class="sk-h" style="left:${P};top:${(y / 44 * 100).toFixed(2)}%"></span>
+        <span class="sk-h" style="left:${left.toFixed(3)}%;top:${(y / 44 * 100).toFixed(2)}%"></span>
       </div>`;
     }
 
@@ -112,8 +121,8 @@ export function paintControl(kind, host, cur, dur, dragging = false) {
       if (f) f.style.strokeDashoffset = String(100 - p * 100);
       const h = q('.sk-h');
       if (h) {
-        h.style.setProperty('left', P);
-        h.style.setProperty('top', `${((38 - 72 * p + 72 * p * p) / 44 * 100).toFixed(2)}%`);
+        h.style.setProperty('left', `${((4 + 292 * p) / 300 * 100).toFixed(3)}%`);
+        h.style.setProperty('top', `${((38 - 104 * p * (1 - p)) / 44 * 100).toFixed(2)}%`);
       }
       break;
     }
