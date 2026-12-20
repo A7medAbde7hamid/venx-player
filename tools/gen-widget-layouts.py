@@ -61,9 +61,9 @@ def layout(name, g, rtl, path):
     else:
         ml, mr = round(left, 2), round(w - (left + row), 2)
     centred = g['centre']
-    # the same set the drawing uses, mirrored in Arabic so previous sits on the right
-    logical = ['shuffle','prev','play','next','repeat'] if n == 5 else ['prev','play','next']
-    order = list(reversed(logical)) if rtl else logical
+    # the drawing never mirrors the transport: same order in both directions. Only the
+    # row's box moves, because the text column is on the other side in Arabic.
+    order = ['shuffle','prev','play','next','repeat'] if n == 5 else ['prev','play','next']
 
     kids = []
     for i, k in enumerate(order):

@@ -25,8 +25,9 @@ import android.graphics.Typeface;
  * The look he approved: a dark glass capsule, the artwork on the leading edge, two
  * lines, a quiet progress line and one row of plain glyphs. The tint is the artwork's
  * own colour, so the card changes with the song; with no artwork the card is grey.
- * Arabic mirrors the whole composition - artwork on the right, words and glyphs from
- * the right - from the same numbers through one direction flag.
+ * Arabic mirrors the composition - artwork on the right, words right-aligned, the bar
+ * filling from the right - from the same numbers through one direction flag. The
+ * transport itself keeps its left-to-right order in every language.
  */
 public final class WidgetCard {
 
@@ -281,24 +282,26 @@ public final class WidgetCard {
     }
 
     private static void drawControls(Canvas c, Geo g, boolean playing, int accent, float d) {
+        // The transport is NOT mirrored. Shuffle, previous, play, next, repeat run left to
+        // right in both languages, the way Samsung and Spotify do it: a mirrored next is
+        // the previous icon, so a mirrored row cannot be told apart from swapped buttons.
+        // The card mirrors around it - artwork, words, and the bar's fill direction.
         String[] logical = g.count == 5
                 ? new String[]{"shuffle", "prev", "play", "next", "repeat"}
                 : new String[]{"prev", "play", "next"};
-        int n = logical.length;
-        for (int i = 0; i < n; i++) {
-            String kind = logical[g.rtl ? n - 1 - i : i];
+        for (int i = 0; i < logical.length; i++) {
+            String kind = logical[i];
             float cx = g.rowLeft * d + (i * (g.btnW + g.gap) + g.btnW / 2f) * d;
             float cy = g.rowCentreY * d;
             boolean play = "play".equals(kind);
             int colour = play ? accent : 0xE0FFFFFF;
-            drawGlyph(c, play && playing ? "pause" : kind, cx, cy, g.glyph * d, colour, g.rtl && !play, d);
+            drawGlyph(c, play && playing ? "pause" : kind, cx, cy, g.glyph * d, colour, d);
         }
     }
 
-    /** Every glyph is drawn from a 24-unit box, so one number (its size) places it, and
-     *  mirroring is the same box reflected about the glyph's centre. */
+    /** Every glyph is drawn from a 24-unit box, so one number (its size) places it. */
     private static void drawGlyph(Canvas c, String kind, float cx, float cy, float size, int colour,
-                                  boolean mirror, float d) {
+                                  float d) {
         float k = size / 24f;
         float ox = cx - size / 2f, oy = cy - size / 2f;
         float[][] seg;
@@ -331,7 +334,6 @@ public final class WidgetCard {
         for (float[] poly : seg) {
             for (int i = 0; i + 1 < poly.length; i += 2) {
                 float px = ox + poly[i] * k, py = oy + poly[i + 1] * k;
-                if (mirror) px = 2 * cx - px;
                 if (i == 0) path.moveTo(px, py); else path.lineTo(px, py);
             }
             path.close();
