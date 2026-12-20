@@ -153,7 +153,9 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     }
 
     private void command(Context context, String action) {
+        // What the tap did, not only that it arrived: the name, then the outcome.
         WidgetDiag.record(context, "tap", action);
+        final long tapAt = System.currentTimeMillis();
         // A tap must never end in silence. The fallback is armed before anything that
         // can fail: if the controller does not connect, or connecting throws, the app
         // opens. Before this the fallback was armed last, so a throw in the first two
@@ -164,7 +166,8 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         final android.os.Handler slow = new android.os.Handler(android.os.Looper.getMainLooper());
         final Runnable openIfSlow = () -> {
             if (landed.get()) return;
-            WidgetDiag.record(context, "tap-timeout", action);
+            WidgetDiag.record(context, "no-controller",
+                    action + " after " + (System.currentTimeMillis() - tapAt) + "ms");
             openApp(context);
         };
         slow.postDelayed(openIfSlow, 3500);
@@ -190,7 +193,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                             if (why != null) {
                                 // nothing to restore, and the reason is written down so an
                                 // empty preference and a broken one do not read the same
-                                WidgetDiag.record(context, "tap-empty", action + ": " + why);
+                                WidgetDiag.record(context, "app-opened", action + ": nothing to restore (" + why + ")");
                                 landed.set(true);
                                 slow.removeCallbacks(openIfSlow);
                                 openApp(context);
@@ -215,17 +218,19 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                         refresh(context, controller.getMediaMetadata(), controller.isPlaying(), null);
                         landed.set(true);
                         slow.removeCallbacks(openIfSlow);
+                        WidgetDiag.record(context, "tap-ok",
+                                action + " in " + (System.currentTimeMillis() - tapAt) + "ms");
                     } finally {
                         controller.release();
                     }
                 } catch (Throwable err) {
-                    WidgetDiag.record(context, "tap-failed", action + ": " + err);
+                    WidgetDiag.record(context, "app-opened", action + ": " + err);
                     slow.removeCallbacks(openIfSlow);
                     openApp(context);
                 }
             }, androidx.core.content.ContextCompat.getMainExecutor(context));
         } catch (Throwable err) {
-            WidgetDiag.record(context, "tap-failed", action + ": " + err);
+            WidgetDiag.record(context, "app-opened", action + ": " + err);
             slow.removeCallbacks(openIfSlow);
             openApp(context);
         }

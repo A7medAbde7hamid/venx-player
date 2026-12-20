@@ -1871,10 +1871,18 @@ html.light .toast{ background:#fff; border-color:rgba(0,0,0,.10); }
 .yt-row[data-phase="saved"] .yt-row-note{ color:var(--accent); }
 .yt-get[disabled]{ opacity:.55; }
 
-/* His numbers, not mine: the line begins 5px clear of the artwork - 6px padding plus
-   a 42px cover plus 5px on the left, 8px padding plus 42 plus 5 on the right, because
-   the bar's padding is not the same on both sides - and the artist line moves up 3px.
-   The lift is a transform, so it moves the text and not the block around it. */
-.pb-progress{ left:53px; right:16px; }
-[dir="rtl"] .pb-progress{ left:16px; right:55px; }
+/* The line is a seek control now, so it needs a thumb-sized target around a 2px line,
+   and its ends are set from the layout in script: the first letter of the title at one
+   end, the far edge of the next button at the other. The artist line sits 3px higher,
+   lifted by transform so the block around it does not move. */
+.pb-progress{ left:53px; right:16px; touch-action:none; cursor:pointer; }
+.pb-progress::before{ content:''; position:absolute; inset:-9px 0; }
+.pb-progress::after{ content:''; position:absolute; top:-3px; width:8px; height:8px; border-radius:50%;
+  background:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--bg) 70%, transparent);
+  inset-inline-start:0; transform:translateX(-50%); opacity:0; transition:opacity .18s var(--ease-soft); }
+.pb-progress:active::after, .pb-progress:focus-visible::after{ opacity:1; }
+[dir="rtl"] .pb-progress::after{ transform:translateX(50%); }
 .pb-artist{ transform:translateY(-3px); }
+/* back and next belong beside play on the phone too; only shuffle and repeat stay desktop */
+.pb-controls #pbPrev, .pb-controls #pbNext{ display:inline-flex; }
+.pb-controls .iconbtn{ padding:4px; }

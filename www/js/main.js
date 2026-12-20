@@ -773,6 +773,12 @@ function wire() {
   $('#pbPlay').addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
   $('#npNext').addEventListener('click', () => next());
   $('#pbNext').addEventListener('click', (e) => { e.stopPropagation(); next(); });
+  // the line in the bar is a control now, and its ends are measured from the title and
+  // the next button rather than hard-coded
+  V.initPbSeek();
+  V.positionPbProgress();
+  window.addEventListener('resize', () => V.positionPbProgress());
+  window.addEventListener('orientationchange', () => setTimeout(() => V.positionPbProgress(), 250));
   $('#npPrev').addEventListener('click', () => prev());
   $('#pbPrev').addEventListener('click', (e) => { e.stopPropagation(); prev(); });
   $('#npShuffle').addEventListener('click', toggleShuffle);

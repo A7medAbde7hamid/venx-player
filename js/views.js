@@ -1,7 +1,7 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
 import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listeningStats, cairoMonth, listPlaylists, listFolders, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, hideTracks, unhideTracks } from './library.js';
-import { player, setQueue, position, duration, setVolume } from './player.js';
+import { player, setQueue, position, duration, setVolume, seekTo } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, toastAction, ensureArt, bus, artistLabel } from './ui.js';
 import { getSettings, setSettings } from './db.js';
 import { t, tf, tracksLabel, t as tr, lang } from './i18n.js';
@@ -1640,6 +1640,102 @@ export async function updateNowPlaying(track) {
 let progAt = 0;
 let progPct = -1;
 
+// The mini bar's line was a picture of the position: it moved and nothing else. It is
+// a seek bar now - drag it and the track goes there - and it stops painting from the
+// clock while his finger is down, so the two never fight over the same pixel.
+let pbDrag = false;
+let pbDragAt = 0;
+
+export function pbSeeking() { return pbDrag; }
+
+export function initPbSeek() {
+  const bar = $('#pbProgress');
+  if (!bar || bar.dataset.wired) return;
+  bar.dataset.wired = '1';
+  bar.removeAttribute('aria-hidden');
+  bar.setAttribute('role', 'slider');
+  bar.setAttribute('tabindex', '0');
+  bar.setAttribute('aria-label', t('ariaSeek'));
+  const rtl = () => getComputedStyle(bar).direction === 'rtl';
+  const ratioAt = (x) => {
+    const r = bar.getBoundingClientRect();
+    if (!r.width) return 0;
+    const v = rtl() ? (r.right - x) / r.width : (x - r.left) / r.width;
+    return Math.max(0, Math.min(1, v));
+  };
+  const paint = (v) => {
+    const i = bar.querySelector('i');
+    if (i) {
+      i.style.transition = 'none';
+      i.style.transform = `scaleX(${v})`;
+      requestAnimationFrame(() => { i.style.transition = ''; });
+    }
+    bar.setAttribute('aria-valuenow', String(Math.round(v * 100)));
+  };
+  const commit = (v) => {
+    const d = duration();
+    if (!d) return;
+    seekTo(v * d);
+    updateTimes(v * d, d);
+  };
+  bar.addEventListener('pointerdown', (e) => {
+    if (!duration()) return;
+    pbDrag = true;
+    pbDragAt = 0;
+    try { bar.setPointerCapture(e.pointerId); } catch { /* older engines */ }
+    const v = ratioAt(e.clientX);
+    paint(v); commit(v);
+    e.preventDefault(); e.stopPropagation();
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (!pbDrag) return;
+    const v = ratioAt(e.clientX);
+    paint(v);
+    const now = performance.now();
+    if (now - pbDragAt > 120) { pbDragAt = now; commit(v); }
+    e.preventDefault();
+  });
+  const end = (e) => {
+    if (!pbDrag) return;
+    pbDrag = false;
+    commit(ratioAt(e.clientX));
+  };
+  bar.addEventListener('pointerup', end);
+  bar.addEventListener('pointercancel', end);
+  bar.addEventListener('click', (e) => e.stopPropagation());
+  bar.addEventListener('keydown', (e) => {
+    const d = duration();
+    if (!d) return;
+    const step = 5;
+    if (e.key === 'ArrowRight') { seekTo(Math.min(d, position() + step)); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { seekTo(Math.max(0, position() - step)); e.preventDefault(); }
+  });
+}
+
+// Its two ends belong to things that can move: the first letter of the title and the
+// far edge of the next button. Measured, not hard-coded, so it stays right if either
+// moves - and it mirrors itself when the language does.
+export function positionPbProgress() {
+  const bar = $('#pbProgress');
+  const host = $('#playerbar');
+  const title = $('#pbTitle');
+  const nextBtn = $('#pbNext');
+  if (!bar || !host || !title || !nextBtn || host.hidden) return;
+  const h = host.getBoundingClientRect();
+  const t = title.getBoundingClientRect();
+  const n = nextBtn.getBoundingClientRect();
+  if (!h.width) return;
+  const rtl = getComputedStyle(document.documentElement).direction === 'rtl';
+  if (rtl) {
+    // mirrored: the controls are on the left, the text column on the right
+    bar.style.left = `${Math.round(n.left - h.left)}px`;
+    bar.style.right = `${Math.round(h.right - t.right)}px`;
+  } else {
+    bar.style.left = `${Math.round(t.left - h.left)}px`;
+    bar.style.right = `${Math.round(h.right - n.right)}px`;
+  }
+}
+
 export function updateTimes(t, d) {
   const pct = d ? (t / d) * 100 : 0;
   const pbSeek = $('#pbSeek');
@@ -1650,7 +1746,7 @@ export function updateTimes(t, d) {
   // to the gap actually seen: the bar moves continuously at either rate. A seek is a
   // jump, not a glide, so it snaps with the transition off for one frame.
   const prog = $('#pbProgress i');
-  if (prog) {
+  if (prog && !pbDrag) {
     const now = performance.now();
     const jumped = progPct < 0 || pct < progPct - 0.4 || Math.abs(pct - progPct) > 6;
     if (jumped) {
