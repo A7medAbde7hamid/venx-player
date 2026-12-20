@@ -1486,10 +1486,16 @@ async function boot() {
   try { native.setAppLocale?.(lang()); } catch { /* no native side */ }
   // an error that kills a screen must leave a trace the app can show, because a
   // silent failure is indistinguishable from "the button does nothing"
+  const screenLabel = () => {
+    const n = state.route?.name;
+    if (!n) return '';
+    const label = t(n);
+    return label && label !== n ? label : '';
+  };
   window.addEventListener('error', (e) => {
     import('./diag.js').then((d) => d.log('error', { message: String(e.message || '').slice(0, 200), where: String(e.filename || '').slice(-40) })).catch(() => {});
     // logged and spoken: a failure only in the log is still a dead button
-    reportFailure('', e.error || e.message);
+    reportFailure(screenLabel(), e.error || e.message, { screen: true });
   });
   // A full store used to fail silently: the write simply did not happen. Say it once,
   // in Arabic, and stop pretending the data is safe.
@@ -1511,7 +1517,7 @@ async function boot() {
     if (noteQuota(e.reason)) return;
     const m = e.reason && (e.reason.message || e.reason);
     import('./diag.js').then((d) => d.log('error', { message: String(m || '').slice(0, 200), where: 'promise' })).catch(() => {});
-    reportFailure('', e.reason || m);
+    reportFailure(screenLabel(), e.reason || m, { screen: true });
   });
   // One back handler, claimed in order: an open sheet, the lyrics screen, the
   // player, then the route's parent. Returning false lets the platform close the

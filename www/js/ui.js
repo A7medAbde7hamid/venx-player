@@ -249,8 +249,12 @@ let toastTimer;
 let lastFailureAt = 0;
 let lastFailure = null;
 
-export function reportFailure(label, err) {
+export function reportFailure(label, err, { screen = false } = {}) {
   const what = String(label || '').trim().slice(0, 40);
+  // A screen that will not build is a different sentence from a button that did not
+  // work: it names the screen and says what he can do about it. "Something did not
+  // work" is how a real bug stays invisible for weeks.
+  if (what && screen) return reportProblem(tf('screenFailed', { screen: what }), err);
   return reportProblem(what ? tf('actionFailed', { what }) : t('somethingFailed'), err);
 }
 

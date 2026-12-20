@@ -1690,8 +1690,11 @@ html[dir="rtl"] .scroller{
 }
 .pb-controls .playbtn.small .ico{ width:20px; height:20px; opacity:.92; }
 .pb-controls .playbtn.small:hover{ transform:scale(1.04); }
-/* the progress belongs inside the card and stops before the button */
-.pb-progress{ left:12px; right:64px; bottom:6px; height:2px; border-radius:2px; }
+/* the progress belongs inside the card and stops before the button.
+   Six dp of air under a 2dp line is not air he can see - the line read as pinned to
+   the card's bottom edge, which is what he sent a crop of. Ten dp reads as inset at
+   arm's length, and the card keeps the same height. */
+.pb-progress{ left:12px; right:64px; bottom:10px; height:2px; border-radius:2px; }
 .pb-progress i{ border-radius:2px; }
 
 /* The file-write block in the edit sheet: what this file can hold, said before
@@ -1803,4 +1806,24 @@ html[dir="rtl"] .scroller{
   #np .np-row{ grid-area: row; margin-top: 6px; }
   #np .np-controls .playbtn{ width: 46px; height: 46px; }
   #np .np-controls .iconbtn .ico{ width: 20px; height: 20px; }
+}
+
+
+/* ---------- the toast and the settings value column ----------
+   The toast was translucent glass over live rows, so its words fought whatever was
+   behind them. A result needs to be readable, not fashionable: a solid surface with
+   the same shadow, and it stays click-through except for its own action.
+   The settings rows put their value in a span that had no rule of its own, so it
+   behaved like a block: "Wired headphones · Bluetooth" pushed the description into a
+   five-line column while the value floated. It is a right-aligned column with a
+   ceiling now, and the description keeps the rest. */
+.toast{
+  background:#15151a; border-color:rgba(255,255,255,.10);
+  backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+html.light .toast{ background:#fff; border-color:rgba(0,0,0,.10); }
+.set-row-end{
+  flex:0 1 auto; max-width:42%; margin:0;
+  font-size:12.5px; color:var(--muted); text-align:end;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }

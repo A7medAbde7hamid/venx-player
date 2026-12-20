@@ -39,6 +39,19 @@ public final class WidgetDiag {
         } catch (Throwable ignored) { /* same */ }
     }
 
+    /** An add that the host accepted or refused: the one event we could not see before. */
+    public static void recordAdd(Context context, int ok, int total, String error) {
+        try {
+            SharedPreferences p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+            p.edit()
+                    .putInt("addOk", ok)
+                    .putInt("addTotal", total)
+                    .putString("addError", error == null ? "" : error)
+                    .putLong("addAt", System.currentTimeMillis())
+                    .apply();
+        } catch (Throwable ignored) { /* same */ }
+    }
+
     /** The block Device check shows. Plain strings, no secrets. */
     public static String summary(Context context) {
         try {
@@ -51,7 +64,10 @@ public final class WidgetDiag {
                     + " | taps: " + p.getInt("taps", 0)
                     + " | cards updated: " + p.getInt("updatedOk", 0) + "/" + p.getInt("updatedTotal", 0)
                     + (updatedAt > 0 ? " at " + new java.util.Date(updatedAt).toString() : "")
-                    + (p.getString("updateError", "").isEmpty() ? "" : " | last error: " + p.getString("updateError", ""));
+                    + (p.getString("updateError", "").isEmpty() ? "" : " | last error: " + p.getString("updateError", ""))
+                    + " | adds: " + p.getInt("addOk", 0) + "/" + p.getInt("addTotal", 0)
+                    + (p.getLong("addAt", 0) > 0 ? " at " + new java.util.Date(p.getLong("addAt", 0)).toString() : "")
+                    + (p.getString("addError", "").isEmpty() ? "" : " | add error: " + p.getString("addError", ""));
         } catch (Throwable err) {
             return "widget diagnostics unavailable";
         }

@@ -572,7 +572,23 @@ export async function initLang() {
   // A fresh install speaks Arabic: this is his app, and the rule is that it speaks to
   // him in his language. English is a switch, not a default - and defaulting to English
   // meant the very first screen after installing was in the wrong language.
-  current = s.lang === 'en' ? 'en' : 'ar';
+  //
+  // The catch: builds from 0.2.73 until 0.2.194 defaulted to English, so an install
+  // that old carries lang:'en' whether or not anyone ever asked for it. A stored value
+  // from a default that was wrong is not a choice, and there was no way to tell them
+  // apart - so langChosen now records the choice, and a record without it is migrated
+  // to the app's own default once. Anyone who really picked English has the flag.
+  const supported = ['ar', 'en'];
+  let next;
+  if (s.langChosen === true && supported.includes(s.lang)) {
+    next = s.lang;
+  } else {
+    // the default first; the system language only as a tiebreak if it is not available
+    const sys = (typeof navigator !== 'undefined' && String(navigator.language || '')).toLowerCase();
+    next = supported.includes('ar') ? 'ar' : (sys.startsWith('ar') ? 'ar' : 'en');
+    if (s.lang !== next) { try { await setSettings({ lang: next }); } catch { /* keep going */ } }
+  }
+  current = next;
   document.documentElement.lang = current;
   document.documentElement.dir = current === 'ar' ? 'rtl' : 'ltr';
   return current;
@@ -580,7 +596,8 @@ export async function initLang() {
 
 export async function setLang(next) {
   current = next === 'en' ? 'en' : 'ar';
-  await setSettings({ lang: current });
+  // this is a choice, not a default: from here on the migration never touches it
+  await setSettings({ lang: current, langChosen: true });
   document.documentElement.lang = current;
   document.documentElement.dir = current === 'ar' ? 'rtl' : 'ltr';
 }
@@ -1843,4 +1860,12 @@ Object.assign(STR.en, {
 Object.assign(STR.ar, {
   removeFromQueue: 'شيله من القائمة',
   lyrOffline: 'بحث الكلمات ملقاش نت. دي مشكلة اتصال، مش إن الأغنية مفيهاش كلمات.',
+});
+
+// ---------- a screen that will not build says which one ----------
+Object.assign(STR.en, {
+  screenFailed: 'The {screen} screen could not open. Try it once more; if it happens again, tap Details and send that to me.',
+});
+Object.assign(STR.ar, {
+  screenFailed: 'شاشة {screen} مش عايزة تفتح. جرّبها تاني، ولو حصلت تاني اضغط التفاصيل وابعتلي اللي فيها.',
 });

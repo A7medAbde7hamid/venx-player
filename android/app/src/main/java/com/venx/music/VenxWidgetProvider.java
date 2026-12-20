@@ -79,7 +79,31 @@ public class VenxWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        for (int id : ids) manager.updateAppWidget(id, build(context, id));
+        // A throw here is not a failed refresh, it is a failed ADD: the host shows
+        // "Couldn't add widget" and takes the widget away. So every id is built on its
+        // own, the failure is written down where Device check can read it, and a card
+        // that cannot be drawn still hands back something inflatable.
+        int ok = 0;
+        String lastError = null;
+        for (int id : ids) {
+            try {
+                RemoteViews views = build(context, id);
+                manager.updateAppWidget(id, views != null ? views : minimal(context));
+                ok++;
+            } catch (Throwable err) {
+                lastError = err.getClass().getSimpleName() + ": " + err.getMessage();
+                WidgetDiag.record(context, "add-failed", "id " + id + ": " + lastError);
+                try { manager.updateAppWidget(id, minimal(context)); } catch (Throwable ignored) { }
+            }
+        }
+        WidgetDiag.recordAdd(context, ok, ids == null ? 0 : ids.length, lastError);
+    }
+
+    /** The card with nothing drawn on it: enough to inflate anywhere, never null. */
+    private static RemoteViews minimal(Context context) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.venx_widget);
+        try { views.setViewVisibility(R.id.widget_controls, android.view.View.GONE); } catch (Throwable ignored) { }
+        return views;
     }
 
     @Override

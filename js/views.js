@@ -330,7 +330,7 @@ export async function renderLibrary() {
   if (s.view === 'genres') {
     const map = new Map();
     for (const t of lib.tracks) {
-      const g = (t.genre || '').trim() || t('unknownGenre');
+      const g = (t.genre || '').trim() || tr('unknownGenre');
       if (!map.has(g)) map.set(g, { key: g, genre: g, tracks: [], artId: t.artId });
       const e = map.get(g);
       e.tracks.push(t);
@@ -765,7 +765,7 @@ export function renderArtist(key) {
 }
 
 export function renderGenre(key) {
-  const all = lib.tracks.filter((t) => ((t.genre || '').trim() || t('unknownGenre')) === key);
+  const all = lib.tracks.filter((t) => ((t.genre || '').trim() || tr('unknownGenre')) === key);
   const list = sortedTracks(all, 'artist', 'asc');
   viewState.list = list;
   viewState.context = key;
@@ -1132,7 +1132,7 @@ export async function renderSettings() {
         <button class="set-row" data-act="duplicates">
           <svg class="ico"><use href="#i-note"/></svg>
           <span class="set-row-text"><b>${t('duplicates')}</b><span>${t('duplicatesHint')}</span></span>
-          <span class="set-row-end">${findDuplicates(lib.tracks).groups.length || ''}</span>
+          <span class="set-row-end">${dupSummary().groups || ''}</span>
         </button>
         <button class="set-row" data-act="backups">
           <svg class="ico"><use href="#i-folder-plus"/></svg>
@@ -2686,13 +2686,19 @@ export async function openBackupsSheet() {
   });
 }
 
+// The row and the sheet ask the same question of the same function, so the number
+// beside the row and the list behind it can never disagree.
+function dupSummary() {
+  try { return findDuplicates(lib.tracks); } catch { return { groups: 0, copies: 0, bytes: 0 }; }
+}
+
 export async function openDuplicatesSheet() {
   // The finder decides what counts as the same recording; this screen only
   // shows what it found. A remaster folds into its original, a live take does
   // not, and the same title by two artists stays two songs.
-  const found = findDuplicates(lib.tracks);
+  const found = dupSummary();
   const groups = found.groups.map((g) => g.rows);
-  if (!groups.length) { toast(t('dupNone')); return; }
+  if (!groups.length) { toast(tf('dupNone', { count: lib.tracks.length }), 4000); return; }
   const score = (tr) => (tr.artId ? 4 : 0) + (tr.fav ? 3 : 0) + Math.min(3, (tr.playCount || 0)) + (tr.title && !/^\d+$/.test(tr.title) ? 2 : 0);
   const best = (group) => [...group].sort((x, y) => score(y) - score(x))[0]?.id;
   const keep = new Map(groups.map((g) => [g[0].id, best(g)]));
