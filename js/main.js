@@ -147,10 +147,10 @@ function routeParent(route) {
 }
 
 const TOPBAR = {
-  library: { kicker: 'Your library', title: 'Library', actions: ['select', 'import'] },
+  library: { kicker: t('libraryKicker'), title: t('library'), actions: ['select', 'import'] },
   recent: { kicker: 'History', title: 'Recently played', actions: ['import'] },
-  favourites: { kicker: 'Your picks', title: 'Favourites', actions: ['import'] },
-  search: { kicker: 'Find', title: 'Search', actions: [] },
+  favourites: { kicker: t('favouritesKicker'), title: t('favourites'), actions: ['import'] },
+  search: { kicker: t('searchKicker'), title: t('search'), actions: [] },
   settings: { kicker: 'Venx', title: 'Settings', actions: [] },
   catalog: { kicker: 'Venx', title: '', actions: [] },
   album: { kicker: 'Album', title: '', actions: [] },

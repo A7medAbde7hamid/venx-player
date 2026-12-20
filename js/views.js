@@ -464,7 +464,7 @@ export function renderFavourites() {
   const list = favourites();
   viewState.list = list;
   viewState.context = 'Favourites';
-  renderListPage('Favourites', list, { empty: 'Tap the heart on a track to keep it here.', kicker: 'Your picks' });
+  renderListPage(t('favourites'), list, { empty: t('favouritesEmpty'), kicker: t('favouritesKicker') });
 }
 
 function renderListPage(title, list, { empty, kicker } = {}) {
@@ -601,10 +601,10 @@ function drawSearchResults() {
   if (!q) {
     const recent = recentlyPlayed(8);
     host.innerHTML = `
-      <div class="section"><div class="section-head"><h2 class="section-title">Search your library</h2></div>
-      <p style="color:var(--muted);font-size:13px;line-height:1.6">Everything is matched on this device, as you type. Titles, artists, albums, folders.</p></div>
-      <div class="section"><div class="section-head"><h2 class="section-title">Try the catalog</h2></div>
-        <div class="chip-row">${['Arabic pop', 'Rap', 'Classic', 'Quran', 'Piano'].map((c) => `<button class="chip" data-cat-try="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>
+      <div class="section"><div class="section-head"><h2 class="section-title">${t('searchEmptyTitle')}</h2></div>
+      <p style="color:var(--muted);font-size:13px;line-height:1.6">${t('searchEmptyNote')}</p></div>
+      <div class="section"><div class="section-head"><h2 class="section-title">${t('searchEmptyCatalog')}</h2></div>
+        <div class="chip-row">${['catTryPop', 'catTryRap', 'catTryClassic', 'catTryQuran', 'catTryPiano'].map((k) => `<button class="chip" data-cat-try="${esc(t(k))}">${esc(t(k))}</button>`).join('')}</div></div>
       ${recent.length ? `<div class="section"><div class="section-head"><h2 class="section-title">${t('recentlyPlayed')}</h2></div>
         <div class="scroller">${recent.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="recent">
           ${artBox(t, 'card-art')}

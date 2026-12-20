@@ -55,6 +55,14 @@ export const seekUI = {
             <span class="st-label">${t(label)}</span></button>`).join('')}
         </div>`,
       onMount: (host) => {
+        // The wave tile carries a canvas, and a canvas draws nothing until someone
+        // paints it. In the player the ticker does that; in the picker nobody did,
+        // so four of the six tiles showed an empty box.
+        const paintTiles = () => {
+          for (const c of host.querySelectorAll('.st-prev canvas')) drawWave(c, 0.35, null);
+        };
+        paintTiles();
+        requestAnimationFrame(paintTiles);
         host.addEventListener('click', async (e) => {
           const tile = e.target.closest('[data-seek-set]');
           if (!tile) return;
@@ -63,6 +71,7 @@ export const seekUI = {
           host.querySelectorAll('.seek-tile').forEach((x) => x.classList.toggle('is-on', x.dataset.seekSet === k));
           const stage = host.querySelector('#spStage');
           if (stage) stage.innerHTML = phoneMarkup(k);
+          paintTiles();
         });
       },
     });

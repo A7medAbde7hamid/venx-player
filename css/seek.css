@@ -242,7 +242,7 @@
   color:var(--text-dim); text-align:left;
 }
 .seek-tile.is-on{ border-color:rgb(var(--a1)/.7); background:rgb(var(--a1)/.08); color:var(--text); }
-.st-prev{ position:relative; height:34px; }
+.st-prev{ position:relative; height:34px; width:100%; min-width:64px; overflow:hidden; }
 .st-prev .sk{ transform:scale(.72); transform-origin:50% 50%; }
 .st-label{ font-size:11px; font-weight:600; }
 
@@ -273,4 +273,23 @@
 .seek-ring-cover .sk-ring-hit{
   stroke:transparent; stroke-width:28; vector-effect:non-scaling-stroke;
   pointer-events:stroke; cursor:pointer;
+}
+
+/* ---------- the picker tiles draw something at every size ----------
+   A tile is about 64px wide, and four of the six styles were designed for a
+   full-width band: the blocks' 22 segments collapsed to nothing behind 5px gaps,
+   the tape strip hung outside the box, the ring was an empty note because the real
+   ring lives on the play button, and the wave is a canvas nobody painted. */
+.seek-tile .sk-blocks{ gap:1.5px; }
+.seek-tile .sk-blocks i{ min-width:1px; height:12px; }
+/* 22 segments cannot each be a pixel wide and still read as blocks; the tile
+   shows every other one so they have room to be seen */
+.seek-tile .sk-blocks i:nth-child(even){ display:none; }
+.seek-tile .sk-tape{ overflow:hidden; }
+.seek-tile .sk-tape .sk-strip{ width:100%; }
+.seek-tile .sk-ring-note{
+  width:26px; height:26px; border-radius:50%; margin:4px auto;
+  background:conic-gradient(rgb(var(--a1)/1) 0 35%, rgba(255,255,255,.16) 35% 100%);
+  -webkit-mask:radial-gradient(circle, transparent 55%, #000 56%);
+          mask:radial-gradient(circle, transparent 55%, #000 56%);
 }

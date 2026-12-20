@@ -1091,3 +1091,31 @@ prefix the smart-playlist screen builds at runtime is whitelisted so it does not
 count as a missing key.
 
 651 Arabic entries, 652 English entries, 0 wrong, and every suite green.
+
+## 0.2.167 and 0.2.168 - the widget's last two buttons, the English blocks, and a test that sees markup
+
+Widget (0.2.167):
+- Shuffle and repeat no longer open the app when the service is not up. The
+  isAlive() gate is gone from command(): a tap connects a controller, which starts
+  the session, the same way the media buttons already did.
+- The transport buttons now broadcast ACTION_MEDIA_BUTTON to media3's own
+  MediaButtonReceiver instead of posting a foreground-service intent at our
+  service. media3 only calls startForeground when playback begins, so a tap that
+  changed nothing within five seconds risked
+  ForegroundServiceDidNotStartInTimeException on Android 12+.
+- setPlaylist now calls ensureService() the way load() does, so a queue edit made
+  after a process kill lands instead of racing a 250 ms retry.
+
+Language (0.2.168):
+- Six more hardcoded English strings, found by rendering rather than by grepping
+  keys: the library kicker, the search kicker, the whole Search empty state, the
+  favourites kicker and empty state, and the five catalog chips (Arabic pop, Rap,
+  Classic, Quran, Piano).
+- New test, tools/fixtures/i18n-dom.mjs: it renders the app, switches it to Arabic
+  through its own settings, walks the DOM on four screens and fails on Latin-only
+  text that is not on the allowed list. Track, artist and album names are skipped
+  because they are the user's own data. This is the rule the key-based test could
+  never express, and it is what caught all six.
+
+Open, next: shuffle and repeat have two owners (session and JS); normalisation
+fights the volume slider; duration probing never asks the platform.

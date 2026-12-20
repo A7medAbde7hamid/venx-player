@@ -706,6 +706,10 @@ public class VenxMediaPlugin extends Plugin {
     // the fallback; nothing here runs unless the setting turns it on.
     @PluginMethod
     public void setPlaylist(PluginCall call) {
+        // A queue edit has to bring the service up itself. Without this, an edit
+        // made while the process was dead failed and the app could only say that it
+        // would apply from the next track - a race, not a guarantee.
+        ensureService();
         try { MediaPlaybackService svc1 = MediaPlaybackService.get(); if (svc1 != null) svc1.markLoadStart(); } catch (Throwable ignored) {}
         final JSArray items = call.getArray("items");
         final int startIndex = call.getInt("startIndex", 0);

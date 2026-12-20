@@ -102,10 +102,10 @@ public class VenxWidgetProvider extends AppWidgetProvider {
 
     private void command(Context context, String action) {
         WidgetDiag.record(context, "tap", action);
-        // Nothing is playing and the service is not up: a control that cannot do
-        // anything should still respond, so it opens the app rather than looking
-        // dead.
-        if (!MediaPlaybackService.isAlive()) { openApp(context); return; }
+        // A tap no longer opens the app just because the service is not up. Connecting
+        // a controller starts the session, which is what the media buttons already do;
+        // the old isAlive() gate meant a killed process turned shuffle and repeat into
+        // "open the app", which is exactly what he reported.
         try {
             SessionToken token = new SessionToken(context,
                     new ComponentName(context, MediaPlaybackService.class));
@@ -365,11 +365,16 @@ public class VenxWidgetProvider extends AppWidgetProvider {
      */
     private static PendingIntent transport(Context context, long keyCode, int code) {
         try {
+            // A media button is a broadcast to media3's own receiver, which starts the
+            // session the way a headset button does. It used to be a foreground-service
+            // intent straight at our service: media3 only calls startForeground once
+            // playback actually begins, so a tap that changed nothing within five
+            // seconds risked ForegroundServiceDidNotStartInTimeException on Android 12+.
             Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
-            intent.setClass(context, MediaPlaybackService.class);
+            intent.setClass(context, androidx.media3.session.MediaButtonReceiver.class);
             intent.putExtra(Intent.EXTRA_KEY_EVENT, new android.view.KeyEvent(
                     android.view.KeyEvent.ACTION_DOWN, (int) keyCode));
-            return PendingIntent.getForegroundService(context, code, intent,
+            return PendingIntent.getBroadcast(context, code, intent,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         } catch (Throwable err) {
             WidgetDiag.record(context, "transport-" + keyCode, "intent failed: " + err.getMessage());
