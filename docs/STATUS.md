@@ -46,3 +46,9 @@ on a phone.
 | Backup and restore | yes | yes (export, change, restore round trip) | no |
 | Duplicate detection | yes | yes (group found, keep-one removed the extra) | no |
 | Loudness measurement (job) | yes | not applicable (needs a phone decoder) | no |
+
+| Home-screen widget, 4 sizes (4x2, 4x1, 3x1, 2x2) | yes | mocks only (to-scale renders) | no |
+| Widget palette from the cover, persisted across process death | yes | parity checked against the app's own palette on the same cover | no |
+| Widget buttons (media-key intents through the foreground service) | yes | compiled only | no |
+| Update check (native HTTP, size + SHA-256, installer handoff) | yes | chain exercised against a local stand-in | no |
+| Casting (Cast SDK, plugin, range-capable server) | yes | never | no |
