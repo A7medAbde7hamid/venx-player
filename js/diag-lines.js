@@ -31,6 +31,14 @@ export async function diagLines(d, sum) {
       .slice(-10)
       .map((e) => Math.round(e.ms));
     if (taps.length) push(tf('diagLastTaps', { list: taps.join(' · ') }));
+    // the other half of the same tap: how long until the queue was in place behind the
+    // sound. The first number small and this one large is the fix working, and it says
+    // what it cost.
+    const queued = diag.entries('playback')
+      .filter((e) => e.action === 'queue-ready' && Number.isFinite(e.ms))
+      .slice(-10)
+      .map((e) => Math.round(e.ms));
+    if (queued.length) push(tf('diagQueueReady', { list: queued.join(' · ') }));
   } catch { /* the screen still works without them */ }
 
   // what the phone says about the player itself

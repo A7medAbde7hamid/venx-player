@@ -148,6 +148,18 @@ export function initPlayer({ resolve }) {
   if (isNative()) {
     native.onModes?.((m) => mirrorModes(m));
     native.onProgress((d) => {
+      // A progress tick from the track that is still finishing arrives after the screen
+      // has already switched. Taking its position put the lyrics a minute into a song
+      // that had not started - which is why the words led the audio on the slow starts
+      // and looked fine on the fast ones. While a track is opening, a position further
+      // in than the tap could account for is the old track's, not this one's.
+      if (player.loading) {
+        // how far into the track could it possibly be, counting from the moment the
+        // load started plus wherever it was asked to begin
+        const elapsed = performance.now() - (player._trackStartAt || performance.now());
+        const ceiling = (player._loadSeek || 0) * 1000 + elapsed + 2500;
+        if (Number(d.position) > ceiling) return;      // the track that is still finishing
+      }
       player._pos = d.position || 0;
       player._dur = d.duration || player.current?.duration || 0;
       if (d.playing !== player.playing) { player.playing = !!d.playing; syncPlayState(); }
@@ -239,6 +251,26 @@ export async function setQueue(tracks, startIndex = 0, context = 'Library', { au
   await loadCurrent({ autoplay });
 }
 
+// Land the whole queue behind the sound, then say how long it took. The two numbers
+// on Device check are now different moments: tap to first sound, and tap to the queue
+// being in place. When the first is small and the second is large, the trade is
+// visible instead of invisible.
+function landFullQueue(track, pressAt) {
+  const deadline = performance.now() + 3000;
+  const attempt = () => {
+    if (player.current !== track) return;                 // a newer tap owns the player
+    if (player.loading && performance.now() < deadline) { setTimeout(attempt, 80); return; }
+    if (player.current !== track) return;
+    pushQueueToPlayer().then((res) => {
+      if (!res?.ok || player.current !== track) return;
+      player._nativeQueue = true;
+      const ms = Math.round(performance.now() - pressAt);
+      import('./diag.js').then((d) => d.playback('queue-ready', { ms, track: track.title || '' })).catch(() => {});
+    }).catch(() => {});
+  };
+  setTimeout(attempt, 60);
+}
+
 async function handQueueToNative() {
   const start = player.index;
   const track = player.queue[start];
@@ -261,13 +293,17 @@ async function handQueueToNative() {
     // No artwork here: it used to be fetched before the items were built, which put
     // 50-300ms in front of the first sample on a large cover. The cover is pushed
     // onto the playing track afterwards.
-    const items = player.queue.map((t) => ({
+    const item = (t) => ({
       uri: t.uri || `content://media/external/audio/media/${t.nativeId}`,
       title: t.title || '', artist: sessionArtist(t), album: t.album || '',
-    }));
-    // The queue lands behind the sound, not in front of it: on a cold process this
-    // call can wait for the session, and nothing about the tap should wait with it.
-    const pending = native.setPlaylist(items, start, 0, player._pressAt || 0);
+    });
+    // The queue lands behind the sound, not in front of it - and so does the work of
+    // building it. Mapping the whole library (473 items on his phone) and pushing it
+    // across the bridge used to happen before the first sample, which is where a
+    // 1.4-second tap came from. One item goes over now; the rest follows once sound
+    // is coming out.
+    const pressAt = player._pressAt || performance.now();
+    const pending = native.setPlaylist([item(track)], 0, 0, pressAt);
     const res = await Promise.race([pending, new Promise((r) => setTimeout(() => r(null), 150))]);
     if (res && !res.ok && res.error !== 'superseded') return false;
     if (res && res.error === 'superseded') return true;      // a newer tap owns the player
@@ -290,11 +326,17 @@ async function handQueueToNative() {
     // only if this is still the track that is playing: a cover that arrives after a
     // skip must not land on the next track
     native.artDataUrl(track).then((a) => { if (a && player.current === track) native.setArt?.(a); }).catch(() => {});
-    player._nativeQueue = true;
+    // The queue is in place a moment after the sound, not before it. Until it lands
+    // next/previous fall back to the single-item path, which plays the right track -
+    // a skip in that window lands on the song he asked for, it just does not use the
+    // native queue for that one move.
+    player._nativeQueue = false;
+    landFullQueue(track, pressAt);
     player.current = track;
     player.loading = true;      // the ticker clears it, and logs the tap's ms
     player._trackStartAt = performance.now();
     player._pos = 0;
+    player._loadSeek = 0;
     player._dur = track.duration || 0;
     player.playing = true;
     bus.emit('track', track);
@@ -339,6 +381,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   // next and back feel like four seconds. Sound follows on its own, and the
   // controls stay honest about the state through syncPlayState.
   player._pos = seek || 0;
+  player._loadSeek = seek || 0;
   player._dur = track.duration || 0;
   player.playing = autoplay;
   player.loading = !!autoplay;

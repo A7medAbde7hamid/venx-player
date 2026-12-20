@@ -1879,3 +1879,11 @@ Object.assign(STR.ar, {
   diagLibraryLoad: 'تحميل المكتبة: {ms} مللي — {tracks} صف مقروء، و{usable} جاهزة للتشغيل دلوقتي',
   diagUpgradeKept: 'وقت الترقية: اتساب {tracks} أغنية و{covers} غلاف و{timed} كلمات متوقّتة',
 });
+
+// ---------- the second half of the tap ----------
+Object.assign(STR.en, {
+  diagQueueReady: 'Tap to the queue being in place: {list} ms',
+});
+Object.assign(STR.ar, {
+  diagQueueReady: 'من الدوس لحد ما القائمة تبقى جاهزة: {list} مللي',
+});
