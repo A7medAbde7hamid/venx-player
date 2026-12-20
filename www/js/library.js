@@ -182,7 +182,7 @@ async function walkDirectory(dir, prefix, out, depth) {
 }
 
 // ---------- import: plain file picker / drag-drop ----------
-export async function importFiles(fileList, { label = 'Selected files' } = {}) {
+export async function importFiles(fileList, { label = t('selectedFiles') } = {}) {
   const files = Array.from(fileList).filter((f) => isAudioName(f.name));
   if (!files.length) { toast(t('tNoAudioSelection')); return 0; }
   const sourceId = `src_${hash(label + Date.now())}`;
@@ -824,6 +824,24 @@ export function hiddenCount() {
   return hiddenFps.size;
 }
 
+// A track whose file has gone: drop the cached object URL so the next play attempt
+// resolves the file again from scratch (the old code kept handing back the same dead
+// URL, so pressing play again did nothing at all), and remember on the record that
+// the file is not where it was.
+export function forgetResolved(trackId) {
+  const prev = resolvedUrls.get(trackId);
+  if (prev?.url) { try { URL.revokeObjectURL(prev.url); } catch {} }
+  resolvedUrls.delete(trackId);
+}
+
+export async function markMissing(trackId, missing = true) {
+  const t = lib.byId.get(trackId);
+  if (!t || !!t.missing === missing) return;
+  t.missing = missing;
+  try { await db.put('tracks', t); } catch {}
+  bus.emit('library', lib);
+}
+
 export async function removeTrack(trackId) {
   const t = lib.byId.get(trackId);
   if (!t) return;
@@ -1104,7 +1122,21 @@ export async function importNativeLibrary() {
     // three different failures, three different sentences: a granted permission with a
     // failed scan is not a permission problem, and telling him it is sends him to fix
     // the wrong thing
-    if (info?.granted === false) toast(t('permissionNeeded'));
+    if (info?.blocked) {
+      // the dialog will not come back; say what happened and lead to the one place
+      // that can change it
+      const { openSheet, closeSheet } = await import('./ui.js');
+      openSheet({
+        title: t('permBlockedTitle'),
+        body: `<p class="ef-note" style="padding:2px 16px 14px">${t('permBlockedBody')}</p>
+          <button class="opt" data-open-settings><svg class="ico"><use href="#i-settings"/></svg>${t('permOpenSettings')}</button>`,
+        onMount: (host) => host.addEventListener('click', async (e) => {
+          if (!e.target.closest('[data-open-settings]')) return;
+          await native.openAppSettings();
+          closeSheet();
+        }),
+      });
+    } else if (info?.granted === false) toast(t('permissionNeeded'));
     else if (info?.message) toast(t('scanFailed'));
     else toast(t('permissionNeeded'));
     return 0;
@@ -1123,7 +1155,7 @@ export async function importNativeLibrary() {
   const sourceId = 'src_native';
   let source = lib.sources.find((s) => s.id === sourceId);
   if (!source) {
-    source = { id: sourceId, kind: 'native', name: 'This device', added: Date.now() };
+    source = { id: sourceId, kind: 'native', name: t('thisDevice'), added: Date.now() };
     await db.put('sources', source);
     lib.sources.push(source);
   }

@@ -1086,7 +1086,14 @@ html[dir="rtl"] .scroller{
 
 /* the queue is something he can change: a grab handle to move, a sideways
    swipe to remove */
-.queue-row{ position:relative; touch-action:pan-y; grid-template-columns:20px 40px 1fr auto 22px; }
+.queue-row{ position:relative; touch-action:pan-y; grid-template-columns:20px 40px 1fr auto 30px 22px; }
+/* a row leaves the queue from a button anyone can see, not only from a swipe */
+.q-del{
+  width:30px; height:30px; padding:0; color:var(--muted); opacity:.55;
+  display:grid; place-items:center;
+}
+.q-del .ico{ width:15px; height:15px; }
+.q-del:active{ opacity:1; color:#e0674f; }
 .queue-row.is-dragging{ opacity:.9; box-shadow:0 12px 30px -12px rgba(0,0,0,.7); border-radius:12px; background:var(--bg-2); }
 .q-grab{
   padding:0; color:var(--muted); font-size:16px; line-height:1; text-align:center;
@@ -1754,4 +1761,46 @@ html[dir="rtl"] .scroller{
 @media (min-width:920px){
   #np .np-art-wrap{ padding-left:0; padding-right:0; }
   #np .np-art{ max-width:min(400px, 100%); }
+}
+
+/* ---------- landscape: the player has to fit, and be usable ----------
+   Rotating mid-song used to leave a 508px column inside a 393px window: the cover
+   pushed the seek and every transport button past the bottom edge, and the cover
+   itself was clipped at the top. Turning the phone should not take the controls
+   away, and shrinking the cover to a stamp is not an answer either, so in landscape
+   the player becomes two columns: the cover on one side, everything he touches on
+   the other, both sized from the height that is actually there. */
+@media (orientation: landscape) and (max-height: 560px) {
+  #np .np-body{
+    display: grid;
+    grid-template-columns: auto minmax(0, min(48vw, 430px));
+    grid-template-rows: auto auto auto auto;
+    justify-content: center;
+    grid-template-areas:
+      "art titles"
+      "art timeline"
+      "art controls"
+      "art row";
+    align-content: center;
+    align-items: center;
+    column-gap: clamp(18px, 3vw, 40px);
+    row-gap: 2px;
+    padding: 2px 22px calc(6px + var(--safe-b));
+    overflow: hidden;
+  }
+  #np .np-art-wrap{ grid-area: art; margin: 0; padding: 0; align-self: center; }
+  #np .np-art{
+    width: auto;
+    height: min(calc(100vh - 104px), 300px);
+    max-width: none;
+    aspect-ratio: 1;
+  }
+  #np .np-titles{ grid-area: titles; align-self: end; min-width: 0; }
+  #np .np-title{ font-size: 18px; }
+  #np .np-titles + .np-timeline{ margin-top: 0; }
+  #np .np-timeline{ grid-area: timeline; margin-top: 10px; width: 100%; }
+  #np .np-controls{ grid-area: controls; margin-top: 8px; width: 100%; }
+  #np .np-row{ grid-area: row; margin-top: 6px; }
+  #np .np-controls .playbtn{ width: 46px; height: 46px; }
+  #np .np-controls .iconbtn .ico{ width: 20px; height: 20px; }
 }

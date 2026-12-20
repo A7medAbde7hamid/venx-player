@@ -2,9 +2,9 @@
 // delegated in main.js so a re-render never leaves stale listeners behind.
 import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listeningStats, cairoMonth, listPlaylists, listFolders, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, hideTracks, unhideTracks } from './library.js';
 import { player, setQueue, position, duration, setVolume } from './player.js';
-import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, toastAction, ensureArt, bus } from './ui.js';
+import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, toastAction, ensureArt, bus, artistLabel } from './ui.js';
 import { getSettings, setSettings } from './db.js';
-import { t, tf, tracksLabel, t as tr } from './i18n.js';
+import { t, tf, tracksLabel, t as tr, lang } from './i18n.js';
 import { describe as describeRules } from './smart.js';
 import * as SMART from './smart.js';
 import { lib as libState } from './library.js';
@@ -85,10 +85,10 @@ function trackRow(t, i, { showArt = true, sub = null } = {}) {
   const playing = player.current?.id === t.id;
   const subHtml = sub
     ? esc(sub)
-    : `<bdi dir="auto">${esc(t.artist || '')}</bdi>${t.album ? `<span class="dot">·</span><bdi dir="auto">${esc(t.album)}</bdi>` : ''}`;
+    : `<bdi dir="auto">${esc(artistLabel(t.artist))}</bdi>${t.album ? `<span class="dot">·</span><bdi dir="auto">${esc(t.album)}</bdi>` : ''}`;
   // without artwork the row needs its own column set, or the text lands in the
   // art column and gets squeezed to a few characters
-  return `<div class="track ${showArt ? '' : 'no-art'} ${playing ? 'is-playing' : ''}" data-track-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.title)} by ${esc(t.artist)}">
+  return `<div class="track ${showArt ? '' : 'no-art'} ${playing ? 'is-playing' : ''}" data-track-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${tf('byArtist', { title: esc(t.title), artist: esc(artistLabel(t.artist)) })}">
     <span class="idx">${showArt ? i + 1 : (t.trackNo || i + 1)}</span>
     <span class="eq"><i></i><i></i><i></i></span>
     ${showArt ? artBox(t) : ''}
@@ -101,7 +101,7 @@ function trackRow(t, i, { showArt = true, sub = null } = {}) {
         ? `<i class="pick ${viewState.selected.has(t.id) ? 'is-on' : ''}"></i>`
         : `<span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
            <button class="track-add" data-act="queue-add" data-id="${esc(t.id)}" aria-label="${tr('addToQueue')}"><svg class="ico"><use href="#i-plus"/></svg></button>
-           <button class="track-more" data-act="track-menu" data-id="${esc(t.id)}" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>`}
+           <button class="track-more" data-act="track-menu" data-id="${esc(t.id)}" aria-label="${tr('moreOptions')}"><svg class="ico"><use href="#i-more"/></svg></button>`}
     </span>
   </div>`;
 }
@@ -110,14 +110,14 @@ function albumCard(a) {
   return `<button class="card" data-album-key="${esc(a.key)}" data-group-ids="${a.tracks.map((t) => esc(t.id)).join(',')}">
     ${artBox({ artId: a.artId, album: a.album, artist: a.artist }, 'card-art', 'i-disc')}
     <span class="card-title" dir="auto">${esc(a.album)}</span>
-    <span class="card-sub"><bdi dir="auto">${esc(a.artist)}</bdi></span>
+    <span class="card-sub"><bdi dir="auto">${esc(artistLabel(a.artist))}</bdi></span>
   </button>`;
 }
 
 function artistCard(a) {
   return `<button class="card round" data-artist-key="${esc(a.key)}" data-group-ids="${a.tracks.map((t) => esc(t.id)).join(',')}">
     ${artBox({ artId: a.artId, album: a.artist, artist: a.artist }, 'card-art', 'i-person')}
-    <span class="card-title" dir="auto">${esc(a.artist)}</span>
+    <span class="card-title" dir="auto">${esc(artistLabel(a.artist))}</span>
     <span class="card-sub">${fmtCount(a.tracks.length, 'track')}</span>
   </button>`;
 }
@@ -172,14 +172,14 @@ export class VirtualList {
 // library rows use, so nothing depends on an artwork column existing.
 function albumRow(t, i) {
   const playing = player.current?.id === t.id;
-  return `<div class="track album-row ${playing ? 'is-playing' : ''}" data-track-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.title)} by ${esc(t.artist)}">
+  return `<div class="track album-row ${playing ? 'is-playing' : ''}" data-track-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${tf('byArtist', { title: esc(t.title), artist: esc(artistLabel(t.artist)) })}">
     <span class="album-no">${t.trackNo || i + 1}</span>
     <span class="track-meta">
       <span class="track-name" dir="auto">${esc(t.title)}</span>
-      <span class="track-sub"><bdi dir="auto">${esc(t.artist || '')}</bdi></span>
+      <span class="track-sub"><bdi dir="auto">${esc(artistLabel(t.artist))}</bdi></span>
     </span>
     <span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
-    <button class="track-more" data-act="track-menu" data-id="${esc(t.id)}" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>
+    <button class="track-more" data-act="track-menu" data-id="${esc(t.id)}" aria-label="${tr('moreOptions')}"><svg class="ico"><use href="#i-more"/></svg></button>
   </div>`;
 }
 
@@ -279,7 +279,7 @@ export async function renderLibrary() {
       <div class="scroller">${justAdded.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="library">
         ${artBox(t, 'card-art')}
         <span class="card-title" dir="auto">${esc(t.title)}</span>
-        <span class="card-sub"><bdi dir="auto">${esc(t.artist)}</bdi></span></button>`).join('')}</div>
+        <span class="card-sub"><bdi dir="auto">${esc(artistLabel(t.artist))}</bdi></span></button>`).join('')}</div>
     </section>` : '';
   const mixSection = mixList.length ? `<section class="section">
       <div class="section-head"><h2 class="section-title">${t('madeForYou')}</h2></div>
@@ -295,13 +295,13 @@ export async function renderLibrary() {
       <div class="scroller">${recent.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="recent">
         ${artBox(t, 'card-art')}
         <span class="card-title" dir="auto">${esc(t.title)}</span>
-        <span class="card-sub"><bdi dir="auto">${esc(t.artist)}</bdi></span>
+        <span class="card-sub"><bdi dir="auto">${esc(artistLabel(t.artist))}</bdi></span>
       </button>`).join('')}</div>
     </section>` : '';
   const head = `
     <div class="tabbar-top" role="tablist">
       ${tabs.map(([k, label]) => `<button role="tab" data-seg="${k}" class="${s.view === k ? 'is-on' : ''}">${t(k)}</button>`).join('')}
-      <button class="tab-sort" data-act="sort-sheet" aria-label="Sort"><svg class="ico"><use href="#i-sort"/></svg></button>
+      <button class="tab-sort" data-act="sort-sheet" aria-label="${t('ariaSort')}"><svg class="ico"><use href="#i-sort"/></svg></button>
     </div>
     <div class="lib-stats">${t('stats')(st.tracks.toLocaleString(), st.albums.toLocaleString(), fmtTime(st.seconds))}</div>
     ${s.view === 'songs' ? `<div class="filter-row">
@@ -330,7 +330,7 @@ export async function renderLibrary() {
   if (s.view === 'genres') {
     const map = new Map();
     for (const t of lib.tracks) {
-      const g = (t.genre || '').trim() || 'Unknown genre';
+      const g = (t.genre || '').trim() || t('unknownGenre');
       if (!map.has(g)) map.set(g, { key: g, genre: g, tracks: [], artId: t.artId });
       const e = map.get(g);
       e.tracks.push(t);
@@ -414,7 +414,7 @@ export async function renderLibrary() {
   view.innerHTML = list.length
     ? `${head}<div class="tracks" id="trackList"></div>`
     : `${head}<div class="empty"><h3>${t('emptyNothing')}</h3><p>${esc(emptyMsg)}</p>
-        <button class="btn btn-ghost" data-filter="all">Show all tracks</button></div>`;
+        <button class="btn btn-ghost" data-filter="all">${t('showAllTracks')}</button></div>`;
   hydrateArt(view);
   const mount = $('#trackList');
   if (!mount) return;
@@ -458,7 +458,7 @@ function nativeOnboarding() {
 export function renderRecent() {
   const list = recentlyPlayed(200);
   viewState.list = list;
-  viewState.context = 'Recently played';
+  viewState.context = t('recent');
   renderListPage(t('recent'), list, { empty: t('emptyRecent'), kicker: t('historyKicker') });
 }
 
@@ -610,7 +610,7 @@ function drawSearchResults() {
       ${recent.length ? `<div class="section"><div class="section-head"><h2 class="section-title">${t('recentlyPlayed')}</h2></div>
         <div class="scroller">${recent.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="recent">
           ${artBox(t, 'card-art')}
-          <span class="card-title" dir="auto">${esc(t.title)}</span><span class="card-sub"><bdi dir="auto">${esc(t.artist)}</bdi></span></button>`).join('')}</div></div>` : ''}`;
+          <span class="card-title" dir="auto">${esc(t.title)}</span><span class="card-sub"><bdi dir="auto">${esc(artistLabel(t.artist))}</bdi></span></button>`).join('')}</div></div>` : ''}`;
     hydrateArt(host);
     return;
   }
@@ -690,12 +690,12 @@ export function renderAlbum(key) {
     ${artBox({ artId: a.artId, album: a.album, artist: a.artist }, 'hero-art', 'i-disc')}
     <div>
       <h2 dir="auto">${esc(a.album)}</h2>
-      <div class="hero-meta">${esc(a.artist)}<span style="opacity:.4">·</span>${a.year ? `${esc(a.year)}<span style="opacity:.4">·</span>` : ''}${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(a.duration)}</div>
+      <div class="hero-meta">${esc(artistLabel(a.artist))}<span style="opacity:.4">·</span>${a.year ? `${esc(a.year)}<span style="opacity:.4">·</span>` : ''}${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(a.duration)}</div>
       <div class="hero-actions">
-        <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>${t('play')}</button>
         <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button>
-        <button class="iconbtn" data-act="shuffle-list" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
-        <button class="iconbtn" data-act="album-menu" aria-label="More"><svg class="ico"><use href="#i-more"/></svg></button>
+        <button class="iconbtn" data-act="shuffle-list" aria-label="${t('shuffle')}"><svg class="ico"><use href="#i-shuffle"/></svg></button>
+        <button class="iconbtn" data-act="album-menu" aria-label="${t('more')}"><svg class="ico"><use href="#i-more"/></svg></button>
       </div>
     </div>
   </div>
@@ -714,8 +714,8 @@ export async function openMergeArtistSheet(currentName) {
     body: `<p class="dup-safe">${esc(t('mergeArtistHint'))}</p>
       <div class="dup-list">${list.slice(0, 200).map((a) => `
         <div class="dup-row">
-          <div class="dup-text"><b dir="auto">${esc(a.artist)}</b><span>${esc(t('dupCount')(a.tracks.length))}</span></div>
-          <button class="btn btn-ghost" data-merge-into="${esc(a.artist)}">${esc(t('mergeInto'))}</button>
+          <div class="dup-text"><b dir="auto">${esc(artistLabel(a.artist))}</b><span>${esc(t('dupCount')(a.tracks.length))}</span></div>
+          <button class="btn btn-ghost" data-merge-into="${esc(artistLabel(a.artist))}">${esc(t('mergeInto'))}</button>
         </div>`).join('')}</div>`,
     onMount: (host) => {
       host.addEventListener('click', async (ev) => {
@@ -743,19 +743,19 @@ export function renderArtist(key) {
   view.innerHTML = `<div class="hero">
     ${artBox({ artId: a.artId, album: a.artist, artist: a.artist }, 'hero-art round', 'i-person')}
     <div>
-      <h2 dir="auto">${esc(a.artist)}</h2>
+      <h2 dir="auto">${esc(artistLabel(a.artist))}</h2>
       <div class="hero-meta">${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtCount(albs.length, 'album')}</div>
       <div class="hero-actions">
-        <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>${t('play')}</button>
         <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button>
-        <button class="iconbtn" data-act="shuffle-list" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
-        <button class="iconbtn" data-act="merge-artist" data-name="${esc(a.artist)}" aria-label="${esc(t('mergeArtist'))}"><svg class="ico"><use href="#i-plus"/></svg></button>
+        <button class="iconbtn" data-act="shuffle-list" aria-label="${t('shuffle')}"><svg class="ico"><use href="#i-shuffle"/></svg></button>
+        <button class="iconbtn" data-act="merge-artist" data-name="${esc(artistLabel(a.artist))}" aria-label="${esc(t('mergeArtist'))}"><svg class="ico"><use href="#i-plus"/></svg></button>
       </div>
     </div>
   </div>
-  <section class="section"><div class="section-head"><h2 class="section-title">Albums</h2></div>
+  <section class="section"><div class="section-head"><h2 class="section-title">${t('albums')}</h2></div>
     <div class="scroller">${albs.map(albumCard).join('')}</div></section>
-  <section class="section"><div class="section-head"><h2 class="section-title">All tracks</h2></div>
+  <section class="section"><div class="section-head"><h2 class="section-title">${t('allTracks')}</h2></div>
     <div class="tracks" id="trackList"></div></section>`;
   hydrateArt(view);
   const mount = $('#trackList');
@@ -765,12 +765,12 @@ export function renderArtist(key) {
 }
 
 export function renderGenre(key) {
-  const all = lib.tracks.filter((t) => ((t.genre || '').trim() || 'Unknown genre') === key);
+  const all = lib.tracks.filter((t) => ((t.genre || '').trim() || t('unknownGenre')) === key);
   const list = sortedTracks(all, 'artist', 'asc');
   viewState.list = list;
   viewState.context = key;
   view.innerHTML = `<div class="lib-stats" style="margin-top:6px">${esc(key)} · ${fmtCount(list.length, 'track')}</div>
-    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>${t('play')}</button>
         <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button></div>
     <div class="tracks" id="trackList"></div>`;
   const mount = $('#trackList');
@@ -787,7 +787,7 @@ export function renderFolder(key) {
   viewState.list = list;
   viewState.context = f.folder;
   view.innerHTML = `<div class="lib-stats" style="margin-top:6px">${esc(f.folder)} <span style="opacity:.4">·</span> ${fmtCount(list.length, 'track')}</div>
-    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>${t('play')}</button>
         <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button></div>
     <div class="tracks" id="trackList"></div>`;
   const mount = $('#trackList');
@@ -810,9 +810,9 @@ export async function renderPlaylist(id) {
       ${p.smart ? `<div class="smart-line"><svg class="ico"><use href="#i-spark"/></svg><span dir="auto">${esc(describeRules(p.smart))}</span>
         <button class="linkbtn" data-act="playlist-menu" data-id="${esc(p.id)}">${esc(t('smartEdit'))}</button></div>` : ''}
       <div class="hero-actions">
-        <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>${t('play')}</button>
         <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button>
-        <button class="iconbtn" data-act="playlist-menu" data-id="${esc(p.id)}" aria-label="More"><svg class="ico"><use href="#i-more"/></svg></button>
+        <button class="iconbtn" data-act="playlist-menu" data-id="${esc(p.id)}" aria-label="${t('more')}"><svg class="ico"><use href="#i-more"/></svg></button>
       </div></div></div>
     <div class="tracks" id="trackList"></div>`;
   const mount = $('#trackList');
@@ -856,7 +856,7 @@ export function renderStats() {
         ${st.topTracks.map((tr, i) => `<button class="stat-row" data-track-id="${esc(tr.id)}" data-ctx="stats">
           <span class="stat-num">${i + 1}</span>
           <span class="track-meta"><span class="track-name" dir="auto">${esc(tr.title)}</span>
-            <span class="track-sub" dir="auto">${esc(tr.artist || '')}</span></span>
+            <span class="track-sub" dir="auto">${esc(artistLabel(tr.artist))}</span></span>
           <span class="stat-count">${tr.playCount}</span>
           <span class="stat-bar" style="--w:${Math.round((tr.playCount / maxPlays) * 100)}%"></span>
         </button>`).join('')}
@@ -879,7 +879,7 @@ export function renderStats() {
         ${(st.topAlbums || []).map((a, i) => `<button class="stat-row" data-album-key="${esc(a.key)}">
           <span class="stat-num">${i + 1}</span>
           <span class="track-meta"><span class="track-name" dir="auto">${esc(a.name)}</span>
-            <span class="track-sub" dir="auto">${esc(a.artist || '')} · ${tracksLabel(a.tracks)}</span></span>
+            <span class="track-sub" dir="auto">${esc(artistLabel(a.artist))} · ${tracksLabel(a.tracks)}</span></span>
           <span class="stat-count">${a.plays}</span>
         </button>`).join('')}
       </div>
@@ -1219,7 +1219,7 @@ export async function renderSettings() {
         <button class="set-row" data-act="import-files"><svg class="ico"><use href="#i-upload"/></svg>
           <span class="set-row-text"><b>${t('setPickFiles')}</b><span>${t('setPickFilesNote')}</span></span></button>
         ${canNative() ? `<button class="set-row" data-act="import-native"><svg class="ico"><use href="#i-phone"/></svg>
-          <span class="set-row-text"><b>Scan this device</b><span>Read Android's media library</span></span></button>` : ''}
+          <span class="set-row-text"><b>${t('scanDevice')}</b><span>${t('scanDeviceNote')}</span></span></button>` : ''}
       </div>
     </div>
 
@@ -1302,8 +1302,8 @@ export function syncButtons() {
   setIcon($('#npPlay'), loading ? 'i-play' : playing ? 'i-pause' : 'i-play');
   $('#pbPlay')?.classList.toggle('is-loading', loading);
   $('#npPlay')?.classList.toggle('is-loading', loading);
-  $('#pbPlay')?.setAttribute('aria-label', loading ? 'Loading' : playing ? 'Pause' : 'Play');
-  $('#npPlay')?.setAttribute('aria-label', loading ? 'Loading' : playing ? 'Pause' : 'Play');
+  $('#pbPlay')?.setAttribute('aria-label', loading ? t('ariaLoading') : playing ? t('pause') : t('play'));
+  $('#npPlay')?.setAttribute('aria-label', loading ? t('ariaLoading') : playing ? t('pause') : t('play'));
 
   // the cover shrinks when paused, the way the player he pointed at does
   $('#np')?.classList.toggle('is-paused', !playing && !loading);
@@ -1405,13 +1405,13 @@ export function openNpMoreSheet() {
   openSheet({
     title: t('sheetNowPlaying'),
     body: `
-      <button class="opt" data-np="queue"><svg class="ico"><use href="#i-queue"/></svg>Queue</button>
-      <button class="opt" data-np="lyrics"><svg class="ico"><use href="#i-note"/></svg>Lyrics</button>
+      <button class="opt" data-np="queue"><svg class="ico"><use href="#i-queue"/></svg>${t('queue')}</button>
+      <button class="opt" data-np="lyrics"><svg class="ico"><use href="#i-note"/></svg>${t('lyricsLabel')}</button>
       <button class="opt" data-np="speed"><svg class="ico"><use href="#i-speed"/></svg>${t('setSpeed')}<span class="val">${st.rate}×</span></button>
       <button class="opt" data-np="sleep"><svg class="ico"><use href="#i-moon"/></svg>${t('setSleep')}<span class="val">${st.sleep ? (st.sleep.mode === 'track' ? t('endOfTrack') : t('on')) : t('off')}</span></button>
       <div class="opt vol-row"><svg class="ico"><use href="#i-volume"/></svg>
-        <span class="vol-label">Volume</span>
-        <input type="range" class="vol-slider" id="npVolSheet" min="0" max="100" value="${Math.round((player.volume ?? 1) * 100)}" aria-label="Volume">
+        <span class="vol-label">${t('volume')}</span>
+        <input type="range" class="vol-slider" id="npVolSheet" min="0" max="100" value="${Math.round((player.volume ?? 1) * 100)}" aria-label="${t('volume')}">
       </div>
       <button class="opt" data-np="eq"><svg class="ico"><use href="#i-eq"/></svg>${t('setEqualiser')}</button>
       ${canNative() ? `<button class="opt" data-np="cast"><svg class="ico"><use href="#i-laptop"/></svg>${t('castRow')}</button>` : ''}
@@ -1541,13 +1541,13 @@ export function openTrackMenu(track) {
       <button class="opt" data-sheet-act="fav"><svg class="ico"><use href="#${inFav ? 'i-heart-fill' : 'i-heart'}"/></svg>${inFav ? t('menuUnfav') : t('menuFav')}</button>
       ${track.autoFilled ? `<p class="dup-safe">${esc(t('autoFilledNote'))}</p>
       <button class="opt" data-sheet-act="undo-fill"><svg class="ico"><use href="#i-refresh"/></svg>${esc(t('undoFill'))}</button>` : ''}
-      <button class="opt" data-sheet-act="edit"><svg class="ico"><use href="#i-spark"/></svg>Edit info &amp; cover</button>
+      <button class="opt" data-sheet-act="edit"><svg class="ico"><use href="#i-spark"/></svg>${t('menuEdit')}</button>
       <button class="opt" data-sheet-act="lyrics"><svg class="ico"><use href="#i-note"/></svg>${t('menuLyrics')}</button>
       <button class="opt" data-sheet-act="story"><svg class="ico"><use href="#i-share"/></svg>${t('shareStory')}</button>
       <button class="opt" data-sheet-act="queue-next"><svg class="ico"><use href="#i-queue"/></svg>${t('menuPlayNext')}</button>
       <button class="opt" data-sheet-act="add-playlist"><svg class="ico"><use href="#i-plus"/></svg>${t('menuAddPlaylist')}</button>
-      <button class="opt" data-sheet-act="go-album"><svg class="ico"><use href="#i-disc"/></svg>Go to album</button>
-      <button class="opt" data-sheet-act="go-artist"><svg class="ico"><use href="#i-person"/></svg>Go to artist</button>
+      <button class="opt" data-sheet-act="go-album"><svg class="ico"><use href="#i-disc"/></svg>${t('menuGoAlbum')}</button>
+      <button class="opt" data-sheet-act="go-artist"><svg class="ico"><use href="#i-person"/></svg>${t('menuGoArtist')}</button>
       <button class="opt" data-sheet-act="remove" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>${t('menuRemove')}</button>`,
     onMount: (body) => {
       body.addEventListener('click', async (e) => {
@@ -1592,7 +1592,7 @@ export async function openAddToPlaylist(trackIds) {
   openSheet({
     title: t('sheetAddPlaylist'),
     body: `${pls.map((p) => `<button class="opt" data-pl="${esc(p.id)}"><svg class="ico"><use href="#i-queue"/></svg>${esc(p.name)}<span class="val" style="margin-left:auto;color:var(--muted);font-size:12px">${p.trackIds.length}</span></button>`).join('')}
-      <button class="opt" data-pl="__new"><svg class="ico"><use href="#i-plus"/></svg>New playlist</button>`,
+      <button class="opt" data-pl="__new"><svg class="ico"><use href="#i-plus"/></svg>${t('newPlaylist')}</button>`,
     onMount: (body) => {
       body.addEventListener('click', async (e) => {
         const btn = e.target.closest('[data-pl]');
@@ -1624,7 +1624,7 @@ export function confirmSheet(title, message) {
       title,
       body: `<div class="name-sheet"><p class="confirm-msg">${esc(message)}</p>
         <div class="name-actions">
-          <button class="btn btn-ghost" data-confirm-no>Cancel</button>
+          <button class="btn btn-ghost" data-confirm-no>${t('cancel')}</button>
           <button class="btn btn-danger" data-confirm-yes>${t('delete')}</button>
         </div></div>`,
       onMount: (body) => {
@@ -1675,7 +1675,7 @@ export async function openDownloadTarget(current) {
   });
 }
 
-export function askName(title, value = '', label = 'Name') {
+export function askName(title, value = '', label = t('nameWord')) {
   return new Promise((resolve) => {
     let done = false;
     openSheet({
@@ -1683,7 +1683,7 @@ export function askName(title, value = '', label = 'Name') {
       body: `<div class="name-sheet">
         <input class="name-input" id="nameInput" type="text" value="${esc(value)}" placeholder="${esc(label)}" autocomplete="off" />
         <div class="name-actions">
-          <button class="btn btn-ghost" data-name-cancel>Cancel</button>
+          <button class="btn btn-ghost" data-name-cancel>${t('cancel')}</button>
           <button class="btn btn-primary" data-name-ok>${t('save')}</button>
         </div></div>`,
       onMount: (body) => {
@@ -1726,7 +1726,7 @@ export function openSmartSheet(existing = null) {
     body: `<div class="name-sheet">
       ${presetRow}
       <label class="smart-field"><span>${t('ruleArtist')}</span>
-        <input class="name-input" id="smArtist" type="text" list="smArtists" value="${esc(r.artist || '')}" placeholder="${esc(t('ruleAnyArtist'))}" autocomplete="off" dir="auto">
+        <input class="name-input" id="smArtist" type="text" list="smArtists" value="${esc(artistLabel(r.artist))}" placeholder="${esc(t('ruleAnyArtist'))}" autocomplete="off" dir="auto">
         <datalist id="smArtists">${artists.map((a) => `<option value="${esc(a)}"></option>`).join('')}</datalist></label>
       <label class="smart-field"><span>${t('ruleAlbum')}</span>
         <input class="name-input" id="smAlbum" type="text" value="${esc(r.album || '')}" placeholder="${esc(t('ruleAnyAlbum'))}" autocomplete="off" dir="auto"></label>
@@ -1905,15 +1905,26 @@ export function openQueue() {
   const rowHtml = (t, i) => `<div class="queue-row ${i === player.index ? 'is-cur' : ''}" data-qi="${i}">
     <span class="qn">${i + 1}</span>
     ${t.artId ? `<img data-art="${esc(t.artId)}" alt="">` : `<span class="qa"></span>`}
-    <span class="track-meta"><span class="track-name" dir="auto">${esc(t.title)}</span><span class="track-sub">${esc(t.artist)}</span></span>
+    <span class="track-meta"><span class="track-name" dir="auto">${esc(t.title)}</span><span class="track-sub">${esc(artistLabel(t.artist))}</span></span>
     <span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
-    <span class="q-grab" data-grab="${i}" aria-label="Reorder">≡</span>
+    <button class="iconbtn q-del" data-qdel="${i}" aria-label="${t('removeFromQueue')}"><svg class="ico"><use href="#i-x"/></svg></button>
+    <span class="q-grab" data-grab="${i}" aria-label="${t('reorderWord')}">≡</span>
   </div>`;
   openSheet({
     title: `${t('queue')} · ${player.queue.length}`,
     body: player.queue.length ? player.queue.map(rowHtml).join('') : `<div class="empty"><p>${t('emptyNothingQueued')}</p></div>`,
     onMount: (body) => {
       hydrateArt(body);
+      // a row can leave the queue without anyone discovering a horizontal swipe
+      body.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-qdel]');
+        if (!b) return;
+        e.stopPropagation();
+        const { removeFromQueue } = await import('./player.js');
+        await removeFromQueue(Number(b.dataset.qdel));
+        closeSheet();
+        openQueue();
+      });
       let dragFrom = -1;
       let dragging = false;
       let startY = 0;
@@ -1987,7 +1998,7 @@ export function openSpeedSheet() {
   openSheet({
     title: t('sheetSpeed'),
     body: rates.map((r) => `<button class="opt ${player.rate === r ? 'is-on' : ''}" data-rate="${r}">
-      <svg class="ico"><use href="#i-speed"/></svg>${r === 1 ? 'Normal (1×)' : `${r}×`}
+      <svg class="ico"><use href="#i-speed"/></svg>${r === 1 ? t('speedNormal') : `${r}×`}
       <svg class="ico check" style="margin-left:auto"><use href="#i-check"/></svg></button>`).join(''),
     onMount: (body) => {
       body.addEventListener('click', (e) => {
@@ -2026,7 +2037,7 @@ export function openCrossfadeSheet() {
 }
 
 export function openSleepSheet() {
-  const opts = [[15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '1 hour']];
+  const opts = [[15, tf('minutesN', { n: 15 })], [30, tf('minutesN', { n: 30 })], [45, tf('minutesN', { n: 45 })], [60, t('oneHour')]];
   openSheet({
     title: t('sheetSleep'),
     body: `${opts.map(([m, label]) => `<button class="opt" data-sleep="${m}"><svg class="ico"><use href="#i-moon"/></svg>${label}</button>`).join('')}
@@ -2082,10 +2093,10 @@ export function openReorderSheet(p) {
     if (!tr) return '';
     return `<div class="reorder-row">
       <span class="track-meta"><span class="track-name" dir="auto">${esc(tr.title)}</span>
-        <span class="track-sub">${esc(tr.artist || '')}</span></span>
-      <button class="iconbtn" data-move="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">
+        <span class="track-sub">${esc(artistLabel(tr.artist))}</span></span>
+      <button class="iconbtn" data-move="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="${t('moveUp')}">
         <svg class="ico ico-up"><use href="#i-chevron-down"/></svg></button>
-      <button class="iconbtn" data-move="down" data-i="${i}" ${i === ids.length - 1 ? 'disabled' : ''} aria-label="Move down">
+      <button class="iconbtn" data-move="down" data-i="${i}" ${i === ids.length - 1 ? 'disabled' : ''} aria-label="${t('moveDown')}">
         <svg class="ico"><use href="#i-chevron-down"/></svg></button>
     </div>`;
   }).join('');
@@ -2124,10 +2135,10 @@ export function openReorderSheet(p) {
 export function openPlaylistMenu(p) {
   openSheet({
     title: p.name,
-    body: `<button class="opt" data-pm="rename"><svg class="ico"><use href="#i-settings"/></svg>Rename</button>
+    body: `<button class="opt" data-pm="rename"><svg class="ico"><use href="#i-settings"/></svg>${t('renameWord')}</button>
       ${p.smart ? `<button class="opt" data-pm="rules"><svg class="ico"><use href="#i-spark"/></svg>${t('smartEdit')}</button>` : ''}
-      ${p.smart ? '' : `<button class="opt" data-pm="reorder"><svg class="ico"><use href="#i-queue"/></svg>Reorder tracks</button>`}
-      <button class="opt" data-pm="delete" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Delete playlist</button>`,
+      ${p.smart ? '' : `<button class="opt" data-pm="reorder"><svg class="ico"><use href="#i-queue"/></svg>${t('reorderTracks')}</button>`}
+      <button class="opt" data-pm="delete" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>${t('playlistDelete')}</button>`,
     onMount: (body) => {
       body.addEventListener('click', async (e) => {
         const btn = e.target.closest('[data-pm]');
@@ -2160,8 +2171,8 @@ export function openPlaylistMenu(p) {
 export function openAlbumMenu(a) {
   openSheet({
     title: a.album,
-    body: `<button class="opt" data-am="queue"><svg class="ico"><use href="#i-queue"/></svg>Play next</button>
-      <button class="opt" data-am="shuffle"><svg class="ico"><use href="#i-shuffle"/></svg>Shuffle album</button>`,
+    body: `<button class="opt" data-am="queue"><svg class="ico"><use href="#i-queue"/></svg>${t('menuPlayNext')}</button>
+      <button class="opt" data-am="shuffle"><svg class="ico"><use href="#i-shuffle"/></svg>${t('shuffleAlbum')}</button>`,
     onMount: (body) => {
       body.addEventListener('click', async (e) => {
         const btn = e.target.closest('[data-am]');
@@ -2207,7 +2218,9 @@ async function coverForTag(blob) {
   } catch { return null; }
 }
 
-function writeReason(t, bad) {
+// the first argument is the track whose write failed; naming it t shadowed the
+// translation function and made every failure reason throw instead of explain
+function writeReason(track, bad) {
   if (bad.code === 'unverified') return tf('efWriteUnverified', { got: bad.got || '' });
   if (bad.code === 'm4aReadOnly' || bad.code === 'oggReadOnly' || bad.code === 'formatReadOnly') return t('efReadOnly');
   if (bad.code === 'noPermission') return t('efNoPermission');
@@ -2229,27 +2242,27 @@ export function openEditInfo(track) {
     title: t('sheetEdit'),
     body: `
       <div class="edit-form">
-        ${field('efTitle', 'Title', track.title, 'Track title')}
-        ${field('efArtist', 'Artist', track.artist === 'Unknown artist' ? '' : track.artist, 'Artist')}
-        ${field('efAlbum', 'Album', track.album, albumTitleOf(track))}
-        ${field('efYear', 'Year', track.year, '')}
+        ${field('efTitle', t('title'), track.title, t('phTrackTitle'))}
+        ${field('efArtist', t('artist'), track.artist === 'Unknown artist' ? '' : track.artist, t('artist'))}
+        ${field('efAlbum', t('album'), track.album, albumTitleOf(track))}
+        ${field('efYear', t('year'), track.year, '')}
         <div class="ef-cover">
           <span class="ef-cover-art" id="efCover">${artBox(track, 'track-art')}</span>
           <div class="ef-cover-btns">
-            <button class="opt sm" data-ef="pick"><svg class="ico"><use href="#i-upload"/></svg>Pick a cover from this phone</button>
-            <button class="opt sm" data-ef="search"><svg class="ico"><use href="#i-search"/></svg>Find a cover online</button>
+            <button class="opt sm" data-ef="pick"><svg class="ico"><use href="#i-upload"/></svg>${t('pickCover')}</button>
+            <button class="opt sm" data-ef="search"><svg class="ico"><use href="#i-search"/></svg>${t('findCover')}</button>
           </div>
         </div>
         <div id="efResults"></div>
-        ${inAlbum ? `<label class="ef-check"><input type="checkbox" id="efAll" checked><span>Apply to the whole album (${esc(albumTitleOf(track))})</span></label>` : ''}
+        ${inAlbum ? `<label class="ef-check"><input type="checkbox" id="efAll" checked><span>${tf('applyWholeAlbum', { album: albumTitleOf(track) })}</span></label>` : ''}
         <div class="ef-write">
           <p class="ef-write-head">${t('efWriteTitle')}</p>
           <p class="ef-write-note">${writeCapNote(cap)}</p>
           ${cap.ok ? `<label class="ef-check"><input type="checkbox" id="efWriteFile" checked><span>${t('efWriteToggle')}</span></label>` : ''}
         </div>
         <div class="ef-actions">
-          <button class="btn-ghost" data-ef="cancel">Cancel</button>
-          <button class="btn-primary" data-ef="save">Save</button>
+          <button class="btn-ghost" data-ef="cancel">${t('cancel')}</button>
+          <button class="btn-primary" data-ef="save">${t('save')}</button>
         </div>
         <input type="file" id="efFile" accept="image/*" hidden>
       </div>`,
@@ -2265,11 +2278,11 @@ export function openEditInfo(track) {
         if (act === 'search') {
           const q = [body.querySelector('#efArtist')?.value, body.querySelector('#efAlbum')?.value || albumTitleOf(track)].filter(Boolean).join(' ');
           const box = body.querySelector('#efResults');
-          box.innerHTML = '<p class="ef-note">Searching…</p>';
+          box.innerHTML = `<p class="ef-note">${t('searchingWord')}</p>`;
           const results = await searchCovers(q);
-          if (!results.length) { box.innerHTML = '<p class="ef-note">No covers found for that name. Try the artist and album together.</p>'; return; }
+          if (!results.length) { box.innerHTML = `<p class="ef-note">${t('noCoversFound')}</p>`; return; }
           box.innerHTML = `<div class="ef-grid">${results.slice(0, 9).map((r, i) => `
-            <button class="ef-hit" data-cover="${i}" title="${esc(r.artist)} — ${esc(r.album)}">
+            <button class="ef-hit" data-cover="${i}" title="${esc(artistLabel(r.artist))} — ${esc(r.album)}">
               <img src="${esc(r.url)}" alt="" loading="lazy">
             </button>`).join('')}</div>`;
           box._results = results;
@@ -2349,22 +2362,22 @@ export function openCleanupSheet() {
   const groups = folders()
     .map((g) => {
       const untagged = g.tracks.filter((t) => !t.album).length;
-      return { key: g.key, name: folderName(g.tracks[0]) || g.folder || 'Unknown folder', tracks: g.tracks, untagged };
+      return { key: g.key, name: folderName(g.tracks[0]) || g.folder || t('unknownFolder'), tracks: g.tracks, untagged };
     })
     .filter((g) => g.untagged > 0)
     .sort((a, b) => b.untagged - a.untagged);
 
   if (!groups.length) {
     openSheet({
-      title: 'Nothing to name',
-      body: '<p class="ef-note" style="padding:0 16px 18px">Every track already has an album name. Use Edit info on any track to change one.</p>',
+      title: t('nothingToName'),
+      body: `<p class="ef-note" style="padding:0 16px 18px">${t('everyTrackNamed')}</p>`,
     });
     return;
   }
 
   openSheet({
-    title: 'Name untagged folders',
-    body: `<p class="ef-note" style="padding:2px 16px 8px">These folders have no album name. Name one and every track inside it gets that name at once.</p>
+    title: t('nameUntagged'),
+    body: `<p class="ef-note" style="padding:2px 16px 8px">${t('nameUntaggedNote')}</p>
       <div class="clean-list">
         ${groups.map((g) => `<button class="clean-row" data-clean="${esc(g.key)}">
           <span class="clean-meta">
@@ -2392,14 +2405,14 @@ function openFolderNamer(group) {
     title: group.name,
     body: `
       <div class="edit-form">
-        <label class="ef"><span>Album name</span>
+        <label class="ef"><span>${t('albumName')}</span>
           <input class="ef-in" id="fnAlbum" value="${esc(group.name)}" dir="auto" autocapitalize="words" spellcheck="false"></label>
-        <label class="ef"><span>Artist</span>
-          <input class="ef-in" id="fnArtist" value="${esc(guessArtist)}" placeholder="Artist" dir="auto" autocapitalize="words" spellcheck="false"></label>
-        <p class="ef-note">${fmtCount(group.tracks.length, 'track')} will get this album name. Nothing is written into the files.</p>
+        <label class="ef"><span>${t('artist')}</span>
+          <input class="ef-in" id="fnArtist" value="${esc(guessArtist)}" placeholder="${t('artist')}" dir="auto" autocapitalize="words" spellcheck="false"></label>
+        <p class="ef-note">${tf('albumNameNote', { n: group.tracks.length })}</p>
         <div class="ef-actions">
-          <button class="btn-ghost" data-fn="back">Back</button>
-          <button class="btn-primary" data-fn="save">Save</button>
+          <button class="btn-ghost" data-fn="back">${t('back')}</button>
+          <button class="btn-primary" data-fn="save">${t('save')}</button>
         </div>
       </div>`,
     onMount: (body) => {
@@ -2460,7 +2473,7 @@ export async function openEqualizerSheet() {
             </div>`).join('')}
         </div>
         <div class="eq-presets">
-          ${Object.keys(EQ_PRESETS).map((k) => `<button class="eq-preset ${eq.preset === k ? 'is-on' : ''}" data-eq-preset="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}
+          ${Object.keys(EQ_PRESETS).map((k) => `<button class="eq-preset ${eq.preset === k ? 'is-on' : ''}" data-eq-preset="${k}">${t('eqPreset_' + k)}</button>`).join('')}
         </div>
         ${support}
       </div>`,
@@ -2607,7 +2620,7 @@ export async function openBackupsSheet() {
   const size = (n) => `${Math.max(1, Math.round((Number(n) || 0) / 1024))} KB`;
   const when = (ms) => {
     const d = new Date(ms);
-    return d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString(lang() === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   };
   const draw = (host, rows) => {
     const list = host.querySelector('#bkList');

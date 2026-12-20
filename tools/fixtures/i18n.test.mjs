@@ -37,7 +37,7 @@ for (const file of readdirSync(join(here, '../../js'))) {
   for (const m of text.matchAll(/\b(?:t|tf)\(\s*'([A-Za-z0-9_]+)'/g)) asked.add(m[1]);
 }
 // preset_ is a prefix the smart-playlist screen builds at runtime, not a key
-const dynamic = new Set(['preset_']);
+const dynamic = new Set(['preset_', 'ariaAct', 'eqPreset_']);
 const missing = [...asked].filter((k) => !dynamic.has(k) && (!(k in STR.ar) || !(k in STR.en)));
 if (missing.length) { bad += missing.length; console.log('keys asked for but not in the dictionary: ' + missing.join(', ')); }
 

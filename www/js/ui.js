@@ -399,10 +399,17 @@ export function initials(name = '') {
   return name.trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
 }
 
+// A track with no artist is stored as 'Unknown artist' so the index stays stable in
+// either language; the words on screen come from the table.
+export function artistLabel(name) {
+  const s = String(name || '').trim();
+  return !s || s === 'Unknown artist' ? t('unknownArtist') : s;
+}
+
 export function greeting() {
   const h = new Date().getHours();
-  if (h < 5) return 'Late night';
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 5) return t('greetLate');
+  if (h < 12) return t('greetMorning');
+  if (h < 17) return t('greetAfternoon');
+  return t('greetEvening');
 }

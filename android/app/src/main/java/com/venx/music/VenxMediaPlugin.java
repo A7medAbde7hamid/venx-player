@@ -247,13 +247,63 @@ public class VenxMediaPlugin extends Plugin {
             call.reject("No activity");
             return;
         }
+        // Once the system has been told no twice it stops showing the dialog: the call
+        // returns denied without anything appearing, so the button looks dead. In that
+        // state the only thing that can grant the permission is the app's own settings
+        // page, so say so instead of asking again into the void.
+        if (askedBefore() && !shouldShowRationale()) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("blocked", true);
+            ret.put("message", "Venx needs access to your audio files to build the library. Android will not ask again, so this opens the app's settings page where you can allow it.");
+            call.resolve(ret);
+            return;
+        }
         permissionCall = call;
+        markAsked();
         List<String> perms = new ArrayList<>();
         perms.add(audioPermission());
         if (Build.VERSION.SDK_INT >= 33) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS);
         }
         getActivity().requestPermissions(perms.toArray(new String[0]), REQ_PERMISSIONS);
+    }
+
+    // ---------------- the permission that can no longer be asked for ----------------
+
+    private static final String PERM_PREFS = "venx_permission";
+    private static final String PERM_ASKED = "asked_media_once";
+
+    private android.content.SharedPreferences permPrefs() {
+        return getContext().getSharedPreferences(PERM_PREFS, Context.MODE_PRIVATE);
+    }
+
+    private boolean askedBefore() {
+        return permPrefs().getBoolean(PERM_ASKED, false);
+    }
+
+    private void markAsked() {
+        permPrefs().edit().putBoolean(PERM_ASKED, true).apply();
+    }
+
+    private boolean shouldShowRationale() {
+        if (getActivity() == null) return false;
+        return androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), audioPermission());
+    }
+
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            i.setData(Uri.fromParts("package", getContext().getPackageName(), null));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()), e);
+        }
     }
 
     @Override

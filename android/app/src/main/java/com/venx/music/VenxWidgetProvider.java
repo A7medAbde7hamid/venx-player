@@ -209,6 +209,44 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /** What the card would show, as one string. If it is unchanged, the card is
+     *  unchanged: a full bitmap render and a launcher update would be work with no
+     *  picture at the end of it. */
+    private static volatile String sLastSig = null;
+
+    private static String signature(Context context) {
+        StringBuilder b = new StringBuilder(128);
+        b.append(sTitle).append('\u0001').append(sArtist).append('\u0001')
+                .append(sPlaying ? '1' : '0').append('\u0001')
+                .append(isRtl(context) ? 'r' : 'l').append('\u0001')
+                .append(context.getString(R.string.widget_idle)).append('\u0001')
+                .append(progressStep());
+        int[] p = sPalette;
+        if (p == null) {
+            b.append("\u0001-");
+        } else {
+            for (int v : p) b.append('\u0001').append(v);
+        }
+        return b.toString();
+    }
+
+    /** The bar moves in visible steps, not in milliseconds: fifty across a track is a
+     *  step of about two dp on a card this size, which is the finest anyone can see. */
+    private static int progressStep() {
+        if (sDurMs <= 0) return -1;
+        return Math.round(Math.max(0f, Math.min(1f, sProgress)) * 50f);
+    }
+
+    /** Is there a card on any home screen? With none placed, advancing one is pure cost. */
+    public static boolean isPlaced(Context context) {
+        try {
+            return AppWidgetManager.getInstance(context)
+                    .getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class)).length > 0;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     /** Called by the service whenever what is playing changes. */
     private static volatile boolean sArtDirty = false;
     private static volatile float sProgress = 0f;
@@ -216,7 +254,9 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     private static volatile long sDurMs = -1;
 
     public static void refresh(Context context, MediaMetadata meta, boolean playing, Bitmap art) {
-        refresh(context, meta, playing, art, -1, -1);
+        // A button tap is not a move: carry the position the card already shows, so the
+        // bar does not jump back to zero and the card is not redrawn for it.
+        refresh(context, meta, playing, art, sPosMs, sDurMs);
     }
 
     /** The playhead, so the card can draw where the track is. Called at most every two
@@ -251,6 +291,10 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         }
         sPlaying = playing;
         save(context);
+        // Nothing it shows has changed: no render, no launcher update.
+        final String sig = signature(context);
+        if (sig.equals(sLastSig)) return;
+        sLastSig = sig;
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class));
@@ -469,6 +513,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     /** Rebuilds every placed card. Called when the language changes, because the card
      *  mirrors and the tap targets move with it. */
     public static void refreshAll(Context context) {
+        sLastSig = null;   // the language changed: everything is drawn again
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class));

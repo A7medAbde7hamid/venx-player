@@ -448,7 +448,8 @@ export async function ensureLyrics(track, { force = false, query = null } = {}) 
   const run = (async () => {
     const cached = await getCached(track.id);
     if (cached && !force) {
-      if (cached.state !== 'notfound') return cached;
+      // 'offline' is not an answer, it is a failed question: ask again next time
+      if (cached.state !== 'notfound' && cached.state !== 'offline') return cached;
       const age = Date.now() - (cached.updatedAt || 0);
       if (age < 30 * 864e5) return cached;      // negative cache: 30 days
     }
@@ -468,7 +469,12 @@ export async function ensureLyrics(track, { force = false, query = null } = {}) 
       : await firstOf([() => embedded(track), () => sidecar(track), ...chain]);
     const record = found
       ? { id: track.id, offset: cached?.offset || 0, fetchedAt: Date.now(), ...found }
-      : { id: track.id, state: 'notfound', source: null, fetchedAt: Date.now() };
+      : { id: track.id,
+          // "no lyrics found" and "the lookup never reached anyone" are different
+          // sentences; saying the first when it was the second sends him looking for
+          // a problem in his own files
+          state: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'notfound',
+          source: null, fetchedAt: Date.now() };
     return put(record);
   })();
   inflight.set(track.id, run);

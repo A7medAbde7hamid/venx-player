@@ -119,19 +119,32 @@ public class MediaPlaybackService extends MediaSessionService {
     // service so it works with the app in the background or closed.
     private android.content.BroadcastReceiver routeReceiver;
 
-    /** The card's progress bar only needs to move every couple of seconds, and it
-     *  must not cost anything while the music is paused. */
+    /** How often the card's progress is allowed to cost anything.
+     *
+     *  A widget has no animation of its own: the bar moves only when a new card is
+     *  pushed to the launcher, and every push is a full bitmap render. The bar is a
+     *  couple of dp tall on a card that is often 120dp wide, so the finest step worth
+     *  drawing is about 2% of the track - on a three minute song that is one step every
+     *  four seconds. Five seconds is therefore the floor: below it the card is redrawn
+     *  for movement nobody can see. */
+    private static final long WIDGET_TICK_MS = 5000;
+
     private final Runnable widgetTick = new Runnable() {
         @Override public void run() {
+            boolean again = false;
             try {
                 ExoPlayer p = player;
-                if (p != null && p.isPlaying()) {
+                // Nothing to advance while paused, and nothing to advance for when no
+                // card is on any home screen: the ticker used to reschedule itself
+                // forever either way.
+                if (p != null && p.isPlaying() && VenxWidgetProvider.isPlaced(MediaPlaybackService.this)) {
                     androidx.media3.common.MediaMetadata meta = p.getMediaMetadata();
                     VenxWidgetProvider.refresh(MediaPlaybackService.this, meta, true, null,
                             p.getCurrentPosition(), p.getDuration());
+                    again = true;
                 }
             } catch (Throwable ignored) { /* a card is never worth breaking playback for */ }
-            fadeHandler.postDelayed(this, 2000);
+            if (again) fadeHandler.postDelayed(this, WIDGET_TICK_MS);
         }
     };
 
@@ -139,7 +152,7 @@ public class MediaPlaybackService extends MediaSessionService {
     public void onCreate() {
         super.onCreate();
         instance = this;
-        fadeHandler.postDelayed(widgetTick, 2000);
+        fadeHandler.postDelayed(widgetTick, WIDGET_TICK_MS);
         try {
             buildPlayer();
         } catch (Throwable e) {

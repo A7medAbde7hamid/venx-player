@@ -104,7 +104,7 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
 
   <main class="main" id="main">
     <header class="topbar" id="topbar">
-      <button class="iconbtn back" id="backBtn" hidden aria-label="Back"><svg class="ico"><use href="#i-chevron-left"/></svg></button>
+      <button class="iconbtn back" id="backBtn" hidden data-i18n-aria="ariaBack" aria-label="Back"><svg class="ico"><use href="#i-chevron-left"/></svg></button>
       <div class="topbar-titles">
         <div class="eyebrow" id="viewKicker"></div>
         <h1 class="topbar-title" id="viewTitle"data-i18n="library">Library</h1>
@@ -117,7 +117,7 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
 
 <div class="playerbar" id="playerbar" hidden>
   <div class="pb-glow" aria-hidden="true"></div>
-  <button class="pb-main" id="pbMain" aria-label="Open now playing">
+  <button class="pb-main" id="pbMain" data-i18n-aria="ariaOpenNp" aria-label="Open now playing">
     <span class="pb-art" id="pbArt"><svg class="ico"><use href="#i-note"/></svg></span>
     <span class="pb-meta">
       <span class="pb-title"><span id="pbTitle" dir="auto" data-i18n="nothingPlaying">Nothing playing</span><i id="pbSleep" class="pb-sleep" hidden></i></span>
@@ -125,24 +125,24 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
     </span>
   </button>
   <div class="pb-controls">
-    <button class="iconbtn small only-desktop" id="pbShuffle" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
-    <button class="iconbtn" id="pbPrev" aria-label="Previous"><svg class="ico"><use href="#i-prev"/></svg></button>
-    <button class="playbtn small" id="pbPlay" aria-label="Play"><svg class="ico"><use href="#i-play"/></svg></button>
-    <button class="iconbtn" id="pbNext" aria-label="Next"><svg class="ico"><use href="#i-next"/></svg></button>
-    <button class="iconbtn small only-desktop" id="pbRepeat" aria-label="Repeat"><svg class="ico"><use href="#i-repeat"/></svg></button>
+    <button class="iconbtn small only-desktop" id="pbShuffle" data-i18n-aria="ariaShuffle" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
+    <button class="iconbtn" id="pbPrev" data-i18n-aria="ariaPrev" aria-label="Previous"><svg class="ico"><use href="#i-prev"/></svg></button>
+    <button class="playbtn small" id="pbPlay" data-i18n-aria="ariaPlay" aria-label="Play"><svg class="ico"><use href="#i-play"/></svg></button>
+    <button class="iconbtn" id="pbNext" data-i18n-aria="ariaNext" aria-label="Next"><svg class="ico"><use href="#i-next"/></svg></button>
+    <button class="iconbtn small only-desktop" id="pbRepeat" data-i18n-aria="ariaRepeat" aria-label="Repeat"><svg class="ico"><use href="#i-repeat"/></svg></button>
   </div>
   <div class="pb-timeline only-desktop">
     <span class="t" id="pbCur">0:00</span>
-    <input type="range" class="seek" id="pbSeek" min="0" max="1000" value="0" aria-label="Seek">
+    <input type="range" class="seek" id="pbSeek" min="0" max="1000" value="0" data-i18n-aria="ariaSeek" aria-label="Seek">
     <span class="t" id="pbDur">0:00</span>
   </div>
   <div class="pb-extras only-desktop">
-    <button class="iconbtn small" id="pbLike" aria-label="Favourite"><svg class="ico"><use href="#i-heart"/></svg></button>
+    <button class="iconbtn small" id="pbLike" data-i18n-aria="ariaFav" aria-label="Favourite"><svg class="ico"><use href="#i-heart"/></svg></button>
     <div class="vol">
-      <button class="iconbtn small" id="pbVolBtn" aria-label="Mute"><svg class="ico"><use href="#i-volume"/></svg></button>
-      <input type="range" class="vol-range" id="pbVol" min="0" max="100" value="100" aria-label="Volume">
+      <button class="iconbtn small" id="pbVolBtn" data-i18n-aria="ariaMute" aria-label="Mute"><svg class="ico"><use href="#i-volume"/></svg></button>
+      <input type="range" class="vol-range" id="pbVol" min="0" max="100" value="100" data-i18n-aria="ariaVolume" aria-label="Volume">
     </div>
-    <button class="iconbtn small" id="pbQueue" aria-label="Queue"><svg class="ico"><use href="#i-queue"/></svg></button>
+    <button class="iconbtn small" id="pbQueue" data-i18n-aria="ariaQueue" aria-label="Queue"><svg class="ico"><use href="#i-queue"/></svg></button>
   </div>
   <div class="pb-progress" id="pbProgress" aria-hidden="true"><i></i></div>
 </div>
@@ -154,16 +154,16 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
   <button class="tab" data-nav="settings"><svg class="ico"><use href="#i-settings"/></svg><span data-i18n="settings">Settings</span></button>
 </nav>
 
-<section class="np" id="np" data-layout="cover" aria-hidden="true" aria-label="Now playing">
+<section class="np" id="np" data-layout="cover" aria-hidden="true" data-i18n-aria="ariaNowPlaying" aria-label="Now playing">
   <div class="np-bg" id="npBg" aria-hidden="true"></div>
   <div class="np-veil" aria-hidden="true"></div>
   <header class="np-head">
-    <button class="iconbtn" id="npClose" aria-label="Close now playing"><svg class="ico"><use href="#i-chevron-down"/></svg></button>
+    <button class="iconbtn" id="npClose" data-i18n-aria="ariaCloseNp" aria-label="Close now playing"><svg class="ico"><use href="#i-chevron-down"/></svg></button>
     <div class="np-head-mid">
       <span class="np-from" id="npFrom" data-i18n="playingFrom">بيتشغل من</span>
       <span class="np-source" id="npSource" dir="auto"></span>
     </div>
-    <button class="iconbtn" id="npMore" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>
+    <button class="iconbtn" id="npMore" data-i18n-aria="ariaMore" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>
   </header>
   <div class="np-body" id="npBody">
     <div class="np-art-wrap"><div class="np-art" id="npArt"><svg class="ico"><use href="#i-note"/></svg></div></div>
@@ -178,14 +178,14 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
       <div class="np-times" dir="ltr"><span id="npCur">0:00</span><span id="npDur">0:00</span></div>
     </div>
     <div class="np-controls" dir="ltr">
-      <button class="iconbtn side" id="npShuffle" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
-      <button class="iconbtn skip" id="npPrev" aria-label="Previous"><svg class="ico"><use href="#i-prev"/></svg></button>
-      <button class="playbtn" id="npPlay" aria-label="Play"><svg class="ico"><use href="#i-play"/></svg></button>
-      <button class="iconbtn skip" id="npNext" aria-label="Next"><svg class="ico"><use href="#i-next"/></svg></button>
-      <button class="iconbtn side" id="npRepeat" aria-label="Repeat"><svg class="ico"><use href="#i-repeat"/></svg></button>
+      <button class="iconbtn side" id="npShuffle" data-i18n-aria="ariaShuffle" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
+      <button class="iconbtn skip" id="npPrev" data-i18n-aria="ariaPrev" aria-label="Previous"><svg class="ico"><use href="#i-prev"/></svg></button>
+      <button class="playbtn" id="npPlay" data-i18n-aria="ariaPlay" aria-label="Play"><svg class="ico"><use href="#i-play"/></svg></button>
+      <button class="iconbtn skip" id="npNext" data-i18n-aria="ariaNext" aria-label="Next"><svg class="ico"><use href="#i-next"/></svg></button>
+      <button class="iconbtn side" id="npRepeat" data-i18n-aria="ariaRepeat" aria-label="Repeat"><svg class="ico"><use href="#i-repeat"/></svg></button>
     </div>
     <div class="np-row" dir="ltr">
-      <button class="np-tool" id="npQueue" aria-label="Queue" data-i18n-label="queueLabel"><svg class="ico"><use href="#i-queue"/></svg><span data-i18n="queueLabel">Queue</span></button>
+      <button class="np-tool" id="npQueue" data-i18n-aria="ariaQueue" aria-label="Queue" data-i18n-label="queueLabel"><svg class="ico"><use href="#i-queue"/></svg><span data-i18n="queueLabel">Queue</span></button>
       <button class="np-tool" id="npLyricsBtn" aria-label="Lyrics" data-i18n-label="lyricsLabel"><svg class="ico"><use href="#i-lyrics"/></svg><span data-i18n="lyricsLabel">Lyrics</span></button>
     </div>
   </div>
@@ -195,7 +195,7 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
   <div class="sheet-scrim" data-sheet-close></div>
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-grab" aria-hidden="true"></div>
-    <div class="sheet-head"><h3 id="sheetTitle"></h3><button class="iconbtn" data-sheet-close aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+    <div class="sheet-head"><h3 id="sheetTitle"></h3><button class="iconbtn" data-sheet-close data-i18n-aria="ariaClose" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
     <div class="sheet-body" id="sheetBody"></div>
   </div>
 </div>
@@ -204,7 +204,7 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
 <section class="lyr-page" id="lyrPage" hidden>
   <div class="lyr-bg" id="lyrBg" aria-hidden="true"></div>
   <header class="lyr-head">
-    <button class="iconbtn" id="lyrClose" aria-label="Close lyrics"><svg class="ico"><use href="#i-x"/></svg></button>
+    <button class="iconbtn" id="lyrClose" data-i18n-aria="ariaCloseLyrics" aria-label="Close lyrics"><svg class="ico"><use href="#i-x"/></svg></button>
     <button class="lyr-off-btn" id="lyrTransBtn" hidden aria-pressed="false"></button>
   </header>
   <div id="lyrTranslatePrompt" class="lyr-translate-prompt" hidden>
@@ -217,9 +217,9 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
   <div class="lyr-offset" id="lyrOffset" hidden>
     <span class="lyr-off-label" id="lyrOffLabel"></span>
     <div class="lyr-off-row">
-      <button class="lyr-off-btn" id="lyrOffMinus" data-i18n-aria="lyrOffEarlier" aria-label="Earlier">−0.2s</button>
+      <button class="lyr-off-btn" id="lyrOffMinus" data-i18n-aria="lyrOffEarlier" data-i18n-aria="ariaEarlier" aria-label="Earlier">−0.2s</button>
       <span class="lyr-off-val" id="lyrOffVal">0.0s</span>
-      <button class="lyr-off-btn" id="lyrOffPlus" data-i18n-aria="lyrOffLater" aria-label="Later">+0.2s</button>
+      <button class="lyr-off-btn" id="lyrOffPlus" data-i18n-aria="lyrOffLater" data-i18n-aria="ariaLater" aria-label="Later">+0.2s</button>
     </div>
   </div>
   <div class="lyr-none" id="lyrNone" hidden>

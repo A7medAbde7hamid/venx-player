@@ -1,6 +1,7 @@
 // Venx — playlist import. Reads the formats other players export (.m3u,
 // .m3u8, .pls, .xspf) and pasted "Artist - Title" lists. Matching happens
 // against the local index only; nothing is fetched.
+import { t } from './i18n.js';
 import { lib, createPlaylist, updatePlaylist } from './library.js';
 
 function stripMarks(s = '') {
@@ -83,7 +84,7 @@ export async function importPlaylistText(text, filename) {
     items.push({ label, track: match || null, how: match ? how : 'missing' });
   }
   const matchedTracks = items.filter((i) => i.track).map((i) => i.track.id);
-  const name = (filename || 'Imported playlist').replace(/\.[a-z0-9]+$/i, '').slice(0, 60);
+  const name = (filename || t('importedPlaylist')).replace(/\.[a-z0-9]+$/i, '').slice(0, 60);
   let playlistId = null;
   if (matchedTracks.length) {
     const p = await createPlaylist(name);

@@ -589,8 +589,9 @@ export async function setLang(next) {
 export function applyStatic(root = document) {
   // an attribute that has to be spoken, not read: aria-labels were the one place a
   // hardcoded English word survived into an otherwise Arabic screen
-  for (const el of root.querySelectorAll('[data-i18n-aria]')) {
-    const v = STR[lang]?.[el.dataset.i18nAria];
+  for (const el of root.querySelectorAll('[data-i18n-aria],[data-i18n-label]')) {
+    const key = el.dataset.i18nAria || el.dataset.i18nLabel;
+    const v = STR[current]?.[key] ?? STR.en[key];   // lang is the getter, not the table
     if (v) el.setAttribute('aria-label', v);
   }
   for (const el of root.querySelectorAll('[data-i18n]')) {
@@ -1669,4 +1670,177 @@ Object.assign(STR.en, {
   updInstall: 'The download finished but the installer did not open.',
   updPermission: 'Android blocked the installer. Allow Venx to install apps, then try again. The file is downloaded and waiting.',
   updDefault: 'The update could not be checked. Nothing was changed.',
+});
+
+// ---------- the audit of 20 Dec: 48 strings that never went through the table ----------
+// Every one of these was written straight into markup or a sheet body, so the Arabic
+// app showed English in its own menus. Grouped here rather than scattered so the next
+// audit can see what was added and when.
+Object.assign(STR.en, {
+  kHistory: 'History', kAlbum: 'Album', kGenre: 'Genre', kArtist: 'Artist', kFolder: 'Folder', kPlaylist: 'Playlist',
+  addMusic: 'Add music', chooseFolder: 'Choose a folder', staysConnected: 'Stays connected',
+  pickFiles: 'Pick individual files', importPlaylistFile: 'Import a playlist file',
+  scanDevice: 'Scan this device', scanDeviceNote: "Read Android's media library",
+  pickedFiles: 'Picked files', droppedFolder: 'Dropped folder', droppedFiles: 'Dropped files',
+  removeSourceTitle: 'Remove this source?',
+  removeSourceBody: 'Venx forgets the index for this source. Your files are not touched.',
+  clearLibraryTitle: 'Clear the library?',
+  clearLibraryBody: 'This forgets every indexed track, playlist and cached lyric. Your audio files stay exactly where they are.',
+  clearEverything: 'Clear everything',
+  lastCrash: 'Last crash', clearLog: 'Clear', noCrashRecorded: 'No crash recorded since the last install.',
+  newerTitle: 'This library was made with a newer Venx',
+  newerBody: 'Your music, playlists and history are all still here. Install the newer version again and everything opens as it was. Nothing has been deleted.',
+  play: 'Play', shuffle: 'Shuffle', more: 'More', volume: 'Volume', unknownGenre: 'Unknown genre',
+  speedNormal: 'Normal (1×)', minutesN: '{n} minutes', oneHour: '1 hour',
+  moveUp: 'Move up', moveDown: 'Move down', allTracks: 'All tracks',
+  title: 'Title', year: 'Year', artist: 'Artist', album: 'Album', phTrackTitle: 'Track title',
+  pickCover: 'Pick a cover from this phone', findCover: 'Find a cover online',
+  applyWholeAlbum: 'Apply to the whole album ({album})', albumName: 'Album name',
+  albumNameNote: '{n} tracks will get this album name. Nothing is written into the files.',
+  back: 'Back',
+  menuEdit: 'Edit info and cover', menuGoAlbum: 'Go to album', menuGoArtist: 'Go to artist',
+});
+Object.assign(STR.ar, {
+  kHistory: 'السجل', kAlbum: 'ألبوم', kGenre: 'نوع', kArtist: 'فنان', kFolder: 'مجلد', kPlaylist: 'قائمة',
+  addMusic: 'ضيف موسيقى', chooseFolder: 'اختار مجلد', staysConnected: 'بيفضل متوصل',
+  pickFiles: 'اختار ملفات', importPlaylistFile: 'استورد ملف قائمة',
+  scanDevice: 'افحص التليفون', scanDeviceNote: 'يقرا مكتبة الميديا من أندرويد',
+  pickedFiles: 'ملفات مختارة', droppedFolder: 'مجلد مسحوب', droppedFiles: 'ملفات مسحوبة',
+  removeSourceTitle: 'أشيل المصدر ده؟',
+  removeSourceBody: 'فينكس بينسى فهرس المصدر ده. ملفاتك مش هتتأثر.',
+  clearLibraryTitle: 'أفضّي المكتبة؟',
+  clearLibraryBody: 'ده بينسى كل أغنية مفهرسة وقائمة تشغيل وكلمات متخزنة. ملفات الصوت بتاعتك هتفضل زي ما هي.',
+  clearEverything: 'امسح كل حاجة',
+  lastCrash: 'آخر كراش', clearLog: 'امسح', noCrashRecorded: 'مفيش كراش متسجل من آخر تثبيت.',
+  newerTitle: 'المكتبة دي اتعملت بنسخة أحدث من فينكس',
+  newerBody: 'مزيكتك وقوائمك وسجلك لسه هنا. ثبّت النسخة الأحدث تاني وكل حاجة هتفتح زي ما كانت. مفيش حاجة اتمسحت.',
+  play: 'شغّل', shuffle: 'عشوائي', more: 'أكتر', volume: 'الصوت', unknownGenre: 'نوع غير معروف',
+  speedNormal: 'عادي (1×)', minutesN: '{n} دقيقة', oneHour: 'ساعة',
+  moveUp: 'اطلع', moveDown: 'انزل', allTracks: 'كل الأغاني',
+  title: 'الاسم', year: 'السنة', artist: 'الفنان', album: 'الألبوم', phTrackTitle: 'اسم الأغنية',
+  pickCover: 'اختار غلاف من التليفون', findCover: 'دوّر على غلاف أونلاين',
+  applyWholeAlbum: 'طبّق على الألبوم كله ({album})', albumName: 'اسم الألبوم',
+  albumNameNote: '{n} أغنية هتاخد اسم الألبوم ده. مفيش حاجة بتتكتب في الملفات.',
+  back: 'رجوع',
+  menuEdit: 'تعديل البيانات والغلاف', menuGoAlbum: 'روح للألبوم', menuGoArtist: 'روح للفنان',
+});
+
+// ---------- lyrics sheet and timing screen (audit of 20 Dec) ----------
+Object.assign(STR.en, {
+  lyrLooking: 'Looking for lyrics…', lyrNone: 'No lyrics found for this track.', lyrNoneYet: 'No lyrics found for this track yet.',
+  lyrAdd: 'Add lyrics', lyrPlain: 'Plain text · tap to open', lyrTimedByYou: 'Timed by you',
+  lyrInstrumental: 'This track is instrumental.', lyrAdjust: 'Adjust timing', lyrSetTiming: 'Set timing by tapping',
+  lyrPaste: 'Paste lyrics', lyrSearchAgain: 'Search again', lyrSearchByName: 'Search by name',
+  lyrTimingSetByYou: 'Timing set by you', lyrSource: 'Source:', lyrOffset: 'offset', lyrSearch: 'Search lyrics',
+  lyrPasteHintA: 'Paste the words, one line per line. Timestamps like', lyrPasteHintB: 'are used if they are there.',
+  lyrPlaceholder: 'Lyrics…', lyrSave: 'Save lyrics', lyrSetTimingHead: 'Set timing',
+  lyrSyncHint: 'Tap the button the moment each line starts', lyrTapLine: 'Tap when this line starts',
+  lyrAllTimed: 'All lines timed', lyrSaveTiming: 'Save timing', pause: 'Pause',
+});
+Object.assign(STR.ar, {
+  lyrLooking: 'بندوّر على الكلمات…', lyrNone: 'مفيش كلمات للأغنية دي.', lyrNoneYet: 'لسه مفيش كلمات للأغنية دي.',
+  lyrAdd: 'ضيف كلمات', lyrPlain: 'نص عادي · دوس تفتح', lyrTimedByYou: 'موقّتة بإيدك',
+  lyrInstrumental: 'الأغنية دي موسيقى بس.', lyrAdjust: 'عدّل التوقيت', lyrSetTiming: 'وقّت بالدوس',
+  lyrPaste: 'الصق كلمات', lyrSearchAgain: 'دوّر تاني', lyrSearchByName: 'دوّر بالاسم',
+  lyrTimingSetByYou: 'التوقيت اتعمل بإيدك', lyrSource: 'المصدر:', lyrOffset: 'إزاحة', lyrSearch: 'دوّر على الكلمات',
+  lyrPasteHintA: 'الصق الكلمات، سطر لكل سطر. الأوقات زي', lyrPasteHintB: 'بتتقرا لو موجودة.',
+  lyrPlaceholder: 'الكلمات…', lyrSave: 'احفظ الكلمات', lyrSetTimingHead: 'توقيت الكلمات',
+  lyrSyncHint: 'دوس على الزرار في اللحظة اللي السطر يبدأ فيها', lyrTapLine: 'دوس لما السطر ده يبدأ',
+  lyrAllTimed: 'كل السطور متوقّتة', lyrSaveTiming: 'احفظ التوقيت', pause: 'وقف',
+});
+
+// ---------- the last of the audit sweep: bridge, sources, menus ----------
+Object.assign(STR.en, {
+  notAndroid: 'Not running on Android', thisDevice: 'This device', selectedFiles: 'Selected files',
+  importedPlaylist: 'Imported playlist', moreOptions: 'More options',
+});
+Object.assign(STR.ar, {
+  notAndroid: 'مش شغال على أندرويد', thisDevice: 'التليفون ده', selectedFiles: 'ملفات مختارة',
+  importedPlaylist: 'قائمة مستوردة', moreOptions: 'خيارات أكتر',
+});
+
+// ---------- menus, sheets, greetings and the unknown-artist placeholder ----------
+Object.assign(STR.en, {
+  showAllTracks: 'Show all tracks', reorderWord: 'Reorder', renameWord: 'Rename', reorderTracks: 'Reorder tracks',
+  shuffleAlbum: 'Shuffle album', searchingWord: 'Searching…',
+  noCoversFound: 'No covers found for that name. Try the artist and album together.',
+  nothingToName: 'Nothing to name',
+  everyTrackNamed: 'Every track already has an album name. Use Edit info on any track to change one.',
+  nameUntagged: 'Name untagged folders',
+  nameUntaggedNote: 'These folders have no album name. Name one and every track inside it gets that name at once.',
+  unknownFolder: 'Unknown folder', instrumentalWord: 'Instrumental', unknownArtist: 'Unknown artist',
+  byArtist: '{title} by {artist}',
+  greetLate: 'Late night', greetMorning: 'Good morning', greetAfternoon: 'Good afternoon', greetEvening: 'Good evening',
+});
+Object.assign(STR.ar, {
+  showAllTracks: 'اعرض كل الأغاني', reorderWord: 'ترتيب', renameWord: 'غيّر الاسم', reorderTracks: 'رتّب الأغاني',
+  shuffleAlbum: 'عشوائي الألبوم', searchingWord: 'بندوّر…',
+  noCoversFound: 'مفيش أغلفة بالاسم ده. جرّب الفنان والألبوم مع بعض.',
+  nothingToName: 'مفيش حاجة تتسمى',
+  everyTrackNamed: 'كل الأغاني عندها اسم ألبوم. استخدم تعديل البيانات على أي أغنية عشان تغيّره.',
+  nameUntagged: 'سمّي المجلدات اللي من غير ألبوم',
+  nameUntaggedNote: 'المجلدات دي من غير اسم ألبوم. سمّي واحد وكل أغنية جواه هتاخد الاسم ده مرة واحدة.',
+  unknownFolder: 'مجلد غير معروف', instrumentalWord: 'موسيقى', unknownArtist: 'فنان غير معروف',
+  byArtist: '{title} لـ {artist}',
+  greetLate: 'آخر الليل', greetMorning: 'صباح الخير', greetAfternoon: 'نهارك سعيد', greetEvening: 'مسا الخير',
+});
+
+// ---------- the words a screen reader speaks ----------
+Object.assign(STR.en, {
+  ariaBack: 'Back', ariaOpenNp: 'Open now playing', ariaShuffle: 'Shuffle', ariaPrev: 'Previous',
+  ariaPlay: 'Play', ariaNext: 'Next', ariaRepeat: 'Repeat', ariaSeek: 'Seek', ariaFav: 'Favourite',
+  ariaMute: 'Mute', ariaVolume: 'Volume', ariaQueue: 'Queue', ariaNowPlaying: 'Now playing',
+  ariaCloseNp: 'Close now playing', ariaMore: 'More options', ariaClose: 'Close', ariaCloseLyrics: 'Close lyrics',
+  ariaEarlier: 'Earlier', ariaLater: 'Later', ariaLoading: 'Loading', ariaSort: 'Sort',
+  ariaActSelect: 'Select', ariaActImport: 'Add music', nameWord: 'Name',
+});
+Object.assign(STR.ar, {
+  ariaBack: 'رجوع', ariaOpenNp: 'افتح المشغّل', ariaShuffle: 'عشوائي', ariaPrev: 'السابق',
+  ariaPlay: 'شغّل', ariaNext: 'التالي', ariaRepeat: 'تكرار', ariaSeek: 'شريط التقديم', ariaFav: 'المفضلة',
+  ariaMute: 'كتم', ariaVolume: 'الصوت', ariaQueue: 'قائمة الانتظار', ariaNowPlaying: 'اللي بيشتغل',
+  ariaCloseNp: 'اقفل المشغّل', ariaMore: 'خيارات أكتر', ariaClose: 'إغلاق', ariaCloseLyrics: 'اقفل الكلمات',
+  ariaEarlier: 'قدّم', ariaLater: 'أخّر', ariaLoading: 'بيحمّل', ariaSort: 'ترتيب',
+  ariaActSelect: 'تحديد', ariaActImport: 'ضيف موسيقى', nameWord: 'الاسم',
+});
+
+// ---------- preset names that were built from the key itself ----------
+Object.assign(STR.en, {
+  eqPreset_flat: 'Flat', eqPreset_bass: 'Bass', eqPreset_vocal: 'Vocal', eqPreset_rock: 'Rock', eqPreset_night: 'Night',
+  preset_recent: 'Played recently', preset_most: 'Most played', preset_rest: 'Long rested', preset_added: 'Just added',
+});
+Object.assign(STR.ar, {
+  eqPreset_flat: 'مسطّح', eqPreset_bass: 'بيس', eqPreset_vocal: 'غنا', eqPreset_rock: 'روك', eqPreset_night: 'ليل',
+  preset_recent: 'اتسمعت قريب', preset_most: 'الأكتر تشغيل', preset_rest: 'مرتاحة بقالها كتير', preset_added: 'اتضاف جديد',
+});
+
+// ---------- the permission Android will no longer ask for ----------
+Object.assign(STR.en, {
+  permBlockedTitle: 'Venx needs your music files',
+  permBlockedBody: 'Android has stopped asking. The switch lives on the app\'s own settings page: open it, choose Permissions, then allow Music and audio. Come back here and scan again.',
+  permOpenSettings: 'Open Venx settings',
+});
+Object.assign(STR.ar, {
+  permBlockedTitle: 'فينكس محتاج ملفات المزيكا',
+  permBlockedBody: 'أندرويد بطّل يسأل. المفتاح بقى في إعدادات التطبيق نفسه: افتحها، اختار الأذونات، وبعدين اسمح بالمزيكا والصوت. ارجع هنا وافحص تاني.',
+  permOpenSettings: 'افتح إعدادات فينكس',
+});
+
+// ---------- a file that is no longer where the library left it ----------
+Object.assign(STR.en, {
+  cantPlayMoved: '"{title}" is not where it was, so it cannot play. It is still in your library until you remove it.',
+  removeFromLibrary: 'Remove from library',
+});
+Object.assign(STR.ar, {
+  cantPlayMoved: '«{title}» مش في مكانه، فمش قادر أشغّله. لسه في مكتبتك لحد ما تشيله.',
+  removeFromLibrary: 'شيله من المكتبة',
+});
+
+// ---------- the queue's own remove, and a lookup that never landed ----------
+Object.assign(STR.en, {
+  removeFromQueue: 'Remove from queue',
+  lyrOffline: 'The lyrics lookup could not reach the internet. This is a connection problem, not a missing song.',
+});
+Object.assign(STR.ar, {
+  removeFromQueue: 'شيله من القائمة',
+  lyrOffline: 'بحث الكلمات ملقاش نت. دي مشكلة اتصال، مش إن الأغنية مفيهاش كلمات.',
 });

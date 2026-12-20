@@ -18,7 +18,7 @@ export async function refreshLyrics(track) {
   if (!host || !track) return;
   const cached = await getCached(track.id);
   if (!cached) {
-    host.innerHTML = `<div class="lyr-state"><span class="lyr-dot"></span>Looking for lyrics…</div>`;
+    host.innerHTML = `<div class="lyr-state"><span class="lyr-dot"></span>${t('lyrLooking')}</div>`;
   }
   const record = cached || await ensureLyrics(track);
   if (currentTrack?.id !== track.id) return;   // a newer track took over
@@ -32,23 +32,29 @@ export function renderPreview() {
   if (!host) return;
   const t = player.current ? position() : 0;
   if (!current || current.state === 'searching') {
-    host.innerHTML = `<div class="lyr-state"><span class="lyr-dot"></span>Looking for lyrics…</div>`;
+    host.innerHTML = `<div class="lyr-state"><span class="lyr-dot"></span>${t('lyrLooking')}</div>`;
+    return;
+  }
+  if (current.state === 'offline') {
+    host.innerHTML = `<div class="lyr-state lyr-empty">
+      <span>${t('lyrOffline')}</span>
+      <button class="lyr-link" data-lyr="retry">${t('lyrSearchAgain')}</button></div>`;
     return;
   }
   if (current.state === 'notfound') {
     host.innerHTML = `<div class="lyr-state lyr-empty">
-      <span>No lyrics found for this track.</span>
-      <button class="lyr-link" data-lyr="open">Add lyrics</button></div>`;
+      <span>${t('lyrNone')}</span>
+      <button class="lyr-link" data-lyr="open">${t('lyrAdd')}</button></div>`;
     return;
   }
   if (current.state === 'instrumental') {
-    host.innerHTML = `<div class="lyr-state">Instrumental</div>`;
+    host.innerHTML = `<div class="lyr-state">${t('instrumentalWord')}</div>`;
     return;
   }
   if (current.state === 'plain') {
     const lines = plainToLines(current.plain || '').slice(0, 3);
     host.innerHTML = `<div class="lyr-plain" data-lyr="open">${lines.map((l) => `<p dir="auto">${esc(l)}</p>`).join('')}
-      <span class="lyr-badge">Plain text · tap to open</span></div>`;
+      <span class="lyr-badge">${t('lyrPlain')}</span></div>`;
     return;
   }
   // synced: previous / current / next
@@ -61,7 +67,7 @@ export function renderPreview() {
   }
   host.innerHTML = `<div class="lyr-preview" data-lyr="open">
     ${around.map((l) => `<p class="lyr-line ${l.i === index ? 'is-now' : ''}" dir="auto">${esc(l.text)}</p>`).join('')}
-    ${current.timedByHand ? `<span class="lyr-badge">Timed by you</span>` : ''}
+    ${current.timedByHand ? `<span class="lyr-badge">${t('lyrTimedByYou')}</span>` : ''}
   </div>`;
 }
 
@@ -80,7 +86,7 @@ export function onTime(t) {
   }
   host.innerHTML = `<div class="lyr-preview" data-lyr="open">
     ${around.map((l) => `<p class="lyr-line ${l.i === index ? 'is-now' : ''}" dir="auto">${esc(l.text)}</p>`).join('')}
-    ${current.timedByHand ? `<span class="lyr-badge">Timed by you</span>` : ''}
+    ${current.timedByHand ? `<span class="lyr-badge">${t('lyrTimedByYou')}</span>` : ''}
   </div>`;
 }
 
@@ -118,8 +124,8 @@ function lyricsBody(record) {
     </div>
     ${lyrTools(record)}`;
   }
-  if (record.state === 'instrumental') return `<div class="empty"><p>This track is instrumental.</p></div>${lyrTools(record)}`;
-  return `<div class="empty"><p>No lyrics found for this track yet.</p></div>${lyrTools(record)}`;
+  if (record.state === 'instrumental') return `<div class="empty"><p>${t('lyrInstrumental')}</p></div>${lyrTools(record)}`;
+  return `<div class="empty"><p>${t('lyrNoneYet')}</p></div>${lyrTools(record)}`;
 }
 
 function trFor(record, i) {
@@ -131,18 +137,18 @@ function trFor(record, i) {
 function lyrTools(record) {
   const canSync = record.state === 'plain' || record.state === 'synced' || record.state === 'notfound';
   return `<div class="lyr-tools">
-    ${canSync ? `<button class="btn btn-primary" data-lyr="sync"><svg class="ico"><use href="#i-clock"/></svg>${record.state === 'synced' ? 'Adjust timing' : 'Set timing by tapping'}</button>` : ''}
+    ${canSync ? `<button class="btn btn-primary" data-lyr="sync"><svg class="ico"><use href="#i-clock"/></svg>${record.state === 'synced' ? t('lyrAdjust') : t('lyrSetTiming')}</button>` : ''}
     <div class="lyr-tool-row">
-      <button class="chip-btn" data-lyr="paste"><svg class="ico"><use href="#i-plus"/></svg>Paste lyrics</button>
+      <button class="chip-btn" data-lyr="paste"><svg class="ico"><use href="#i-plus"/></svg>${t('lyrPaste')}</button>
       ${record.state === 'synced' ? `<button class="chip-btn" data-lyr="minus"><svg class="ico"><use href="#i-prev"/></svg>0.1s</button>
       <button class="chip-btn" data-lyr="plus"><svg class="ico"><use href="#i-next"/></svg>0.1s</button>` : ''}
-      <button class="chip-btn" data-lyr="retry"><svg class="ico"><use href="#i-refresh"/></svg>Search again</button>
+      <button class="chip-btn" data-lyr="retry"><svg class="ico"><use href="#i-refresh"/></svg>${t('lyrSearchAgain')}</button>
       <button class="chip-btn" data-lyr="lrcfile"><svg class="ico"><use href="#i-folder-plus"/></svg>${esc(t('loadLrc'))}</button>
-      <button class="chip-btn" data-lyr="byname"><svg class="ico"><use href="#i-search"/></svg>Search by name</button>
+      <button class="chip-btn" data-lyr="byname"><svg class="ico"><use href="#i-search"/></svg>${t('lyrSearchByName')}</button>
       <button class="chip-btn" data-lyr="translate"><svg class="ico"><use href="#i-spark"/></svg>${esc(shown && shown.id === record.id ? t('lyrShowOriginal') : t('lyrTranslate'))}</button>
       <button class="chip-btn" data-lyr="byline"><svg class="ico"><use href="#i-search"/></svg>${esc(t('lyrByLine'))}</button>
     </div>
-    ${record.source ? `<div class="lyr-src">${record.timedByHand ? 'Timing set by you' : `Source: ${esc(record.source)}${record.how === 'by line' ? ` · ${esc(t('lyrLineFoundBy'))}` : ''}`}${record.offset ? ` · offset ${record.offset > 0 ? '+' : ''}${record.offset.toFixed(1)}s` : ''}</div>` : ''}
+    ${record.source ? `<div class="lyr-src">${record.timedByHand ? t('lyrTimingSetByYou') : `${t('lyrSource')} ${esc(record.source)}${record.how === 'by line' ? ` · ${esc(t('lyrLineFoundBy'))}` : ''}`}${record.offset ? ` · ${t('lyrOffset')} ${record.offset > 0 ? '+' : ''}${record.offset.toFixed(1)}s` : ''}</div>` : ''}
   </div>`;
 }
 
@@ -201,9 +207,9 @@ function wireLyricsSheet(host, track) {
       const tools = host.querySelector('.lyr-tools');
       if (!tools) return;
       tools.innerHTML = `<div class="lyr-byname">
-        <label>Artist<input id="lyrArtist" class="ef-in" value="${esc(track.artist === 'Unknown artist' ? '' : track.artist || '')}" dir="auto"></label>
-        <label>Title<input id="lyrTitle" class="ef-in" value="${esc(track.title || '')}" dir="auto"></label>
-        <button class="btn btn-primary" data-lyrgo="1">Search lyrics</button>
+        <label>${t('artist')}<input id="lyrArtist" class="ef-in" value="${esc(track.artist === 'Unknown artist' ? '' : track.artist || '')}" dir="auto"></label>
+        <label>${t('title')}<input id="lyrTitle" class="ef-in" value="${esc(track.title || '')}" dir="auto"></label>
+        <button class="btn btn-primary" data-lyrgo="1">${t('lyrSearch')}</button>
       </div>`;
       return;
     }
@@ -331,11 +337,11 @@ function wireByLine(host, track) {
 // ---------- paste ----------
 export function openPasteSheet(track) {
   openSheet({
-    title: 'Paste lyrics',
+    title: t('lyrPaste'),
     body: `<div class="lyr-paste">
-      <p>Paste the words, one line per line. Timestamps like <code>[00:12.30]</code> are used if they are there.</p>
-      <textarea id="lyrPaste" dir="auto" rows="9" placeholder="Lyrics…"></textarea>
-      <button class="btn btn-primary" data-paste="save">Save lyrics</button>
+      <p>${t('lyrPasteHintA')} <code>[00:12.30]</code> ${t('lyrPasteHintB')}</p>
+      <textarea id="lyrPaste" dir="auto" rows="9" placeholder="${t('lyrPlaceholder')}"></textarea>
+      <button class="btn btn-primary" data-paste="save">${t('lyrSave')}</button>
     </div>`,
     onMount: (host) => {
       host.addEventListener('click', async (e) => {
@@ -364,11 +370,11 @@ export function openSyncScreen(track) {
   overlay.className = 'sync-screen';
   overlay.innerHTML = `
     <header class="sync-head">
-      <button class="iconbtn" data-sync="close" aria-label="Close"><svg class="ico"><use href="#i-chevron-down"/></svg></button>
-      <div class="sync-head-mid"><span class="eyebrow">Set timing</span><div class="sync-title" dir="auto">${esc(track.title)}</div></div>
-      <button class="iconbtn" data-sync="undo" aria-label="Undo"><svg class="ico"><use href="#i-refresh"/></svg></button>
+      <button class="iconbtn" data-sync="close" aria-label="${t('close')}"><svg class="ico"><use href="#i-chevron-down"/></svg></button>
+      <div class="sync-head-mid"><span class="eyebrow">${t('lyrSetTimingHead')}</span><div class="sync-title" dir="auto">${esc(track.title)}</div></div>
+      <button class="iconbtn" data-sync="undo" aria-label="${t('undo')}"><svg class="ico"><use href="#i-refresh"/></svg></button>
     </header>
-    <div class="sync-clock"><span id="syncNow">0:00</span><span class="sync-hint">Tap the button the moment each line starts</span></div>
+    <div class="sync-clock"><span id="syncNow">0:00</span><span class="sync-hint">${t('lyrSyncHint')}</span></div>
     <div class="sync-list" id="syncList">
       ${lines.map((l, i) => `<button class="sync-row ${l.t == null ? 'is-untimed' : ''}" data-i="${i}">
         <span class="sync-t">${l.t == null ? '—' : fmtTime(l.t)}</span>
@@ -376,10 +382,10 @@ export function openSyncScreen(track) {
       </button>`).join('')}
     </div>
     <div class="sync-foot">
-      <button class="sync-tap" data-sync="tap"><span>Tap when this line starts</span><b id="syncNext" dir="auto">${esc(lines.find((l) => l.t == null)?.text || 'All lines timed')}</b></button>
+      <button class="sync-tap" data-sync="tap"><span>${t('lyrTapLine')}</span><b id="syncNext" dir="auto">${esc(lines.find((l) => l.t == null)?.text || t('lyrAllTimed'))}</b></button>
       <div class="sync-actions">
-        <button class="chip-btn" data-sync="play"><svg class="ico"><use href="#i-play"/></svg><span id="syncPlayLabel">Play</span></button>
-        <button class="btn btn-primary" style="flex:1;height:46px" data-sync="save">Save timing</button>
+        <button class="chip-btn" data-sync="play"><svg class="ico"><use href="#i-play"/></svg><span id="syncPlayLabel">${t('play')}</span></button>
+        <button class="btn btn-primary" style="flex:1;height:46px" data-sync="save">${t('lyrSaveTiming')}</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -400,7 +406,7 @@ export function openSyncScreen(track) {
       r.classList.toggle('is-next', i === nextIdx);
       r.querySelector('.sync-t').textContent = l.t == null ? '—' : fmtTime(l.t);
     });
-    overlay.querySelector('#syncNext').textContent = lines[nextIdx]?.text || 'All lines timed';
+    overlay.querySelector('#syncNext').textContent = lines[nextIdx]?.text || t('lyrAllTimed');
     list.querySelector('.sync-row.is-next')?.scrollIntoView({ block: 'center', behavior: motionOff() ? 'auto' : 'smooth' });
   };
   const stamp = (i, t) => {
@@ -427,7 +433,7 @@ export function openSyncScreen(track) {
       const last = history.pop();
       if (last) { lines[last.i].t = last.prev; nextIdx = lines.findIndex((l) => l.t == null); paint(); }
     }
-    if (what === 'play') { toggle(); overlay.querySelector('#syncPlayLabel').textContent = player.playing ? 'Pause' : 'Play'; }
+    if (what === 'play') { toggle(); overlay.querySelector('#syncPlayLabel').textContent = player.playing ? t('pause') : t('play'); }
     if (what === 'save') {
       const timed = lines.filter((l) => l.t != null).sort((a, b) => a.t - b.t);
       if (!timed.length) { toast(t('lyrNoTimes')); return; }

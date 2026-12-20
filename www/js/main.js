@@ -149,16 +149,16 @@ function routeParent(route) {
 
 const TOPBAR = {
   library: { kicker: t('libraryKicker'), title: t('library'), actions: ['select', 'import'] },
-  recent: { kicker: 'History', title: 'Recently played', actions: ['import'] },
+  recent: { kicker: t('kHistory'), title: t('recent'), actions: ['import'] },
   favourites: { kicker: t('favouritesKicker'), title: t('favourites'), actions: ['import'] },
   search: { kicker: t('searchKicker'), title: t('search'), actions: [] },
-  settings: { kicker: 'Venx', title: 'Settings', actions: [] },
+  settings: { kicker: 'Venx', title: t('settings'), actions: [] },
   catalog: { kicker: 'Venx', title: '', actions: [] },
-  album: { kicker: 'Album', title: '', actions: [] },
-  genre: { kicker: 'Genre', title: '', actions: [] },
-  artist: { kicker: 'Artist', title: '', actions: [] },
-  folder: { kicker: 'Folder', title: '', actions: [] },
-  playlist: { kicker: 'Playlist', title: '', actions: [] },
+  album: { kicker: t('kAlbum'), title: '', actions: [] },
+  genre: { kicker: t('kGenre'), title: '', actions: [] },
+  artist: { kicker: t('kArtist'), title: '', actions: [] },
+  folder: { kicker: t('kFolder'), title: '', actions: [] },
+  playlist: { kicker: t('kPlaylist'), title: '', actions: [] },
 };
 
 const ACTION_ICONS = { sort: 'i-sort', import: 'i-folder-plus', select: 'i-check', folderNew: 'i-folder-plus' };
@@ -175,7 +175,7 @@ async function paintTopbar(route) {
     if (s.view === 'folders') actions = ['folderNew', ...actions];
   }
   $('#topbarActions').innerHTML = actions.map((a) =>
-    `<button class="iconbtn" data-act="${ACTION[a] || 'import-menu'}" aria-label="${a}"><svg class="ico"><use href="#${ACTION_ICONS[a]}"/></svg></button>`).join('');
+    `<button class="iconbtn" data-act="${ACTION[a] || 'import-menu'}" aria-label="${t('ariaAct' + a.charAt(0).toUpperCase() + a.slice(1))}"><svg class="ico"><use href="#${ACTION_ICONS[a]}"/></svg></button>`).join('');
 }
 
 async function render(opts = {}) {
@@ -363,7 +363,7 @@ async function pickFiles() {
     try {
       const handles = await window.showOpenFilePicker({ multiple: true, types: [{ description: 'Audio', accept: { 'audio/*': ['.mp3', '.m4a', '.flac', '.ogg', '.opus', '.wav', '.aac'] } }] });
       const files = await Promise.all(handles.map((h) => h.getFile()));
-      await withAutoFill(() => importFiles(files, { label: 'Picked files' }));
+      await withAutoFill(() => importFiles(files, { label: t('pickedFiles') }));
       await render();
       return;
     } catch (err) {
@@ -375,12 +375,12 @@ async function pickFiles() {
 
 function importMenu() {
   openSheet({
-    title: 'Add music',
+    title: t('addMusic'),
     body: `
-      <button class="opt" data-im="folder"><svg class="ico"><use href="#i-folder-plus"/></svg>Choose a folder<span style="margin-left:auto;color:var(--muted);font-size:11.5px">Stays connected</span></button>
-      <button class="opt" data-im="files"><svg class="ico"><use href="#i-upload"/></svg>Pick individual files</button>
-      <button class="opt" data-im="playlist"><svg class="ico"><use href="#i-queue"/></svg>Import a playlist file</button>
-      ${native.available() ? `<button class="opt" data-im="native"><svg class="ico"><use href="#i-phone"/></svg>Scan this device</button>` : ''}`,
+      <button class="opt" data-im="folder"><svg class="ico"><use href="#i-folder-plus"/></svg>${t('chooseFolder')}<span style="margin-left:auto;color:var(--muted);font-size:11.5px">${t('staysConnected')}</span></button>
+      <button class="opt" data-im="files"><svg class="ico"><use href="#i-upload"/></svg>${t('pickFiles')}</button>
+      <button class="opt" data-im="playlist"><svg class="ico"><use href="#i-queue"/></svg>${t('importPlaylistFile')}</button>
+      ${native.available() ? `<button class="opt" data-im="native"><svg class="ico"><use href="#i-phone"/></svg>${t('scanDevice')}</button>` : ''}`,
     onMount: (body) => {
       body.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-im]');
@@ -814,7 +814,7 @@ function wire() {
   $('#filePicker').addEventListener('change', async (e) => {
     if (!e.target.files?.length) return;
     toast(t('tReadingFiles'), 4000);
-    await withAutoFill(() => importFiles(e.target.files, { label: 'Picked files' }));
+    await withAutoFill(() => importFiles(e.target.files, { label: t('pickedFiles') }));
     await render();
     e.target.value = '';
   });
@@ -853,13 +853,13 @@ function wire() {
         const audio = out.filter((o) => /\.(mp3|m4a|flac|ogg|opus|wav|aac|wma)$/i.test(o.file.name));
         if (audio.length) {
           const { importFiles: imp } = await import('./library.js');
-          await imp(audio.map((a) => a.file), { label: dirs[0].name || 'Dropped folder' });
+          await imp(audio.map((a) => a.file), { label: dirs[0].name || t('droppedFolder') });
           await render();
         }
         return;
       }
     }
-    if (files.length) { await withAutoFill(() => importFiles(files, { label: 'Dropped files' })); await render(); }
+    if (files.length) { await withAutoFill(() => importFiles(files, { label: t('droppedFiles') })); await render(); }
   });
 
   // nothing drifts while the app is in the background
@@ -1018,12 +1018,9 @@ async function handleAction(act, el) {
       input.click();
       break;
     }
-    case 'toggle-normalise': {
-      const s = await getSettings();
-      await setSettings({ normalise: s.normalise === false });
-      await render();
-      break;
-    }
+    // the loudness switch has one handler, further down: two cases with the same
+    // label meant the first one won and only flipped a setting, while the code that
+    // tells the loudness engine and re-measures the current track never ran
     case 'analyse-audio': {
       if (!native.available()) { toast(t('analyseUnavailable')); break; }
       const job = await import('./loudjob.js');
@@ -1105,9 +1102,9 @@ async function handleAction(act, el) {
     case 'forget-source': {
       const id = el.dataset.id;
       openSheet({
-        title: 'Remove this source?',
-        body: `<div style="padding:2px 16px 14px;color:var(--muted);font-size:13px;line-height:1.6">Venx forgets the index for this source. Your files are not touched.</div>
-          <button class="opt" data-confirm="1" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Remove</button>`,
+        title: t('removeSourceTitle'),
+        body: `<div style="padding:2px 16px 14px;color:var(--muted);font-size:13px;line-height:1.6">${t('removeSourceBody')}</div>
+          <button class="opt" data-confirm="1" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>${t('remove')}</button>`,
         onMount: (body) => body.addEventListener('click', async (e) => {
           if (!e.target.closest('[data-confirm]')) return;
           await forgetSource(id); closeSheet(); await render(); toast(t('tSourceRemoved'));
@@ -1117,9 +1114,9 @@ async function handleAction(act, el) {
     }
     case 'clear-library': {
       openSheet({
-        title: 'Clear the library?',
-        body: `<div style="padding:2px 16px 14px;color:var(--muted);font-size:13px;line-height:1.6">This forgets every indexed track, playlist and cached lyric. Your audio files stay exactly where they are.</div>
-          <button class="opt" data-confirm="1" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Clear everything</button>`,
+        title: t('clearLibraryTitle'),
+        body: `<div style="padding:2px 16px 14px;color:var(--muted);font-size:13px;line-height:1.6">${t('clearLibraryBody')}</div>
+          <button class="opt" data-confirm="1" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>${t('clearEverything')}</button>`,
         onMount: (body) => body.addEventListener('click', async (e) => {
           if (!e.target.closest('[data-confirm]')) return;
           await clearLibrary(); closeSheet(); await render(); toast(t('tLibraryCleared'));
@@ -1209,11 +1206,11 @@ async function handleAction(act, el) {
     case 'crash-log': {
       const log = await native.crashLog();
       openSheet({
-        title: 'Last crash',
+        title: t('lastCrash'),
         body: log
           ? `<pre class="diag">${esc(log)}</pre>
-             <div style="padding:0 14px 14px"><button class="btn btn-ghost" data-clear-crash style="width:100%;height:44px">Clear</button></div>`
-          : `<div class="empty"><p>No crash recorded since the last install.</p></div>`,
+             <div style="padding:0 14px 14px"><button class="btn btn-ghost" data-clear-crash style="width:100%;height:44px">${t('clearLog')}</button></div>`
+          : `<div class="empty"><p>${t('noCrashRecorded')}</p></div>`,
         onMount: (host) => host.addEventListener('click', async (e) => {
           if (!e.target.closest('[data-clear-crash]')) return;
           await native.clearCrashLog();
@@ -1476,9 +1473,8 @@ async function boot() {
   if (newer) {
     const host = document.getElementById('view') || document.body;
     host.innerHTML = `<div class="empty" style="padding:32px 20px">
-      <h3>This library was made with a newer Venx</h3>
-      <p>Your music, playlists and history are all still here. Install the newer
-      version again and everything opens as it was. Nothing has been deleted.</p>
+      <h3>${t('newerTitle')}</h3>
+      <p>${t('newerBody')}</p>
     </div>`;
     return;
   }

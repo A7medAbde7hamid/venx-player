@@ -3,6 +3,7 @@
 // native side reads Android's media database instead (SAF-free, no copies of
 // the library) and stages the single track being played in app cache.
 
+import { t } from './i18n.js';
 const cap = () => window.Capacitor;
 const plugin = () => cap()?.Plugins?.VenxMedia;
 
@@ -58,7 +59,7 @@ export const native = {
   },
 
   async startWifiTransfer(folder) {
-    if (!this.available()) return { ok: false, error: 'Not running on Android' };
+    if (!this.available()) return { ok: false, error: t('notAndroid') };
     try { return (await plugin().startWifiTransfer({ folder: folder || '' })) || { ok: false }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
 
@@ -88,7 +89,7 @@ export const native = {
   },
 
   async watchAudioDevices() {
-    if (!this.available()) return { ok: false, error: 'Not running on Android' };
+    if (!this.available()) return { ok: false, error: t('notAndroid') };
     try { await plugin().watchAudioDevices(); return { ok: true }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
 
@@ -98,7 +99,7 @@ export const native = {
   },
 
   async shareFile({ name, data, base64, mime, title }) {
-    if (!this.available()) return { ok: false, error: 'Not running on Android' };
+    if (!this.available()) return { ok: false, error: t('notAndroid') };
     try {
       const res = await plugin().shareFile({ name, data, base64, mime, title });
       return res || { ok: false };
@@ -108,7 +109,7 @@ export const native = {
   },
 
   async analyseLoudness(path, maxSeconds = 25) {
-    if (!this.available()) return { ok: false, error: 'Not running on Android' };
+    if (!this.available()) return { ok: false, error: t('notAndroid') };
     try {
       const res = await plugin().analyseLoudness({ path, maxSeconds });
       return res || { ok: false };
@@ -118,10 +119,22 @@ export const native = {
   },
 
   async requestPermission() {
-    if (!this.available()) return { ok: false, message: 'Not running on Android' };
+    if (!this.available()) return { ok: false, message: t('notAndroid') };
     try {
       const res = await plugin().requestPermission();
       return res || { ok: false };
+    } catch (e) {
+      return { ok: false, message: String(e?.message || e) };
+    }
+  },
+
+  // Android stops showing the permission dialog after a second refusal. The only way
+  // back is the app's own settings page, so the button has to lead there.
+  async openAppSettings() {
+    if (!this.available()) return { ok: false, message: t('notAndroid') };
+    try {
+      const res = await plugin().openAppSettings();
+      return res || { ok: true };
     } catch (e) {
       return { ok: false, message: String(e?.message || e) };
     }
@@ -274,7 +287,7 @@ export const native = {
   // The phone builds the new file, copies the original aside, writes, then reads
   // the tags back from the file with Android's own reader before answering.
   async writeTags(uri, data, expect) {
-    if (!this.available()) return { ok: false, reason: 'Not running on Android' };
+    if (!this.available()) return { ok: false, reason: t('notAndroid') };
     try { return (await plugin().writeTags({ uri, data, expect: expect || {} })) || { ok: false }; }
     catch (e) { return { ok: false, reason: String(e?.message || e), code: e?.code || null }; }
   },

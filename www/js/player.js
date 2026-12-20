@@ -128,9 +128,21 @@ export function initPlayer({ resolve }) {
   a.addEventListener('error', () => {
     if (!player.current) return;
     console.warn('audio error', a.error);
-    toast(tf('cantPlay', { title: player.current.title }));
+    const gone = player.current;
     player.playing = false;
+    player.loading = false;
     syncPlayState();
+    // clear the dead source, or every later press of play retries the same broken URL
+    try { a.removeAttribute('src'); a.load(); } catch {}
+    import('./library.js').then(async ({ forgetResolved, markMissing, removeTrack }) => {
+      forgetResolved(gone.id);
+      await markMissing(gone.id, true);
+      const { toastAction } = await import('./ui.js');
+      toastAction(tf('cantPlayMoved', { title: gone.title }), t('removeFromLibrary'), async () => {
+        await removeTrack(gone.id);
+        bus.emit('library', null);
+      }, 9000);
+    }).catch(() => { toast(tf('cantPlay', { title: gone.title })); });
   });
 
   if (isNative()) {
@@ -829,7 +841,23 @@ export async function removeFromQueue(i) {
   const wasCurrent = i === player.index;
   const q = player.queue.slice();
   q.splice(i, 1);
-  if (!q.length) { player.queue = []; player.index = 0; return true; }
+  if (!q.length) {
+    // removing the last track used to leave it playing with an empty queue: the
+    // transport said nothing was queued while the audio kept going. Stop it, clear
+    // the current track, and tell both the UI and the phone's own player.
+    pause();
+    player.playing = false;
+    player.loading = false;
+    player.queue = [];
+    player.index = 0;
+    player._pos = 0;
+    player._dur = 0;
+    player.current = null;
+    bus.emit('track', null);
+    bus.emit('queue', player.queue);
+    if (native.available()) { try { await native.setPlaylist([], 0, 0); } catch {} }
+    return true;
+  }
   player.queue = q;
   if (wasCurrent) { player.index = Math.min(i, q.length - 1); }
   else if (i < player.index) player.index -= 1;
@@ -936,7 +964,7 @@ export function stopSleep() {
 }
 export function sleepLabel() {
   if (!player.sleep) return null;
-  if (player.sleep.mode === 'track') return 'End of track';
+  if (player.sleep.mode === 'track') return t('endOfTrack');
   const left = Math.max(0, Math.round((player.sleep.endsAt - Date.now()) / 1000));
   return fmtTime(left);
 }

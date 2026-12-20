@@ -13,7 +13,9 @@ import { t } from './i18n.js';
 
 // Where the newest build is announced. A plain static file on the project's own
 // releases, so it does not expire and needs no account to read.
-export const UPDATE_BASE = 'https://github.com/A7medAbde7hamid/venx/releases/latest/download';
+// The source repo is private, so the app reads its updates from a public feed repo
+// that holds nothing but version.json and the APK. Anonymous access is the point.
+export const UPDATE_BASE = 'https://github.com/A7medAbde7hamid/venx-updates/releases/latest/download';
 export const VERSION_URL = `${UPDATE_BASE}/version.json`;
 
 let current = null;          // the newest build we know about
