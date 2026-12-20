@@ -21,6 +21,8 @@ public class VenxApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        // the home screen still holds the previous build's cards and their intents
+        try { VenxWidgetProvider.rebuildAfterUpgrade(this); } catch (Throwable ignored) {}
         final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
             try {

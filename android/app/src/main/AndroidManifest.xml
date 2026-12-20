@@ -68,6 +68,10 @@
                 android:resource="@xml/venx_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".VenxWidgetCommands"
+            android:exported="false" />
+
         <service
             android:name=".MediaPlaybackService"
             android:exported="true"

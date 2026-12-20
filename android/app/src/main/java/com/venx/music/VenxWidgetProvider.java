@@ -146,21 +146,14 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         String action = intent.getAction();
-        if (ACTION_PLAY_PAUSE.equals(action) || ACTION_NEXT.equals(action) || ACTION_PREV.equals(action)
-                || ACTION_SHUFFLE.equals(action) || ACTION_REPEAT.equals(action)) {
-            // Exported is what lets the launcher deliver a button at all; this is what
-            // keeps another app from sending the same action to us directly.
-            String want = widgetToken(context);
-            String got = intent.getStringExtra("venx.widgetToken");
-            if (want == null || want.isEmpty() || !want.equals(got)) {
-                WidgetDiag.record(context, "tap-rejected", action);
-                return;
-            }
-            command(context, action);
-        }
+        // Transport commands are not this receiver's business any more: they go to the
+        // private VenxWidgetCommands, so this one can stay the widget lifecycle receiver
+        // it has to be and nothing else.
     }
 
-    private void command(Context context, String action) {
+    /** The one path a widget button takes. Package-visible so the private command
+     *  receiver can hand it straight here. */
+    static void command(Context context, String action) {
         // What the tap did, not only that it arrived: the name, then the outcome.
         WidgetDiag.record(context, "tap", action);
         final long tapAt = System.currentTimeMillis();
@@ -588,6 +581,29 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         } catch (Throwable ignored) {}
     }
 
+    /** After an update the cards on his home screen still hold the intents the previous
+     *  build created. They are rebuilt here so every button carries this build's intent
+     *  rather than a leftover that may point at a receiver that no longer handles it. */
+    static void rebuildAfterUpgrade(Context context) {
+        try {
+            android.content.SharedPreferences sp = context.getSharedPreferences("venx_prefs", Context.MODE_PRIVATE);
+            int seen = sp.getInt("widgetBuild", 0);
+            int now = 0;
+            try {
+                now = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionCode;
+            } catch (Throwable ignored) { return; }
+            if (seen == now) return;
+            sp.edit().putInt("widgetBuild", now).apply();
+            sLastSig = null;
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class));
+            for (int id : ids) {
+                try { manager.updateAppWidget(id, build(context, id)); } catch (Throwable ignored) {}
+            }
+            WidgetDiag.record(context, "rebuilt", "after upgrade to " + now + ", cards " + ids.length);
+        } catch (Throwable ignored) { /* a rebuild that fails leaves the old card, not a broken one */ }
+    }
+
     /** The language the app itself is in. The widget is part of the app, so it follows
      *  the app's choice, not the phone's. */
     static boolean isRtl(Context context) {
@@ -675,7 +691,9 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     }
 
     private static PendingIntent pending(Context context, String action, int code) {
-        Intent intent = new Intent(context, VenxWidgetProvider.class).setAction(action)
+        // Explicit, immutable, and aimed at the private command receiver: the launcher
+        // relays our own intent, and nothing else can send to it.
+        Intent intent = new Intent(context, VenxWidgetCommands.class).setAction(action)
                 .putExtra("venx.widgetToken", widgetToken(context));
         return PendingIntent.getBroadcast(context, code, intent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
