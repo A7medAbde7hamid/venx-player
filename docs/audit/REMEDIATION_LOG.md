@@ -1204,3 +1204,24 @@ inset is in the drawing), and 3x1 shows three controls rather than one.
 Not verified: how a launcher draws a match_parent ImageView with a bitmap - whether
 it stretches it (fitXY is set, so it should fill exactly) - and whether the invisible
 buttons land where the glyphs are on his grid. Both need his phone.
+
+## 0.2.172 (versionCode 181) - widget bitmap to the approved numbers, plus D-01, D-02, D-05
+
+Widget (one bitmap drawn by WidgetCard, so the phone shows the drawing and not an
+approximation of it):
+- 4x2: cover 68dp square, inset 8dp, 16dp corners; words centred on the cover's own
+  centre; five controls in one centred group with 6dp gaps.
+- 4x1: cover 48dp (the row's height), words beside it, five smaller glyphs at the
+  right. 3x1: cover 40dp, three glyphs. 2x2: cover 44dp at the top, one line of
+  title under it, three glyphs at the bottom.
+- The card bitmap is capped at 512px on its longest side: over RemoteViews' bitmap
+  ceiling the update throws and the widget silently stops following playback (D-02).
+- The words stop where the control group begins, so they cannot run under a glyph.
+
+D-01 and D-05 were already in 0.2.169, which the reviewer's list predates: the
+ticker reports the session's shuffle and repeat whenever either changes and the page
+mirrors them, and the widget's descriptions are set by id in Java.
+
+Honest limit: at 4x1 and 3x1 the title truncates (about eight characters at 4x1,
+four at 3x1) because a cover plus five controls leaves that much room. That is a
+composition trade, not a bug, and it is visible in the sheet.

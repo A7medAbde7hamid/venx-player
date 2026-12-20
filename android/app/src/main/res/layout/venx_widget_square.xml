@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 2x2: the same drawn card with a 48dp cover and three controls. -->
-<!-- The card is one bitmap, drawn by WidgetCard at the launcher's own dp, with a row
-     of invisible buttons over the controls. RemoteViews cannot hold this design: it
-     can only compose stock views at fixed dp, which is why every earlier attempt
-     lost the cover size, the gradient and a control. -->
+<!-- 2x2: the drawn card, three controls -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -15,19 +11,36 @@
         android:scaleType="fitXY"
         android:contentDescription="@string/app_name" />
 
-    <!-- equal slices over the area right of the 112dp cover, matching the drawn glyphs -->
+    <!-- one tight group with even 6dp gaps, centred in the card - the same widths and
+         the same centring the drawing uses, so a tap lands on the glyph it covers -->
     <LinearLayout
         android:id="@+id/widget_controls"
-        android:layout_width="match_parent"
-        android:layout_height="34dp"
-        android:layout_gravity="bottom"
-        android:layout_marginStart="48dp"
+        android:layout_width="wrap_content"
+        android:layout_height="30dp"
+        android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="4dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <ImageButton android:id="@+id/widget_prev" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:contentDescription="@string/widget_prev" />
-        <ImageButton android:id="@+id/widget_play" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:contentDescription="@string/widget_play" />
-        <ImageButton android:id="@+id/widget_next" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:contentDescription="@string/widget_next" />
+        <ImageButton
+            android:id="@+id/widget_prev"
+            android:layout_width="26dp"
+            android:layout_height="match_parent"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/widget_prev" />
+        <ImageButton
+            android:id="@+id/widget_play"
+            android:layout_width="30dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/widget_play" />
+        <ImageButton
+            android:id="@+id/widget_next"
+            android:layout_width="26dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/widget_next" />
     </LinearLayout>
 </FrameLayout>

@@ -47,6 +47,16 @@ public final class WidgetCard {
         float density = context.getResources().getDisplayMetrics().density;
         int w = Math.max(60, Math.round(widthDp * density));
         int h = Math.max(40, Math.round(heightDp * density));
+        // RemoteViews has a bitmap ceiling, and a card over it makes the update throw -
+        // which is how a widget stops following playback without saying anything. Cap
+        // the longest side at 512px; a card is never wider than that on a phone.
+        int longest = Math.max(w, h);
+        if (longest > 512) {
+            float k = 512f / longest;
+            w = Math.round(w * k);
+            h = Math.round(h * k);
+            density = density * k;
+        }
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -64,12 +74,20 @@ public final class WidgetCard {
 
         float inset = INSET_DP * density;
         float pad = PAD_DP * density;
-        // the cover: the card's full height, capped so the words keep their room
-        float coverH = h - 2 * inset;
-        // the layout puts its invisible buttons over the area right of the cover, so
-        // the cover's width is a number the two share rather than one computed twice
-        float coverW = coverWdp * density;
-        RectF cover = new RectF(inset, inset, inset + coverW, inset + coverH);
+        float controlH = CONTROL_H_DP * density;
+        // The cover is the row's height, never the card's: on a tall card that is the
+        // space above the control row, on a short card the whole card is the row. It
+        // is a square tile with margin around it, which is the shape he approved -
+        // a slab running edge to edge is what made the last one stop looking like it.
+        boolean squareCard = widthDp < 150;
+        // 4x2: the row above the controls. 4x1 and 3x1: the card's height. 2x2: a
+        // 56dp tile at the top, because a taller one leaves the words nowhere.
+        float coverH = tallComposition(heightDp) ? (h - 2 * pad - controlH)
+                : (squareCard ? 44 * density : (widthDp < 200 ? 40 * density : 48 * density));
+        float coverW = coverH;
+        float coverTop = (tallComposition(heightDp) || squareCard) ? pad : inset;
+        float coverLeft = (tallComposition(heightDp) || squareCard) ? pad : inset;
+        RectF cover = new RectF(coverLeft, coverTop, coverLeft + coverW, coverTop + coverH);
         float cr = COVER_RADIUS_DP * density;
         if (art != null) {
             Paint img = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -89,41 +107,62 @@ public final class WidgetCard {
             c.drawRoundRect(cover, cr, cr, p);
         }
 
-        // the words, in the space the cover leaves
-        float textLeft = cover.right + pad;
-        float textRight = w - pad;
-        float textWidth = Math.max(10, textRight - textLeft);
-        float titleSize = Math.max(11f * density, Math.min(15f * density, coverH * 0.16f));
-        float artistSize = titleSize * 0.8f;
-
         int controls = controlCount(widthDp, heightDp);
-        float controlH = CONTROL_H_DP * density;
         float controlsTop = h - inset - controlH;
+        // where the words go, and where the controls go: the words stop where the
+        // controls begin, so the two can never run into each other
+        float textLeft = cover.right + pad;
+        float textWidth = Math.max(10, (w - pad) - textLeft);
+        boolean square = squareCard;
+        // a short card has less width to share, so its glyphs are drawn smaller: the
+        // title has to stay readable, and a control is a target, not a picture
+        boolean shortCard = !tallComposition(heightDp) && !squareCard;
+        float[] widths = controls == 5
+                ? (shortCard ? new float[]{22, 22, 26, 22, 22} : new float[]{26, 26, 32, 26, 26})
+                : (shortCard ? new float[]{26, 30, 26} : new float[]{30, 36, 30});
+        float total = 0;
+        for (float x : widths) total += x * density;
+        total += (shortCard ? 4f : GAP_DP) * density * (widths.length - 1);
+        float gx = shortCard ? (w - total - pad) : (w - total) / 2f;
+        if (shortCard) textWidth = Math.max(10, (gx - pad) - textLeft);
+        float cy = shortCard ? (h / 2f) : (controlsTop + controlH / 2f);
+        float titleSize = (square ? 13f : (tallComposition(heightDp) ? 15f : 12f)) * density;
+        float artistSize = titleSize * 0.78f;
+        boolean showArtist = !square && textWidth > 60 * density;
+
+        float coverCentre = coverTop + coverH / 2f;
 
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         text.setTextSize(titleSize);
         text.setColor(ink);
-        float baseline = (controlsTop - inset) / 2f + titleSize * 0.35f;
-        if (controlsTop - inset < titleSize * 2.2f) baseline = (controlsTop + inset) / 2f;
+        // the block's centre is the cover's centre: the title's baseline sits above it
+        // and the artist's below, so the two read as one block against the tile
+        float baseline = coverCentre - artistSize * 0.1f;
+        if (square) {
+            // the words go under the tile at 2x2: beside it there is no room for a word
+            textLeft = coverLeft;
+            textWidth = w - coverLeft - pad;
+            baseline = cover.bottom + titleSize * 1.05f;
+            showArtist = false;
+        }
         c.drawText(ellipsize(title, text, textWidth), textLeft, baseline, text);
         text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-        text.setTextSize(artistSize);
-        text.setColor(inkSoft);
-        c.drawText(ellipsize(artist == null ? "" : artist, text, textWidth), textLeft, baseline + artistSize * 1.35f, text);
+        if (showArtist) {
+            text.setTextSize(artistSize);
+            text.setColor(inkSoft);
+            c.drawText(ellipsize(artist == null ? "" : artist, text, textWidth), textLeft,
+                    baseline + artistSize * 1.45f, text);
+        }
 
-        // The controls divide the area right of the cover into equal slices, and each
-        // glyph is drawn centred in its slice. The invisible buttons in the layout are
-        // laid out with the same equal weights over the same area, so a tap lands on
-        // the glyph it looks like it lands on - no guessing at offsets.
-        float areaLeft = cover.right;
-        float slice = (w - areaLeft) / controls;
-        float cy = controlsTop + controlH / 2f;
+        // One tight group with even 6dp gaps, centred in the card - not a row spread
+        // across it. The invisible buttons in the layout use the same widths and the
+        // same centring, so a tap lands on the glyph it looks like it lands on.
         Paint glyph = new Paint(Paint.ANTI_ALIAS_FLAG);
         glyph.setColor(ink);
         glyph.setStyle(Paint.Style.FILL);
         for (int i = 0; i < controls; i++) {
-            float cx = areaLeft + slice * (i + 0.5f);
+            float cx = gx + widths[i] * density / 2f;
             if (controls == 5) {
                 if (i == 0) drawShuffle(c, glyph, cx, cy, density);
                 else if (i == 1) drawPrev(c, glyph, cx, cy, density);
@@ -135,9 +174,12 @@ public final class WidgetCard {
                 else if (i == 1) drawPlayPause(c, glyph, cx, cy, density, playing);
                 else drawNext(c, glyph, cx, cy, density);
             }
+            gx += widths[i] * density + (shortCard ? 4f : GAP_DP) * density;
         }
         return out;
     }
+
+    private static boolean tallComposition(int heightDp) { return heightDp >= 96; }
 
     private static Bitmap squareCrop(Bitmap src) {
         int size = Math.min(src.getWidth(), src.getHeight());
