@@ -1164,27 +1164,39 @@ public class VenxMediaPlugin extends Plugin {
                 if (p == null) { ret.put("ok", false); ret.put("error", "service"); call.resolve(ret); return; }
                 if (items == null || items.length() == 0) { ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return; }
                 java.util.List<MediaItem> list = new java.util.ArrayList<>();
+                java.util.List<String> uris = new java.util.ArrayList<>();
+                java.util.List<org.json.JSONObject> rows = new java.util.ArrayList<>();
                 for (int i = 0; i < items.length(); i++) {
                     org.json.JSONObject row = items.getJSONObject(i);
                     String uri = row.optString("uri", null);
                     if (uri == null || uri.isEmpty()) continue;
+                    uris.add(uri);
+                    rows.add(row);
+                }
+                // Which rows survive and where playback starts is decided by NativeQueue,
+                // in plain Java, so the phone's own behaviour is tested on a desk rather
+                // than argued about (app/src/test/.../NativeQueueTest).
+                com.venx.music.playback.NativeQueue.Planned plan =
+                        com.venx.music.playback.NativeQueue.plan(uris, startIndex);
+                for (org.json.JSONObject row : rows) {
                     MediaMetadata.Builder meta = new MediaMetadata.Builder()
                             .setTitle(row.optString("title", ""))
                             .setArtist(row.optString("artist", ""))
                             .setAlbumTitle(row.optString("album", ""));
-                    list.add(new MediaItem.Builder().setUri(Uri.parse(uri)).setMediaMetadata(meta.build()).build());
+                    list.add(new MediaItem.Builder().setUri(Uri.parse(row.optString("uri", "")))
+                            .setMediaMetadata(meta.build()).build());
                 }
                 if (list.isEmpty()) { ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return; }
-                if (list.size() != items.length()) {
+                if (plan.dropped() > 0) {
                     // rows with no uri are dropped here, so say how many: a queue that
                     // lands short is the difference between next working and not
                     NativeDiag.note(getContext(), "queue",
-                            "sent=" + items.length() + " kept=" + list.size());
+                            "sent=" + plan.sent + " kept=" + list.size());
                 }
                 endedSent = false;
                 attachErrorListener(p);
                 attachItemListener(p);
-                int index = Math.max(0, Math.min(startIndex, list.size() - 1));
+                int index = plan.start;
                 MediaController c = controller;
                 if (c != null && c.isConnected()) {
                     c.setMediaItems(list, index, (long) (position * 1000));
