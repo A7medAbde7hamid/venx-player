@@ -39,6 +39,14 @@ export async function diagLines(d, sum) {
       .slice(-10)
       .map((e) => Math.round(e.ms));
     if (queued.length) push(tf('diagQueueReady', { list: queued.join(' · ') }));
+    // The number that decides whether Android offers a next button at all: how many
+    // items the session holds and where in them the current track sits.
+    const tl = diag.entries('playback').filter((e) => e.action === 'timeline').slice(-4);
+    if (tl.length) {
+      push(tf('diagTimeline', {
+        list: tl.map((e) => `${e.where}: ${e.items} · ${Number(e.index) + 1} · ${e.next ? t('diagNextYes') : t('diagNextNo')}`).join('  |  '),
+      }));
+    }
   } catch { /* the screen still works without them */ }
 
   // what the phone says about the player itself

@@ -1899,8 +1899,8 @@ Object.assign(STR.ar, {
 
 // ---------- the second half of the tap ----------
 Object.assign(STR.en, {
-  diagQueueReady: 'Tap to the queue being in place: {list} ms',
+  diagQueueReady: 'Tap to the queue being in place: {list} ms', diagTimeline: 'Session timeline - {list}',
 });
 Object.assign(STR.ar, {
-  diagQueueReady: 'من الدوس لحد ما القائمة تبقى جاهزة: {list} مللي',
+  diagQueueReady: 'من الدوس لحد ما القائمة تبقى جاهزة: {list} مللي', diagTimeline: 'اللي في الجلسة - {list}', diagNextYes: 'فيه تالي', diagNextNo: 'مفيش تالي',
 });

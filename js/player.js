@@ -255,6 +255,19 @@ export async function setQueue(tracks, startIndex = 0, context = 'Library', { au
 // on Device check are now different moments: tap to first sound, and tap to the queue
 // being in place. When the first is small and the second is large, the trade is
 // visible instead of invisible.
+// What the session actually holds, written down where Device check can read it. Next
+// is only offered by Android when the timeline has an item after the current one, so
+// this number is the difference between a shade row with next and one without.
+function logTimeline(where) {
+  if (!isNative()) return;
+  Promise.resolve(native.getState()).then((s) => {
+    const items = Number(s?.count || 0);
+    const index = Number(s?.index || 0);
+    const next = items > index + 1 || player.repeat === 'all';
+    import('./diag.js').then((d) => d.playback('timeline', { where, items, index, next })).catch(() => {});
+  }).catch(() => {});
+}
+
 function landFullQueue(track, pressAt) {
   const deadline = performance.now() + 3000;
   let tries = 0;
@@ -268,6 +281,7 @@ function landFullQueue(track, pressAt) {
       player._nativeQueue = true;
       const ms = Math.round(performance.now() - pressAt);
       import('./diag.js').then((d) => d.playback('queue-ready', { ms, track: track.title || '' })).catch(() => {});
+      logTimeline('queue-landed');
     }).catch(() => {
       // One failed push used to leave the service holding a single item for the rest of
       // the session, and with one item the shade offers no next button. Keep trying a
