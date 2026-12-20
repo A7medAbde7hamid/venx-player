@@ -148,6 +148,14 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         String action = intent.getAction();
         if (ACTION_PLAY_PAUSE.equals(action) || ACTION_NEXT.equals(action) || ACTION_PREV.equals(action)
                 || ACTION_SHUFFLE.equals(action) || ACTION_REPEAT.equals(action)) {
+            // Exported is what lets the launcher deliver a button at all; this is what
+            // keeps another app from sending the same action to us directly.
+            String want = widgetToken(context);
+            String got = intent.getStringExtra("venx.widgetToken");
+            if (want == null || want.isEmpty() || !want.equals(got)) {
+                WidgetDiag.record(context, "tap-rejected", action);
+                return;
+            }
             command(context, action);
         }
     }
@@ -649,8 +657,26 @@ public class VenxWidgetProvider extends AppWidgetProvider {
      * fell back to "open the app" and looked like a dead button.
      */
 
+    /** A value only this app can put into a widget intent. The receiver has to be
+     *  exported for the launcher to deliver its buttons at all, so the commands are
+     *  gated on something a foreign app cannot guess rather than on the exported flag. */
+    private static String widgetToken(Context context) {
+        try {
+            android.content.SharedPreferences sp = context.getSharedPreferences("venx_prefs", Context.MODE_PRIVATE);
+            String t = sp.getString("widgetToken", null);
+            if (t == null || t.length() < 16) {
+                t = java.util.UUID.randomUUID().toString().replace("-", "");
+                sp.edit().putString("widgetToken", t).apply();
+            }
+            return t;
+        } catch (Throwable err) {
+            return "";
+        }
+    }
+
     private static PendingIntent pending(Context context, String action, int code) {
-        Intent intent = new Intent(context, VenxWidgetProvider.class).setAction(action);
+        Intent intent = new Intent(context, VenxWidgetProvider.class).setAction(action)
+                .putExtra("venx.widgetToken", widgetToken(context));
         return PendingIntent.getBroadcast(context, code, intent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
