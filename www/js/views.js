@@ -1742,6 +1742,27 @@ export function initPbSeek() {
 // Its two ends belong to things that can move: the first letter of the title and the
 // far edge of the next button. Measured, not hard-coded, so it stays right if either
 // moves - and it mirrors itself when the language does.
+let pbWatch = false;
+
+export function watchPbProgress() {
+  if (pbWatch) return;
+  pbWatch = true;
+  const host = $('#playerbar');
+  const bar = $('#pbProgress');
+  const title = $('#pbTitle');
+  const nextBtn = $('#pbNext');
+  try {
+    // The bar is hidden until something plays, so a measurement taken at boot is a
+    // measurement of nothing. These fire when it appears, when the title changes
+    // length, and when the button row moves - which is every case that matters.
+    new ResizeObserver(() => positionPbProgress()).observe(host);
+    new ResizeObserver(() => positionPbProgress()).observe(title);
+    new ResizeObserver(() => positionPbProgress()).observe(nextBtn);
+    new MutationObserver(() => positionPbProgress()).observe(host, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => positionPbProgress()).observe(title, { childList: true, characterData: true, subtree: true });
+  } catch { /* no observers: the resize listener still covers rotation */ }
+}
+
 export function positionPbProgress() {
   const bar = $('#pbProgress');
   const host = $('#playerbar');
@@ -1753,13 +1774,14 @@ export function positionPbProgress() {
   const n = nextBtn.getBoundingClientRect();
   if (!h.width) return;
   const rtl = getComputedStyle(document.documentElement).direction === 'rtl';
+  const px = (v) => `${Math.round(v * 100) / 100}px`;
   if (rtl) {
     // mirrored: the controls are on the left, the text column on the right
-    bar.style.left = `${Math.round(n.left - h.left)}px`;
-    bar.style.right = `${Math.round(h.right - t.right)}px`;
+    bar.style.left = px(n.left - h.left);
+    bar.style.right = px(h.right - t.right);
   } else {
-    bar.style.left = `${Math.round(t.left - h.left)}px`;
-    bar.style.right = `${Math.round(h.right - n.right)}px`;
+    bar.style.left = px(t.left - h.left);
+    bar.style.right = px(h.right - n.right);
   }
 }
 

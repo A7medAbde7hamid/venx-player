@@ -250,6 +250,15 @@ async function renderSidebarPlaylists() {
 // ---------- now playing ----------
 // Tapping the lock screen card or the widget asks for the player itself, from a
 // cold start or from a running app.
+// The media session's next and previous arrive here: the page owns the list he started
+// from, so it is the page that moves through it. The native side then gets the new
+// track the same way it gets any other, and the notification follows.
+window.__venxSkip = (dir) => {
+  try {
+    if (dir > 0) next(); else prev();
+  } catch { /* nothing playing: nothing to skip */ }
+};
+
 window.__venxOpenPlayer = async () => {
   try {
     if (!player.current) {
@@ -819,6 +828,7 @@ function wire() {
   // the line in the bar is a control now, and its ends are measured from the title and
   // the next button rather than hard-coded
   V.initPbSeek();
+  V.watchPbProgress();
   V.positionPbProgress();
   window.addEventListener('resize', () => V.positionPbProgress());
   window.addEventListener('orientationchange', () => setTimeout(() => V.positionPbProgress(), 250));

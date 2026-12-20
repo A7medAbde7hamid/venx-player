@@ -350,6 +350,37 @@ public class MediaPlaybackService extends MediaSessionService {
         // The session now always advertises both directions; with nothing to move to,
         // the press simply does nothing, which is better than a missing button.
         Player advertised = new androidx.media3.common.ForwardingPlayer(player) {
+            // Next and previous are the page's queue, not this player's one item. The
+            // command is handed to the page, which owns the list he started from, and
+            // the page pushes the new track back here. Without this the buttons are
+            // advertised and do nothing, which is what he reported.
+            // If the whole queue really is behind the sound, the player moves through
+            // it here and nothing else needs to know. Only when it holds a single item -
+            // the case he hit - is the press handed to the page, which owns the list.
+            @Override
+            public void seekToNext() {
+                if (player != null && player.hasNextMediaItem()) { player.seekToNext(); return; }
+                MainActivity.callJs("window.__venxSkip&&window.__venxSkip(1);");
+            }
+
+            @Override
+            public void seekToNextMediaItem() {
+                if (player != null && player.hasNextMediaItem()) { player.seekToNextMediaItem(); return; }
+                MainActivity.callJs("window.__venxSkip&&window.__venxSkip(1);");
+            }
+
+            @Override
+            public void seekToPrevious() {
+                if (player != null && player.hasPreviousMediaItem()) { player.seekToPrevious(); return; }
+                MainActivity.callJs("window.__venxSkip&&window.__venxSkip(-1);");
+            }
+
+            @Override
+            public void seekToPreviousMediaItem() {
+                if (player != null && player.hasPreviousMediaItem()) { player.seekToPreviousMediaItem(); return; }
+                MainActivity.callJs("window.__venxSkip&&window.__venxSkip(-1);");
+            }
+
             @Override
             public Player.Commands getAvailableCommands() {
                 return super.getAvailableCommands().buildUpon()

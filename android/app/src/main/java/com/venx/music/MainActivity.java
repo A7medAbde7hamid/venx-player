@@ -86,6 +86,18 @@ public class MainActivity extends BridgeActivity {
         } catch (Throwable ignored) { /* the web layer will ask instead */ }
     }
 
+    /** Run a snippet in the page, from anywhere in the app. Used by the media session:
+     *  its next and previous belong to the page's queue, not to the player object that
+     *  holds the one track the notification is about. */
+    static void callJs(String code) {
+        MainActivity a = current;
+        try {
+            if (a != null && a.bridge != null && a.bridge.getWebView() != null) {
+                a.bridge.getWebView().evaluateJavascript("(function(){try{" + code + "}catch(e){}})()", null);
+            }
+        } catch (Throwable ignored) { /* the page will catch up on its own */ }
+    }
+
     static String takeOpen() {
         String v = pendingOpen;
         pendingOpen = null;

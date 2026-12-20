@@ -291,7 +291,7 @@ body[data-scrolled="true"] .topbar{ background:var(--bg); }
    the second line of text. It now begins where the cover ends - mirrored with the
    language, because in Arabic the cover is on the right - and it sits in the four
    dp the taller bar gave it, below the text instead of through it. */
-.pb-progress{ bottom:7px; inset-inline-start:53px; inset-inline-end:16px; height:2px; border-radius:2px; }
+.pb-progress{ bottom:7px; inset-inline-start:53px; inset-inline-end:16px; height:2px; min-height:0; max-height:2px; border-radius:1px; }
 
 /* ---------- motion: slower, softer, nothing snaps ---------- */
 :root{ --ease-soft:cubic-bezier(.33,0,.15,1); }
@@ -1701,7 +1701,7 @@ html[dir="rtl"] .scroller{
    Six dp of air under a 2dp line is not air he can see - the line read as pinned to
    the card's bottom edge, which is what he sent a crop of. Ten dp reads as inset at
    arm's length, and the card keeps the same height. */
-.pb-progress{ inset-inline-start:53px; inset-inline-end:16px; bottom:7px; height:2px; border-radius:2px; }
+.pb-progress{ inset-inline-start:53px; inset-inline-end:16px; bottom:7px; height:2px; min-height:0; max-height:2px; border-radius:1px; }
 .pb-progress i{ border-radius:2px; }
 
 /* The file-write block in the edit sheet: what this file can hold, said before
@@ -1875,7 +1875,7 @@ html.light .toast{ background:#fff; border-color:rgba(0,0,0,.10); }
    and its ends are set from the layout in script: the first letter of the title at one
    end, the far edge of the next button at the other. The artist line sits 3px higher,
    lifted by transform so the block around it does not move. */
-.pb-progress{ left:53px; right:16px; touch-action:none; cursor:pointer; }
+.pb-progress{ left:53px; right:16px; touch-action:none; cursor:pointer; height:2px; min-height:0; max-height:2px; }
 .pb-progress::before{ content:''; position:absolute; inset:-9px 0; }
 .pb-progress::after{ content:''; position:absolute; top:-3px; width:8px; height:8px; border-radius:50%;
   background:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--bg) 70%, transparent);
