@@ -76,6 +76,19 @@ export async function fixUntaggedTitles() {
 // stay in the database and out of the library unless the switch brings them back.
 const RECORDING_FOLDER = /(^|[\\/])\s*(call(s)?( recordings?)?|recordings?|call ?recorder|voice ?recorder|voice ?memos?|recorder)\s*([\\/]|$)/i;
 const RECORDING_TITLE = /^(call|call recording|recording|record|voice ?note|voice ?memo|new recording( \d+)?|rec(ording)? ?\d+)$/i;
+/** How many recording files were hidden and across how many folders, with no folder
+ *  name kept: those names are people's names, and Device check is a screen he
+ *  screenshots and a text he pastes. Pure, so the shape can be tested directly. */
+export function hiddenFoldersOf(tracks) {
+  const by = new Map();
+  for (const t of tracks || []) {
+    if (!isCallRecording(t)) continue;
+    const f = (t.relPath || t.folder || '').split('/').slice(0, -1).join('/') || '(root)';
+    by.set(f, (by.get(f) || 0) + 1);
+  }
+  return [...by.values()].map((n) => ({ n }));
+}
+
 export function isCallRecording(t) {
   const path = `${t.relPath || ''} ${t.folder || ''}`.trim();
   const title = String(t.title || '').trim();
@@ -96,17 +109,10 @@ export async function loadLibrary() {
   const settings = await getSettings();
   lib.tracks = settings.hideCalls === false ? tracks : tracks.filter((t) => !isCallRecording(t));
   lib.hiddenCalls = tracks.length - lib.tracks.length;
-  // Keep what was hidden, with its folder, so the app can say exactly which
-  // folders it treated as recordings instead of leaving it a mystery.
-  lib.hiddenFolders = settings.hideCalls === false ? [] : (() => {
-    const by = new Map();
-    for (const t of tracks) {
-      if (!isCallRecording(t)) continue;
-      const f = (t.relPath || t.folder || '').split('/').slice(-2).join('/') || '(root)';
-      by.set(f, (by.get(f) || 0) + 1);
-    }
-    return [...by.entries()].map(([folder, n]) => ({ folder, n })).sort((a, b) => b.n - a.n);
-  })();
+  // How many files were treated as recordings, and how many folders they came from.
+  // The folder names are not kept: a recording folder is named after whoever was on
+  // the call, and Device check is a screen he screenshots and a text he pastes.
+  lib.hiddenFolders = settings.hideCalls === false ? [] : hiddenFoldersOf(tracks);
   lib.sources = sources;
   const pendingHay = [];
   lib.byId = new Map(tracks.map((t) => [t.id, t]));

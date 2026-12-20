@@ -50,3 +50,12 @@ test('a queue holding the same track twice keeps both, and repeat all still stop
   assert.deepEqual(windowAfter(q2, 0, 'all', 6).map((t) => t.id), ['a', 'b', 'a', 'c']);
   assert.deepEqual(windowAfter(q2, 2, 'all', 6).map((t) => t.id), ['a', 'c', 'a', 'b']);
 });
+
+test('a window built from the shuffle order follows that order, not the library', async () => {
+  const { windowOf } = await import('../../js/player.js');
+  // queue rows 0..5, shuffled to 4,1,5,0,3,2: the phone must be given 4 then 1 then 5
+  const order = [4, 1, 5, 0, 3, 2];
+  assert.deepEqual(windowOf(order, 0, 'off', 3), [4, 1, 5]);
+  assert.deepEqual(windowOf(order, 4, 'off', 5), [3, 2]);
+  assert.deepEqual(windowOf(order, 4, 'all', 4), [3, 2, 4, 1]);
+});

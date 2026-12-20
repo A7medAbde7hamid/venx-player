@@ -659,14 +659,28 @@ public class MediaPlaybackService extends MediaSessionService {
     private final java.util.List<androidx.media3.common.MediaItem> tail =
             new java.util.ArrayList<>();
     private volatile int tailCursor = 0;
+    // Which selection the tail belongs to. A tail mapped while he tapped another
+    // album must not land behind the new one, so the service drops a tail whose
+    // generation is not the selection it is playing.
+    private volatile int queueGeneration = 0;
+    private volatile int tailGeneration = -1;
     private static final int TAIL_CHUNK = 20;
 
     /** Replace the stored tail. Called from a worker thread; the list is copied. */
-    public void setTail(java.util.List<androidx.media3.common.MediaItem> rest) {
+    /** The generation of the selection now playing. Called when a queue is set. */
+    public int queueGeneration() { return queueGeneration; }
+
+    public void setQueueGeneration(int generation) {
+        queueGeneration = generation;
+    }
+
+    public void setTail(java.util.List<androidx.media3.common.MediaItem> rest, int generation) {
+        if (generation != queueGeneration) return;      // a newer selection owns the player
         synchronized (tail) {
             tail.clear();
             if (rest != null) tail.addAll(rest);
             tailCursor = 0;
+            tailGeneration = generation;
         }
         // The player belongs to the main thread; a caller on a worker thread must not
         // touch it, so the append is posted rather than run here.
@@ -686,6 +700,7 @@ public class MediaPlaybackService extends MediaSessionService {
             int ahead = p.getMediaItemCount() - (p.getCurrentMediaItemIndex() + 1);
             java.util.List<androidx.media3.common.MediaItem> chunk;
             synchronized (tail) {
+                if (tailGeneration != queueGeneration) return;   // stale rows, never appended
                 int take = com.venx.music.playback.NativeQueue.tailChunk(
                         ahead, tail.size() - tailCursor, TAIL_CHUNK);
                 if (take <= 0) return;

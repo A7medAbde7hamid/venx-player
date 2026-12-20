@@ -363,9 +363,9 @@ export const native = {
     if (!this.available()) return;
     try { await plugin().clearCrashLog(); } catch {}
   },
-  async setPlaylist(items, startIndex = 0, position = 0, tapAt = 0) {
+  async setPlaylist(items, startIndex = 0, position = 0, tapAt = 0, gen = 0) {
     if (!this.available()) return { ok: false, error: 'web' };
-    try { return await plugin().setPlaylist({ items, startIndex, position, t0: tapAt }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+    try { return await plugin().setPlaylist({ items, startIndex, position, t0: tapAt, gen }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
   async takeOpenRequest() {
     if (!this.available()) return null;
@@ -382,13 +382,13 @@ export const native = {
   /** The rows the page will not hand over in the first window. The service keeps them
    *  and appends them itself as the player nears the end of what it holds, so playback
    *  continues with the page asleep - which is the whole point of the window. */
-  async setTail(items) {
+  async setTail(items, gen = 0) {
     if (!this.available()) return { ok: false, error: 'web' };
-    try { return await plugin().setTail({ items }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+    try { return await plugin().setTail({ items, gen }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
-  async insertQueueItems(index, items) {
+  async insertQueueItems(index, items, gen = 0) {
     if (!this.available()) return { ok: false, error: 'web' };
-    try { return await plugin().insertQueueItems({ index, items }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+    try { return await plugin().insertQueueItems({ index, items, gen }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
   async skipToIndex(index) {
     if (!this.available()) return { ok: false, error: 'web' };

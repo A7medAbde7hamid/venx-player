@@ -47,3 +47,20 @@ test('private fields are dropped from a log entry and counts are kept', () => {
   assert.ok(!JSON.stringify(e).includes('Sample'), JSON.stringify(e));
   assert.ok(!JSON.stringify(e).includes('01000000000'));
 });
+
+test('the hidden-recording summary carries counts and no folder name', async () => {
+  const { hiddenFoldersOf } = await import('../../js/library.js');
+  const rows = hiddenFoldersOf([
+    { relPath: 'Recordings/Sample Contact/01000000000.m4a' },
+    { relPath: 'Recordings/Sample Contact/01000000000 (2).m4a' },
+    { relPath: 'Call/Sample Contact 2/rec_3.m4a' },
+    { relPath: 'Music/Song.mp3' },
+  ]);
+  const text = JSON.stringify(rows);
+  assert.ok(!text.includes('Sample Contact'), text);
+  assert.ok(!text.includes('01000000000'), text);
+  assert.ok(!text.includes('Recordings'), text);
+  assert.equal(rows.reduce((n, r) => n + r.n, 0), 3);
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((r) => Object.keys(r).length === 1 && typeof r.n === 'number'));
+});

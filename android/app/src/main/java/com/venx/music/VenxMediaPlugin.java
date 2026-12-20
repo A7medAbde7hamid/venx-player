@@ -1140,9 +1140,10 @@ public class VenxMediaPlugin extends Plugin {
     @PluginMethod
     public void setTail(PluginCall call) {
         final JSArray items = call.getArray("items");
+        final int gen = call.getInt("gen", 0);
         if (items == null || items.length() == 0) {
             MediaPlaybackService svc = MediaPlaybackService.get();
-            if (svc != null) svc.setTail(new java.util.ArrayList<>());
+            if (svc != null) svc.setTail(new java.util.ArrayList<>(), gen);
             JSObject ret = new JSObject();
             ret.put("ok", true);
             ret.put("count", 0);
@@ -1164,7 +1165,7 @@ public class VenxMediaPlugin extends Plugin {
                             .setMediaMetadata(meta.build()).build());
                 }
                 MediaPlaybackService svc = MediaPlaybackService.get();
-                if (svc != null) svc.setTail(list);
+                if (svc != null) svc.setTail(list, gen);
                 JSObject ret = new JSObject();
                 ret.put("ok", svc != null);
                 ret.put("count", list.size());
@@ -1198,6 +1199,7 @@ public class VenxMediaPlugin extends Plugin {
         final JSArray items = call.getArray("items");
         final int startIndex = call.getInt("startIndex", 0);
         final double position = call.getDouble("position", 0d);
+        final int gen = call.getInt("gen", 0);
         onMain(() -> {
             JSObject ret = new JSObject();
             if (seq != queueSeq.get()) {
@@ -1322,9 +1324,15 @@ public class VenxMediaPlugin extends Plugin {
     public void insertQueueItems(PluginCall call) {
         final JSArray items = call.getArray("items");
         final int at = call.getInt("index", -1);
+        final int gen = call.getInt("gen", 0);
         onMain(() -> {
             JSObject ret = new JSObject();
             try {
+                // Rows for a selection he has already left must not land in the new one.
+                MediaPlaybackService svcGen = MediaPlaybackService.get();
+                if (svcGen != null && gen != svcGen.queueGeneration()) {
+                    ret.put("ok", false); ret.put("error", "stale"); call.resolve(ret); return;
+                }
                 ExoPlayer p = player();
                 if (p == null || items == null || items.length() == 0) {
                     ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return;

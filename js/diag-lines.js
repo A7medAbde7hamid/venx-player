@@ -4,6 +4,7 @@
 import { t, tf } from './i18n.js';
 import { lib } from './library.js';
 import { getSettings } from './db.js';
+import { entries } from './diag.js';
 
 export async function diagLines(d, sum) {
   const L = [];
@@ -161,13 +162,25 @@ export async function diagLines(d, sum) {
   }));
   push(st.crossfade ? tf('diagFadeOn', { sec: st.crossfade }) : t('diagFadeOff'));
 
-  const hiddenList = (lib.hiddenFolders || []).slice(0, 4).map((h) => `${h.folder} (${h.n})`).join(', ');
-  push(hiddenList ? tf('diagHiddenList', { list: hiddenList }) : t('diagNoHidden'));
+  // Counts only. The sheet is read off a screenshot and pasted into reports, so it
+  // says how many, never which folder: those names are people's names.
+  const hiddenFolders = (lib.hiddenFolders || []).length;
+  const hiddenFiles = (lib.hiddenFolders || []).reduce((n, h) => n + (Number(h.n) || 0), 0);
+  push(hiddenFolders ? tf('diagHiddenCount', { files: hiddenFiles, folders: hiddenFolders }) : t('diagNoHidden'));
 
   push(tf('diagCard', {
     next: d.hasNext ? t('diagNextYes') : t('diagNextNo'),
     prev: d.hasPrev ? t('diagPrevYes') : t('diagPrevNo'),
   }));
+
+  // Whether the phone got the rest of the queue. Without this line the only symptom
+  // of a failed hand-off is that playback stops after the window, which is the very
+  // thing that was reported - so it is named here instead of guessed at.
+  try {
+    const tails = entries('playback').filter((e) => e.action === 'tail');
+    const last = tails[tails.length - 1];
+    if (last) push(last.ok ? tf('diagTailOk', { rows: Number(last.count) || 0 }) : t('diagTailFailed'));
+  } catch { /* a missing line is not worth a broken sheet */ }
 
   const lat = typeof d.loadLatencyMs === 'number' ? d.loadLatencyMs : -1;
   push(lat >= 0 ? tf('diagLatency', { ms: lat }) : t('diagLatencyNone'));

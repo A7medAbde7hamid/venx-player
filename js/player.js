@@ -180,8 +180,11 @@ export function initPlayer({ resolve }) {
       // The phone's timeline does not have to start at the first row of the queue: a
       // seeded window starts at the track he tapped. The base says which queue row
       // the phone's item 0 is, so a transition maps back to the right track.
-      const base = Number(player._nativeBase) || 0;
-      const i = base + Number(d?.index);
+      const rows = player._nativeRows || [];
+      const raw = Number(d?.index);
+      const i = Number.isFinite(raw) && rows[raw] != null
+        ? rows[raw]
+        : (Number(player._nativeBase) || 0) + raw;
       if (!Number.isFinite(i) || i === player.index || !player.queue[i]) return;
       player.index = i;
       player._orderPos = Math.max(0, player._order.indexOf(i));
@@ -257,10 +260,10 @@ async function restore() {
  *  for and the ones after it, up to `size`. Repeat all wraps; repeat off stops at the
  *  end of the list, because inventing a track past the end is not the same as playing
  *  one. Pure, so the window can be tested without a phone. */
-export function windowAfter(queue, start, repeat, size = 20) {
-  const list = Array.isArray(queue) ? queue : [];
+export function windowOf(order, at0, repeat, size = 20) {
+  const list = Array.isArray(order) ? order : [];
   if (!list.length) return [];
-  const at = Math.max(0, Math.min(start, list.length - 1));
+  const at = Math.max(0, Math.min(at0, list.length - 1));
   const out = [list[at]];
   for (let k = 1; k < size; k++) {
     const i = at + k;
@@ -276,6 +279,21 @@ export function windowAfter(queue, start, repeat, size = 20) {
   return out;
 }
 
+/** The same window, over a queue of tracks rather than a list of positions. */
+export function windowAfter(queue, start, repeat, size = 20) {
+  const list = Array.isArray(queue) ? queue : [];
+  if (!list.length) return [];
+  return windowOf(list, start, repeat, size);
+}
+
+/** The queue indices in the order they will play: his shuffle order when shuffle is
+ *  on, the library order when it is not. The phone is given rows from this order, so a
+ *  backgrounded app plays the same next track the screen would have played. */
+function playbackOrder() {
+  if (!player.shuffle || !player._order.length) return player.queue.map((_, i) => i);
+  return player._order.slice();
+}
+
 export async function setQueue(tracks, startIndex = 0, context = 'Library', { autoplay = true } = {}) {
   player.queue = tracks.slice();
   player.context = context;
@@ -285,6 +303,7 @@ export async function setQueue(tracks, startIndex = 0, context = 'Library', { au
   // previous in the notification work, and what keeps playing across tracks
   // with the screen off. One item at a time stays as the fallback.
   player._nativeQueue = false;
+  player._queueGen = (Number(player._queueGen) || 0) + 1;
   if (isNative() && player.queue.length > 1) {
     const ok = await handQueueToNative();
     if (ok) return;
@@ -379,8 +398,15 @@ async function handQueueToNative() {
     // up to twenty. The phone can then move to the next track on its own when a song
     // ends with the app in the background, which is the whole point - and the rest of
     // the queue still follows behind the sound.
-    const seed = windowAfter(player.queue, start, player.repeat, 20).map(item);
-    player._nativeBase = start;          // the phone's item 0 is the track he tapped
+    const order = playbackOrder();
+    const at = player.shuffle ? Math.max(0, player._orderPos) : start;
+    const seedRows = windowOf(order, at, player.repeat, 20);
+    const seed = seedRows.map((qi) => item(player.queue[qi]));
+    // Which queue row each of the phone's items is. A window that wraps, or one built
+    // from a shuffle order, cannot be described by a single starting number.
+    player._nativeRows = seedRows;
+    player._nativeBase = seedRows[0] ?? start;
+    player._seedEnd = at + seedRows.length;
     const pending = native.setPlaylist(seed, 0, 0, pressAt);
     const res = await Promise.race([pending, new Promise((r) => setTimeout(() => r(null), 150))]);
     if (res && !res.ok && res.error !== 'superseded') return false;
@@ -450,6 +476,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   const track = player.queue[player.index];
   if (!track) return;
   const token = supersedeLoads();
+  player._queueGen = (Number(player._queueGen) || 0) + 1;
   const pressAt = performance.now();
   player._pressAt = pressAt;
   player.current = track;
@@ -489,11 +516,14 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       // A skip lands here, and this used to send one item - which put the phone back
       // in exactly the state that stopped playback in the background. The window goes
       // over again, so a skip keeps the timeline it had.
-      const seedTracks = windowAfter(player.queue, player.index, player.repeat, 20);
-      player._seedEnd = player.index + seedTracks.length;
-      player._nativeBase = player.index;
-      const res = seedTracks.length > 1
-        ? await native.setPlaylist(seedTracks.map(nativeItem), 0, seek || 0, player._pressAt || 0)
+      const order = playbackOrder();
+      const at = player.shuffle ? Math.max(0, player._orderPos) : player.index;
+      const seedRows = windowOf(order, at, player.repeat, 20);
+      player._nativeRows = seedRows;
+      player._seedEnd = at + seedRows.length;
+      player._nativeBase = seedRows[0] ?? player.index;
+      const res = seedRows.length > 1
+        ? await native.setPlaylist(seedRows.map((qi) => nativeItem(player.queue[qi])), 0, seek || 0, player._pressAt || 0, player._queueGen)
         : await native.load({
           uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
           title: track.title, artist: sessionArtist(track), album: track.album || '',
@@ -740,12 +770,21 @@ let advancedFor = null;
 function handTailToService(token) {
   if (!isNative() || player._nativeQueue) return;
   const from = Number(player._seedEnd) || 0;
-  const rest = player.queue.slice(from, from + 400);
+  const order = playbackOrder();
+  const rest = order.slice(from, from + 400).map((qi) => player.queue[qi]).filter(Boolean);
   if (!rest.length) return;
-  Promise.resolve(native.setTail?.(rest.map(nativeItem))).then((res) => {
-    if (token !== loadToken) return;
-    if (res && res.ok) player._tailRows = Number(res.count) || rest.length;
-  }).catch(() => {});
+  const gen = player._queueGen;
+  Promise.resolve(native.setTail?.(rest.map(nativeItem), gen)).then((res) => {
+    const ok = !!(res && res.ok);
+    if (ok) player._tailRows = Number(res.count) || rest.length;
+    // Named, not swallowed: a tail that never lands is the state that stopped playback
+    // in the background, and Device check now says so in one line.
+    import('./diag.js').then((d) => d.playback('tail', {
+      ok, count: ok ? player._tailRows : 0, error: ok ? '' : String(res?.error || 'absent'),
+    })).catch(() => {});
+  }).catch((err) => {
+    import('./diag.js').then((d) => d.playback('tail', { ok: false, count: 0, error: 'bridge' })).catch(() => {});
+  });
 }
 
 // The phone holds a window of twenty, so a long album would run out of next item
@@ -758,12 +797,14 @@ function topUpNativeWindow() {
   if (player.repeat === 'all') return;            // wrapping inside the window is the phone's job
   if (end >= player.queue.length) return;
   if (end - player.index > 4) return;
-  const more = windowAfter(player.queue, end, 'off', 20);
-  if (!more.length) return;
-  player._seedEnd = end + more.length;
+  const order = playbackOrder();
+  const rows = windowOf(order, end, 'off', 20);
+  if (!rows.length) return;
+  player._seedEnd = end + rows.length;
+  const items = rows.map((qi) => nativeItem(player.queue[qi]));
   Promise.resolve(native.getState()).then((s) => {
     const at = Number(s?.count) || 0;
-    return native.insertQueueItems(at, more.map(nativeItem));
+    return native.insertQueueItems(at, items, player._queueGen);
   }).catch(() => {});
 }
 
