@@ -110,7 +110,11 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         final java.util.concurrent.atomic.AtomicBoolean landed =
                 new java.util.concurrent.atomic.AtomicBoolean(false);
         final android.os.Handler slow = new android.os.Handler(android.os.Looper.getMainLooper());
-        final Runnable openIfSlow = () -> { if (!landed.get()) openApp(context); };
+        final Runnable openIfSlow = () -> {
+            if (landed.get()) return;
+            WidgetDiag.record(context, "tap-timeout", action);
+            openApp(context);
+        };
         slow.postDelayed(openIfSlow, 3500);
         try {
             SessionToken token = new SessionToken(context,
@@ -128,17 +132,31 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                         // headphone route receiver does, then run the command.
                         boolean empty = controller.getMediaItemCount() == 0
                                 && controller.getCurrentMediaItem() == null;
+                        boolean restored = false;
                         if (empty) {
-                            if (!restoreLast(context, controller)) {
-                                // nothing to restore: the only useful thing left is the app
-                                WidgetDiag.record(context, "tap-empty", action);
+                            String why = restoreLast(context, controller);
+                            if (why != null) {
+                                // nothing to restore, and the reason is written down so an
+                                // empty preference and a broken one do not read the same
+                                WidgetDiag.record(context, "tap-empty", action + ": " + why);
                                 landed.set(true);
                                 slow.removeCallbacks(openIfSlow);
                                 openApp(context);
                                 return;
                             }
+                            restored = true;
                         }
-                        if (ACTION_NEXT.equals(action)) controller.seekToNextMediaItem();
+                        // After a restore the queue holds one item, so a skip has nowhere
+                        // to go and a toggle has nothing to toggle - and none of them
+                        // would make a sound, which is the same dead button in a smaller
+                        // size. On a cold widget every control can only mean "start the
+                        // music", so the flags are set and the track plays.
+                        if (restored) {
+                            if (ACTION_SHUFFLE.equals(action)) controller.setShuffleModeEnabled(true);
+                            else if (ACTION_REPEAT.equals(action)) controller.setRepeatMode(androidx.media3.common.Player.REPEAT_MODE_ALL);
+                            controller.play();
+                        }
+                        else if (ACTION_NEXT.equals(action)) controller.seekToNextMediaItem();
                         else if (ACTION_PREV.equals(action)) controller.seekToPreviousMediaItem();
                         else if (ACTION_SHUFFLE.equals(action)) controller.setShuffleModeEnabled(!controller.getShuffleModeEnabled());
                         else if (ACTION_REPEAT.equals(action)) {
@@ -170,12 +188,12 @@ public class VenxWidgetProvider extends AppWidgetProvider {
 
     /** Puts the last track back into an empty session. Returns false when there is
      *  nothing remembered to put back. */
-    private static boolean restoreLast(Context context, MediaController controller) {
+    private static String restoreLast(Context context, MediaController controller) {
         try {
             android.content.SharedPreferences sp =
                     context.getSharedPreferences("venx_prefs", Context.MODE_PRIVATE);
             String uri = sp.getString("lastUri", null);
-            if (uri == null || uri.isEmpty()) return false;
+            if (uri == null || uri.isEmpty()) return "no lastUri";
             androidx.media3.common.MediaMetadata md = new androidx.media3.common.MediaMetadata.Builder()
                     .setTitle(sp.getString("lastTitle", ""))
                     .setArtist(sp.getString("lastArtist", ""))
@@ -186,9 +204,9 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                     .build(), Math.max(0L, sp.getLong("lastPosMs", 0)));
             controller.prepare();
             WidgetDiag.record(context, "restore", uri);
-            return true;
+            return null;
         } catch (Throwable err) {
-            return false;
+            return "restore failed: " + err;
         }
     }
 
