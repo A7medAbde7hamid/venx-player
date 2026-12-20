@@ -46,7 +46,7 @@ public final class WidgetCard {
         public int w, h, count;
         public float pad, artSize, artX, artY;
         public float colLeft, colW, titleY, titleSize, artistY, artistSize, barY;
-        public float rowLeft, rowCentreY, rowW, btnW, gap, glyph;
+        public float rowLeft, rowCentreY, rowW, btnW, gap, glyph, radius;
         public boolean rtl, centre;
     }
 
@@ -105,6 +105,11 @@ public final class WidgetCard {
             spread(g);
         }
         if (comp != SQUARE) g.artX = rtl ? w - g.pad - g.artSize : g.pad;
+        // The card's own corner, as a share of the card rather than a fixed number, so the
+        // 4x2 and a 2x2 of the same height read as one family. The floor keeps the short
+        // cards from turning into rectangles; the cap keeps a big square from becoming a
+        // circle.
+        g.radius = Math.max(10f, Math.min(Math.min(w, h) * 0.11f, Math.min(h / 2f, 24f)));
         return g;
     }
 
@@ -167,7 +172,7 @@ public final class WidgetCard {
     // ---------- the glass -------------------------------------------------------
 
     private static void drawGlass(Canvas c, float w, float h, Geo g, int tint, int tr, int tg, int tb, float d) {
-        float radius = Math.min(h / 2f, 18 * d); // one radius at every size
+        float radius = g.radius * d;   // one share of the card, whatever its size
         RectF box = new RectF(0, 0, w, h);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -299,55 +304,113 @@ public final class WidgetCard {
         }
     }
 
-    /** Every glyph is drawn from a 24-unit box, so one number (its size) places it. */
+    /**
+     * Every glyph is drawn from one 24-unit box, so a single number (its size) places it.
+     *
+     * They are one family: the same stroke weight, the same corner rounding, and no sharp
+     * point anywhere. The shapes that are solid - play, the two skips, pause - are filled
+     * with rounded corners; the two arrows are stroked with round caps and round joins, so
+     * every bend and every arrow head is soft. Nothing is smaller than 2 units at 24, so
+     * each glyph still reads at 20dp in the 4x1.
+     */
     private static void drawGlyph(Canvas c, String kind, float cx, float cy, float size, int colour,
                                   float d) {
         float k = size / 24f;
         float ox = cx - size / 2f, oy = cy - size / 2f;
-        float[][] seg;
-        boolean filled = true;
-        switch (kind) {
-            case "pause":
-                seg = new float[][]{{7, 5, 10.2f, 5, 10.2f, 19, 7, 19}, {13.8f, 5, 17, 5, 17, 19, 13.8f, 19}};
-                break;
-            case "prev":
-                seg = new float[][]{{6, 5, 8.4f, 5, 8.4f, 19, 6, 19}, {20, 5, 20, 19, 9.2f, 12}};
-                break;
-            case "next":
-                seg = new float[][]{{15.6f, 5, 18, 5, 18, 19, 15.6f, 19}, {4, 5, 4, 19, 14.8f, 12}};
-                break;
-            case "play":
-                seg = new float[][]{{8, 5, 19, 12, 8, 19}};
-                break;
-            case "repeat":
-                seg = new float[][]{
-                        {7, 7, 17, 7, 17, 10, 21, 6, 17, 2, 17, 5, 5, 5, 5, 11, 7, 11},
-                        {17, 17, 7, 17, 7, 14, 3, 18, 7, 22, 7, 19, 19, 19, 19, 13, 17, 13}};
-                break;
-            default: // shuffle: two crossing arrows, stroked
-                filled = false;
-                seg = new float[][]{
-                        {16, 3, 21, 3, 21, 8}, {4, 20, 21, 3}, {21, 16, 21, 21, 16, 21},
-                        {15, 15, 21, 21}, {4, 4, 9, 9}};
-        }
+        // one weight for everything: 2.4 units of the 24-unit box
+        float stroke = Math.max(1.5f, 2.4f * k);
+        float round = 2.3f;          // corner rounding of the solid shapes, in box units
         Path path = new Path();
-        for (float[] poly : seg) {
-            for (int i = 0; i + 1 < poly.length; i += 2) {
-                float px = ox + poly[i] * k, py = oy + poly[i + 1] * k;
-                if (i == 0) path.moveTo(px, py); else path.lineTo(px, py);
-            }
-            path.close();
-        }
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(colour);
-        if (filled) {
-            p.setStyle(Paint.Style.FILL);
-        } else {
+        boolean stroked = false;
+
+        switch (kind) {
+            case "play":
+                roundedPoly(path, ox, oy, k, round, new float[]{8.4f, 4.6f, 19.6f, 12f, 8.4f, 19.4f});
+                break;
+            case "pause":
+                roundedBar(path, ox, oy, k, 7.1f, 4.8f, 10.1f, 19.2f, 1.5f);
+                roundedBar(path, ox, oy, k, 13.9f, 4.8f, 16.9f, 19.2f, 1.5f);
+                break;
+            case "prev":
+                roundedBar(path, ox, oy, k, 5.4f, 4.8f, 8.4f, 19.2f, 1.5f);
+                roundedPoly(path, ox, oy, k, round, new float[]{19.8f, 4.6f, 19.8f, 19.4f, 9.6f, 12f});
+                break;
+            case "next":
+                roundedBar(path, ox, oy, k, 15.6f, 4.8f, 18.6f, 19.2f, 1.5f);
+                roundedPoly(path, ox, oy, k, round, new float[]{4.2f, 4.6f, 4.2f, 19.4f, 14.4f, 12f});
+                break;
+            case "repeat":
+                stroked = true;
+                // top arrow out to the right, bottom arrow back to the left, both with
+                // rounded bends and a soft head
+                path.moveTo(ox + 5.6f * k, oy + 11.4f * k);
+                path.lineTo(ox + 5.6f * k, oy + 8.2f * k);
+                path.quadTo(ox + 5.6f * k, oy + 6.4f * k, ox + 7.4f * k, oy + 6.4f * k);
+                path.lineTo(ox + 16.0f * k, oy + 6.4f * k);
+                path.moveTo(ox + 14.2f * k, oy + 4.3f * k);
+                path.lineTo(ox + 16.6f * k, oy + 6.4f * k);
+                path.lineTo(ox + 14.2f * k, oy + 8.5f * k);
+                path.moveTo(ox + 18.4f * k, oy + 12.6f * k);
+                path.lineTo(ox + 18.4f * k, oy + 15.8f * k);
+                path.quadTo(ox + 18.4f * k, oy + 17.6f * k, ox + 16.6f * k, oy + 17.6f * k);
+                path.lineTo(ox + 8.0f * k, oy + 17.6f * k);
+                path.moveTo(ox + 9.8f * k, oy + 15.5f * k);
+                path.lineTo(ox + 7.4f * k, oy + 17.6f * k);
+                path.lineTo(ox + 9.8f * k, oy + 19.7f * k);
+                break;
+            default: // shuffle: two crossing arrows that bend rather than meet at a corner
+                stroked = true;
+                path.moveTo(ox + 4.2f * k, oy + 17.2f * k);
+                path.quadTo(ox + 11.4f * k, oy + 17.2f * k, ox + 15.4f * k, oy + 9.6f * k);
+                path.quadTo(ox + 16.6f * k, oy + 7.2f * k, ox + 17.8f * k, oy + 6.6f * k);
+                path.moveTo(ox + 15.4f * k, oy + 4.4f * k);
+                path.lineTo(ox + 18.6f * k, oy + 4.9f * k);
+                path.lineTo(ox + 18.0f * k, oy + 8.1f * k);
+                path.moveTo(ox + 4.2f * k, oy + 6.8f * k);
+                path.quadTo(ox + 11.4f * k, oy + 6.8f * k, ox + 15.4f * k, oy + 14.4f * k);
+                path.quadTo(ox + 16.6f * k, oy + 16.8f * k, ox + 17.8f * k, oy + 17.4f * k);
+                path.moveTo(ox + 18.0f * k, oy + 15.9f * k);
+                path.lineTo(ox + 18.6f * k, oy + 19.1f * k);
+                path.lineTo(ox + 15.4f * k, oy + 19.6f * k);
+        }
+        if (stroked) {
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Math.max(1.4f, 1.9f * d));
+            p.setStrokeWidth(stroke);
             p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+        } else {
+            p.setStyle(Paint.Style.FILL);
         }
         c.drawPath(path, p);
+    }
+
+    /** A solid shape with every corner rounded by r, so nothing ends in a point. */
+    private static void roundedPoly(Path path, float ox, float oy, float k, float r, float[] pts) {
+        int n = pts.length / 2;
+        float[] x = new float[n], y = new float[n];
+        for (int i = 0; i < n; i++) { x[i] = ox + pts[i * 2] * k; y[i] = oy + pts[i * 2 + 1] * k; }
+        for (int i = 0; i < n; i++) {
+            int a = (i + n - 1) % n, b = (i + 1) % n;
+            float ux = x[a] - x[i], uy = y[a] - y[i];
+            float vx = x[b] - x[i], vy = y[b] - y[i];
+            float lu = (float) Math.hypot(ux, uy), lv = (float) Math.hypot(vx, vy);
+            if (lu < 0.001f || lv < 0.001f) continue;
+            float rr = Math.min(r * k, Math.min(lu, lv) * 0.45f);
+            float p1x = x[i] + ux / lu * rr, p1y = y[i] + uy / lu * rr;
+            float p2x = x[i] + vx / lv * rr, p2y = y[i] + vy / lv * rr;
+            if (i == 0) path.moveTo(p1x, p1y); else path.lineTo(p1x, p1y);
+            path.quadTo(x[i], y[i], p2x, p2y);
+        }
+        path.close();
+    }
+
+    /** A bar with fully rounded ends. */
+    private static void roundedBar(Path path, float ox, float oy, float k, float l, float t,
+                                   float r, float b, float radius) {
+        path.addRoundRect(new RectF(ox + l * k, oy + t * k, ox + r * k, oy + b * k),
+                radius * k, radius * k, Path.Direction.CW);
     }
 
     // ---------- small helpers ---------------------------------------------------
