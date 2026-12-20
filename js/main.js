@@ -219,11 +219,11 @@ async function render(opts = {}) {
     case 'search': V.renderSearch(); $('#viewTitle').textContent = t('search'); break;
     case 'settings': await V.renderSettings(); $('#viewTitle').textContent = t('settings'); break;
     case 'catalog': V.renderCatalog(); $('#viewTitle').textContent = t('catalogTitle'); break;
-    case 'album': V.renderAlbum(route.param); $('#viewTitle').textContent = V.albumTitleFor(route.param) || 'Album'; break;
-    case 'artist': V.renderArtist(route.param); $('#viewTitle').textContent = V.artistNameFor(route.param) || 'Artist'; break;
+    case 'album': V.renderAlbum(route.param); $('#viewTitle').textContent = V.albumTitleFor(route.param) || t('kAlbum'); break;
+    case 'artist': V.renderArtist(route.param); $('#viewTitle').textContent = V.artistNameFor(route.param) || t('kArtist'); break;
     case 'folder': V.renderFolder(route.param); $('#viewTitle').textContent = t('kFolder'); break;
     case 'genre': V.renderGenre(route.param); $('#viewTitle').textContent = t('kGenre'); break;
-    case 'playlist': await V.renderPlaylist(route.param); $('#viewTitle').textContent = 'Playlist'; break;
+    case 'playlist': await V.renderPlaylist(route.param); $('#viewTitle').textContent = t('kPlaylist'); break;
     default: location.hash = '#/library';
   }
   // A re-render caused by playing a track must not move the list under the
@@ -420,7 +420,7 @@ function showImportReport(r) {
         <svg class="ico" style="color:${it.track ? 'var(--accent)' : 'var(--muted)'}"><use href="#${it.track ? 'i-check' : 'i-x'}"/></svg>
         <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.label)}</span>
         <span style="font-size:11px;color:var(--muted)">${it.track ? it.how : 'missing'}</span></div>`).join('')}
-      ${r.playlistId ? `<div style="padding:14px"><button class="btn btn-primary" style="width:100%" data-sheet-close>Saved as “${esc(r.name)}”</button></div>` : ''}`,
+      ${r.playlistId ? `<div style="padding:14px"><button class="btn btn-primary" style="width:100%" data-sheet-close>${esc(tf('savedAs', { name: r.name }))}</button></div>` : ''}`,
   });
   if (r.playlistId) renderSidebarPlaylists();
 }

@@ -58,6 +58,27 @@ const bad = await page.evaluate(async (list) => {
   }
   return out;
 }, [...keys]);
+// the other direction: in English mode nothing may come back Arabic. Same class of
+// bug as the first, just reversed - a string typed straight into the code in the wrong
+// language, which is how the lyrics empty state sat in Arabic on an English screen.
+await page.evaluate(async () => { const { getSettings, setSettings } = await import('./js/db.js'); const st = await getSettings(); await setSettings({ ...st, lang: 'en', langChosen: true }); }).catch(() => {});
+await page.reload({ waitUntil: 'networkidle2', timeout: 60000 });
+await new Promise((r) => setTimeout(r, 1800));
+const arabic = await page.evaluate(async (list) => {
+  const M = await import('./js/i18n.js');
+  const out = [];
+  for (const k of list) {
+    let v = '';
+    try { v = M.t(k); } catch { continue; }
+    if (typeof v === 'string' && /[\u0600-\u06FF]/.test(v)) out.push([k, v]);
+  }
+  return out;
+}, [...keys]);
+if (arabic.length) {
+  console.log(`i18n keys: ${arabic.length} of ${keys.size} come back Arabic in English`);
+  for (const [k, v] of arabic) console.log(`  ${k}: ${v}`);
+  process.exit(1);
+}
 await browser.close();
 server.close();
 if (bad.length) {
@@ -65,4 +86,4 @@ if (bad.length) {
   for (const [k, v] of bad) console.log(`  ${k}: ${v}`);
   process.exit(1);
 }
-console.log(`i18n keys: all ${keys.size} keys, including the runtime families, come back Arabic`);
+console.log(`i18n keys: all ${keys.size} keys, including the runtime families, come back in the language that is set - Arabic in Arabic, English in English`);

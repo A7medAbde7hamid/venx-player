@@ -196,7 +196,21 @@ export function initPlayer({ resolve }) {
       setLoading(false);
       syncPlayState();
       bus.emit('playback-error', msg);
-      toast(t('playbackErrorPlain'), 5000);
+      // The native handler is the one that fires on his phone, and it used to say only
+      // "something went wrong, try again" - which asks him to retry a file that is not
+      // there, and leaves the dead row looking playable. Same treatment as the web
+      // path: name the track, say it moved, offer to take it out, mark it missing.
+      const gone = player.current;
+      if (!gone) { toast(t('playbackErrorPlain'), 5000); return; }
+      import('./library.js').then(async ({ forgetResolved, markMissing, removeTrack }) => {
+        forgetResolved(gone.id);
+        await markMissing(gone.id, true);
+        const { toastAction } = await import('./ui.js');
+        toastAction(tf('cantPlayMoved', { title: gone.title }), t('removeFromLibrary'), async () => {
+          await removeTrack(gone.id);
+          bus.emit('library', null);
+        }, 9000);
+      }).catch(() => { toast(tf('cantPlay', { title: gone.title })); });
     });
   }
 

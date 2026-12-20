@@ -115,8 +115,8 @@ export async function openLyricsPage() {
   const plain = rec?.state === 'plain' ? plainToLines(rec.plain || '') : [];
   if (!lines.length && !plain.length) {
     $('#lyrNoneText').textContent = rec?.state === 'instrumental'
-      ? 'الأغنية دي موسيقى، مفيش كلام'
-      : 'مفيش كلام متسجل للأغنية دي';
+      ? tr('lyrNoneInstrumental')
+      : tr('lyrNonePlain');
     none.hidden = false;
     view.hidden = true;
     reveal();
