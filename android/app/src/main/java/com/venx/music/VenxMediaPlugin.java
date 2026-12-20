@@ -818,6 +818,10 @@ public class VenxMediaPlugin extends Plugin {
         // A queue edit has to bring the service up itself. Without this, an edit
         // made while the process was dead failed and the app could only say that it
         // would apply from the next track - a race, not a guarantee.
+        // The service still has to come up, but not on this thread: this is the same
+        // 1.5s wait a tap pays, and a queue set happens on every album, playlist and
+        // folder, so it used to hold every other plugin call behind it.
+        new Thread(() -> {
         ensureService();
         try { MediaPlaybackService svc1 = MediaPlaybackService.get(); if (svc1 != null) svc1.markLoadStart(); } catch (Throwable ignored) {}
         final JSArray items = call.getArray("items");
@@ -865,6 +869,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         });
+        }, "venx-setqueue").start();
     }
 
     // Asked once at boot: did the app come up from the card or the widget?
@@ -1871,36 +1876,49 @@ public class VenxMediaPlugin extends Plugin {
         final String base64 = call.getString("base64", null);
         final String mime = call.getString("mime", "application/octet-stream");
         final String dialogTitle = call.getString("title", "");
-        onMain(() -> {
-            JSObject ret = new JSObject();
+        // The bytes are written on a worker and only the chooser goes to the main
+        // looper: this used to be file IO on the UI thread.
+        new Thread(() -> {
+            final JSObject ret = new JSObject();
+            java.io.File written = null;
             try {
                 java.io.File dir = new java.io.File(getContext().getCacheDir(), "share");
                 if (!dir.exists()) dir.mkdirs();
-                java.io.File out = new java.io.File(dir, name);
-                java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+                written = new java.io.File(dir, name);
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(written);
                 if (base64 != null) {
-                    fos.write(android.util.Base64.decode(base64, android.util.Base64.DEFAULT));
+                    fos.write(android.util.Base64.decode(base64, Base64.DEFAULT));
                 } else {
                     fos.write(text.getBytes("UTF-8"));
                 }
                 fos.close();
-                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
-                        getContext(), getContext().getPackageName() + ".fileprovider", out);
-                Intent send = new Intent(Intent.ACTION_SEND);
-                send.setType(mime);
-                send.putExtra(Intent.EXTRA_STREAM, uri);
-                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                Intent chooser = Intent.createChooser(send, dialogTitle);
-                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(chooser);
                 ret.put("ok", true);
-                ret.put("path", out.getAbsolutePath());
+                ret.put("path", written.getAbsolutePath());
             } catch (Throwable t) {
                 ret.put("ok", false);
                 ret.put("error", String.valueOf(t.getMessage()));
             }
-            call.resolve(ret);
-        });
+            final java.io.File out = written;
+            onMain(() -> {
+                if (out != null) {
+                    try {
+                        android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                                getContext(), getContext().getPackageName() + ".fileprovider", out);
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType(mime);
+                        send.putExtra(Intent.EXTRA_STREAM, uri);
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        Intent chooser = Intent.createChooser(send, dialogTitle);
+                        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        getContext().startActivity(chooser);
+                    } catch (Throwable t) {
+                        ret.put("ok", false);
+                        ret.put("error", String.valueOf(t.getMessage()));
+                    }
+                }
+                call.resolve(ret);
+            });
+        }, "venx-share").start();
     }
 
     @PluginMethod
@@ -2605,15 +2623,27 @@ public class VenxMediaPlugin extends Plugin {
         final String b64 = call.getString("data");
         if (uriStr == null || b64 == null) { call.reject("missing uri or data"); return; }
         final JSObject expect = call.getObject("expect", new JSObject());
-        final byte[] bytes;
-        try { bytes = Base64.decode(b64, Base64.DEFAULT); }
-        catch (Throwable e) { call.reject("bad data"); return; }
-        if (bytes == null || bytes.length == 0) { call.reject("empty file"); return; }
+        // "wt" empties the file before writing it, so writing the track that is playing
+        // pulls the file out from under ExoPlayer - a stutter, a stop, or an error, for
+        // the length of the write. The verify-and-restore protects the file, not the
+        // playback, so say no plainly and let him pause first.
+        try {
+            String loaded = getContext().getSharedPreferences("venx_prefs", android.content.Context.MODE_PRIVATE)
+                    .getString("lastUri", "");
+            if (loaded != null && loaded.equals(uriStr) && MediaPlaybackService.get() != null) {
+                call.reject("Pause the track before saving changes to it.");
+                return;
+            }
+        } catch (Throwable ignored) { /* no stored state is not a reason to refuse */ }
         final Uri uri = Uri.parse(uriStr);
         // A tag write is a temp file, a copy of the original and a write back into
         // MediaStore - up to 24 MB of IO that used to run on the main looper.
         new Thread(() -> {
             try {
+                // up to 24 MB of base64: decoded here, not on the thread every other
+                // plugin call is queued behind
+                final byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                if (bytes.length == 0) { call.reject("empty file"); return; }
                 java.io.File temp = new java.io.File(getContext().getCacheDir(), "venx-tag-edit.bin");
                 java.io.FileOutputStream fos = new java.io.FileOutputStream(temp);
                 fos.write(bytes);
