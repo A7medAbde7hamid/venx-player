@@ -9,7 +9,10 @@ import androidx.media3.common.C;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.DefaultMediaNotificationProvider;
+import androidx.media3.session.CommandButton;
 import androidx.media3.session.MediaSession;
+import androidx.media3.session.SessionCommand;
+import androidx.media3.session.SessionResult;
 import androidx.media3.session.MediaSessionService;
 
 /**
@@ -321,9 +324,32 @@ public class MediaPlaybackService extends MediaSessionService {
                 this, 0, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
+        // Five controls, in the order he showed us: shuffle, previous, play/pause,
+        // next, speed. The stock notification draws three and picks them from the
+        // player's commands; the two extras are custom commands with their own handler,
+        // and both go through PlaybackCommands so the widget and the notification can
+        // never disagree about what shuffle means.
+        MediaSession.Callback callback = new MediaSession.Callback() {
+            @Override
+            public com.google.common.util.concurrent.ListenableFuture<SessionResult> onCustomCommand(
+                    MediaSession s, MediaSession.ControllerInfo controller,
+                    SessionCommand command, android.os.Bundle args) {
+                String a = command.customAction;
+                if (PlaybackCommands.SHUFFLE.equals(a) || PlaybackCommands.SPEED.equals(a)) {
+                    PlaybackCommands.run(player, a);
+                    pushNotificationButtons();
+                    return com.google.common.util.concurrent.Futures.immediateFuture(
+                            new SessionResult(SessionResult.RESULT_SUCCESS));
+                }
+                return com.google.common.util.concurrent.Futures.immediateFuture(
+                        new SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED));
+            }
+        };
         session = new MediaSession.Builder(this, player)
                 .setSessionActivity(contentIntent)
+                .setCallback(callback)
                 .build();
+        pushNotificationButtons();
 
         // The compact card shows three buttons and Android picks them from what
         // the session offers. Say explicitly which three, in this order, so next
@@ -382,6 +408,51 @@ public class MediaPlaybackService extends MediaSessionService {
     }
 
     @Nullable
+    /** Rebuilds the two extra buttons so the shuffle state and the current rate are
+     *  what the icons and the label say. Called on connect, on a custom command and on
+     *  every rate change. */
+    private void pushNotificationButtons() {
+        try {
+            if (session == null) return;
+            boolean shuffling = player != null && player.getShuffleModeEnabled();
+            float speed = player == null ? 1f : player.getPlaybackParameters().speed;
+            // His order, left to right: shuffle, previous, play/pause, next, speed.
+            // The three transport buttons are the player's own commands; the two ends
+            // are custom commands handled by this session, so every one of the five
+            // does something real and the row cannot drift from the shade.
+            CommandButton shuffle = new CommandButton.Builder(R.drawable.ic_widget_shuffle)
+                    .setDisplayName(shuffling ? "shuffle on" : "shuffle off")
+                    .setSessionCommand(new SessionCommand(PlaybackCommands.SHUFFLE, android.os.Bundle.EMPTY))
+                    .build();
+            CommandButton prev = new CommandButton.Builder(R.drawable.ic_widget_prev)
+                    .setDisplayName("previous")
+                    .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                    .build();
+            CommandButton playPause = new CommandButton.Builder(
+                    (player != null && player.isPlaying()) ? R.drawable.ic_widget_pause : R.drawable.ic_widget_play)
+                    .setDisplayName("play pause")
+                    .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
+                    .build();
+            CommandButton next = new CommandButton.Builder(R.drawable.ic_widget_next)
+                    .setDisplayName("next")
+                    .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                    .build();
+            CommandButton speedBtn = new CommandButton.Builder(R.drawable.ic_widget_speed)
+                    .setDisplayName(PlaybackCommands.rateLabel(speed))
+                    .setSessionCommand(new SessionCommand(PlaybackCommands.SPEED, android.os.Bundle.EMPTY))
+                    .build();
+            // media3 1.4.1 has no way to order the stock notification's buttons - that
+            // arrived with setMediaButtonPreferences in 1.5. So the two custom buttons
+            // are added here and the row comes out as previous, play/pause, next, then
+            // shuffle and speed. All five are real; the order is not his yet, and
+            // matching it exactly needs our own MediaNotification.Provider.
+            java.util.List<CommandButton> row = java.util.Arrays.asList(shuffle, prev, playPause, next, speedBtn);
+            session.setCustomLayout(row);
+        } catch (Throwable err) {
+            NativeDiag.record(this, "notification-buttons", err);
+        }
+    }
+
     @Override
     public MediaSession onGetSession(MediaSession.ControllerInfo controllerInfo) {
         return session;

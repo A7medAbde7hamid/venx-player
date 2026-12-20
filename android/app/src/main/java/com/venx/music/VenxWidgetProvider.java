@@ -208,16 +208,9 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                             else if (ACTION_REPEAT.equals(action)) controller.setRepeatMode(androidx.media3.common.Player.REPEAT_MODE_ALL);
                             controller.play();
                         }
-                        else if (ACTION_NEXT.equals(action)) controller.seekToNextMediaItem();
-                        else if (ACTION_PREV.equals(action)) controller.seekToPreviousMediaItem();
-                        else if (ACTION_SHUFFLE.equals(action)) controller.setShuffleModeEnabled(!controller.getShuffleModeEnabled());
-                        else if (ACTION_REPEAT.equals(action)) {
-                            int mode = controller.getRepeatMode();
-                            controller.setRepeatMode(mode == androidx.media3.common.Player.REPEAT_MODE_ALL
-                                    ? androidx.media3.common.Player.REPEAT_MODE_OFF
-                                    : androidx.media3.common.Player.REPEAT_MODE_ALL);
-                        }
-                        else if (controller.isPlaying()) controller.pause(); else controller.play();
+                        // one handler for the widget and the notification, so a command
+                        // cannot mean two different things in two places
+                        else PlaybackCommands.run(controller, action);
                         // the card must reflect what the tap just did
                         refresh(context, controller.getMediaMetadata(), controller.isPlaying(), null);
                         landed.set(true);
