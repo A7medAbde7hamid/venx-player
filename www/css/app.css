@@ -143,7 +143,7 @@ body[data-scrolled="true"] .topbar{
 .iconbtn.like.is-on .ico{fill:currentColor;stroke:currentColor}
 
 .view{padding:0 var(--pad) 8px;outline:none}
-.view > *{animation:viewIn .42s var(--ease-out) both}
+.view.is-enter > *{animation:viewIn .42s var(--ease-out) both}
 @keyframes viewIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
 
 /* ---------- primitives ---------- */
@@ -415,7 +415,8 @@ body[data-playing="false"] .eq i{animation-play-state:paused}
 .pb-controls{display:flex;align-items:center;gap:0;position:relative;z-index:1}
 .pb-controls .iconbtn:not(.small){display:none}
 .pb-progress{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.1)}
-.pb-progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s linear}
+.pb-progress i{display:block;height:100%;width:100%;background:var(--accent);transform:scaleX(0);transform-origin:left center;transition:transform .5s linear}
+[dir="rtl"] .pb-progress i{transform-origin:right center}
 .only-desktop{display:none !important}
 
 /* ---------- tab bar ---------- */
@@ -662,13 +663,22 @@ input[type=range].seek.big::-webkit-slider-thumb{width:14px;height:14px;margin-t
 }
 
 /* ---------- motion preferences ---------- */
+/* The app's own switch wins. "off" stops every animation and transition in the app;
+   "on" runs them even when the phone asks for reduced motion, because he asked for the
+   motion; unset follows the phone. */
+html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after{
+  animation-duration:.01ms !important;animation-iteration-count:1 !important;
+  transition-duration:.01ms !important;scroll-behavior:auto !important}
+html[data-motion="off"] .view > *{animation:none}
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
-  .view > *{animation:none}
+  html:not([data-motion="on"]) *,html:not([data-motion="on"]) *::before,html:not([data-motion="on"]) *::after{
+    animation-duration:.01ms !important;animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;scroll-behavior:auto !important}
+  html:not([data-motion="on"]) .view > *{animation:none}
 }
 
 /* stagger helper */
-.stagger > *{animation:rowIn .4s var(--ease-out) both;animation-delay:calc(var(--i,0) * 22ms)}
+.view.is-enter .stagger > *{animation:rowIn .4s var(--ease-out) both;animation-delay:calc(var(--i,0) * 22ms)}
 @keyframes rowIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 
 .playerbar[hidden]{display:none}

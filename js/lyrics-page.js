@@ -4,7 +4,7 @@ import { player, position } from './player.js';
 import { ensureLyrics, getCached, linesAt, plainToLines, setOffset, sungWords } from './lyrics.js';
 import { getMeta, setMeta } from './db.js';
 import { t as tr } from './i18n.js';
-import { $, escapeHtml as esc } from './ui.js';
+import { $, escapeHtml as esc, motionOff } from './ui.js';
 
 let record = null;
 let track = null;
@@ -15,6 +15,57 @@ let openId = 0;
 let followTimer = null;
 let frame = null;
 let activePointer = false;
+
+// The backdrop is a 70px blur of the artwork, full screen: baked once per track into a
+// small image (js/backdrop.js) and shown as a plain picture, so the open pays nothing for
+// a full-screen filter.
+const baked = new Map();      // artwork url + size -> data url
+
+function artUrl() {
+  const el = $('#npArt');
+  const css = el ? getComputedStyle(el).backgroundImage : '';
+  const m = /url\(["']?(.*?)["']?\)/.exec(css || '');
+  return m ? m[1] : '';
+}
+
+function backdropBox() {
+  return [Math.max(320, Math.round(window.innerWidth || 400)),
+          Math.max(400, Math.round(window.innerHeight || 700))];
+}
+
+async function bakeFor(url, w, h) {
+  const key = `${url}@${w}x${h}`;
+  if (baked.has(key)) return baked.get(key);
+  const { bakeBackdrop } = await import('./backdrop.js');
+  const out = await bakeBackdrop(url, w, h);
+  baked.set(key, out);
+  return out;
+}
+
+/** Bakes the next backdrop before it is needed, so the open pays nothing for it. */
+export function primeLyricsBackdrop() {
+  try {
+    const url = artUrl();
+    if (!url) return;
+    const [w, h] = backdropBox();
+    bakeFor(url, w, h).catch(() => {});
+  } catch { /* the live filter still works */ }
+}
+
+function applyBackdrop(el) {
+  const url = artUrl();
+  if (!url) { el.style.backgroundImage = 'none'; el.classList.remove('is-preblurred'); return; }
+  const [w, h] = backdropBox();
+  const hit = baked.get(`${url}@${w}x${h}`);
+  if (hit) {
+    el.style.backgroundImage = `url("${hit}")`;
+    el.classList.add('is-preblurred');
+    return;
+  }
+  el.classList.remove('is-preblurred');
+  el.style.backgroundImage = `url("${url}")`;
+  bakeFor(url, w, h).catch(() => {});   // ready for the next open
+}
 
 export async function openLyricsPage() {
   const t = player.current;
@@ -34,11 +85,15 @@ export async function openLyricsPage() {
   translate.onclick = null;
   $('#lyrTranslatePrompt').hidden = true;
   $('#lyrOffset').hidden = true;
-  page.hidden = false;
-  requestAnimationFrame(() => page.classList.add('show'));
-
-  const art = getComputedStyle($('#npArt')).backgroundImage;
-  $('#lyrBg').style.backgroundImage = art && art !== 'none' ? art : 'none';
+  // The page is revealed at the end of this function, not at the start: building the
+  // line list while the open transition runs is what made the screen stall. The
+  // backdrop is applied now, from the baked image, so it costs nothing to show.
+  const reveal = () => {
+    if (openId !== requestId) return;
+    page.hidden = false;
+    requestAnimationFrame(() => page.classList.add('show'));
+  };
+  applyBackdrop($('#lyrBg'));
 
   const none = $('#lyrNone');
   const view = $('#lyrView');
@@ -49,6 +104,9 @@ export async function openLyricsPage() {
   list.innerHTML = '<p class="lyr-line is-now" dir="auto">…</p>';
 
   const cached = await getCached(t.id);
+  // Nothing cached means a lookup that can take seconds: show the screen now with its
+  // placeholder rather than leaving the tap looking dead, and fill it in when it lands.
+  if (!cached) reveal();
   const rec = cached || await ensureLyrics(t);
   if (openId !== requestId || player.current?.id !== t.id) return;
   record = rec;
@@ -61,6 +119,7 @@ export async function openLyricsPage() {
       : 'مفيش كلام متسجل للأغنية دي';
     none.hidden = false;
     view.hidden = true;
+    reveal();
     return;
   }
 
@@ -87,6 +146,7 @@ export async function openLyricsPage() {
     list.innerHTML = plain.map((l) => `<p class="lyr-line" dir="auto">${esc(l)}</p>`).join('');
     wireTranslation(plain, requestId, t.id);
     view.scrollTop = 0;
+    reveal();
     return;
   }
   // Some .lrc files are early or late. He can shift the whole file rather than
@@ -97,6 +157,7 @@ export async function openLyricsPage() {
   paintActive(lastIdx);
   syncPausedClass();
   centerOn(Math.max(0, lastIdx), false);
+  reveal();
 }
 
 
@@ -323,7 +384,7 @@ function centerOn(index, smooth) {
   const from = view.scrollTop;
   const to = Math.min(view.scrollHeight - view.clientHeight,
     Math.max(0, el.offsetTop + el.offsetHeight / 2 - view.clientHeight / 2));
-  if (!smooth || Math.abs(to - from) < 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!smooth || Math.abs(to - from) < 1 || motionOff()) {
     view.scrollTop = to;
     return;
   }

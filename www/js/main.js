@@ -2,7 +2,7 @@
 import { openDB, getSettings, setSettings, db } from './db.js';
 import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, backfillArt, resolveUrl, toggleFavourite, requestAccess, permissionState, stats, listPlaylists, createPlaylist, clearLibrary, forgetSource } from './library.js';
 import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFraction, seekTo, setVolume, toggleMute, setRate, setSleep, stopSleep, toggleShuffle, cycleRepeat, restoreQueue } from './player.js';
-import { $, $$, bus, toast, reportFailure, reportProblem, toastAction, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
+import { $, $$, bus, toast, reportFailure, reportProblem, toastAction, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic, motionOff } from './ui.js';
 import * as V from './views.js';
 import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-ui.js';
 import { openLyricsPage, closeLyricsPage, lyricsPageOpen, lyricsTick as pageTick } from './lyrics-page.js';
@@ -35,7 +35,8 @@ async function applyTheme() {
   const fromArt = !s.accent || s.accent === 'art';
   root.dataset.accent = fromArt ? 'art' : (s.accent === 'theme' || s.accent === 'auto' ? '' : s.accent);
   if (fromArt) accentForTrack(player.current);
-  root.dataset.motion = s.npMotion === false ? 'off' : 'on';
+  // off / on / auto: auto (never chosen) follows the phone, and an explicit choice wins
+  root.dataset.motion = s.npMotion === false ? 'off' : s.npMotion === true ? 'on' : 'auto';
   const np = document.getElementById('np');
   if (np) {
     np.dataset.layout = s.layout || 'cover';
@@ -184,6 +185,19 @@ async function render(opts = {}) {
   // a preview belongs to the catalog screen and nowhere else
   if (route.name !== 'catalog') import('./catalog.js').then((c) => c.stopPreview()).catch(() => {});
   state.route = route;
+  // The entrance animation belongs to arriving on a screen, not to the screen being
+  // redrawn: selecting a row, favouriting a track or editing a queue all re-render, and
+  // replaying the whole screen's entrance after each of those is a flash where nothing
+  // changed. Only a change of route animates.
+  const viewKey = route.name + ':' + (route.param || '');
+  const entering = viewKey !== state.lastViewKey;
+  state.lastViewKey = viewKey;
+  const viewEl = $('#view');
+  if (viewEl) {
+    viewEl.classList.toggle('is-enter', entering);
+    clearTimeout(enterTimer);
+    if (entering) enterTimer = setTimeout(() => viewEl.classList.remove('is-enter'), 700);
+  }
   const cfg = TOPBAR[route.name] || TOPBAR.library;
   $('#viewKicker').textContent = cfg.kicker;
   $('#backBtn').hidden = ['library', 'recent', 'favourites', 'search', 'settings'].includes(route.name);
@@ -239,9 +253,15 @@ async function renderSidebarPlaylists() {
 window.__venxOpenPlayer = async () => {
   try {
     if (!player.current) {
-      const { restoreQueue } = await import('./player.js');
-      const { lib } = await import('./library.js');
-      await restoreQueue(lib.byId);
+      // The card in the shade and the widget ask for the player itself. If the app was
+      // closed while the service kept playing, the track is in the session, not in a
+      // saved queue - so ask the session before falling back to a saved queue.
+      const { adoptSession, restoreQueue } = await import('./player.js');
+      const adopted = await adoptSession();
+      if (!adopted) {
+        const { lib } = await import('./library.js');
+        await restoreQueue(lib.byId);
+      }
     }
   } catch { /* nothing to restore */ }
   if (player.current) openNP();
@@ -258,7 +278,7 @@ function openNP() {
   if (player.current) import('./views.js').then((m) => m.updateNowPlaying(player.current)).catch(() => {});
   const from = $('#pbArt').getBoundingClientRect();
   const to = $('#npArt').getBoundingClientRect();
-  if (from.width && to.width) {
+  if (from.width && to.width && !motionOff()) {
     const dx = (from.left + from.width / 2) - (to.left + to.width / 2);
     const dy = (from.top + from.height / 2) - (to.top + to.height / 2);
     const scale = from.width / to.width;
@@ -289,6 +309,7 @@ export async function withAutoFill(importFn) {
 }
 
 let autoFillTimer = null;
+let enterTimer = 0;
 export function scheduleAutoFill(fresh, delay = 1500) {
   clearTimeout(autoFillTimer);
   autoFillTimer = setTimeout(() => runAutoFill(fresh), delay);
@@ -494,7 +515,7 @@ function wire() {
       const el = document.getElementById(goto.dataset.goto);
       if (el) {
         const y = el.getBoundingClientRect().top + window.scrollY - 56;
-        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+        window.scrollTo({ top: Math.max(0, y), behavior: motionOff() ? 'auto' : 'smooth' });
       }
       return;
     }
@@ -840,6 +861,11 @@ function wire() {
     }
     if (files.length) { await withAutoFill(() => importFiles(files, { label: 'Dropped files' })); await render(); }
   });
+
+  // nothing drifts while the app is in the background
+  const setAway = () => { document.documentElement.dataset.away = document.hidden ? 'true' : 'false'; };
+  document.addEventListener('visibilitychange', setAway);
+  setAway();
 
   // scroll state for the frosted topbar
   window.addEventListener('scroll', () => {
@@ -1312,6 +1338,9 @@ function wirePlayer() {
       }).catch(() => {});
     }, 1200);
     seekUI.mount();
+    // the lyrics backdrop is baked here, while nothing is waiting on it, instead of
+    // during the open transition
+    import('./lyrics-page.js').then((m) => m.primeLyricsBackdrop?.()).catch(() => {});
     refreshLyrics(t);
     accentForTrack(t);
     document.title = t ? `${t.title} · Venx` : 'Venx';
@@ -1569,6 +1598,13 @@ async function boot() {
   }
   {
     const t0 = performance.now();
+    // A live session first: the service may have been playing the whole time the app
+    // was closed, and then the mini player, the seek bar and the transport all have to
+    // come back with it. Nothing is adopted when the session is empty.
+    try {
+      const { adoptSession } = await import('./player.js');
+      await adoptSession();
+    } catch { /* an unreachable session is not a reason to fail startup */ }
     await restoreQueue(lib.byId);
     V.renderPlayerBar();
     mark('restoreQueue', t0);

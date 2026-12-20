@@ -2533,6 +2533,28 @@ public class VenxMediaPlugin extends Plugin {
                 int mode = p.getRepeatMode();
                 ret.put("repeat", mode == androidx.media3.common.Player.REPEAT_MODE_ONE ? "one"
                         : mode == androidx.media3.common.Player.REPEAT_MODE_ALL ? "all" : "off");
+                // What is in the session, not just where it is. The app is closed while
+                // this keeps playing, so on a cold start the page has no track and no
+                // queue of its own: without these it opens empty while the music plays
+                // on, and the mini player cannot be drawn at all.
+                int count = p.getMediaItemCount();
+                ret.put("index", p.getCurrentMediaItemIndex());
+                ret.put("count", count);
+                JSArray queue = new JSArray();
+                for (int i = 0; i < count && i < 500; i++) {
+                    try {
+                        MediaItem item = p.getMediaItemAt(i);
+                        MediaMetadata md = item.mediaMetadata;
+                        JSObject one = new JSObject();
+                        one.put("uri", item.localConfiguration != null && item.localConfiguration.uri != null
+                                ? item.localConfiguration.uri.toString() : "");
+                        one.put("title", md.title == null ? "" : md.title.toString());
+                        one.put("artist", md.artist == null ? "" : md.artist.toString());
+                        one.put("album", md.albumTitle == null ? "" : md.albumTitle.toString());
+                        queue.put(one);
+                    } catch (Throwable ignored) { /* one unreadable item is not the queue */ }
+                }
+                ret.put("queue", queue);
             }
             call.resolve(ret);
         });

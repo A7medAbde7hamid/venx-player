@@ -5,7 +5,7 @@ import { t, tf } from './i18n.js';
 import { player, seekTo, toggle, play, position } from './player.js';
 import { translateLines } from './translate.js';
 import { ensureLyrics, put, getCached, linesAt, saveManual, saveTiming, setOffset, plainToLines, searchByLine, recordFromResult } from './lyrics.js';
-import { $, $$, escapeHtml as esc, openSheet, closeSheet, toast, fmtTime, isSheetOpen } from './ui.js';
+import { $, $$, escapeHtml as esc, openSheet, closeSheet, toast, fmtTime, isSheetOpen, motionOff } from './ui.js';
 
 let current = null;      // the lyrics record on screen
 let currentTrack = null;
@@ -401,7 +401,7 @@ export function openSyncScreen(track) {
       r.querySelector('.sync-t').textContent = l.t == null ? '—' : fmtTime(l.t);
     });
     overlay.querySelector('#syncNext').textContent = lines[nextIdx]?.text || 'All lines timed';
-    list.querySelector('.sync-row.is-next')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    list.querySelector('.sync-row.is-next')?.scrollIntoView({ block: 'center', behavior: motionOff() ? 'auto' : 'smooth' });
   };
   const stamp = (i, t) => {
     history.push({ i, prev: lines[i].t });

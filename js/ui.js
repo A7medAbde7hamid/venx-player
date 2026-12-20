@@ -30,6 +30,18 @@ export function plural(n, one, many) {
 
 export function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
 
+/**
+ * Should anything move? The app's own switch decides: off means nothing moves anywhere,
+ * on means it moves even when the phone asks for reduced motion, and unset follows the
+ * phone. Everything that animates in JavaScript asks this, not the media query.
+ */
+export function motionOff() {
+  const mode = document.documentElement.dataset.motion;
+  if (mode === 'off') return true;
+  if (mode === 'on') return false;
+  try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+}
+
 export function hash(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }

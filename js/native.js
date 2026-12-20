@@ -234,6 +234,10 @@ export const native = {
   async setVolume(volume) { try { await plugin().setVolume({ volume }); } catch {} },
   // Bring the playback session up before it is needed.
   async warmService() { try { await plugin().warmService(); } catch {} },
+
+  // What the session is holding: the queue, the current index, and where it is in the
+  // track. Used on a cold start so the app can show what the service is still playing.
+  async getState() { try { return await plugin().getState(); } catch { return null; } },
   // Android's own strings follow the app's language, not the phone's
   async setAppLocale(tag) { try { await plugin().setAppLocale({ tag }); } catch {} },
   // the cover arrives after the sound does

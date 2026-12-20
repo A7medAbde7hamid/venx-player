@@ -674,15 +674,19 @@ body, .topbar, .tabbar, .sidebar, .sheet, .pb, .set-card, .card, .track{
   from{ opacity:.92; transform:scale(1.2) translate3d(0,0,0); }
   to{ opacity:1; transform:scale(1.26) translate3d(0,-1%,0); }
 }
-body[data-playing="true"] #np[data-art="circle"] .np-art,
-body[data-playing="true"] #np[data-art="square"] .np-art{
+/* The drift and the breathe are the only motion that runs for the whole of playback, so
+   they run only while the player is actually on screen: not behind a closed sheet, and
+   not while the app is in the background. No permanent will-change - the compositor
+   promotes the layer for as long as the animation runs, and gives it back after. */
+body[data-playing="true"] #np[aria-hidden="false"][data-art="circle"] .np-art,
+body[data-playing="true"] #np[aria-hidden="false"][data-art="square"] .np-art{
   animation:npDrift 22s ease-in-out infinite alternate;
-  will-change:transform;
 }
-body[data-playing="true"] #np .np-bg{
+body[data-playing="true"] #np[aria-hidden="false"] .np-bg{
   animation:npBreathe 26s ease-in-out infinite alternate;
-  will-change:transform,opacity;
 }
+html[data-away="true"] #np .np-art,
+html[data-away="true"] #np .np-bg{ animation-play-state:paused; }
 html[data-motion="off"] #np .np-art,
 html[data-motion="off"] #np .np-bg{ animation:none !important; }
 body[data-playing="false"] #np .np-art,
@@ -1503,6 +1507,9 @@ html[dir="rtl"] .scroller{
    that is happening now and nothing else. */
 .lyr-page{ isolation:isolate; }
 .lyr-bg{ filter:blur(70px) saturate(1.55) brightness(.62); }
+/* The blur and the colour are baked into the image itself once per track, so the open
+   does not pay for a full-screen filter. Same look, no live blur. */
+.lyr-bg.is-preblurred{ filter:none; }
 .lyr-page::before{
   content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
   background:

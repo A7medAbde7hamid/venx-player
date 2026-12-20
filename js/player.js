@@ -963,3 +963,45 @@ export async function restoreQueue() {
   // can bring a stale track into a fresh start.
   return false;
 }
+
+/**
+ * A cold start while the service is still playing.
+ *
+ * The service keeps its own queue and keeps playing with the app closed, so on the way
+ * back in the page has nothing: no track, no queue, and a mini player that hides itself
+ * while the music carries on. The session knows both, so ask it once and adopt what it
+ * holds. An empty session adopts nothing and the app opens clean, which is what
+ * restoreQueue protects.
+ *
+ * The queue is adopted one to one with the session, including items the library no
+ * longer has, because a skip is sent back to the session by index: dropping one would
+ * point every later skip at the wrong track.
+ */
+export async function adoptSession() {
+  if (!isNative() || player.current) return false;
+  let s = null;
+  try { s = await native.getState(); } catch { return false; }
+  let lib = null;
+  try { ({ lib } = await import('./library.js')); } catch { /* no library yet */ }
+  const { adoptFromSession } = await import('./session.js');
+  const adopted = adoptFromSession(s, lib?.tracks || []);
+  if (!adopted) return false;   // an empty session opens clean
+  player.queue = adopted.queue;
+  player.index = adopted.index;
+  player.current = adopted.current;
+  // the service owns this queue: a skip must go to it, not reload the track here
+  player._nativeQueue = true;
+  player.playing = adopted.playing;
+  player.loading = false;
+  player._pos = adopted.position;
+  player._dur = adopted.duration;
+  player.shuffle = adopted.shuffle;
+  player.repeat = adopted.repeat;
+  player._trackStartAt = performance.now() - player._pos * 1000;
+  buildShuffleOrder();
+  bus.emit('track', player.current);
+  bus.emit('state', player);
+  bus.emit('time', { t: player._pos, d: player._dur });
+  setMediaSession(player.current);
+  return true;
+}

@@ -170,7 +170,7 @@ export const DEFAULTS = {
   seek: 'bar',              // bar | ring | arc | wave | segments | playring | side
   accent: 'art',            // art | theme | blue | brass | rose | moss | ice | clay
   accentFromArt: true,      // kept in sync with accent === 'art'
-  npMotion: true,
+  npMotion: null,          // null follows the phone; true/false is his own choice
   lang: 'ar',              // en | ar - the app speaks Arabic to him; English is a switch
   autoPlay: { wired: false, bluetooth: false },  // start on connect: off by default
   normalise: true,         // even out loudness between tracks

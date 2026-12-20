@@ -24,6 +24,9 @@ import { native } from './native.js';
 export function wireRailPeek(root = document) {
   const rails = root.querySelectorAll('.scroller');
   rails.forEach((rail) => {
+    // Every card's box, read once per frame instead of once per scroll event: the
+    // unthrottled version forced a layout per card per event, which is the stutter a
+    // slow phone shows when a row of covers is flicked.
     const mark = () => {
       const r = rail.getBoundingClientRect();
       rail.querySelectorAll(':scope > .card').forEach((card) => {
@@ -34,7 +37,11 @@ export function wireRailPeek(root = document) {
     };
     mark();
     if (!rail._peekBound) {
-      rail.addEventListener('scroll', mark, { passive: true });
+      let queued = 0;
+      rail.addEventListener('scroll', () => {
+        if (queued) return;
+        queued = requestAnimationFrame(() => { queued = 0; mark(); });
+      }, { passive: true });
       rail._peekBound = true;
     }
   });
@@ -1492,13 +1499,34 @@ export async function updateNowPlaying(track) {
   syncButtons();
 }
 
+let progAt = 0;
+let progPct = -1;
+
 export function updateTimes(t, d) {
   const pct = d ? (t / d) * 100 : 0;
   const pbSeek = $('#pbSeek');
   if (pbSeek && !pbSeek.dataset.dragging) { pbSeek.value = String(Math.round(pct * 10)); pbSeek.style.setProperty('--p', `${pct}%`); }
   seekUI.set(t, d);
+  // The bar glides between position updates instead of stepping to each one. The phone
+  // pushes position every 500ms and a browser roughly every 250ms, so the glide is timed
+  // to the gap actually seen: the bar moves continuously at either rate. A seek is a
+  // jump, not a glide, so it snaps with the transition off for one frame.
   const prog = $('#pbProgress i');
-  if (prog) prog.style.width = `${pct}%`;
+  if (prog) {
+    const now = performance.now();
+    const jumped = progPct < 0 || pct < progPct - 0.4 || Math.abs(pct - progPct) > 6;
+    if (jumped) {
+      prog.style.transition = 'none';
+      prog.style.transform = `scaleX(${pct / 100})`;
+      requestAnimationFrame(() => { prog.style.transition = ''; });
+    } else {
+      const gap = progAt ? Math.max(0.18, Math.min(0.9, (now - progAt) / 1000)) : 0.5;
+      prog.style.transitionDuration = `${gap}s`;
+      prog.style.transform = `scaleX(${pct / 100})`;
+    }
+    progAt = now;
+    progPct = pct;
+  }
   if (player.sleep) $('#npSleepLabel').textContent = player.sleep.mode === 'track' ? 'End' : sleepCountdown();
 }
 
