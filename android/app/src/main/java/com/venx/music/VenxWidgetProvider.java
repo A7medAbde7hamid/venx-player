@@ -111,6 +111,10 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                     new ComponentName(context, MediaPlaybackService.class));
             com.google.common.util.concurrent.ListenableFuture<MediaController> future =
                     new MediaController.Builder(context, token).buildAsync();
+            final java.util.concurrent.atomic.AtomicBoolean landed =
+                    new java.util.concurrent.atomic.AtomicBoolean(false);
+            final android.os.Handler slow = new android.os.Handler(android.os.Looper.getMainLooper());
+            final Runnable openIfSlow = () -> { if (!landed.get()) openApp(context); };
             future.addListener(() -> {
                 try {
                     MediaController controller = future.get();
@@ -127,15 +131,18 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                         else if (controller.isPlaying()) controller.pause(); else controller.play();
                         // the card must reflect what the tap just did
                         refresh(context, controller.getMediaMetadata(), controller.isPlaying(), null);
+                        landed.set(true);
+                        slow.removeCallbacks(openIfSlow);
                     } finally {
                         controller.release();
                     }
-                } catch (Throwable ignored) { openApp(context); }
+                } catch (Throwable ignored) { slow.removeCallbacks(openIfSlow); openApp(context); }
             }, androidx.core.content.ContextCompat.getMainExecutor(context));
-            // a controller that never connects must not swallow the tap
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                if (!future.isDone()) openApp(context);
-            }, 2000);
+            // A tap that lands must never also open the app, and a controller that never
+            // connects must never swallow the tap. A cold session can take longer than
+            // two seconds to connect, so the fallback waits longer and is cancelled the
+            // moment the action has been applied.
+            slow.postDelayed(openIfSlow, 3500);
         } catch (Throwable ignored) { /* a widget tap must never crash the app */ }
     }
 
@@ -150,8 +157,8 @@ public class VenxWidgetProvider extends AppWidgetProvider {
             // passed along - so pressing pause wiped the picture. Only a track
             // change clears it, and a track change always arrives with metadata.
             if (art != null) {
-                sArt = art;
-                sPalette = paletteOf(art);
+                sArt = scaleForCard(art, context);
+                sPalette = paletteOf(sArt);
             }
         } else {
             sPlaying = playing;
@@ -174,6 +181,22 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         } catch (Throwable err) {
             WidgetDiag.recordUpdate(context, 0, 0, String.valueOf(err.getMessage()));
         }
+    }
+
+    /** The card never draws a cover larger than about 240px, and save() writes this
+     *  bitmap to disk on every update: at the cover's own resolution that is a
+     *  multi-megabyte PNG written on every play, pause and next. */
+    private static Bitmap scaleForCard(Bitmap src, Context context) {
+        try {
+            float density = context.getResources().getDisplayMetrics().density;
+            int max = Math.min(320, Math.round(96 * density));
+            int longest = Math.max(src.getWidth(), src.getHeight());
+            if (longest <= max) return src;
+            float k = max / (float) longest;
+            return Bitmap.createScaledBitmap(src,
+                    Math.max(1, Math.round(src.getWidth() * k)),
+                    Math.max(1, Math.round(src.getHeight() * k)), true);
+        } catch (Throwable ignored) { return src; }
     }
 
     /** Writes down what the card shows, for whatever process draws it next. */

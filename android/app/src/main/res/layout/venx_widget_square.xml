@@ -16,30 +16,30 @@
     <LinearLayout
         android:id="@+id/widget_controls"
         android:layout_width="wrap_content"
-        android:layout_height="30dp"
+        android:layout_height="32dp"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="4dp"
+        android:layout_marginBottom="3dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
         <ImageButton
             android:id="@+id/widget_prev"
-            android:layout_width="28dp"
+            android:layout_width="24dp"
             android:layout_height="match_parent"
             android:background="@android:color/transparent"
             android:contentDescription="@string/widget_prev" />
         <ImageButton
             android:id="@+id/widget_play"
-            android:layout_width="30dp"
+            android:layout_width="26dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="4dp"
             android:background="@android:color/transparent"
             android:contentDescription="@string/widget_play" />
         <ImageButton
             android:id="@+id/widget_next"
-            android:layout_width="28dp"
+            android:layout_width="24dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="4dp"
             android:background="@android:color/transparent"
             android:contentDescription="@string/widget_next" />
     </LinearLayout>

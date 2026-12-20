@@ -73,6 +73,16 @@ public final class WidgetCard {
         c.drawRoundRect(new RectF(0, 0, w, h), radius, radius, p);
         p.setShader(null);
 
+        // The two short cards are their own composition, not a squeezed 4x2: the cover
+        // on the left, and beside it a column with the title on its own line and the
+        // three glyphs underneath. Side by side, 3x1 left the title five characters.
+        if (isSquare(widthDp, heightDp)) {
+            return squareCard(c, out, w, h, density, ink, art, title, playing);
+        }
+        if (!tallComposition(heightDp)) {
+            return shortCard(c, out, w, h, density, ink, art, title, playing);
+        }
+
         float inset = INSET_DP * density;
         float pad = PAD_DP * density;
         float controlH = CONTROL_H_DP * density;
@@ -228,6 +238,134 @@ public final class WidgetCard {
             }
             gx += widths[i] * density + (shortCard ? 4f : GAP_DP) * density;
         }
+        return out;
+    }
+
+
+
+    /** 2x2: the cover top-left, the title across the full width underneath it on up to
+     *  two lines, and the three glyphs along the bottom. Beside the cover the title had
+     *  about 56dp and the cover was being dropped to buy characters; underneath it has
+     *  the whole card and the cover stays. */
+    private static Bitmap squareCard(Canvas c, Bitmap out, float w, float h, float density,
+                                     int ink, Bitmap art, String title, boolean playing) {
+        float pad = PAD_DP * density;
+        float cover = 36 * density;
+        float coverLeft = 8 * density, coverTop = 8 * density;
+        float titleSize = 12 * density;
+        float lineHeight = titleSize * 1.2f;
+        float glyphH = 24 * density;
+        float rowTop = h - 7 * density - glyphH;
+        float titleTop = coverTop + cover + 6 * density;
+        int lines = 2;
+        boolean keepCover = true;
+        if (titleTop + lines * lineHeight > rowTop - 4 * density) lines = 1;
+        if (titleTop + lines * lineHeight > rowTop - 4 * density) {
+            // the cover goes before the words do
+            keepCover = false;
+            titleTop = pad;
+            lines = Math.max(1, Math.min(2, (int) ((rowTop - 4 * density - titleTop) / lineHeight)));
+        }
+
+        if (keepCover) {
+            float cr = 12 * density;
+            RectF box = new RectF(coverLeft, coverTop, coverLeft + cover, coverTop + cover);
+            if (art != null) {
+                Paint img = new Paint(Paint.ANTI_ALIAS_FLAG);
+                Bitmap squareArt = squareCrop(art);
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                m.setScale(cover / squareArt.getWidth(), cover / squareArt.getHeight());
+                android.graphics.BitmapShader sh = new android.graphics.BitmapShader(
+                        squareArt, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                sh.setLocalMatrix(m);
+                img.setShader(sh);
+                c.drawRoundRect(box, cr, cr, img);
+            } else {
+                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                p.setColor(0x33ffffff);
+                c.drawRoundRect(box, cr, cr, p);
+            }
+        }
+
+        Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        text.setTextSize(titleSize);
+        text.setColor(ink);
+        float textLeft = pad, textWidth = w - 2 * pad;
+        String[] two = lines > 1
+                ? wrapTwo(title, text, textWidth)
+                : new String[]{ellipsize(title == null ? "" : title, text, textWidth), null};
+        c.drawText(two[0], textLeft, titleTop + titleSize, text);
+        if (lines > 1 && two[1] != null) c.drawText(two[1], textLeft, titleTop + titleSize + lineHeight, text);
+
+        Paint glyph = new Paint(Paint.ANTI_ALIAS_FLAG);
+        glyph.setColor(ink);
+        glyph.setStyle(Paint.Style.FILL);
+        float[] widths = {24 * density, 26 * density, 24 * density};
+        float total = widths[0] + widths[1] + widths[2] + 8 * density;
+        float x = (w - total) / 2f;
+        float cy = rowTop + glyphH / 2f;
+        drawPrev(c, glyph, x + widths[0] / 2f, cy, density);
+        x += widths[0] + 4 * density;
+        drawPlayPause(c, glyph, x + widths[1] / 2f, cy, density, playing);
+        x += widths[1] + 4 * density;
+        drawNext(c, glyph, x + widths[2] / 2f, cy, density);
+        return out;
+    }
+
+    /** 4x1 and 3x1: cover on the left, title and glyphs stacked in the column beside it.
+     *  The column starts at the cover's right edge and runs to the card's padding, so
+     *  the title gets the whole width of the card minus the cover - at 3x1 that is 128dp
+     *  rather than the 38dp a side-by-side arrangement could spare. */
+    private static Bitmap shortCard(Canvas c, Bitmap out, float w, float h, float density,
+                                    int ink, Bitmap art, String title, boolean playing) {
+        float pad = PAD_DP * density;
+        float cover = 34 * density;
+        float coverLeft = 8 * density, coverTop = 8 * density;
+        float cr = 12 * density;
+        RectF box = new RectF(coverLeft, coverTop, coverLeft + cover, coverTop + cover);
+        if (art != null) {
+            Paint img = new Paint(Paint.ANTI_ALIAS_FLAG);
+            Bitmap squareArt = squareCrop(art);
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setScale(cover / squareArt.getWidth(), cover / squareArt.getHeight());
+            android.graphics.BitmapShader sh = new android.graphics.BitmapShader(
+                    squareArt, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            sh.setLocalMatrix(m);
+            img.setShader(sh);
+            c.drawRoundRect(box, cr, cr, img);
+        } else {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(0x33ffffff);
+            c.drawRoundRect(box, cr, cr, p);
+        }
+
+        float textLeft = coverLeft + cover + pad;
+        float textWidth = w - pad - textLeft;
+        float glyphH = 24 * density;
+        float rowTop = h - 7 * density - glyphH;
+        float titleTop = 7 * density;
+        float titleSize = 14 * density;
+        if (titleTop + titleSize * 1.15f > rowTop - 4 * density) titleSize = 12 * density;
+
+        Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        text.setTextSize(titleSize);
+        text.setColor(ink);
+        c.drawText(ellipsize(title == null ? "" : title, text, textWidth), textLeft,
+                titleTop + titleSize, text);
+
+        Paint glyph = new Paint(Paint.ANTI_ALIAS_FLAG);
+        glyph.setColor(ink);
+        glyph.setStyle(Paint.Style.FILL);
+        float cy = rowTop + glyphH / 2f;
+        float[] widths = {24 * density, 26 * density, 24 * density};
+        float x = textLeft;
+        drawPrev(c, glyph, x + widths[0] / 2f, cy, density);
+        x += widths[0] + 4 * density;
+        drawPlayPause(c, glyph, x + widths[1] / 2f, cy, density, playing);
+        x += widths[1] + 4 * density;
+        drawNext(c, glyph, x + widths[2] / 2f, cy, density);
         return out;
     }
 

@@ -62,6 +62,9 @@ public class VenxMediaPlugin extends Plugin {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable ticker;
     private boolean lastShuffleReported = false;
+    private double lastPosReported = -1;
+    private double lastDurReported = -1;
+    private boolean lastPlayingReported = true;
     /** Where the time went on the last play: from the tap, to the service, to sound. */
     private volatile long playTapAtMs = 0;
     private volatile long playServiceMs = -1;
@@ -2372,11 +2375,23 @@ public class VenxMediaPlugin extends Plugin {
                     ticker = null;
                     return;
                 }
-                JSObject ev = new JSObject();
-                ev.put("position", p.getCurrentPosition() / 1000.0);
-                ev.put("duration", p.getDuration() > 0 ? p.getDuration() / 1000.0 : 0);
-                ev.put("playing", p.isPlaying());
-                notifyListeners("progress", ev);
+                // Paused, the position cannot move: notifying twice a second woke the
+                // web view and re-rendered the bar all night for nothing. Send the first
+                // one, then only when something actually changed.
+                double pos = p.getCurrentPosition() / 1000.0;
+                double dur = p.getDuration() > 0 ? p.getDuration() / 1000.0 : 0;
+                boolean playingNow = p.isPlaying();
+                if (playingNow || pos != lastPosReported || dur != lastDurReported
+                        || playingNow != lastPlayingReported) {
+                    lastPosReported = pos;
+                    lastDurReported = dur;
+                    lastPlayingReported = playingNow;
+                    JSObject ev = new JSObject();
+                    ev.put("position", pos);
+                    ev.put("duration", dur);
+                    ev.put("playing", playingNow);
+                    notifyListeners("progress", ev);
+                }
 
                 // Shuffle and repeat can be changed from the widget, which talks to
                 // the session and never to the page. Without this the app's own
