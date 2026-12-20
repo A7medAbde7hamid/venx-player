@@ -285,7 +285,9 @@ public class VenxWidgetProvider extends AppWidgetProvider {
      *  step of about two dp on a card this size, which is the finest anyone can see. */
     private static int progressStep() {
         if (sDurMs <= 0) return -1;
-        return Math.round(Math.max(0f, Math.min(1f, sProgress)) * 50f);
+        // 200 steps over the track: a five-minute song moves a step roughly every
+        // 1.5 seconds, which reads as motion rather than as a bar that jumps.
+        return Math.round(Math.max(0f, Math.min(1f, sProgress)) * 200f);
     }
 
     /** Is there a card on any home screen? With none placed, advancing one is pure cost. */

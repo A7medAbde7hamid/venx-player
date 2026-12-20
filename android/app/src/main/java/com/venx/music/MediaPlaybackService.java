@@ -130,7 +130,8 @@ public class MediaPlaybackService extends MediaSessionService {
      *  drawing is about 2% of the track - on a three minute song that is one step every
      *  four seconds. Five seconds is therefore the floor: below it the card is redrawn
      *  for movement nobody can see. */
-    private static final long WIDGET_TICK_MS = 5000;
+    // His standard: the line moves on its own, every second, with the app closed.
+    private static final long WIDGET_TICK_MS = 1000;
 
     private final Runnable widgetTick = new Runnable() {
         @Override public void run() {
