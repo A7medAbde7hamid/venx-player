@@ -1132,14 +1132,14 @@ Object.assign(STR.en, { lookupCountOne: '1 track is missing its title, artist, a
 Object.assign(STR.ar, { lookupCountOne: 'أغنية واحدة ناقصها اسم أو فنان أو ألبوم أو سنة' });
 
 Object.assign(STR.en, {
-  lyrTranslation: 'Arabic',
+  lyrTranslation: 'Translate to Arabic',
   lyrTranslating: 'Translating…',
   lyrTranslationNotice: 'Send these lyrics to Google Translate for an Arabic translation? No audio is sent.',
   lyrTranslationFailed: 'Could not translate the lyrics. Try again later.',
   lyrTranslationClose: 'Close',
 });
 Object.assign(STR.ar, {
-  lyrTranslation: 'العربية',
+  lyrTranslation: 'ترجم للعربي',
   lyrTranslating: 'بيترجم…',
   lyrTranslationNotice: 'تبعت الكلمات دي لترجمة Google عشان تترجمها للعربي؟ الصوت مش هيتبعت.',
   lyrTranslationFailed: 'الترجمة ما اشتغلتش. جرب تاني بعدين.',
@@ -1809,7 +1809,7 @@ Object.assign(STR.en, {
   ariaMute: 'Mute', ariaVolume: 'Volume', ariaQueue: 'Queue', ariaNowPlaying: 'Now playing',
   ariaCloseNp: 'Close now playing', ariaMore: 'More options', ariaClose: 'Close', ariaCloseLyrics: 'Close lyrics',
   ariaEarlier: 'Earlier', ariaLater: 'Later', ariaLoading: 'Loading', ariaSort: 'Sort',
-  ariaActSelect: 'Select', ariaActImport: 'Add music', nameWord: 'Name',
+  ariaActSelect: 'Select', ariaActImport: 'Add music', ariaActSort: 'Sort', ariaActFolderNew: 'New folder', nameWord: 'Name',
 });
 Object.assign(STR.ar, {
   ariaBack: 'رجوع', ariaOpenNp: 'افتح المشغّل', ariaShuffle: 'عشوائي', ariaPrev: 'السابق',
@@ -1817,7 +1817,7 @@ Object.assign(STR.ar, {
   ariaMute: 'كتم', ariaVolume: 'الصوت', ariaQueue: 'قائمة الانتظار', ariaNowPlaying: 'اللي بيشتغل',
   ariaCloseNp: 'اقفل المشغّل', ariaMore: 'خيارات أكتر', ariaClose: 'إغلاق', ariaCloseLyrics: 'اقفل الكلمات',
   ariaEarlier: 'قدّم', ariaLater: 'أخّر', ariaLoading: 'بيحمّل', ariaSort: 'ترتيب',
-  ariaActSelect: 'تحديد', ariaActImport: 'ضيف موسيقى', nameWord: 'الاسم',
+  ariaActSelect: 'تحديد', ariaActImport: 'ضيف موسيقى', ariaActSort: 'ترتيب', ariaActFolderNew: 'مجلد جديد', nameWord: 'الاسم',
 });
 
 // ---------- preset names that were built from the key itself ----------
