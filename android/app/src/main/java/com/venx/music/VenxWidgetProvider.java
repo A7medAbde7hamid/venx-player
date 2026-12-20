@@ -243,18 +243,22 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         int widthDp = Math.round(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) / density);
         int heightDp = Math.round(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 64) / density);
         boolean tall = heightDp >= 96;
+        boolean roomy = heightDp >= 72;
 
-        // Two arrangements, one family: the tall card puts the controls on their own
-        // row, the wide card keeps everything on one line because 64dp has no room
-        // for a second. Same field, same cover square, same type scale, same radius.
+        // One composition at three densities, chosen by the height the launcher
+        // actually gave the card: a 120dp card, a 76dp card and a 64dp card all
+        // draw the field, the cover square, the words and the control row - the
+        // short ones just have less room between them. The arrangement never
+        // changes shape, only its proportions.
         RemoteViews views = new RemoteViews(context.getPackageName(),
-                tall ? R.layout.venx_widget : R.layout.venx_widget_wide);
+                tall ? R.layout.venx_widget
+                     : (roomy ? R.layout.venx_widget_wide : R.layout.venx_widget_short));
 
         // Controls are dropped, never squeezed: five when there is room for five
         // comfortable targets, three when there is room for three, one when the card
         // is too small for anything else.
-        boolean five = tall ? widthDp >= 220 : widthDp >= 260;
-        boolean three = tall ? widthDp >= 100 : widthDp >= 170;
+        boolean five = widthDp >= 220;
+        boolean three = tall ? widthDp >= 100 : widthDp >= 150;
         int gone = android.view.View.GONE, shown = android.view.View.VISIBLE;
         views.setViewVisibility(R.id.widget_shuffle, five ? shown : gone);
         views.setViewVisibility(R.id.widget_repeat, five ? shown : gone);

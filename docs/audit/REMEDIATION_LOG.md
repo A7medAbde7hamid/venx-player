@@ -884,3 +884,26 @@ Not observed, because there is no device or emulator here: how a launcher render
 the colour filter and the dropped controls at each size, and whether the palette
 survives a real process kill. What settles it: the four sizes on his home screen,
 and the card's colour after a track change with the app killed.
+
+## 0.2.156 (versionCode 165) - the widget at the new set of sizes
+
+His verdict on 0.2.155: 4x2 and 2x2 good; 4x1 must carry the 4x2 composition
+rather than collapse to one line; 2x1 is too small, so 3x1 replaces it.
+
+One composition at three densities, chosen by the height the launcher gives:
+- 96dp and up (4x2, 2x2): padding 9, cover 56dp, control row 34dp.
+- 72dp to 95dp (4x1 on a launcher with room): padding 3, cover 34dp, control row 32dp.
+- 64dp to 71dp (4x1 with only one row of height, 3x1): padding 4, cover 24dp,
+  control row 30dp, artist line dropped because there is nowhere honest to put it.
+
+Controls by width, dropped rather than squeezed: five at 220dp and wider, three at
+100dp (tall) or 150dp (short), one below that. So 4x2 and 4x1 carry five, 2x2 and
+3x1 carry three.
+
+The measurement that matters: five controls plus two rows inside 64dp leaves the
+control row 30dp tall and costs the artist line. That is the honest cost of the
+composition he asked for at that height; the build reads the real height and uses
+the roomier arrangement when the launcher gives it.
+
+Not observed, because there is no device or emulator here: how a launcher reports
+the height for a 1-cell card, and how the three densities look on his home screen.
