@@ -43,7 +43,7 @@ function pctOf(cur, dur) {
   return dur > 0 ? Math.max(0, Math.min(1, cur / dur)) : 0;
 }
 
-export function controlMarkup(kind, cur = 0, dur = 0) {
+export function controlMarkup(kind, cur = 0, dur = 0, { preview = false } = {}) {
   const p = pctOf(cur, dur);
   const P = `${(p * 100).toFixed(3)}%`;
   switch (kind) {
@@ -81,7 +81,10 @@ export function controlMarkup(kind, cur = 0, dur = 0) {
     }
 
     case 'ring':
-      return `<div class="sk sk-ring-note" aria-hidden="true"></div>`;
+      // The note is a style-picker preview, not a control: the real ring is drawn
+      // around the artwork. Emitting it into the player put a fixed 35% arc on top
+      // of the cover, which is the second orange segment he saw.
+      return preview ? `<div class="sk sk-ring-note" aria-hidden="true"></div>` : '';
 
     case 'tape': {
       const step = tickStep(dur);

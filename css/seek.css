@@ -265,7 +265,8 @@
 .seek-ring-cover .sk-ring-track{ stroke:rgba(255,255,255,.15); stroke-width:2.4; vector-effect:non-scaling-stroke; }
 .seek-ring-cover .sk-ring-prog{
   stroke:rgb(var(--a1)); stroke-width:2.6; vector-effect:non-scaling-stroke;
-  filter:drop-shadow(0 0 7px rgb(var(--a1)/.55));
+  /* no glow: the shadow widened the arc until it read as a second ring outside the
+     track, which is what he saw as two orange segments. The arc sits on the track. */
 }
 .seek-ring-cover .sk-ring-knob{
   fill:var(--text); stroke:rgb(var(--a1)); stroke-width:1.6; vector-effect:non-scaling-stroke;

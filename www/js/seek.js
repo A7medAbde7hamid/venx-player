@@ -51,7 +51,7 @@ export const seekUI = {
       body: `<div class="seek-preview"><div class="sp-stage" id="spStage">${phoneMarkup(cur)}</div></div>
         <div class="seek-grid">
           ${STYLES.map(({ id, label }) => `<button class="seek-tile ${cur === id ? 'is-on' : ''}" data-seek-set="${id}">
-            <span class="st-prev">${controlMarkup(id, dur * 0.35, dur)}</span>
+            <span class="st-prev">${controlMarkup(id, dur * 0.35, dur, { preview: true })}</span>
             <span class="st-label">${t(label)}</span></button>`).join('')}
         </div>`,
       onMount: (host) => {

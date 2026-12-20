@@ -1347,7 +1347,17 @@ function wirePlayer() {
   // A queue edit that never reached the player: say so, because the screen is
   // showing the new order and the phone is playing the old one.
   bus.on('queueStale', () => { toast(t('queueAppliesNext')); });
-  bus.on('state', () => { V.syncButtons(); V.renderPlayerBar(); if (V.viewState.vlist) V.viewState.vlist.draw(true); });
+  // A state change used to redraw the whole visible list every time, so a pause or a
+  // play rebuilt rows that could not have changed. On his 473-track library that is
+  // real work on the main thread for nothing: the list only needs redrawing when the
+  // track that is playing changed, not when it paused.
+  let lastListKey = '';
+  bus.on('state', () => {
+    V.syncButtons();
+    V.renderPlayerBar();
+    const listKey = player.current?.id || '';
+    if (V.viewState.vlist && listKey !== lastListKey) { lastListKey = listKey; V.viewState.vlist.draw(true); }
+  });
   bus.on('time', ({ t, d }) => { V.updateTimes(t, d); lyricsTick(t); pageTick(t); });
   bus.on('volume', (v) => {
     ['#pbVol'].forEach((sel) => {
