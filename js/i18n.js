@@ -579,6 +579,19 @@ export async function initLang() {
   // apart - so langChosen now records the choice, and a record without it is migrated
   // to the app's own default once. Anyone who really picked English has the flag.
   const supported = ['ar', 'en'];
+  // One-time, for installs that were carried in English: the switch sat in a corner
+  // and he read an English app for hours without knowing it existed. An English value
+  // that predates this build is not a considered choice, so it is set to Arabic once,
+  // and the generation marker makes sure it never happens twice. Tapping the switch
+  // after this is a real choice and is left alone for good.
+  const LANG_GEN = 2;
+  if (Number(s.langGen || 0) < LANG_GEN) {
+    try { await setSettings({ lang: 'ar', langChosen: false, langGen: LANG_GEN }); } catch { /* keep going */ }
+    current = 'ar';
+    document.documentElement.lang = 'ar';
+    document.documentElement.dir = 'rtl';
+    return current;
+  }
   let next;
   if (s.langChosen === true && supported.includes(s.lang)) {
     next = s.lang;
