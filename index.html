@@ -124,14 +124,14 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
       <span class="pb-artist" id="pbArtist" dir="auto"></span>
     </span>
   </button>
-  <div class="pb-controls">
+  <div class="pb-controls" dir="ltr">
     <button class="iconbtn small only-desktop" id="pbShuffle" data-i18n-aria="ariaShuffle" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
     <button class="iconbtn" id="pbPrev" data-i18n-aria="ariaPrev" aria-label="Previous"><svg class="ico"><use href="#i-prev"/></svg></button>
     <button class="playbtn small" id="pbPlay" data-i18n-aria="ariaPlay" aria-label="Play"><svg class="ico"><use href="#i-play"/></svg></button>
     <button class="iconbtn" id="pbNext" data-i18n-aria="ariaNext" aria-label="Next"><svg class="ico"><use href="#i-next"/></svg></button>
     <button class="iconbtn small only-desktop" id="pbRepeat" data-i18n-aria="ariaRepeat" aria-label="Repeat"><svg class="ico"><use href="#i-repeat"/></svg></button>
   </div>
-  <div class="pb-timeline only-desktop">
+  <div class="pb-timeline only-desktop" dir="ltr">
     <span class="t" id="pbCur">0:00</span>
     <input type="range" class="seek" id="pbSeek" min="0" max="1000" value="0" data-i18n-aria="ariaSeek" aria-label="Seek">
     <span class="t" id="pbDur">0:00</span>
