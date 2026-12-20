@@ -1314,7 +1314,7 @@ async function loadDemo() {
       const blob = await r.blob();
       files.push(new File([blob], item.file.split('/').pop(), { type: 'audio/mpeg' }));
     }
-    await importFiles(files, { label: 'Demo library' });
+    await importFiles(files, { label: t('demoLibrary') });
     // Seed two lyric records so the lyrics surfaces are visible in the demo.
     const { put } = await import('./lyrics.js');
     const seeded = lib.tracks.slice().sort((a, b) => a.title.localeCompare(b.title));

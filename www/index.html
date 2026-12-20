@@ -86,19 +86,19 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
       <span class="brand-word">Venx</span>
     </div>
     <nav class="sidenav" id="sidenav">
-      <button class="navitem" data-nav="library"><svg class="ico"><use href="#i-library"/></svg><span data-i18n="library"data-i18n="library">Library</span></button>
-      <button class="navitem" data-nav="recent"><svg class="ico"><use href="#i-clock"/></svg><span data-i18n="recent"data-i18n="recent">Recently played</span></button>
-      <button class="navitem" data-nav="favourites"><svg class="ico"><use href="#i-heart"/></svg><span data-i18n="favourites"data-i18n="favourites">Favourites</span></button>
-      <button class="navitem" data-nav="search"><svg class="ico"><use href="#i-search"/></svg><span data-i18n="search"data-i18n="search">Search</span></button>
+      <button class="navitem" data-nav="library"><svg class="ico"><use href="#i-library"/></svg><span data-i18n="library">Library</span></button>
+      <button class="navitem" data-nav="recent"><svg class="ico"><use href="#i-clock"/></svg><span data-i18n="recent">Recently played</span></button>
+      <button class="navitem" data-nav="favourites"><svg class="ico"><use href="#i-heart"/></svg><span data-i18n="favourites">Favourites</span></button>
+      <button class="navitem" data-nav="search"><svg class="ico"><use href="#i-search"/></svg><span data-i18n="search">Search</span></button>
     </nav>
     <div class="side-section">
       <div class="side-label"data-i18n="playlists">Playlists</div>
       <div id="sidePlaylists" class="side-playlists"></div>
-      <button class="side-add" data-action="new-playlist"><svg class="ico"><use href="#i-plus"/></svg><spandata-i18n="newPlaylist">New playlist</span></button>
+      <button class="side-add" data-action="new-playlist"><svg class="ico"><use href="#i-plus"/></svg><span data-i18n="newPlaylist">New playlist</span></button>
     </div>
     <div class="side-foot">
-      <button class="navitem" data-nav="settings"><svg class="ico"><use href="#i-settings"/></svg><span data-i18n="settings"data-i18n="settings">Settings</span></button>
-      <div class="privacy-note"><svg class="ico"><use href="#i-lock"/></svg><spandata-i18n="localOnly">Your library never leaves this device</span></div>
+      <button class="navitem" data-nav="settings"><svg class="ico"><use href="#i-settings"/></svg><span data-i18n="settings">Settings</span></button>
+      <div class="privacy-note"><svg class="ico"><use href="#i-lock"/></svg><span data-i18n="localOnly">Your library never leaves this device</span></div>
     </div>
   </aside>
 
@@ -148,10 +148,10 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
 </div>
 
 <nav class="tabbar" id="tabbar">
-  <button class="tab" data-nav="library"><svg class="ico"><use href="#i-library"/></svg><span data-i18n="library"data-i18n="library">Library</span></button>
-  <button class="tab" data-nav="search"><svg class="ico"><use href="#i-search"/></svg><span data-i18n="search"data-i18n="search">Search</span></button>
-  <button class="tab" data-nav="favourites"><svg class="ico"><use href="#i-heart"/></svg><span data-i18n="favourites"data-i18n="favourites">Favourites</span></button>
-  <button class="tab" data-nav="settings"><svg class="ico"><use href="#i-settings"/></svg><span data-i18n="settings"data-i18n="settings">Settings</span></button>
+  <button class="tab" data-nav="library"><svg class="ico"><use href="#i-library"/></svg><span data-i18n="library">Library</span></button>
+  <button class="tab" data-nav="search"><svg class="ico"><use href="#i-search"/></svg><span data-i18n="search">Search</span></button>
+  <button class="tab" data-nav="favourites"><svg class="ico"><use href="#i-heart"/></svg><span data-i18n="favourites">Favourites</span></button>
+  <button class="tab" data-nav="settings"><svg class="ico"><use href="#i-settings"/></svg><span data-i18n="settings">Settings</span></button>
 </nav>
 
 <section class="np" id="np" data-layout="cover" aria-hidden="true" aria-label="Now playing">
@@ -185,8 +185,8 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
       <button class="iconbtn side" id="npRepeat" aria-label="Repeat"><svg class="ico"><use href="#i-repeat"/></svg></button>
     </div>
     <div class="np-row" dir="ltr">
-      <button class="np-tool" id="npQueue" aria-label="Queue" data-i18n-label="queueLabel"><svg class="ico"><use href="#i-queue"/></svg><span data-i18n="queueLabel"data-i18n="queueLabel">Queue</span></button>
-      <button class="np-tool" id="npLyricsBtn" aria-label="Lyrics" data-i18n-label="lyricsLabel"><svg class="ico"><use href="#i-lyrics"/></svg><span data-i18n="lyricsLabel"data-i18n="lyricsLabel">Lyrics</span></button>
+      <button class="np-tool" id="npQueue" aria-label="Queue" data-i18n-label="queueLabel"><svg class="ico"><use href="#i-queue"/></svg><span data-i18n="queueLabel">Queue</span></button>
+      <button class="np-tool" id="npLyricsBtn" aria-label="Lyrics" data-i18n-label="lyricsLabel"><svg class="ico"><use href="#i-lyrics"/></svg><span data-i18n="lyricsLabel">Lyrics</span></button>
     </div>
   </div>
 </section>
@@ -226,7 +226,7 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
 </section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="drop-hint" id="dropHint"><div><svg class="ico"><use href="#i-upload"/></svg><pdata-i18n="dropHint">Drop a folder or audio files to add them</p></div></div>
+<div class="drop-hint" id="dropHint"><div><svg class="ico"><use href="#i-upload"/></svg><p data-i18n="dropHint">Drop a folder or audio files to add them</p></div></div>
 <audio id="audio" preload="metadata"></audio>
 <input type="file" id="filePicker" accept="audio/*,.mp3,.m4a,.flac,.ogg,.opus,.wav,.aac,.wma" multiple hidden>
 

@@ -1020,3 +1020,33 @@ files with ffmpeg carrying album artist, genre, track number and comment, patche
 only the title, and reads the result back with ffprobe. Album artist, genre, track
 number and comment all survive, the title changes, and clearing genre removes only
 genre and reports it. 18 new checks; the whole suite is green.
+
+## 0.2.163 (versionCode 172) - the settings screen speaks Arabic, and the markup is repaired
+
+The bug behind most of the mixed-language screen was in the markup, not the
+dictionary: index.html carried `<spandata-i18n="newPlaylist">` with the attribute
+glued to the tag name, and eleven elements carried the attribute twice
+(`data-i18n="library"data-i18n="library"`). The browser parsed neither, so those
+strings never went through the dictionary at all and stayed English in Arabic.
+
+- The markup is repaired, and applyStatic now resolves a key written in capitals to
+  its camelCase entry, so a mismatch of case can no longer leave a string in the
+  wrong language.
+- Settings now takes its words from the dictionary: the six accent names, the source
+  kinds, "name untagged albums" and its count, "add a folder", "pick files", the
+  equaliser row, playback speed, sleep timer, clear library, the About tagline and
+  the privacy note, plus the sheet rows for speed, sleep and equaliser and the
+  On/Off/End of track values.
+- The About note no longer says the lyrics lookup is the only network call, because
+  it is not: cover and catalog lookup, the update check and the Wi-Fi transfer are
+  all network calls. It now says what actually happens.
+
+Verified by rendering: switching the app to Arabic and collecting every Latin-only
+text node in Settings. "New playlist" and "Your library never leaves this device"
+were English before this build and are Arabic after it.
+
+Not resolved: my render still shows "Remove", "Open", "11 tracks", "Demo library"
+and "Hide Calls" in Latin, and "Hide Calls" does not exist anywhere in the current
+tree or its git history, so I cannot tell whether those nodes are a stale cached
+bundle in the harness or a render path I have not found. The reviewer's exact DOM
+path, or the APK it rendered, would settle it.

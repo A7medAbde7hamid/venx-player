@@ -1095,7 +1095,7 @@ export async function renderSettings() {
         </button>
         <div class="accent-row accent-pick">
           <span class="accent-label">${t('accentFixed')}</span>
-          ${[['theme', t('accentTheme')], ['blue', 'Blue'], ['brass', 'Brass'], ['rose', 'Rose'], ['moss', 'Moss'], ['ice', 'Ice'], ['clay', 'Clay']]
+          ${[['theme', t('accentTheme')], ['blue', t('accentBlue')], ['brass', t('accentBrass')], ['rose', t('accentRose')], ['moss', t('accentMoss')], ['ice', t('accentIce')], ['clay', t('accentClay')]]
             .map(([k, label]) => {
               const cur = s.accent || 'art';
               const on = k === 'theme' ? (cur === 'theme' || cur === 'auto') : cur === k;
@@ -1204,18 +1204,18 @@ export async function renderSettings() {
     <div class="set-group" id="g-library"><h3>${t('libraryGroup')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-note"/></svg>
-          <span class="set-row-text"><b>${fmtCount(st.tracks, 'track')}</b><span>${fmtCount(st.albums, 'album')} · ${fmtTime(st.seconds)} · ${st.art.toLocaleString()} with artwork</span></span></div>
+          <span class="set-row-text"><b>${fmtCount(st.tracks, 'track')}</b><span>${fmtCount(st.albums, 'album')} · ${fmtTime(st.seconds)} · ${tf('withArtwork', { n: st.art.toLocaleString() })}</span></span></div>
         ${lib.sources.map((src) => `<button class="set-row" data-act="forget-source" data-id="${esc(src.id)}">
           <svg class="ico"><use href="#i-folder-plus"/></svg>
-          <span class="set-row-text"><b>${esc(src.name)}</b><span>${src.kind === 'native' ? 'Android media library' : src.kind === 'dir' ? 'Connected folder' : 'Picked files'}</span></span>
-          <span class="val">Remove</span></button>`).join('')}
+          <span class="set-row-text"><b>${esc(src.name)}</b><span>${src.kind === 'native' ? t('srcNative') : src.kind === 'dir' ? t('srcFolder') : t('srcPicked')}</span></span>
+          <span class="val">${t('remove')}</span></button>`).join('')}
         <button class="set-row" data-act="cleanup"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Name untagged folders</b><span>${(() => { const n = lib.tracks.filter((x) => !x.album).length; return n === 1 ? '1 track has no album name yet' : `${n.toLocaleString()} tracks have no album name yet`; })()}</span></span>
-          <span class="val">Open</span></button>
+          <span class="set-row-text"><b>${t('setNameUntagged')}</b><span>${(() => { const n = lib.tracks.filter((x) => !x.album).length; return tf('setUntaggedCount', { n: n.toLocaleString() }); })()}</span></span>
+          <span class="val">${t('open')}</span></button>
         <button class="set-row" data-act="import-folder"><svg class="ico"><use href="#i-folder-plus"/></svg>
-          <span class="set-row-text"><b>Add a folder</b><span>Point Venx at another folder</span></span></button>
+          <span class="set-row-text"><b>${t('setAddFolder')}</b><span>${t('setAddFolderNote')}</span></span></button>
         <button class="set-row" data-act="import-files"><svg class="ico"><use href="#i-upload"/></svg>
-          <span class="set-row-text"><b>Pick files</b><span>Choose individual files from anywhere</span></span></button>
+          <span class="set-row-text"><b>${t('setPickFiles')}</b><span>${t('setPickFilesNote')}</span></span></button>
         ${canNative() ? `<button class="set-row" data-act="import-native"><svg class="ico"><use href="#i-phone"/></svg>
           <span class="set-row-text"><b>Scan this device</b><span>Read Android's media library</span></span></button>` : ''}
       </div>
@@ -1224,17 +1224,17 @@ export async function renderSettings() {
     <div class="set-group" id="g-play"><h3>${t('playbackGroup')}</h3>
       <div class="set-card">
         <button class="set-row" data-act="eq-sheet"><svg class="ico"><use href="#i-eq"/></svg>
-          <span class="set-row-text"><b>Equaliser</b><span>Five bands, saved per device</span></span>
-          <span class="val">${s.eq?.enabled ? 'On' : 'Off'}</span></button>
+          <span class="set-row-text"><b>${t('setEqualiser')}</b><span>${t('setEqualiserNote')}</span></span>
+          <span class="val">${s.eq?.enabled ? t('on') : t('off')}</span></button>
         <button class="set-row" data-act="speed-sheet"><svg class="ico"><use href="#i-speed"/></svg>
-          <span class="set-row-text"><b>Playback speed</b><span>Applies to everything you play</span></span>
+          <span class="set-row-text"><b>${t('setSpeed')}</b><span>${t('setSpeedNote')}</span></span>
           <span class="val">${player.rate}×</span></button>
         <button class="set-row" data-act="crossfade-sheet"><svg class="ico"><use href="#i-eq"/></svg>
           <span class="set-row-text"><b>${t('crossfade')}</b><span>${t('crossfadeHint')}</span></span>
           <span class="val">${player.crossfade ? `${player.crossfade}s` : t('off')}</span></button>
         <button class="set-row" data-act="sleep-sheet"><svg class="ico"><use href="#i-moon"/></svg>
-          <span class="set-row-text"><b>Sleep timer</b><span>Stop after a set time or at the end of a track</span></span>
-          <span class="val">${player.sleep ? 'On' : 'Off'}</span></button>
+          <span class="set-row-text"><b>${t('setSleep')}</b><span>${t('setSleepNote')}</span></span>
+          <span class="val">${player.sleep ? t('on') : t('off')}</span></button>
       </div>
     </div>
 
@@ -1245,15 +1245,15 @@ export async function renderSettings() {
         <button class="set-row" data-act="diagnostics"><svg class="ico"><use href="#i-phone"/></svg>
           <span class="set-row-text"><b>${t('deviceCheck')}</b><span>${t('deviceHint')}</span></span></button>
         <button class="set-row" data-act="clear-library"><svg class="ico"><use href="#i-trash"/></svg>
-          <span class="set-row-text"><b style="color:#e0674f">Clear library</b><span>Forget the index. Your files are untouched.</span></span></button>
+          <span class="set-row-text"><b style="color:#e0674f">${t('setClearLibrary')}</b><span>${t('setClearLibraryNote')}</span></span></button>
       </div>
     </div>
     <div class="set-group" id="g-about"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx ${(window.__venxVersion && window.__venxVersion.name) || ''}</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx ${(window.__venxVersion && window.__venxVersion.name) || ''}</b><span>${t('setAboutTagline')}</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
-          <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
+          <span class="set-row-text"><b>${t('setPrivacyTitle')}</b><span>${t('setPrivacyNote')}</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
           <span class="set-row-text"><b>${fmtCount(pls.length, 'playlist')}</b><span>${esc(pls.map((p) => p.name).slice(0, 4).join(', '))}</span></span></div>` : ''}
       </div>
@@ -1405,13 +1405,13 @@ export function openNpMoreSheet() {
     body: `
       <button class="opt" data-np="queue"><svg class="ico"><use href="#i-queue"/></svg>Queue</button>
       <button class="opt" data-np="lyrics"><svg class="ico"><use href="#i-note"/></svg>Lyrics</button>
-      <button class="opt" data-np="speed"><svg class="ico"><use href="#i-speed"/></svg>Playback speed<span class="val">${st.rate}×</span></button>
-      <button class="opt" data-np="sleep"><svg class="ico"><use href="#i-moon"/></svg>Sleep timer<span class="val">${st.sleep ? (st.sleep.mode === 'track' ? 'End of track' : 'On') : 'Off'}</span></button>
+      <button class="opt" data-np="speed"><svg class="ico"><use href="#i-speed"/></svg>${t('setSpeed')}<span class="val">${st.rate}×</span></button>
+      <button class="opt" data-np="sleep"><svg class="ico"><use href="#i-moon"/></svg>${t('setSleep')}<span class="val">${st.sleep ? (st.sleep.mode === 'track' ? t('endOfTrack') : t('on')) : t('off')}</span></button>
       <div class="opt vol-row"><svg class="ico"><use href="#i-volume"/></svg>
         <span class="vol-label">Volume</span>
         <input type="range" class="vol-slider" id="npVolSheet" min="0" max="100" value="${Math.round((player.volume ?? 1) * 100)}" aria-label="Volume">
       </div>
-      <button class="opt" data-np="eq"><svg class="ico"><use href="#i-eq"/></svg>Equaliser</button>
+      <button class="opt" data-np="eq"><svg class="ico"><use href="#i-eq"/></svg>${t('setEqualiser')}</button>
       ${canNative() ? `<button class="opt" data-np="cast"><svg class="ico"><use href="#i-laptop"/></svg>${t('castRow')}</button>` : ''}
       ${track?.albumKey ? `<button class="opt" data-np="album"><svg class="ico"><use href="#i-disc"/></svg>Go to album</button>` : ''}
       ${track?.artistKey ? `<button class="opt" data-np="artist"><svg class="ico"><use href="#i-person"/></svg>Go to artist</button>` : ''}
