@@ -813,3 +813,18 @@ Also the build that proves the chain: 0.2.152 was the first build that could see
 a release at all (0.2.151 asked with a WebView fetch, which a GitHub release asset
 refuses for lack of a CORS header), so 0.2.153 is what a device on 0.2.152 should
 find by itself.
+
+### The chain, proven against the published files
+- Published 0.2.153 (versionCode 162) through tools/publish-release.sh; the
+  script fetched both public URLs back with no credentials and both matched the
+  files on disk (APK 18,864,829 bytes, sha256 e891799b...).
+- A browser harness standing in for a phone on 0.2.152 (versionCode 161) read the
+  live version file (byte-identical copy, sha256 3b9fff82... checked with curl)
+  and reported: installed 161, published 162, newer true, and offered "Venx
+  0.2.153 is out. You have 0.2.152."
+- Accepting it asked for the real release asset
+  .../releases/latest/download/Venx-0.2.153.apk, compared the announced size and
+  hash with what came back, and called the installer with the cache path.
+- "Not now" was remembered, and the next automatic check stayed silent.
+- Not observed, because only a phone can show it: the app's HTTP stack making
+  those two requests on Android, and the system installer prompt.
