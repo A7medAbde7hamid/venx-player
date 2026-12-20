@@ -566,21 +566,25 @@ public class VenxMediaPlugin extends Plugin {
     private MediaController controller = null;
     private ListenableFuture<MediaController> controllerFuture = null;
 
+    /** One construction, guarded: the plugin thread and the warm path both ask for a
+     *  controller, and building two left the first one connected and never released. */
+    private synchronized ListenableFuture<MediaController> controllerFutureLocked() {
+        if (controllerFuture == null || controllerFuture.isCancelled()) {
+            Context ctx = getContext();
+            SessionToken token = new SessionToken(ctx, new ComponentName(ctx, MediaPlaybackService.class));
+            controllerFuture = new MediaController.Builder(ctx, token).buildAsync();
+        }
+        return controllerFuture;
+    }
+
     private MediaController controllerBlocking(long ms) {
         if (controller != null && controller.isConnected()) return controller;
-        Context ctx = getContext();
         try {
-            // Reuse the connection that was started when the app opened: building a
-            // second one here made the first tap pay for a cold session twice.
-            if (controllerFuture == null || controllerFuture.isCancelled()) {
-                SessionToken token = new SessionToken(ctx, new ComponentName(ctx, MediaPlaybackService.class));
-                controllerFuture = new MediaController.Builder(ctx, token).buildAsync();
-            }
-            controller = controllerFuture.get(ms, TimeUnit.MILLISECONDS);
+            controller = controllerFutureLocked().get(ms, TimeUnit.MILLISECONDS);
             return controller;
         } catch (Throwable e) {
             lastError = "controller: " + e;
-            controllerFuture = null;      // a failed future is not worth reusing
+            synchronized (this) { controllerFuture = null; }   // a failed future is not reused
             return null;
         }
     }
@@ -593,11 +597,7 @@ public class VenxMediaPlugin extends Plugin {
             Context ctx = getContext();
             try { ctx.startService(new Intent(ctx, MediaPlaybackService.class)); } catch (Throwable ignored) {}
             if (controller == null || !controller.isConnected()) {
-                if (controllerFuture == null) {
-                    SessionToken token = new SessionToken(ctx, new ComponentName(ctx, MediaPlaybackService.class));
-                    controllerFuture = new MediaController.Builder(ctx, token).buildAsync();
-                }
-                final ListenableFuture<MediaController> f = controllerFuture;
+                final ListenableFuture<MediaController> f = controllerFutureLocked();
                 f.addListener(() -> {
                     try { controller = f.get(); } catch (Throwable ignored) { /* the tap retries */ }
                 }, androidx.core.content.ContextCompat.getMainExecutor(ctx));
@@ -690,16 +690,27 @@ public class VenxMediaPlugin extends Plugin {
         playTapAtMs = (t0 != null && t0 > 0) ? t0.longValue() : System.currentTimeMillis();
         playServiceMs = -1;
         try { MediaPlaybackService svc0 = MediaPlaybackService.get(); if (svc0 != null) svc0.markLoadStart(); } catch (Throwable ignored) {}
-        boolean started = ensureService();
-        playServiceMs = System.currentTimeMillis() - playTapAtMs;
-        if (!started) {
-            ret.put("error", "service");
-            ret.put("message", lastError != null ? lastError
-                    : (MediaPlaybackService.creationError != null ? MediaPlaybackService.creationError
-                    : "player service did not start"));
-            call.resolve(ret);
-            return;
-        }
+        // The controller wait is the only thing in this method that can take seconds,
+        // and this one thread serves every plugin call in the app: a cold tap used to
+        // hold the next tap, the widget's calls and everything else behind it. Wait for
+        // the session on a worker, then come back here for the rest.
+        new Thread(() -> {
+            boolean started = ensureService();
+            playServiceMs = System.currentTimeMillis() - playTapAtMs;
+            if (!started) {
+                ret.put("error", "service");
+                ret.put("message", lastError != null ? lastError
+                        : (MediaPlaybackService.creationError != null ? MediaPlaybackService.creationError
+                        : "player service did not start"));
+                call.resolve(ret);
+                return;
+            }
+            loadRest(call, ret);
+        }, "venx-load").start();
+    }
+
+    /** The rest of a load, once the session is up. Never waits on the session here. */
+    private void loadRest(PluginCall call, JSObject ret) {
         final String uri = call.getString("uri");
         final String title = call.getString("title", "");
         final String artist = call.getString("artist", "");
@@ -796,8 +807,7 @@ public class VenxMediaPlugin extends Plugin {
                 ret.put("message", lastError);
             }
             call.resolve(ret);
-        });
-    }
+        });    }
 
     // ---------------- queue playback (gapless) ----------------
     // ExoPlayer only plays seamlessly when it owns the queue, so this hands it
@@ -2600,7 +2610,9 @@ public class VenxMediaPlugin extends Plugin {
         catch (Throwable e) { call.reject("bad data"); return; }
         if (bytes == null || bytes.length == 0) { call.reject("empty file"); return; }
         final Uri uri = Uri.parse(uriStr);
-        onMain(() -> {
+        // A tag write is a temp file, a copy of the original and a write back into
+        // MediaStore - up to 24 MB of IO that used to run on the main looper.
+        new Thread(() -> {
             try {
                 java.io.File temp = new java.io.File(getContext().getCacheDir(), "venx-tag-edit.bin");
                 java.io.FileOutputStream fos = new java.io.FileOutputStream(temp);
@@ -2617,7 +2629,7 @@ public class VenxMediaPlugin extends Plugin {
             } catch (Throwable e) {
                 call.reject("could not prepare the write: " + e.getMessage());
             }
-        });
+        }, "venx-tag-write").start();
     }
 
     private void copyFromUri(Uri uri, java.io.File out) throws java.io.IOException {

@@ -96,6 +96,11 @@ export async function applyLoudness(track, el) {
   const gain = Number.isFinite(track?.loudGain) ? track.loudGain : (Number.isFinite(track?.loudDb) ? gainFor(track.loudDb) : 0);
   if (!gain) { await clearGain(el); return { applied: 0, reason: 'none' }; }
   if (native.available() && typeof native.setLoudness === 'function') {
+    // The measurement is async, so the check at the top of the caller is not enough:
+    // a track measured three seconds ago must not write its gain onto the session
+    // after he has skipped. The gain belongs to whatever is playing now.
+    const { player } = await import('./player.js');
+    if (player?.current && track && player.current !== track) return { applied: 0, reason: 'stale' };
     const res = await native.setLoudness(gain);
     return { applied: gain, native: true, res };
   }

@@ -1453,9 +1453,7 @@ async function boot() {
     if (open === 'player') setTimeout(() => window.__venxOpenPlayer?.(), 250);
   }).catch(() => {});
   initPlayer({ resolve: (t) => resolveUrl(t) });
-  // The session is what a tap waits for on a cold process. Start it now, while the
-  // page is still painting, so the first tap does not pay for it.
-  try { native.warmService?.(); } catch { /* no native side */ }
+
   try { const { resumeSleepAfterBackground } = await import('./player.js'); await resumeSleepAfterBackground(); } catch { /* no stored timer */ }
 
   document.addEventListener('visibilitychange', () => {
@@ -1492,6 +1490,10 @@ async function boot() {
     mark('restoreQueue', t0);
   }
   boot.steps.total = Math.round(performance.now() - boot.startedAt);
+  // The session is what a tap waits for on a cold process, but starting it is work:
+  // it goes after the first frame, not in front of it.
+  const warm = () => { try { native.warmService?.(); } catch { /* no native side */ } };
+  (window.requestIdleCallback || ((fn) => setTimeout(fn, 120)))(warm, { timeout: 1500 });
   // the update check runs after everything else, never during: silent unless
   // there is a newer build to talk about
   import('./updates.js').then((m) => m.scheduleUpdateCheck(4000)).catch(() => {});
