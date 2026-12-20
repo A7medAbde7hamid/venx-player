@@ -569,7 +569,10 @@ export function t(key) {
 
 export async function initLang() {
   const s = await getSettings();
-  current = s.lang === 'ar' ? 'ar' : 'en';
+  // A fresh install speaks Arabic: this is his app, and the rule is that it speaks to
+  // him in his language. English is a switch, not a default - and defaulting to English
+  // meant the very first screen after installing was in the wrong language.
+  current = s.lang === 'en' ? 'en' : 'ar';
   document.documentElement.lang = current;
   document.documentElement.dir = current === 'ar' ? 'rtl' : 'ltr';
   return current;
@@ -1549,3 +1552,87 @@ Object.assign(STR.ar, { noSpaceForDownload: 'مساحة التليفون خلص�
 Object.assign(STR.en, { noSpaceForDownload: 'There is not enough free space on the phone. Free some up and try again. Nothing was downloaded.' });
 Object.assign(STR.ar, { storageFull: 'مساحة التخزين في التطبيق خلصت، فالتغيير ده مش اتحفظ. امسح شوية أغاني من المكتبة أو فضّي مساحة على التليفون.' });
 Object.assign(STR.en, { storageFull: 'The app has run out of storage, so that change was not saved. Remove some music from the library or free space on the phone.' });
+Object.assign(STR.ar, {
+  obTitle: 'هات مكتبتك كلها.',
+  obLede: 'فينكس بيشغّل الموسيقى اللي عندك أصلاً، من الفولدرات بتاعتك. مفيش حاجة بتترفع، ومفيش حاجة بتتحول.',
+  obChooseFolder: 'اختار فولدر',
+  obPickFiles: 'أو اختار ملفات',
+  obFactLocal: 'بتفضل على التليفون',
+  obFactLocalNote: 'المكتبة بتتقرا من الجهاز وبتتفهرس محلياً. مفيش حاجة بتتبعت لحد.',
+  obFactBig: 'متظبط لمكتبة كبيرة',
+  obFactBigNote: 'آلاف الأغاني بتفضل سريعة: القائمة بتترسم بالجزء اللي بيتشاف، والأغلفة محفوظة.',
+  obFactFree: 'مفيش حساب ومفيش إعلانات',
+  obFactFreeNote: 'مفيش تسجيل دخول، مفيش تتبع، ومفيش قائمة ترشيحات.',
+  obFoot: 'على الكمبيوتر وعلى كروم في أندرويد تقدر تشاور فينكس على فولدر مرة واحدة ويفضل متوصل.',
+  obPhoneTitle: 'موسيقاك.<br><em>على التليفون ده.</em>',
+  obPhoneLede: 'فينكس بيقرا الموسيقى اللي على الجهاز. مش محتاج حساب، وملفاتك مش بتترفع. الحاجة الوحيدة اللي بتخرج من التليفون هي اللي بتطلبها: البحث أو كلمات الأغنية بيتبعت معاهم الكلمة واسم الأغنية والفنان للسيرفر اللي بيرد.',
+  obAllowScan: 'اسمح بالدخول وابدأ المسح',
+  historyKicker: 'السجل',
+  shuffleWord: 'عشوائي',
+  searchPlaceholder: 'أغاني، فنانين، ألبومات',
+  sortTitle: 'الاسم',
+  sortArtist: 'الفنان',
+  sortAlbum: 'الألبوم',
+  sortAdded: 'تاريخ الإضافة',
+  sortDuration: 'المدة',
+  sortAscending: 'من الأصغر للأكبر',
+  sortDescending: 'من الأكبر للأصغر',
+  menuFav: 'ضيفه للمفضلة',
+  menuUnfav: 'شيله من المفضلة',
+  menuEdit: 'عدّل البيانات والغلاف',
+  menuLyrics: 'الكلمات والتوقيت',
+  menuPlayNext: 'شغّلها بعد دي',
+  menuAddPlaylist: 'ضيفه لقائمة',
+  menuGoAlbum: 'روح للألبوم',
+  menuGoArtist: 'روح للفنان',
+  menuRemove: 'شيله من المكتبة',
+});
+Object.assign(STR.en, {
+  obTitle: 'Bring your whole library.',
+  obLede: 'Venx plays the music you already own, straight from your folders. Nothing is uploaded, nothing is copied, nothing is converted.',
+  obChooseFolder: 'Choose a folder',
+  obPickFiles: 'Pick files instead',
+  obFactLocal: 'Stays on this device',
+  obFactLocalNote: 'Your library is read from disk and indexed locally. Nothing is sent anywhere.',
+  obFactBig: 'Built for a big library',
+  obFactBigNote: 'Thousands of tracks stay quick: the list is virtualised and artwork is cached.',
+  obFactFree: 'No account, no ads',
+  obFactFreeNote: 'No sign in, no tracking, no recommendation feed.',
+  obFoot: 'On desktop and Android Chrome you can point Venx at a folder once and it stays connected.',
+  obPhoneTitle: 'Your music.<br><em>This phone.</em>',
+  obPhoneLede: 'Venx reads the music already on this device. No account is needed and your files are never uploaded.',
+  obAllowScan: 'Allow access and scan',
+  historyKicker: 'History',
+  shuffleWord: 'Shuffle',
+  searchPlaceholder: 'Songs, artists, albums',
+  sortTitle: 'Title',
+  sortArtist: 'Artist',
+  sortAlbum: 'Album',
+  sortAdded: 'Date added',
+  sortDuration: 'Duration',
+  sortAscending: 'Ascending',
+  sortDescending: 'Descending',
+  menuFav: 'Add to favourites',
+  menuUnfav: 'Remove from favourites',
+  menuEdit: 'Edit info and cover',
+  menuLyrics: 'Lyrics and timing',
+  menuPlayNext: 'Play next',
+  menuAddPlaylist: 'Add to playlist',
+  menuGoAlbum: 'Go to album',
+  menuGoArtist: 'Go to artist',
+  menuRemove: 'Remove from library',
+});
+Object.assign(STR.ar, {
+  sleepEndOfTrack: 'آخر الأغنية',
+  sleepOff: 'اقفل المؤقت',
+  eqNoteBrowser: 'الإيكولايزر بيظبط صوت التليفون نفسه، فبيشتغل جوه التطبيق مش في تاب المتصفح. هنا الشرائط هتتحرك والصوت مش هيتغير.',
+  eqNoteNoSession: 'التليفون ما اداش فينكس جلسة صوت يظبطها، فالشرائط هتتحرك بس الصوت مش هيتغير.',
+  eqTurnOn: 'شغّل الإيكولايزر',
+});
+Object.assign(STR.en, {
+  sleepEndOfTrack: 'End of track',
+  sleepOff: 'Turn off timer',
+  eqNoteBrowser: "The equaliser shapes the phone's own audio, so it works in the app rather than in a browser tab. In this browser the sliders will move and the sound will not change.",
+  eqNoteNoSession: 'This phone did not give Venx an audio session to shape, so the sliders will move but the sound will not change.',
+  eqTurnOn: 'Turn the equaliser on',
+});

@@ -421,34 +421,29 @@ function onboarding() {
   if (canNative()) return nativeOnboarding();
   return `<div class="onboard">
     <div class="onboard-kicker">Venx</div>
-    <h2>Bring your<br><em>whole</em> library.</h2>
-    <p class="lede">Venx plays the music you already own, straight from your folders. Nothing is uploaded, nothing is copied, nothing is converted.</p>
+    <h2>${t('obTitle')}</h2>
+    <p class="lede">${t('obLede')}</p>
     <div class="onboard-actions">
-      <button class="btn btn-primary" data-act="import-folder"><svg class="ico"><use href="#i-folder-plus"/></svg>Choose a folder</button>
-      <button class="btn btn-ghost" data-act="import-files"><svg class="ico"><use href="#i-upload"/></svg>Pick files instead</button>
+      <button class="btn btn-primary" data-act="import-folder"><svg class="ico"><use href="#i-folder-plus"/></svg>${t('obChooseFolder')}</button>
+      <button class="btn btn-ghost" data-act="import-files"><svg class="ico"><use href="#i-upload"/></svg>${t('obPickFiles')}</button>
     </div>
     <div class="onboard-facts">
-      <div class="fact"><svg class="ico"><use href="#i-lock"/></svg><div><b>Stays on this device</b><span>Your library is read from disk and indexed locally. Nothing is sent anywhere.</span></div></div>
-      <div class="fact"><svg class="ico"><use href="#i-spark"/></svg><div><b>Built for a big library</b><span>Thousands of tracks stay quick: the list is virtualised and artwork is cached.</span></div></div>
-      <div class="fact"><svg class="ico"><use href="#i-note"/></svg><div><b>No account, no ads</b><span>No sign in, no tracking, no recommendation feed.</span></div></div>
+      <div class="fact"><svg class="ico"><use href="#i-lock"/></svg><div><b>${t('obFactLocal')}</b><span>${t('obFactLocalNote')}</span></div></div>
+      <div class="fact"><svg class="ico"><use href="#i-spark"/></svg><div><b>${t('obFactBig')}</b><span>${t('obFactBigNote')}</span></div></div>
+      <div class="fact"><svg class="ico"><use href="#i-note"/></svg><div><b>${t('obFactFree')}</b><span>${t('obFactFreeNote')}</span></div></div>
     </div>
-    <div class="onboard-foot"><svg class="ico"><use href="#i-lock"/></svg><span>On desktop and Android Chrome you can point Venx at a folder once and it stays connected.</span></div>
+    <div class="onboard-foot"><svg class="ico"><use href="#i-lock"/></svg><span>${t('obFoot')}</span></div>
   </div>`;
 }
 
 function nativeOnboarding() {
   return `<div class="onboard">
     <div class="onboard-kicker">Venx</div>
-    <h2>Your music.<br><em>This phone.</em></h2>
-    <p class="lede">Venx reads the music already on this device. No account is needed and your files are never uploaded. The one thing that leaves the phone is what you ask for: a search or a lyrics lookup sends that word, and the track's title and artist, to the service that answers it.</p>
+    <h2>${t('obPhoneTitle')}</h2>
+    <p class="lede">${t('obPhoneLede')}</p>
     <div class="onboard-actions">
-      <button class="btn btn-primary" data-act="import-native"><svg class="ico"><use href="#i-phone"/></svg>Allow access and scan</button>
+      <button class="btn btn-primary" data-act="import-native"><svg class="ico"><use href="#i-phone"/></svg>${t('obAllowScan')}</button>
     </div>
-    <div class="onboard-facts">
-      <div class="fact"><svg class="ico"><use href="#i-lock"/></svg><div><b>Stays on this phone</b><span>Venx reads your media library directly. Your files are never moved or sent anywhere.</span></div></div>
-      <div class="fact"><svg class="ico"><use href="#i-note"/></svg><div><b>Plays in the background</b><span>Notification, lock screen and Bluetooth controls come from the system player.</span></div></div>
-    </div>
-    <div class="onboard-foot"><svg class="ico"><use href="#i-lock"/></svg><span>If your music is on an SD card or a folder Android has not indexed yet, it may not appear. Rescan from Settings after the phone indexes it.</span></div>
   </div>`;
 }
 
@@ -457,7 +452,7 @@ export function renderRecent() {
   const list = recentlyPlayed(200);
   viewState.list = list;
   viewState.context = 'Recently played';
-  renderListPage('Recently played', list, { empty: t('emptyRecent'), kicker: 'History' });
+  renderListPage(t('recent'), list, { empty: t('emptyRecent'), kicker: t('historyKicker') });
 }
 
 export function renderFavourites() {
@@ -475,9 +470,9 @@ function renderListPage(title, list, { empty, kicker } = {}) {
   }
   view.innerHTML = `
     <div class="lib-stats" style="margin-top:6px">${esc(kicker || '')} <span style="opacity:.4">·</span> ${fmtCount(list.length, 'track')} <span style="opacity:.4">·</span> ${fmtTime(list.reduce((n, t) => n + (t.duration || 0), 0))}</div>
-    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>${t('playWord')}</button>
         <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button>
-      <button class="btn btn-ghost" style="height:44px;padding:0 18px;flex:none" data-act="shuffle-list"><svg class="ico"><use href="#i-shuffle"/></svg>Shuffle</button></div>
+      <button class="btn btn-ghost" style="height:44px;padding:0 18px;flex:none" data-act="shuffle-list"><svg class="ico"><use href="#i-shuffle"/></svg>${t('shuffleWord')}</button></div>
     <div class="tracks" id="trackList"></div>`;
   const mount = $('#trackList');
   if (viewState.vlist) viewState.vlist.destroy();
@@ -577,7 +572,7 @@ export function renderSearch() {
   view.innerHTML = `
     <div class="search-field">
       <svg class="ico"><use href="#i-search"/></svg>
-      <input id="searchInput" type="search" placeholder="Songs, artists, albums" autocomplete="off" spellcheck="false" value="${esc(viewState.query)}">
+      <input id="searchInput" type="search" placeholder="${esc(t('searchPlaceholder'))}" autocomplete="off" spellcheck="false" value="${esc(viewState.query)}">
     </div>
     <div id="searchResults"></div>`;
   const input = $('#searchInput');
@@ -1413,10 +1408,10 @@ export function openNpMoreSheet() {
       </div>
       <button class="opt" data-np="eq"><svg class="ico"><use href="#i-eq"/></svg>${t('setEqualiser')}</button>
       ${canNative() ? `<button class="opt" data-np="cast"><svg class="ico"><use href="#i-laptop"/></svg>${t('castRow')}</button>` : ''}
-      ${track?.albumKey ? `<button class="opt" data-np="album"><svg class="ico"><use href="#i-disc"/></svg>Go to album</button>` : ''}
-      ${track?.artistKey ? `<button class="opt" data-np="artist"><svg class="ico"><use href="#i-person"/></svg>Go to artist</button>` : ''}
+      ${track?.albumKey ? `<button class="opt" data-np="album"><svg class="ico"><use href="#i-disc"/></svg>${t('menuGoAlbum')}</button>` : ''}
+      ${track?.artistKey ? `<button class="opt" data-np="artist"><svg class="ico"><use href="#i-person"/></svg>${t('menuGoArtist')}</button>` : ''}
       ${canNative() && track?.nativeId ? `<button class="opt" data-np="ringtone"><svg class="ico"><use href="#i-phone"/></svg>${t('ringtoneSet')}</button>` : ''}
-      ${track ? `<button class="opt" data-np="edit"><svg class="ico"><use href="#i-spark"/></svg>Edit info &amp; cover</button>` : ''}`,
+      ${track ? `<button class="opt" data-np="edit"><svg class="ico"><use href="#i-spark"/></svg>${t('menuEdit')}</button>` : ''}`,
     onMount: (body) => {
       body.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-np]');
@@ -1515,17 +1510,17 @@ export function openTrackMenu(track) {
   openSheet({
     title: track.title,
     body: `
-      <button class="opt" data-sheet-act="fav"><svg class="ico"><use href="#${inFav ? 'i-heart-fill' : 'i-heart'}"/></svg>${inFav ? 'Remove from favourites' : 'Add to favourites'}</button>
+      <button class="opt" data-sheet-act="fav"><svg class="ico"><use href="#${inFav ? 'i-heart-fill' : 'i-heart'}"/></svg>${inFav ? t('menuUnfav') : t('menuFav')}</button>
       ${track.autoFilled ? `<p class="dup-safe">${esc(t('autoFilledNote'))}</p>
       <button class="opt" data-sheet-act="undo-fill"><svg class="ico"><use href="#i-refresh"/></svg>${esc(t('undoFill'))}</button>` : ''}
       <button class="opt" data-sheet-act="edit"><svg class="ico"><use href="#i-spark"/></svg>Edit info &amp; cover</button>
-      <button class="opt" data-sheet-act="lyrics"><svg class="ico"><use href="#i-note"/></svg>Lyrics &amp; timing</button>
+      <button class="opt" data-sheet-act="lyrics"><svg class="ico"><use href="#i-note"/></svg>${t('menuLyrics')}</button>
       <button class="opt" data-sheet-act="story"><svg class="ico"><use href="#i-share"/></svg>${t('shareStory')}</button>
-      <button class="opt" data-sheet-act="queue-next"><svg class="ico"><use href="#i-queue"/></svg>Play next</button>
-      <button class="opt" data-sheet-act="add-playlist"><svg class="ico"><use href="#i-plus"/></svg>Add to playlist</button>
+      <button class="opt" data-sheet-act="queue-next"><svg class="ico"><use href="#i-queue"/></svg>${t('menuPlayNext')}</button>
+      <button class="opt" data-sheet-act="add-playlist"><svg class="ico"><use href="#i-plus"/></svg>${t('menuAddPlaylist')}</button>
       <button class="opt" data-sheet-act="go-album"><svg class="ico"><use href="#i-disc"/></svg>Go to album</button>
       <button class="opt" data-sheet-act="go-artist"><svg class="ico"><use href="#i-person"/></svg>Go to artist</button>
-      <button class="opt" data-sheet-act="remove" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Remove from library</button>`,
+      <button class="opt" data-sheet-act="remove" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>${t('menuRemove')}</button>`,
     onMount: (body) => {
       body.addEventListener('click', async (e) => {
         const btn = e.target.closest('[data-sheet-act]');
@@ -2007,8 +2002,8 @@ export function openSleepSheet() {
   openSheet({
     title: t('sheetSleep'),
     body: `${opts.map(([m, label]) => `<button class="opt" data-sleep="${m}"><svg class="ico"><use href="#i-moon"/></svg>${label}</button>`).join('')}
-      <button class="opt" data-sleep="track"><svg class="ico"><use href="#i-note"/></svg>End of track</button>
-      ${player.sleep ? `<button class="opt" data-sleep="off" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-x"/></svg>Turn off timer</button>` : ''}`,
+      <button class="opt" data-sleep="track"><svg class="ico"><use href="#i-note"/></svg>${t('sleepEndOfTrack')}</button>
+      ${player.sleep ? `<button class="opt" data-sleep="off" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-x"/></svg>${t('sleepOff')}</button>` : ''}`,
     onMount: (body) => {
       body.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-sleep]');
@@ -2024,14 +2019,15 @@ export function openSleepSheet() {
 }
 
 export function openSortSheet() {
-  const sorts = [['title', 'Title'], ['artist', 'Artist'], ['album', 'Album'], ['added', 'Date added'], ['duration', 'Duration']];
+  const sorts = [['title', t('sortTitle')], ['artist', t('sortArtist')], ['album', t('sortAlbum')],
+    ['added', t('sortAdded')], ['duration', t('sortDuration')]];
   getSettings().then((s) => {
     openSheet({
       title: t('sheetSort'),
       body: sorts.map(([k, label]) => `<button class="opt ${s.sort === k ? 'is-on' : ''}" data-sort="${k}">
         <svg class="ico"><use href="#i-sort"/></svg>${label}
         <svg class="ico check" style="margin-left:auto"><use href="#i-check"/></svg></button>`).join('') +
-        `<button class="opt" data-sortdir="1"><svg class="ico"><use href="#i-sort"/></svg>${s.sortDir === 'asc' ? 'Descending' : 'Ascending'}</button>`,
+        `<button class="opt" data-sortdir="1"><svg class="ico"><use href="#i-sort"/></svg>${s.sortDir === 'asc' ? t('sortDescending') : t('sortAscending')}</button>`,
       onMount: (body) => {
         body.addEventListener('click', async (e) => {
           const sortBtn = e.target.closest('[data-sort]');
@@ -2415,9 +2411,9 @@ export async function openEqualizerSheet() {
   // The sliders must never be a control that does nothing without saying so:
   // either the audio session is shaped, or the screen says plainly that it is not.
   const support = !canNative()
-    ? `<p class="ef-note">The equaliser shapes the phone's own audio, so it works in the app rather than in a browser tab. In this browser the sliders will move and the sound will not change.</p>`
+    ? `<p class="ef-note">${t('eqNoteBrowser')}</p>`
     : (info?.ok === false
-      ? `<p class="ef-note">This phone did not give Venx an audio session to shape, so the sliders will move but the sound will not change.</p>`
+      ? `<p class="ef-note">${t('eqNoteNoSession')}</p>`
       : '');
   openSheet({
     title: t('sheetEqualiser'),
@@ -2425,7 +2421,7 @@ export async function openEqualizerSheet() {
       <div class="eq-wrap">
         <label class="eq-toggle">
           <input type="checkbox" id="eqOn" ${eq.enabled ? 'checked' : ''}>
-          <span>Turn the equaliser on</span>
+          <span>${t('eqTurnOn')}</span>
         </label>
         <div class="eq-bands">
           ${bands.map((v, i) => `

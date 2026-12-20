@@ -171,7 +171,7 @@ export const DEFAULTS = {
   accent: 'art',            // art | theme | blue | brass | rose | moss | ice | clay
   accentFromArt: true,      // kept in sync with accent === 'art'
   npMotion: true,
-  lang: 'en',              // en | ar - English is the app's own language
+  lang: 'ar',              // en | ar - the app speaks Arabic to him; English is a switch
   autoPlay: { wired: false, bluetooth: false },  // start on connect: off by default
   normalise: true,         // even out loudness between tracks
   crossfade: 0,            // seconds of fade at the join; 0 is off
