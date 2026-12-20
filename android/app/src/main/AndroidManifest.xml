@@ -56,7 +56,7 @@
 
         <receiver
             android:name=".VenxWidgetProvider"
-            android:exported="false">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.venx.music.WIDGET_PLAY_PAUSE" />

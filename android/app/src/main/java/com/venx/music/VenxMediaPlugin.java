@@ -1175,6 +1175,12 @@ public class VenxMediaPlugin extends Plugin {
                     list.add(new MediaItem.Builder().setUri(Uri.parse(uri)).setMediaMetadata(meta.build()).build());
                 }
                 if (list.isEmpty()) { ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return; }
+                if (list.size() != items.length()) {
+                    // rows with no uri are dropped here, so say how many: a queue that
+                    // lands short is the difference between next working and not
+                    NativeDiag.note(getContext(), "queue",
+                            "sent=" + items.length() + " kept=" + list.size());
+                }
                 endedSent = false;
                 attachErrorListener(p);
                 attachItemListener(p);

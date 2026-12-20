@@ -50,6 +50,9 @@ export async function snapshot() {
     playlists: playlists.length,
     sources: sources.length,
     settingsKeys: Object.keys(settings || {}).length,
+    // the ids, so a row that disappears in an upgrade can be named instead of only
+    // counted: "507 → 506" tells him nothing, a title tells him what to look for
+    ids: tracks.map((t) => t.id).slice(0, 4000),
   };
 }
 
@@ -67,16 +70,22 @@ export async function checkUpgrade() {
   const now = await snapshot();
   const previous = readSnap();
   const dropped = [];
+  const missing = [];
   if (previous) {
     for (const k of ['tracks', 'withCover', 'covers', 'lyrics', 'timedLyrics', 'playlists', 'sources']) {
       if (typeof previous[k] === 'number' && now[k] < previous[k]) {
         dropped.push(`${k} ${previous[k]} → ${now[k]}`);
       }
     }
+    // which ones: the ids the last snapshot held that are not here now
+    if (Array.isArray(previous.ids) && Array.isArray(now.ids)) {
+      const have = new Set(now.ids);
+      for (const id of previous.ids) if (!have.has(id)) missing.push(id);
+    }
   }
   writeSnap(now);
-  log('upgrade', { before: previous, after: now, dropped, verdict: !previous ? 'first' : dropped.length ? 'lost' : 'kept' });
-  return { now, previous, dropped };
+  log('upgrade', { before: previous, after: now, dropped, missing, verdict: !previous ? 'first' : dropped.length ? 'lost' : 'kept' });
+  return { now, previous, dropped, missing };
 }
 
 // ---------- playback ----------

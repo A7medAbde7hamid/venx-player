@@ -1780,7 +1780,19 @@ async function boot() {
 
   // after the library and any first-run import have settled, record what this
   // install holds so the next launch can prove an upgrade kept it
-  setTimeout(() => { import('./diag.js').then((d) => d.checkUpgrade()).catch(() => {}); }, 2500);
+  setTimeout(() => {
+    import('./diag.js').then(async (d) => {
+      const r = await d.checkUpgrade();
+      // His library losing a row in an upgrade is his data going missing. It used to
+      // be a line in a log; it is now said to him, once, with the number.
+      if (r?.dropped?.length) {
+        const lost = Number((r.dropped.find((x) => x.startsWith('tracks')) || '').split('→')[1]) || 0;
+        const before = Number((r.dropped.find((x) => x.startsWith('tracks')) || '').split(' ')[1]) || 0;
+        const n = Math.max(0, before - lost);
+        if (n > 0) toast(t('upgradeLost')(n), 6000);
+      }
+    }).catch(() => {});
+  }, 2500);
   setTimeout(() => runSelfCheck('launch'), 3500);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) runSelfCheck('resume');

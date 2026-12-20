@@ -290,7 +290,15 @@ function landFullQueue(track, pressAt) {
     if (player.loading && performance.now() < deadline) { setTimeout(attempt, 80); return; }
     if (player.current !== track) return;
     pushQueueToPlayer().then((res) => {
+      // The push used to fail into silence three times and leave the phone holding one
+      // item while the screen showed 224. The answer is written down now, with the
+      // numbers, so the next report says which of the two it was.
+      import('./diag.js').then((d) => d.playback('queue-push', {
+        ok: !!res?.ok, sent: player.queue.length, got: Number(res?.count || 0),
+        error: String(res?.error || ''), track: track.title || '',
+      })).catch(() => {});
       if (!res?.ok) throw new Error('queue push refused');
+      if (Number(res?.count || 0) < Math.min(player.queue.length, 2)) throw new Error('queue landed short');
       if (player.current !== track) return;
       player._nativeQueue = true;
       const ms = Math.round(performance.now() - pressAt);
