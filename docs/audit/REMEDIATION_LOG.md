@@ -1050,3 +1050,28 @@ and "Hide Calls" in Latin, and "Hide Calls" does not exist anywhere in the curre
 tree or its git history, so I cannot tell whether those nodes are a stale cached
 bundle in the harness or a render path I have not found. The reviewer's exact DOM
 path, or the APK it rendered, would settle it.
+
+## 0.2.164 and 0.2.165 - the five Latin strings, and why they looked like one bug
+
+The reviewer traced them from the packaged 0.2.158 assets. Four different causes:
+
+1. "Hide Calls" was never a string in the tree. views.js asks for `t('hideCalls')`,
+   the dictionary had only `hideCallsHint`, so t() humanised the key into two words.
+   A dictionary entry fixes it; grepping the English text never could have found it.
+2. "11 tracks" came from fmtCount in ui.js, which built `${n} ${one}s` and never
+   asked the dictionary. Counts now go through countLabel in i18n.js, which knows
+   Arabic's four forms: one, two, three to ten, and eleven and above.
+3. "Remove" and "Open" were t('remove') and t('open') with no entries behind them,
+   so they fell back to their humanised keys. Entries added.
+4. "Demo library" is the demo loader's label and only exists because the harness
+   loads the demo; it is not a shipped string.
+
+A related fault found on the way: twenty English lines were sitting inside the
+Arabic map, so those strings would have rendered English in Arabic no matter what
+the screen asked for. They were duplicates of entries that already exist in the
+English map and were removed.
+
+Verified by rendering the packaged assets of 0.2.165, not the working tree, with
+the app switched to Arabic: the settings rows read إخفاء المكالمات, إزالة, فتح,
+مقفول and 11 أغنية, and the only Latin left in the whole screen is "Venx", the
+"English" language chip, the version line, and the demo-only source label.

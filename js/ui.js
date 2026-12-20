@@ -1,7 +1,7 @@
 // Venx — shared UI helpers: DOM, formatting, art cache, colour extraction,
 // toasts and bottom sheets.
 import { db } from './db.js';
-import { t, tf } from './i18n.js';
+import { t, tf, countLabel } from './i18n.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -20,7 +20,8 @@ export function fmtTime(sec) {
 }
 
 export function fmtCount(n, one, many) {
-  return n === 1 ? `1 ${one}` : `${n.toLocaleString()} ${many || one + 's'}`;
+  // a count is a word in the app's language, not a number with an s bolted on
+  return countLabel(n, one);
 }
 
 export function plural(n, one, many) {

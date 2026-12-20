@@ -5,6 +5,8 @@ import { getSettings, setSettings } from './db.js';
 
 const STR = {
   ar: {
+    open: 'فتح',
+    remove: 'إزالة',
     playlists: 'قوائم التشغيل',
     newPlaylist: 'قائمة جديدة',
     localOnly: 'مكتبتك مش بتطلع من التليفون',
@@ -100,7 +102,6 @@ const STR = {
     addedDevice: (n) => `اتضاف ${n} أغنية من التليفون`, libraryUpToDate: 'المكتبة محدّثة بالفعل',
     refreshed: (n) => `اتحدّث ${n} أغنية`,
     diagHelp: 'لو الفحص ملقاش حاجة، mediaRows بتقول إذا كان أندرويد نفسه مفهرس أي صوت. وwithCover بتقول كام ملف عنده غلاف اتقرا.',
-    diagHelp2: '',
     driveFetching: 'بجيب الملف من درايف…',
     driveNotShared: 'اللينك ده مش متاح للكل. في درايف: شارك ← أي حد عنده اللينك، وبعدها جرّب تاني.',
     addFromLink: 'ضيف من لينك', addFromLinkHint: 'الصق لينك ملف صوت، والتطبيق ينزّله مكتبتك.',
@@ -202,24 +203,7 @@ const STR = {
     refreshLib: 'حدّث المكتبة', refreshLibHint: 'بيدوّر على الملفات الجديدة في المجلدات اللي سمحت بيها ويضيفها. مش بيمسح حاجة.',
     refreshAdded: (n) => (n ? `اتضافت ${n} أغنية جديدة` : 'مفيش حاجة جديدة'),
     refreshMissing: (n) => `و${n} ملف مش موجود في مكانه (متشالش)`.replace('${n}', n),
-    fetchCovers: 'هات الأغلفة الناقصة', fetchCoversHint: 'بيدوّر على غلاف لكل أغنية من غير غلاف، وبيحطّه بس لو مفيش حاجة موجودة.',
-    clearCovers: 'امسح الأغلفة اللي اتجابت', clearCoversHint: 'بيشيل بس الأغلفة اللي التطبيق جابها. أغلفتك متتمسحش.',
-    tCoversStart: (n) => `بيدوّر على ${n} غلاف…`, tCoversDone: (f, m) => `اتجاب ${f} غلاف${m ? `، ${m} ملقاش` : ''}`,
-    tCoversCleared: (n) => `اتمسح ${n} غلاف`, tNoMissingCovers: 'كل أغنية عندها غلاف بالفعل',
-    hideCallsHint: 'مش بتظهر في المكتبة ولا في الميكسات. تقدر ترجّعها من هنا في أي وقت.',
-    tScanning: 'بيفحص الجهاز…', tReadingFolder: 'بيقرا المجلد…', tNoAudioFolder: 'مفيش ملفات صوت في المجلد ده',
-    tReadingFiles: 'بيقرا الملفات…', tSourceRemoved: 'المصدر اتشال', tLibraryCleared: 'المكتبة اتمسحت',
-    tPlaylistCreated: 'القائمة اتعملت', tNothingImported: 'مفيش حاجة اتضافت. بص على فحص الجهاز في الإعدادات.',
-    tCrashCleared: 'سجل الكراش اتمسح', tReconnected: 'المكتبة رجعت', tDemoMissing: 'المكتبة التجريبية مش متاحة',
-    tPlayingNext: 'بيتشغل بعد كده', tRemovedFromLibrary: 'اتشالت من المكتبة', tAddedToPlaylist: 'اتضافت للقائمة',
-    tAlbumQueued: 'الألبوم اتحط في القائمة', tCoverFailed: 'الغلاف ده مش عارف أحمّله',
-    tNoAudioSelection: 'مفيش ملفات صوت في اللي اخترته', tNoAccess: 'مفيش صلاحية للموسيقى',
-    tNoAudioPhone: 'مفيش ملفات صوت في مكتبة التليفون',
-    fetchCovers: 'هات الأغلفة الناقصة', fetchCoversHint: 'بيدوّر على غلاف لكل أغنية من غير غلاف، وبيحطّه بس لو مفيش حاجة موجودة.',
-    clearCovers: 'امسح الأغلفة اللي اتجابت', clearCoversHint: 'بيشيل بس الأغلفة اللي التطبيق جابها. أغلفتك متتمسحش.',
-    tCoversStart: (n) => `بيدوّر على ${n} غلاف…`, tCoversDone: (f, m) => `اتجاب ${f} غلاف${m ? `، ${m} ملقاش` : ''}`,
-    tCoversCleared: (n) => `اتمسح ${n} غلاف`, tNoMissingCovers: 'كل أغنية عندها غلاف بالفعل',
-    hideCallsHint: 'مش بتظهر في المكتبة ولا في الميكسات. تقدر ترجّعها من هنا في أي وقت.',
+    hideCalls: 'إخفاء المكالمات',
     wifiReceived: (n) => `${n} file(s) received`, wifiUnavailable: 'Wi-Fi transfer runs on the phone only',
     autoPlay: 'Start on connect', autoPlayHint: 'Your choice for each kind: headphones, Bluetooth. Off by default.',
     autoPlayWired: 'Wired headphones', autoPlayBluetooth: 'Bluetooth', autoPlayOff: 'Off',
@@ -251,7 +235,6 @@ const STR = {
     analyseFinished: (d, f) => (f ? `Measured ${d}, ${f} failed` : `Measured ${d} of ${d}`), analyseUnavailable: 'Measuring runs on the phone only',
     refreshLib: 'Refresh library', refreshLibHint: 'Looks for new files in the folders you already allowed and adds them. Nothing is removed.',
     refreshAdded: (n) => (n ? `Added ${n} new track(s)` : 'Nothing new'),
-    refreshMissing: (n) => `${n} file(s) no longer in place (nothing removed)`,
     fetchCovers: 'Fetch missing covers', fetchCoversHint: 'Looks up a cover for every track that has none, and writes it only where nothing exists.',
     clearCovers: 'Remove fetched covers', clearCoversHint: 'Removes only the covers the app fetched. Yours are untouched.',
     tCoversStart: (n) => `Looking up ${n} covers…`, tCoversDone: (f, m) => `Fetched ${f} covers${m ? `, ${m} not found` : ''}`,
@@ -279,6 +262,10 @@ const STR = {
     seekRing: 'حلقة', seekArc: 'قوس', seekWave: 'موجة', seekSegments: 'بلوكات', seekBar: 'شريط', seekTape: 'شريط بيتحرك',
   },
   en: {
+    open: 'Open',
+    remove: 'Remove',
+    hideCalls: 'Hide calls',
+    hideCallsHint: 'They stay out of the library and the mixes. Bring them back here any time.',
     analyseAudio: "Measure the library",
     analyseBattery: "Stopped for low battery. Charge it and resume.",
     analyseFinished: (d, f) => (f ? `analysed ${d} and failed ${f}` : `analysed ${d}`),
@@ -1354,6 +1341,39 @@ Object.assign(STR.ar, {
 
 // A count of tracks, written the way the current language writes counts.
 // Arabic has its own plural shapes, so "4 tracks" cannot be built by adding s.
+// Counted nouns, in both languages. English pluralises with an s; Arabic has four
+// forms - one, two, a few (3-10) and many (11+) - and a bare "n tracks" is wrong in
+// three of them. Everything that shows a count goes through here.
+const COUNT_AR = {
+  track: ['أغنية واحدة', 'أغنيتان', 'أغانٍ', 'أغنية'],
+  album: ['ألبوم واحد', 'ألبومان', 'ألبومات', 'ألبوم'],
+  result: ['نتيجة واحدة', 'نتيجتان', 'نتائج', 'نتيجة'],
+  playlist: ['قائمة واحدة', 'قائمتان', 'قوائم', 'قائمة'],
+  folder: ['مجلد واحد', 'مجلدان', 'مجلدات', 'مجلد'],
+  artist: ['فنان واحد', 'فنانان', 'فنانون', 'فنان'],
+  file: ['ملف واحد', 'ملفان', 'ملفات', 'ملف'],
+};
+const COUNT_EN = {
+  track: ['track', 'tracks'], album: ['album', 'albums'], result: ['result', 'results'],
+  playlist: ['playlist', 'playlists'], folder: ['folder', 'folders'],
+  artist: ['artist', 'artists'], file: ['file', 'files'],
+};
+
+export function countLabel(n, kind) {
+  const num = Number(n) || 0;
+  if (lang() === 'ar') {
+    const f = COUNT_AR[kind];
+    if (!f) return `${num.toLocaleString()}`;
+    if (num === 1) return f[0];
+    if (num === 2) return f[1];
+    if (num >= 3 && num <= 10) return `${num} ${f[2]}`;
+    return `${num} ${f[3]}`;
+  }
+  const f = COUNT_EN[kind];
+  if (!f) return `${num.toLocaleString()} ${kind}`;
+  return num === 1 ? `1 ${f[0]}` : `${num.toLocaleString()} ${f[1]}`;
+}
+
 export function tracksLabel(n) {
   const num = Number(n) || 0;
   if (lang === 'ar') {
