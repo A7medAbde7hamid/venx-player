@@ -14,4 +14,10 @@
     <string name="widget_repeat">Repeat</string>
     <string name="widget_cover">Album cover</string>
     <string name="widget_idle">Nothing playing</string>
+    <string name="notif_shuffle_on">Shuffle on</string>
+    <string name="notif_shuffle_off">Shuffle off</string>
+    <string name="notif_previous">Previous</string>
+    <string name="notif_play_pause">Play or pause</string>
+    <string name="notif_next">Next</string>
+    <string name="notif_speed">Speed</string>
 </resources>

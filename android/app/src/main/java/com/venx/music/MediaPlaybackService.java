@@ -480,24 +480,24 @@ public class MediaPlaybackService extends MediaSessionService {
             // are custom commands handled by this session, so every one of the five
             // does something real and the row cannot drift from the shade.
             CommandButton shuffle = new CommandButton.Builder(R.drawable.ic_widget_shuffle)
-                    .setDisplayName(shuffling ? "shuffle on" : "shuffle off")
+                    .setDisplayName(getString(shuffling ? R.string.notif_shuffle_on : R.string.notif_shuffle_off))
                     .setSessionCommand(new SessionCommand(PlaybackCommands.SHUFFLE, android.os.Bundle.EMPTY))
                     .build();
             CommandButton prev = new CommandButton.Builder(R.drawable.ic_widget_prev)
-                    .setDisplayName("previous")
+                    .setDisplayName(getString(R.string.notif_previous))
                     .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
                     .build();
             CommandButton playPause = new CommandButton.Builder(
                     (player != null && player.isPlaying()) ? R.drawable.ic_widget_pause : R.drawable.ic_widget_play)
-                    .setDisplayName("play pause")
+                    .setDisplayName(getString(R.string.notif_play_pause))
                     .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
                     .build();
             CommandButton next = new CommandButton.Builder(R.drawable.ic_widget_next)
-                    .setDisplayName("next")
+                    .setDisplayName(getString(R.string.notif_next))
                     .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
                     .build();
             CommandButton speedBtn = new CommandButton.Builder(R.drawable.ic_widget_speed)
-                    .setDisplayName(PlaybackCommands.rateLabel(speed))
+                    .setDisplayName(getString(R.string.notif_speed) + " " + PlaybackCommands.rateLabel(speed))
                     .setSessionCommand(new SessionCommand(PlaybackCommands.SPEED, android.os.Bundle.EMPTY))
                     .build();
             // media3 1.4.1 has no way to order the stock notification's buttons - that

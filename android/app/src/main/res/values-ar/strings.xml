@@ -17,4 +17,10 @@
     <string name="widget_repeat">تكرار</string>
     <string name="widget_cover">غلاف الألبوم</string>
     <string name="widget_idle">مفيش حاجة شغالة</string>
+    <string name="notif_shuffle_on">الخلط مفعّل</string>
+    <string name="notif_shuffle_off">الخلط متوقف</string>
+    <string name="notif_previous">السابق</string>
+    <string name="notif_play_pause">تشغيل أو إيقاف</string>
+    <string name="notif_next">التالي</string>
+    <string name="notif_speed">السرعة</string>
 </resources>

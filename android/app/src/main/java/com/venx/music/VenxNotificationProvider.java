@@ -17,19 +17,31 @@ import java.util.List;
 //
 // The stock provider in this version puts the session's buttons through its own
 // filter and trims them, which is why the row he saw did not match the five we
-// declared: he counted two. media3 1.4.1 has no way to state the order, and adding
-// another declared button would not have changed what is drawn. So the row is
-// built here: four buttons, his order, and nothing else.
+// declared. media3 1.4.1 has no way to state the order, so the row is built here, in
+// his order, from the buttons the session declared - all five of them. Which of those
+// a given Android build draws is the system's call; this class does not pretend
+// otherwise, it only stops the app from dropping one itself.
 public final class VenxNotificationProvider extends DefaultMediaNotificationProvider {
 
     public VenxNotificationProvider(Context context, String channelId, int channelNameRes, int notificationId) {
         super(context, session -> notificationId, channelId, channelNameRes);
     }
 
-    private static CommandButton pick(List<CommandButton> buttons, String prefix) {
+    /** A declared button, identified by what it does rather than by its label: the
+     *  label is localised, so matching on words breaks in Arabic. */
+    private static CommandButton find(List<CommandButton> buttons, String key) {
         for (CommandButton b : buttons) {
-            CharSequence name = b.displayName;
-            if (name != null && name.toString().toLowerCase(java.util.Locale.ROOT).startsWith(prefix)) return b;
+            String action = b.sessionCommand != null ? b.sessionCommand.customAction : null;
+            int command = b.playerCommand;
+            boolean match;
+            if (ShadeRow.SHUFFLE.equals(key)) match = PlaybackCommands.SHUFFLE.equals(action);
+            else if (ShadeRow.SPEED.equals(key)) match = PlaybackCommands.SPEED.equals(action);
+            else if (ShadeRow.PREVIOUS.equals(key)) match = command == Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
+                    || command == Player.COMMAND_SEEK_TO_PREVIOUS;
+            else if (ShadeRow.NEXT.equals(key)) match = command == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM
+                    || command == Player.COMMAND_SEEK_TO_NEXT;
+            else match = command == Player.COMMAND_PLAY_PAUSE;
+            if (match) return b;
         }
         return null;
     }
@@ -41,18 +53,21 @@ public final class VenxNotificationProvider extends DefaultMediaNotificationProv
             ImmutableList<CommandButton> customLayout,
             boolean showPlayPause) {
         List<CommandButton> declared = new ArrayList<>(customLayout);
-        List<CommandButton> row = new ArrayList<>(4);
-        // shuffle, previous, play/pause, next: the four a music notification is for.
-        // Speed lives on the player screen; it is not a thing anyone reaches for
-        // through the shade.
-        CommandButton shuffle = pick(declared, "shuffle");
-        CommandButton prev = pick(declared, "previous");
-        CommandButton playPause = pick(declared, "play pause");
-        CommandButton next = pick(declared, "next");
-        if (shuffle != null) row.add(shuffle);
-        if (prev != null) row.add(prev);
-        if (playPause != null && showPlayPause) row.add(playPause);
-        if (next != null) row.add(next);
+        CommandButton shuffle = find(declared, ShadeRow.SHUFFLE);
+        CommandButton prev = find(declared, ShadeRow.PREVIOUS);
+        CommandButton playPause = find(declared, ShadeRow.PLAY_PAUSE);
+        CommandButton next = find(declared, ShadeRow.NEXT);
+        CommandButton speed = find(declared, ShadeRow.SPEED);
+        List<String> order = ShadeRow.order(shuffle != null, prev != null,
+                playPause != null && showPlayPause, next != null, speed != null);
+        List<CommandButton> row = new ArrayList<>(order.size());
+        for (String key : order) {
+            if (ShadeRow.SHUFFLE.equals(key)) row.add(shuffle);
+            else if (ShadeRow.PREVIOUS.equals(key)) row.add(prev);
+            else if (ShadeRow.PLAY_PAUSE.equals(key)) row.add(playPause);
+            else if (ShadeRow.NEXT.equals(key)) row.add(next);
+            else if (ShadeRow.SPEED.equals(key)) row.add(speed);
+        }
         if (row.isEmpty()) return super.getMediaButtons(session, playerCommands, customLayout, showPlayPause);
         return ImmutableList.copyOf(row);
     }
