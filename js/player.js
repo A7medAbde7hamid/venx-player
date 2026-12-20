@@ -323,19 +323,19 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
     try {
       // the art is fetched alongside the load, not in front of it: a track with
       // a large cover must not delay the first sample
+      // The cover is not part of the load. Even a 150 ms race put a bridge round trip
+      // and an artwork read in front of the first sample; now the item is built and
+      // started, and the cover is pushed onto it once it exists.
       const artPromise = native.artDataUrl(track).catch(() => null);
       const res = await native.load({
         uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
         title: track.title, artist: sessionArtist(track), album: track.album || '',
-        // the art is the only thing here that can wait, and it was waiting up to
-        // 400 ms in front of the sound. A cover that is not ready in 150 ms arrives
-        // late rather than holding the track back.
-        artUrl: await Promise.race([artPromise, new Promise((r) => setTimeout(() => r(null), 150))]),
         position: seek || 0,
         t0: player._pressAt || 0,
       });
       if (token !== loadToken) return;          // it began, but a newer tap wins
       if (!res?.ok) throw new Error(res?.message || 'native load failed');
+      artPromise.then((art) => { if (art && token === loadToken) native.setArt?.(art); }).catch(() => {});
       // the screen was already switched on the tap; this only settles the state
       player._pos = seek || 0;
       player._dur = track.duration || 0;

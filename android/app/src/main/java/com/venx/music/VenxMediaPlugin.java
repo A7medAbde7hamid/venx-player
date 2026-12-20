@@ -646,6 +646,40 @@ public class VenxMediaPlugin extends Plugin {
         return MediaPlaybackService.get() != null;
     }
 
+    /** Puts the cover on the track that is already playing. The load path does not
+     *  wait for artwork any more: the sound starts, the cover follows. */
+    @PluginMethod
+    public void setArt(PluginCall call) {
+        final String artUrl = call.getString("artUrl");
+        if (artUrl == null || !artUrl.startsWith("data:image")) { call.resolve(); return; }
+        final byte[] bytes;
+        try {
+            int comma = artUrl.indexOf(',');
+            bytes = Base64.decode(artUrl.substring(comma + 1), Base64.DEFAULT);
+        } catch (Throwable e) {
+            call.reject("bad artwork");
+            return;
+        }
+        onMain(() -> {
+            try {
+                ExoPlayer p = player();
+                MediaItem cur = p == null ? null : p.getCurrentMediaItem();
+                if (cur != null) {
+                    long before = p.getCurrentPosition();
+                    MediaMetadata md = cur.mediaMetadata.buildUpon()
+                            .setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER).build();
+                    p.replaceMediaItem(p.getCurrentMediaItemIndex(),
+                            cur.buildUpon().setMediaMetadata(md).build());
+                    // a metadata swap must never move the playhead
+                    if (Math.abs(p.getCurrentPosition() - before) > 1000) p.seekTo(before);
+                }
+            } catch (Throwable e) {
+                NativeDiag.record(getContext(), "artwork-after-load", e);
+            }
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void load(PluginCall call) {
         final JSObject ret = new JSObject();
@@ -677,6 +711,22 @@ public class VenxMediaPlugin extends Plugin {
             call.resolve(ret);
             return;
         }
+        // Decoding a cover is real work and it used to happen on the main looper at the
+        // exact moment the tap was waiting for the player. Do it here, on the bridge
+        // thread, and hand the main looper finished bytes.
+        final byte[] artBytes;
+        if (artUrl != null && artUrl.startsWith("data:image")) {
+            byte[] b = null;
+            try {
+                int comma = artUrl.indexOf(',');
+                if (comma > 0) b = Base64.decode(artUrl.substring(comma + 1), Base64.DEFAULT);
+            } catch (Throwable err) {
+                NativeDiag.record(getContext(), "artwork-into-metadata", err);
+            }
+            artBytes = b;
+        } else {
+            artBytes = null;
+        }
         // the card draws the same string the app does, not a second read of it
         VenxWidgetProvider.noteTitle(title);
         onMain(() -> {
@@ -692,15 +742,11 @@ public class VenxMediaPlugin extends Plugin {
                         .setTitle(title)
                         .setArtist(artist)
                         .setAlbumTitle(album);
-                if (artUrl != null && artUrl.startsWith("data:image")) {
-                    int comma = artUrl.indexOf(',');
-                    if (comma > 0) {
-                        try {
-                            byte[] art = Base64.decode(artUrl.substring(comma + 1), Base64.DEFAULT);
-                            meta.setArtworkData(art, MediaMetadata.PICTURE_TYPE_FRONT_COVER);
-                        } catch (Throwable err) {
-                            NativeDiag.record(getContext(), "artwork-into-metadata", err);
-                        }
+                if (artBytes != null) {
+                    try {
+                        meta.setArtworkData(artBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER);
+                    } catch (Throwable err) {
+                        NativeDiag.record(getContext(), "artwork-into-metadata", err);
                     }
                 }
                 MediaItem item = new MediaItem.Builder()
@@ -1224,6 +1270,17 @@ public class VenxMediaPlugin extends Plugin {
         }).start();
     }
 
+    /** A download that finished and was never published stays in the app's own folder
+     *  for three days, then goes: the folder used to only ever grow. */
+    private static void pruneDownloads(java.io.File dir) {
+        try {
+            long cutoff = System.currentTimeMillis() - 3L * 24 * 3600 * 1000;
+            java.io.File[] files = dir.listFiles();
+            if (files == null) return;
+            for (java.io.File f : files) if (f.isFile() && f.lastModified() < cutoff) f.delete();
+        } catch (Throwable ignored) { /* nothing here is worth failing a download for */ }
+    }
+
     @PluginMethod
     public void downloadUrl(PluginCall call) {
         final String url = call.getString("url", "");
@@ -1236,6 +1293,7 @@ public class VenxMediaPlugin extends Plugin {
             try {
                 java.io.File dir = new java.io.File(getContext().getFilesDir(), "downloads");
                 if (!dir.exists()) dir.mkdirs();
+                pruneDownloads(dir);
                 String safe = name.replaceAll("[\\\\/:*?\"<>|]", "_");
                 out = new java.io.File(dir, System.currentTimeMillis() + "-" + safe);
                 java.net.URL u = new java.net.URL(url);
