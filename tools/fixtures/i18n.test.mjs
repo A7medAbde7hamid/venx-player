@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readdirSync } from 'node:fs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 let src = readFileSync(join(here, '../../js/i18n.js'), 'utf8');
@@ -26,5 +27,19 @@ for (const [key, value] of Object.entries(STR.en)) {
   const text = render(value);
   if (arabic.test(text)) { bad++; console.log('arabic in en.' + key + ': ' + text.slice(0, 60)); }
 }
+// Every key the app asks for must exist. A key with no entry is not an error at
+// runtime - t() humanises it - which is exactly how "Hide Calls", "Remove" and
+// "Open" sat in the Arabic settings screen looking like real words.
+const asked = new Set();
+for (const file of readdirSync(join(here, '../../js'))) {
+  if (!file.endsWith('.js') || file === 'i18n.js') continue;
+  const text = readFileSync(join(here, '../../js', file), 'utf8');
+  for (const m of text.matchAll(/\b(?:t|tf)\(\s*'([A-Za-z0-9_]+)'/g)) asked.add(m[1]);
+}
+// preset_ is a prefix the smart-playlist screen builds at runtime, not a key
+const dynamic = new Set(['preset_']);
+const missing = [...asked].filter((k) => !dynamic.has(k) && (!(k in STR.ar) || !(k in STR.en)));
+if (missing.length) { bad += missing.length; console.log('keys asked for but not in the dictionary: ' + missing.join(', ')); }
+
 console.log(Object.keys(STR.ar).length + ' Arabic entries, ' + Object.keys(STR.en).length + ' English entries, ' + bad + ' wrong');
 process.exit(bad ? 1 : 0);

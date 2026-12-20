@@ -5,6 +5,12 @@ import { getSettings, setSettings } from './db.js';
 
 const STR = {
   ar: {
+    arabic: 'العربية',
+    close: 'إغلاق',
+    queue: 'قائمة الانتظار',
+    sleepEndOfTrack: 'آخر الأغنية',
+    incomingImporting: 'بيستورد الملف…',
+    incomingFailed: 'الملف مجاش كامل، جرّب تاني.',
     open: 'فتح',
     remove: 'إزالة',
     playlists: 'قوائم التشغيل',
@@ -262,6 +268,12 @@ const STR = {
     seekRing: 'حلقة', seekArc: 'قوس', seekWave: 'موجة', seekSegments: 'بلوكات', seekBar: 'شريط', seekTape: 'شريط بيتحرك',
   },
   en: {
+    arabic: 'Arabic',
+    close: 'Close',
+    queue: 'Queue',
+    sleepEndOfTrack: 'End of track',
+    incomingImporting: 'Importing the file…',
+    incomingFailed: 'The file did not arrive complete. Try again.',
     open: 'Open',
     remove: 'Remove',
     hideCalls: 'Hide calls',

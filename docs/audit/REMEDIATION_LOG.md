@@ -1075,3 +1075,19 @@ Verified by rendering the packaged assets of 0.2.165, not the working tree, with
 the app switched to Arabic: the settings rows read إخفاء المكالمات, إزالة, فتح,
 مقفول and 11 أغنية, and the only Latin left in the whole screen is "Venx", the
 "English" language chip, the version line, and the demo-only source label.
+
+## 0.2.166 (versionCode 175) - the guard that would have caught all of it
+
+The i18n test compared key counts. It could not see a key that did not exist (t()
+humanises it into plausible English) or a value that was never translated. That is
+how "Hide Calls", "Remove", "Open", "Close", "Queue", "Arabic", "End of track" and
+two shared-import messages sat in the Arabic app looking like real words.
+
+The test now scans every t('...') and tf('...') literal in js/ and fails when a key
+has no entry in either language, and it already failed on Latin-only text in an
+Arabic value. Six real keys were missing and are now written: Arabic, Close, Queue,
+End of track, and the two sentences for a file that arrives from another app. A
+prefix the smart-playlist screen builds at runtime is whitelisted so it does not
+count as a missing key.
+
+651 Arabic entries, 652 English entries, 0 wrong, and every suite green.
