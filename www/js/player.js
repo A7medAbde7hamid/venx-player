@@ -259,8 +259,22 @@ async function handQueueToNative() {
     const res = await Promise.race([pending, new Promise((r) => setTimeout(() => r(null), 150))]);
     if (res && !res.ok && res.error !== 'superseded') return false;
     if (res && res.error === 'superseded') return true;      // a newer tap owns the player
-    pending.then((late) => { if (late && !late.ok) player._nativeQueue = false; }).catch(() => {});
-    native.artDataUrl(track).then((a) => { if (a) native.setArt?.(a); }).catch(() => {});
+    pending.then((late) => {
+      // A late failure used to leave a spinner and no sound: the 150ms path had already
+      // set current, playing and loading, and setQueue had returned without ever calling
+      // loadCurrent. Fall back to the single-item path instead of a dead tap.
+      if (late && !late.ok && late.error !== 'superseded') {
+        player._nativeQueue = false;
+        loadCurrent({ autoplay: true }).catch((err) => {
+          player.loading = false;
+          syncPlayState();
+          toast(player.lastError || String(err?.message || err), 4000);
+        });
+      }
+    }).catch(() => {});
+    // only if this is still the track that is playing: a cover that arrives after a
+    // skip must not land on the next track
+    native.artDataUrl(track).then((a) => { if (a && player.current === track) native.setArt?.(a); }).catch(() => {});
     player._nativeQueue = true;
     player.current = track;
     player.loading = true;      // the ticker clears it, and logs the tap's ms
