@@ -64,7 +64,7 @@ export function controlMarkup(kind, cur = 0, dur = 0) {
       return `<div class="sk sk-arc">
         <svg viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true">
           <path class="sk-arc-t" d="M4 38 Q150 -14 296 38"/>
-          <path class="sk-arc-f" d="M4 38 Q150 -14 296 38" pathLength="100" style="stroke-dasharray:100;stroke-dashoffset:${(100 - p * 100).toFixed(3)}"/>
+          <path class="sk-arc-f" d="M4 38 Q150 -14 296 38" pathLength="100" style="stroke-linecap:${p > 0.002 ? 'round' : 'butt'};stroke-dasharray:${(p * 100).toFixed(3)} 200"/>
         </svg>
         <span class="sk-h" style="left:${left.toFixed(3)}%;top:${(y / 44 * 100).toFixed(2)}%"></span>
       </div>`;
@@ -118,7 +118,16 @@ export function paintControl(kind, host, cur, dur, dragging = false) {
       break;
     case 'arc': {
       const f = q('.sk-arc-f');
-      if (f) f.style.strokeDashoffset = String(100 - p * 100);
+      // dash = the played length, gap = the whole path: the fill starts at the left
+      // end and ends exactly at the thumb. The old dasharray 100 with a shifting
+      // offset drew the LAST portion instead, which is the orange that appeared at the
+      // far end beyond the thumb.
+      if (f) {
+        // a gap longer than the whole path: one dash, no repeat, no sliver at the far end
+        f.style.strokeDasharray = `${(p * 100).toFixed(3)} 200`;
+        f.style.strokeDashoffset = '0';
+        f.style.strokeLinecap = p > 0.002 ? 'round' : 'butt';
+      }
       const h = q('.sk-h');
       if (h) {
         h.style.setProperty('left', `${((4 + 292 * p) / 300 * 100).toFixed(3)}%`);
