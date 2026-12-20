@@ -246,16 +246,24 @@ async function handQueueToNative() {
     } catch { /* a short queue still plays */ }
   }
   try {
-    const artUrl = await native.artDataUrl(track);
-    const items = player.queue.map((t, i) => ({
+    // No artwork here: it used to be fetched before the items were built, which put
+    // 50-300ms in front of the first sample on a large cover. The cover is pushed
+    // onto the playing track afterwards.
+    const items = player.queue.map((t) => ({
       uri: t.uri || `content://media/external/audio/media/${t.nativeId}`,
       title: t.title || '', artist: sessionArtist(t), album: t.album || '',
-      artUrl: i === start ? (artUrl || '') : '',
     }));
-    const res = await native.setPlaylist(items, start, 0);
-    if (!res?.ok) return false;
+    // The queue lands behind the sound, not in front of it: on a cold process this
+    // call can wait for the session, and nothing about the tap should wait with it.
+    const pending = native.setPlaylist(items, start, 0, player._pressAt || 0);
+    const res = await Promise.race([pending, new Promise((r) => setTimeout(() => r(null), 150))]);
+    if (res && !res.ok && res.error !== 'superseded') return false;
+    if (res && res.error === 'superseded') return true;      // a newer tap owns the player
+    pending.then((late) => { if (late && !late.ok) player._nativeQueue = false; }).catch(() => {});
+    native.artDataUrl(track).then((a) => { if (a) native.setArt?.(a); }).catch(() => {});
     player._nativeQueue = true;
     player.current = track;
+    player.loading = true;      // the ticker clears it, and logs the tap's ms
     player._trackStartAt = performance.now();
     player._pos = 0;
     player._dur = track.duration || 0;

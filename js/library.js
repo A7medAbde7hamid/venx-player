@@ -1792,7 +1792,12 @@ export async function writeTrackTags(track, patch) {
       artist: patch.artist != null ? String(patch.artist) : null,
       album: patch.album != null ? String(patch.album) : null,
     });
-    if (!res?.ok) return { ok: false, code: 'writeFailed', format: cap.format, detail: res?.reason || 'failed' };
+    if (!res?.ok) {
+      // "the file refused the change" is the wrong thing to say when we refused it
+      // on purpose because the track is playing
+      if (res?.code === 'playing') return { ok: false, code: 'playing', format: cap.format };
+      return { ok: false, code: 'writeFailed', format: cap.format, detail: res?.reason || 'failed' };
+    }
     return finishWrite(track, patch, built, { readBack: res.readBack, verified: res.verified }, cap);
   }
   return { ok: false, code: 'noFile', format: cap.format };

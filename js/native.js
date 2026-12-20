@@ -270,7 +270,7 @@ export const native = {
   async writeTags(uri, data, expect) {
     if (!this.available()) return { ok: false, reason: 'Not running on Android' };
     try { return (await plugin().writeTags({ uri, data, expect: expect || {} })) || { ok: false }; }
-    catch (e) { return { ok: false, reason: String(e?.message || e) }; }
+    catch (e) { return { ok: false, reason: String(e?.message || e), code: e?.code || null }; }
   },
   async setRate(rate) { try { await plugin().setRate({ rate }); } catch {} },
   onModes(cb) {
@@ -307,9 +307,9 @@ export const native = {
     if (!this.available()) return;
     try { await plugin().clearCrashLog(); } catch {}
   },
-  async setPlaylist(items, startIndex = 0, position = 0) {
+  async setPlaylist(items, startIndex = 0, position = 0, tapAt = 0) {
     if (!this.available()) return { ok: false, error: 'web' };
-    try { return await plugin().setPlaylist({ items, startIndex, position }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+    try { return await plugin().setPlaylist({ items, startIndex, position, t0: tapAt }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
   async takeOpenRequest() {
     if (!this.available()) return null;

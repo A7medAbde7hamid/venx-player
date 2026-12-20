@@ -545,6 +545,9 @@ function wire() {
       const list = V.viewState.list.length ? V.viewState.list : lib.tracks;
       const ctx = V.viewState.context;
       const idx = list.findIndex((t) => t.id === id);
+      // stamped here, at the tap, before anything is awaited: this is the number the
+      // Device check reports as finger-to-sound
+      player._pressAt = performance.now();
       try {
         await setQueue(list, idx < 0 ? 0 : idx, ctx);
       } catch (err) {
@@ -1239,6 +1242,48 @@ async function runSelfCheck(reason) {
   } catch { /* a failed self-check must never break the app */ }
 }
 
+// Paints what the boot can paint without the library: the title, the kicker, the
+// active tab and a quiet skeleton where the rows will be.
+function paintShell() {
+  try {
+    const route = parseHash();
+    const cfg = TOPBAR[route.name] || TOPBAR.library;
+    const kick = document.getElementById('viewKicker');
+    if (kick) kick.textContent = cfg.kicker;
+    const title = document.getElementById('viewTitle');
+    if (title) title.textContent = TOPBAR[route.name]?.title || 'Venx';
+    document.querySelectorAll('.navitem,.tab').forEach((b) => b.classList.toggle('is-on', b.dataset.nav === route.name));
+    const view = document.getElementById('view');
+    if (view && !view.children.length) {
+      view.innerHTML = '<div class="boot-skel" aria-hidden="true">' + '<div class="boot-skel-row"></div>'.repeat(8) + '</div>';
+    }
+  } catch { /* the shell is a nicety; a failure here must not stop the boot */ }
+}
+
+// The one screen that must never be blank: if the index will not open, say so in
+// his language, and give him the one action that fixes it without touching a file.
+function showBootFailure(err) {
+  try {
+    const host = document.getElementById('view') || document.body;
+    const blocked = String(err && err.message) === 'open-blocked';
+    host.innerHTML = `<div class="empty" style="padding:36px 20px;text-align:center">
+      <h3>${t('bootFailTitle')}</h3>
+      <p>${blocked ? t('bootFailBlocked') : t('bootFailBody')}</p>
+      <div style="margin-top:18px">
+        <button class="btn btn-primary" data-act="reset-index">${t('bootFailReset')}</button>
+      </div>
+    </div>`;
+    document.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act="reset-index"]');
+      if (!b) return;
+      b.disabled = true;
+      const { resetLocalData } = await import('./db.js');
+      await resetLocalData();
+      location.reload();
+    }, { once: false });
+  } catch { /* nothing left to do */ }
+}
+
 // ---------- player wiring ----------
 let loudnessTimer = 0;
 function wirePlayer() {
@@ -1381,7 +1426,14 @@ async function boot() {
       play();
     });
   } catch { /* a missing device event is not a reason to fail startup */ }
-  await openDB();
+  // A database that refuses to open used to leave a white screen and no words,
+  // because this line ran before any error handler existed.
+  try {
+    await openDB();
+  } catch (err) {
+    showBootFailure(err);
+    return;
+  }
   // Installing an older build over a newer one would leave records this build
   // does not understand. Say so plainly and touch nothing.
   const newer = await (await import('./db.js')).newerLibraryVersion();
@@ -1438,15 +1490,6 @@ async function boot() {
   const boot = { startedAt: Math.round(performance.now()), steps: {} };
   window.__venxBoot = boot;
   const mark = (name, from) => { boot.steps[name] = Math.round(performance.now() - from); };
-  {
-    const t0 = performance.now();
-    await loadLibrary();
-    // the number a "does it feel slow" question needs, measured on the phone
-    import('./diag.js').then((d) => d.log('library-load', {
-      ms: Math.round(performance.now() - t0), tracks: lib.tracks.length,
-    })).catch(() => {});
-    mark('library', t0);
-  }
   // came up from the lock screen card or the widget: show the player, whatever
   // tab was open last time.
   native.takeOpenRequest?.().then((open) => {
@@ -1464,6 +1507,19 @@ async function boot() {
   wire();
   wirePlayer();
   V.renderPlayerBar();
+  // The frame first, the library second. The index read is the longest step of the
+  // boot and none of the chrome needs it, so the app's shape is on screen before
+  // the read starts and the rows fill in when it lands.
+  paintShell();
+  {
+    const t0 = performance.now();
+    await loadLibrary();
+    // the number a "does it feel slow" question needs, measured on the phone
+    import('./diag.js').then((d) => d.log('library-load', {
+      ms: Math.round(performance.now() - t0), tracks: lib.tracks.length,
+    })).catch(() => {});
+    mark('library', t0);
+  }
   const qp = new URLSearchParams(location.search);
   if (qp.get('seek')) { await setSettings({ seek: qp.get('seek') }); }
   if (qp.get('theme')) { await setSettings({ theme: qp.get('theme') }); await applyTheme(); }

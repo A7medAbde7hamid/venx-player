@@ -814,7 +814,16 @@ public class VenxMediaPlugin extends Plugin {
     // the whole list at once. The old one-file-at-a-time path stays in place as
     // the fallback; nothing here runs unless the setting turns it on.
     @PluginMethod
+    private static final java.util.concurrent.atomic.AtomicInteger queueSeq =
+            new java.util.concurrent.atomic.AtomicInteger();
+
     public void setPlaylist(PluginCall call) {
+        // Two quick taps start two of these. Whichever lands last used to win, which
+        // could be the older album, so the newest call is the only one allowed to
+        // touch the player.
+        final int seq = queueSeq.incrementAndGet();
+        Double t0q = call.getDouble("t0", 0d);
+        if (t0q != null && t0q > 0) playTapAtMs = t0q.longValue();
         // A queue edit has to bring the service up itself. Without this, an edit
         // made while the process was dead failed and the app could only say that it
         // would apply from the next track - a race, not a guarantee.
@@ -829,6 +838,12 @@ public class VenxMediaPlugin extends Plugin {
         final double position = call.getDouble("position", 0d);
         onMain(() -> {
             JSObject ret = new JSObject();
+            if (seq != queueSeq.get()) {
+                ret.put("ok", false);
+                ret.put("error", "superseded");
+                call.resolve(ret);
+                return;
+            }
             try {
                 ExoPlayer p = player();
                 if (p == null) { ret.put("ok", false); ret.put("error", "service"); call.resolve(ret); return; }
@@ -2631,7 +2646,7 @@ public class VenxMediaPlugin extends Plugin {
             String loaded = getContext().getSharedPreferences("venx_prefs", android.content.Context.MODE_PRIVATE)
                     .getString("lastUri", "");
             if (loaded != null && loaded.equals(uriStr) && MediaPlaybackService.get() != null) {
-                call.reject("Pause the track before saving changes to it.");
+                call.reject("playing", "Pause the track before saving changes to it.");
                 return;
             }
         } catch (Throwable ignored) { /* no stored state is not a reason to refuse */ }

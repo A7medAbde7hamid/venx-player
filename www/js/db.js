@@ -7,7 +7,14 @@ let _db = null;
 export function openDB() {
   if (_db) return Promise.resolve(_db);
   return new Promise((resolve, reject) => {
+    // A blocked upgrade or a store the browser refuses can leave this request
+    // pending for ever. Without these two the app showed nothing at all and said
+    // nothing about why - the worst failure there is.
+    let settled = false;
+    const fail = (err) => { if (!settled) { settled = true; reject(err instanceof Error ? err : new Error(String(err))); } };
+    const timer = setTimeout(() => fail(new Error('open-timeout')), 8000);
     const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onblocked = () => { clearTimeout(timer); fail(new Error('open-blocked')); };
     req.onupgradeneeded = (e) => {
       const db = req.result;
       if (!db.objectStoreNames.contains('tracks')) {
@@ -30,8 +37,22 @@ export function openDB() {
       if (!db.objectStoreNames.contains('backups')) db.createObjectStore('backups', { keyPath: 'id' });
       void e;
     };
-    req.onsuccess = () => { _db = req.result; resolve(_db); };
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => { settled = true; clearTimeout(timer); _db = req.result; resolve(_db); };
+    req.onerror = () => { clearTimeout(timer); fail(req.error); };
+  });
+}
+
+/** Throws away the app's own index and starts again. The music is untouched: it
+ *  lives in MediaStore, and a scan rebuilds every row from it. */
+export function resetLocalData() {
+  return new Promise((resolve) => {
+    try { if (_db) { _db.close(); _db = null; } } catch { /* already closed */ }
+    try {
+      const req = indexedDB.deleteDatabase(DB_NAME);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => resolve(false);
+      req.onblocked = () => resolve(false);
+    } catch { resolve(false); }
   });
 }
 

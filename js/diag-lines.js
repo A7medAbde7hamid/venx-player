@@ -15,7 +15,15 @@ export async function diagLines(d, sum) {
   // read two of them out without hunting.
   try {
     const boot = (typeof window !== 'undefined' && window.__venxBoot && window.__venxBoot.steps) || null;
-    if (boot && Number.isFinite(boot.render)) push(tf('diagFirstFrame', { ms: Math.round(boot.render) }));
+    // a real paint number, not the render call: the browser tells us when the first
+    // content reached the screen
+    let paint = null;
+    try {
+      const fcp = performance.getEntriesByType('paint').find((e) => e.name === 'first-contentful-paint');
+      if (fcp) paint = Math.round(fcp.startTime);
+    } catch { paint = null; }
+    if (paint === null && boot && Number.isFinite(boot.render)) paint = Math.round(boot.render);
+    if (paint !== null) push(tf('diagFirstFrame', { ms: paint }));
     if (boot && Number.isFinite(boot.total)) push(tf('diagBootTotal', { ms: Math.round(boot.total) }));
     const diag = await import('./diag.js');
     const taps = diag.entries('playback')

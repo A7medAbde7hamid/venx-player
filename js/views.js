@@ -2189,6 +2189,7 @@ function writeReason(t, bad) {
   if (bad.code === 'noPermission') return t('efNoPermission');
   if (bad.code === 'tooLarge') return t('efTooLarge');
   if (bad.code === 'noFile' || bad.code === 'unreadable') return t('efNoFile');
+  if (bad.code === 'playing') return t('efPlaying');
   return tf('efWriteFailed', { reason: bad.detail || bad.code || '' });
 }
 

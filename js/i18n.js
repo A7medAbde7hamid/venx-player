@@ -1453,11 +1453,25 @@ Object.assign(STR.en, {
 });
 Object.assign(STR.ar, {
   diagFirstFrame: 'أول صورة ظهرت: {ms} مللي ثانية',
-  diagBootTotal: 'من الدوس على الأيقونة لحد ما التطبيق بقى جاهز: {ms} مللي ثانية',
+  diagBootTotal: 'من أول ما كود التطبيق بيبدأ لحد ما بقى جاهز: {ms} مللي ثانية',
   diagLastTaps: 'آخر الضغطات، من اللمس لحد الصوت: {list} مللي ثانية',
 });
 Object.assign(STR.en, {
   diagFirstFrame: 'First frame: {ms} ms',
-  diagBootTotal: 'App open to ready: {ms} ms',
+  diagBootTotal: 'From app code start to ready: {ms} ms',
   diagLastTaps: 'Last taps, finger to sound: {list} ms',
 });
+Object.assign(STR.ar, {
+  bootFailTitle: 'مش قادر أفتح مكتبتك',
+  bootFailBody: 'الملفات اللي على تليفونك زي ما هي، لكن فهرس التطبيق نفسه مش بيفتح. لو دوست تحت، التطبيق يمسح الفهرس ويبنيه تاني من الأغاني - مش بيمسح أي أغنية.',
+  bootFailReset: 'امسح الفهرس وابدأ تاني',
+  bootFailBlocked: 'فيه نسخة تانية من Venx مفتوحة. اقفلها وافتح التطبيق تاني.',
+});
+Object.assign(STR.en, {
+  bootFailTitle: 'Your library will not open',
+  bootFailBody: 'The files on your phone are untouched, but the app\'s own index is not opening. Resetting it rebuilds the index from your music - no song is deleted.',
+  bootFailReset: 'Reset the index and start again',
+  bootFailBlocked: 'Another copy of Venx is open. Close it and open the app again.',
+});
+Object.assign(STR.ar, { efPlaying: 'الأغنية دي شغالة دلوقتي. وقّفها الأول، وبعدين احفظ.' });
+Object.assign(STR.en, { efPlaying: 'This track is playing. Pause it, then save.' });
