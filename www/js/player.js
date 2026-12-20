@@ -257,16 +257,24 @@ export async function setQueue(tracks, startIndex = 0, context = 'Library', { au
 // visible instead of invisible.
 function landFullQueue(track, pressAt) {
   const deadline = performance.now() + 3000;
+  let tries = 0;
   const attempt = () => {
     if (player.current !== track) return;                 // a newer tap owns the player
     if (player.loading && performance.now() < deadline) { setTimeout(attempt, 80); return; }
     if (player.current !== track) return;
     pushQueueToPlayer().then((res) => {
-      if (!res?.ok || player.current !== track) return;
+      if (!res?.ok) throw new Error('queue push refused');
+      if (player.current !== track) return;
       player._nativeQueue = true;
       const ms = Math.round(performance.now() - pressAt);
       import('./diag.js').then((d) => d.playback('queue-ready', { ms, track: track.title || '' })).catch(() => {});
-    }).catch(() => {});
+    }).catch(() => {
+      // One failed push used to leave the service holding a single item for the rest of
+      // the session, and with one item the shade offers no next button. Keep trying a
+      // few times, then say so where Device check can read it.
+      if (++tries <= 3 && player.current === track) { setTimeout(attempt, 500); return; }
+      import('./diag.js').then((d) => d.playback('queue-failed', { tries, track: track.title || '' })).catch(() => {});
+    });
   };
   setTimeout(attempt, 60);
 }
@@ -1074,5 +1082,20 @@ export async function adoptSession() {
   bus.emit('state', player);
   bus.emit('time', { t: player._pos, d: player._dur });
   setMediaSession(player.current);
+  // A session restored from the service can hold one item - the widget's own restore
+  // path, or the single item the first tap hands over. With one item in the timeline
+  // Android offers no next button at all, which is the missing Next he saw in the
+  // shade. Give the service the queue the app actually has, keeping the current track.
+  try {
+    if (player.queue.length <= 1) {
+      const order = lib?.tracks || [];
+      const at = order.findIndex((x) => x.id === player.current?.id);
+      if (at >= 0 && order.length > 1) {
+        player.queue = order;
+        player.index = at;
+        pushQueueToPlayer().catch(() => {});
+      }
+    }
+  } catch { /* a single item still plays */ }
   return true;
 }
