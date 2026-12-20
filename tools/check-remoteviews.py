@@ -12,7 +12,7 @@ on all of them, and on a reference that does not resolve.
 
   python3 tools/check-remoteviews.py
 """
-import os, re, sys
+import os, re, subprocess, sys
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -86,6 +86,104 @@ def check(path, vec):
     return name, problems
 
 
+def mutate():
+    """Prove the check catches the class of bug that broke the widget: a <Space> spacer."""
+    src = os.path.join(RES, 'layout', 'venx_widget_rtl.xml')
+    if not os.path.exists(src):
+        return
+    good = open(src).read()
+    broken = good.replace('<LinearLayout\n            android:layout_width="0dp"',
+                          '<Space\n            android:layout_width="0dp"', 1)
+    open(src, 'w').write(broken)
+    _, problems = check(src, vectors())
+    open(src, 'w').write(good)
+    print('mutation: a <Space> spacer put back into venx_widget_rtl.xml')
+    if problems:
+        print('  caught: %s' % '; '.join(sorted(set(problems))))
+    else:
+        print('  MISSED - the check does not catch a Space spacer')
+        sys.exit(1)
+
+
+AAPT = '/home/sandbox/android/sdk/build-tools/35.0.0/aapt'
+AAPT2 = '/home/sandbox/android/sdk/build-tools/35.0.0/aapt2'
+
+
+def apk_layouts(apk):
+    """layout name -> packaged file, straight out of the APK's resource table."""
+    out = subprocess.run([AAPT2, 'dump', 'resources', apk], capture_output=True, text=True).stdout
+    pairs = re.findall(r'resource 0x[0-9a-f]+ layout/(\w+)\s*\n\s*\(\) \(file\) (res/\S+)', out)
+    return {n: f for n, f in pairs if n.startswith('venx_widget')}
+
+
+def dp(raw):
+    v = int(raw, 16)
+    return (v >> 8) & 0xFFFFFF if v & 0xFF == 1 else None
+
+
+def check_apk(apk):
+    """The same allow-list, applied to the compiled layouts inside the APK.
+
+    A layout that cannot inflate refuses to exist, so the only artifact that matters is the
+    packaged one: this reads the binary XML the launcher will actually load.
+    """
+    files = apk_layouts(apk)
+    if not files:
+        print('no venx_widget layouts inside %s' % apk)
+        return 1
+    bad = 0
+    for name, path in sorted(files.items()):
+        tree = subprocess.run([AAPT, 'dump', 'xmltree', apk, path],
+                              capture_output=True, text=True).stdout
+        tags = re.findall(r'^\s*E: ([\w.]+)', tree, re.M)
+        outside = sorted({t for t in tags if t.split('.')[-1] not in ALLOWED})
+        if outside:
+            bad += len(outside)
+            print('FAIL %-32s %s' % (name, ', '.join(outside) + ' not in the RemoteViews class list'))
+            continue
+        print('ok   %-32s %-3d elements, all inflatable: %s'
+              % (name, len(tags), ' '.join(sorted(set(tags)))))
+    if bad:
+        print('%d problems in the packaged layouts - the launcher will refuse this widget' % bad)
+        return 1
+    print('all %d packaged widget layouts inflate inside RemoteViews' % len(files))
+    return 0
+
+
+def row_geometry(apk, name):
+    """The button centres computed from the packaged dimensions, for the Arabic tall card."""
+    files = apk_layouts(apk)
+    if name not in files:
+        print('  %s is not in the APK' % name)
+        return
+    tree = subprocess.run([AAPT, 'dump', 'xmltree', apk, files[name]],
+                          capture_output=True, text=True).stdout
+    row = re.search(r'E: LinearLayout[^\n]*\n(?:.*?android:id=.*?widget_controls.*?\n)?', tree)
+    def grab(attr, text):
+        m = re.search(attr + r'\(0x[0-9a-f]+\)=\(type 0x5\)0x([0-9a-f]+)', text)
+        return dp(m.group(1)) if m else None
+    block = tree[tree.index('widget_controls'):] if 'widget_controls' in tree else tree
+    ml = grab('android:layout_marginLeft', block)
+    mr = grab('android:layout_marginRight', block)
+    widths = [dp(m) for m in re.findall(r'android:layout_width\(0x[0-9a-f]+\)=\(type 0x5\)0x([0-9a-f]+)', block)]
+    weights = re.findall(r'android:layout_weight\(0x[0-9a-f]+\)=\(type 0x4\)0x([0-9a-f]+)', block)
+    btn = [w for w in widths if w and w > 1]
+    n = len(btn)
+    if not n:
+        print('  could not read the packaged row')
+        return
+    row_w = 250 - (ml or 0) - (mr or 0)
+    gaps = (row_w - sum(btn)) / max(1, len(weights))
+    x = ml or 0
+    centres = []
+    for i, w in enumerate(btn):
+        centres.append(x + w / 2.0)
+        x += w + gaps
+    print('  packaged %s: margins %s/%s, buttons %s, %d weighted spacers' % (name, ml, mr, btn, len(weights)))
+    print('  button centres from the packaged dimensions: %s'
+          % ' '.join('%.1f' % c for c in centres))
+
+
 def main():
     vec = vectors()
     files = layouts()
@@ -107,6 +205,12 @@ def main():
         if m and not os.path.exists(os.path.join(RES, 'layout', m.group(1) + '.xml')):
             print('FAIL initialLayout @layout/%s does not exist' % m.group(1))
             bad += 1
+    if '--mutate' in sys.argv:
+        mutate()
+    if '--apk' in sys.argv:
+        apk = sys.argv[sys.argv.index('--apk') + 1]
+        bad += check_apk(apk)
+        row_geometry(apk, 'venx_widget_rtl')
     if bad:
         print('%d problems - the launcher will refuse this widget' % bad)
         sys.exit(1)

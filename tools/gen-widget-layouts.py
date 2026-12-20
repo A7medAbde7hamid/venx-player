@@ -80,10 +80,10 @@ def layout(g, rtl, path):
     for i, k in enumerate(order):
         if i:
             if centred:
-                kids.append('        <FrameLayout\n            android:layout_width="%sdp"\n'
+                kids.append('        <LinearLayout\n            android:layout_width="%sdp"\n'
                             '            android:layout_height="1dp" />' % dp(g['gap']))
             else:
-                kids.append('        <FrameLayout\n            android:layout_width="0dp"\n'
+                kids.append('        <LinearLayout\n            android:layout_width="0dp"\n'
                             '            android:layout_height="1dp"\n'
                             '            android:layout_weight="1" />')
         kids.append('        <ImageButton\n            android:id="@+id/%s"\n'
@@ -144,25 +144,25 @@ def check(path, g):
     the other half of the claim: the bitmap the user sees.
     """
     s = open(path).read()
-    row = re.search(r'(<LinearLayout\s+android:id="@\+id/widget_controls".*?</LinearLayout>)', s, re.S)
+    row = re.search(r'(<LinearLayout\s+android:id="@\+id/widget_controls"[^>]*>)(.*?)</LinearLayout>', s, re.S)
     if not row:
         print('  FAIL %-34s no widget_controls row in the file' % os.path.basename(path))
         return ['no controls row']
-    block = row.group(1)
+    head, block = row.group(1), row.group(2)   # the row's own attributes vs its children
 
     def attr(name, text):
         m = re.search(name + r'="([^"]+)"', text)
         return m.group(1) if m else None
 
-    rowdir = attr('android:layoutDirection', block)
-    roww = attr('android:layout_width', block)
-    ml = attr('android:layout_marginLeft', block)
-    mr = attr('android:layout_marginRight', block)
-    mb = attr('android:layout_marginBottom', block)
+    rowdir = attr('android:layoutDirection', head)
+    roww = attr('android:layout_width', head)
+    ml = attr('android:layout_marginLeft', head)
+    mr = attr('android:layout_marginRight', head)
+    mb = attr('android:layout_marginBottom', head)
 
     # the children, in file order
     kids = []
-    for tag in re.finditer(r'<(ImageButton|Space|FrameLayout)\b(.*?)/>', block, re.S):
+    for tag in re.finditer(r'<(ImageButton|Space|FrameLayout|LinearLayout)\b(.*?)/>', block, re.S):
         kind, body = tag.group(1), tag.group(2)
         wv = attr('android:layout_width', body)
         wv = float(wv[:-2]) if wv and wv.endswith('dp') else None
@@ -294,6 +294,14 @@ def main():
             path = os.path.join(RES, fname if not rtl else fname.replace('.xml', '_rtl.xml'))
             layout(g, rtl, path)
             bad += len(check(path, g))
+    # The layouts must also be inflatable by RemoteViews at all: a tag outside its class
+    # list does not render wrong, it refuses to exist, and the launcher says "Couldn't
+    # add widget". Run that check here so it cannot be forgotten.
+    rv = subprocess.run([sys.executable, os.path.join(HERE, 'check-remoteviews.py'), '--mutate'],
+                        capture_output=True, text=True)
+    print(rv.stdout.rstrip())
+    if rv.returncode != 0:
+        bad += 1
     if '--mutate' in sys.argv:
         mutate()
     if bad:
