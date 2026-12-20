@@ -1109,7 +1109,12 @@ export async function setDownloadTarget(name) {
 // because the library is his and a refresh is not a cleanup.
 export async function refreshLibrary() {
   const before = lib.tracks.length;
-  const missing = [];
+  // A file that is not where it was is marked and kept: the row, its metadata and its
+  // place in every playlist stay exactly as they are, and nothing is removed. Only a
+  // count is returned, because the caller puts it on screen and into a diagnostic and
+  // a file path is not something either of those should carry.
+  let marked = 0;
+  let restored = 0;
   for (const src of lib.sources.slice()) {
     try {
       if (src.kind === 'native') { await importNativeLibrary(); continue; }
@@ -1119,13 +1124,16 @@ export async function refreshLibrary() {
       await ingestEntries(found, { source: src, kind: 'dir' });
       const here = new Set(found.map((f) => f.relPath));
       for (const t of lib.tracks) {
-        if (t.sourceId === src.id && t.relPath && !here.has(t.relPath)) missing.push(t.relPath);
+        if (t.sourceId !== src.id || !t.relPath) continue;
+        const gone = !here.has(t.relPath);
+        if (gone && !t.missing) { t.missing = true; marked++; await db.put('tracks', t); }
+        else if (!gone && t.missing) { t.missing = false; restored++; await db.put('tracks', t); }
       }
     } catch { /* a folder that is no longer readable is skipped, not fatal */ }
   }
   await loadLibrary();
   bus.emit('library', lib);
-  return { added: Math.max(0, lib.tracks.length - before), missing };
+  return { added: Math.max(0, lib.tracks.length - before), missing: marked, restored };
 }
 
 export async function importNativeLibrary() {

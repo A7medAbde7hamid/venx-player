@@ -1114,8 +1114,11 @@ async function handleAction(act, el) {
       const res = await refreshLibrary();
       await render();
       toast(res.added ? t('refreshAdded')(res.added) : t('refreshAdded')(0), 4000);
-      if (res.missing?.length) toast(t('refreshMissing')(res.missing.length), 5000);
-      import('./diag.js').then((d) => d.log('refresh', res)).catch(() => {});
+      if (res.missing) toast(t('refreshMissing')(res.missing), 5000);
+      // Counts only: a refresh diagnostic names no file.
+      import('./diag.js').then((d) => d.log('refresh', {
+        added: res.added || 0, missing: res.missing || 0, restored: res.restored || 0,
+      })).catch(() => {});
       break;
     }
     case 'fetch-covers': {
