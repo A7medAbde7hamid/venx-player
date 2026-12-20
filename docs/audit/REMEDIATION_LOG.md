@@ -942,3 +942,21 @@ centred control group, the column width and the untouched 4x2 and 2x2 all stand.
 
 Not observed: how the launcher draws the rounded bitmap against the card's own
 corner at these sizes. What settles it: the two short sizes on his screen.
+
+## 0.2.159 (versionCode 168) - failures stop being silent
+
+The baseline's main finding was that the app swallows failure: 269 catches in the
+JavaScript and 59 in the Java. Most of the native ones are cleanup paths where
+swallowing is right. The ones on the playback and widget paths were not.
+
+NativeDiag records the failures that used to vanish, newest first, last 40 events,
+no file and no growth: a cover that would not encode or decode into the metadata, a
+resume position that would not save, a sleep timer that was ignored, audio-device
+settings that were not written, a tag restore that failed, a widget refresh that
+threw, a playback snapshot that threw, a route change that threw. Device check now
+carries a "Failures" line when any of them has happened, so the next dead control
+says so instead of waiting to be photographed.
+
+Not observed, because there is no device or emulator here: the native recording
+itself. The string and the line are in place and the app compiles; what settles it
+is a Device check after one of those failures has actually happened.

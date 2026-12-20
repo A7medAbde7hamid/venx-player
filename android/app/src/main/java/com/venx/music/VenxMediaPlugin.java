@@ -379,6 +379,9 @@ public class VenxMediaPlugin extends Plugin {
         // what the home-screen widget has actually done: its last tap and its
         // last rebuild. A frozen card and a working one look identical otherwise.
         ret.put("widget", WidgetDiag.summary(getContext()));
+        // the failures that used to happen in silence: a cover that would not
+        // decode, a resume position that would not save, a timer that was ignored
+        ret.put("native", NativeDiag.summary(getContext()));
         // what the media session itself thinks: this is the row that says whether
         // the phone has a notification to show at all
         MediaPlaybackService svc = MediaPlaybackService.get();
@@ -488,7 +491,8 @@ public class VenxMediaPlugin extends Plugin {
                     ret.put("dataUrl", dataUrl);
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable err) {
+            NativeDiag.record(getContext(), "artwork-encode", err);
         }
         call.resolve(ret);
     }
@@ -641,7 +645,9 @@ public class VenxMediaPlugin extends Plugin {
                         try {
                             byte[] art = Base64.decode(artUrl.substring(comma + 1), Base64.DEFAULT);
                             meta.setArtworkData(art, MediaMetadata.PICTURE_TYPE_FRONT_COVER);
-                        } catch (Throwable ignored) {}
+                        } catch (Throwable err) {
+                            NativeDiag.record(getContext(), "artwork-into-metadata", err);
+                        }
                     }
                 }
                 MediaItem item = new MediaItem.Builder()
@@ -655,7 +661,9 @@ public class VenxMediaPlugin extends Plugin {
                             .putString("lastArtist", artist == null ? "" : artist)
                             .putLong("lastPosMs", (long) (position * 1000))
                             .apply();
-                } catch (Throwable ignored) {}
+                } catch (Throwable err) {
+                    NativeDiag.record(getContext(), "resume-state", err);
+                }
                 endedSent = false;
                 if (!errorListenerAttached) {
                     errorListenerAttached = true;
@@ -1649,7 +1657,9 @@ public class VenxMediaPlugin extends Plugin {
             double endsAt = call.getDouble("endsAt", 0d);
             if (endsAt <= 0) MediaPlaybackService.cancelSleep();
             else MediaPlaybackService.setSleepAt((long) endsAt);
-        } catch (Throwable ignored) {}
+        } catch (Throwable err) {
+            NativeDiag.record(getContext(), "sleep-timer", err);
+        }
         JSObject ret = new JSObject();
         ret.put("ok", true);
         call.resolve(ret);
@@ -1662,7 +1672,9 @@ public class VenxMediaPlugin extends Plugin {
                     .putBoolean("autoWired", Boolean.TRUE.equals(call.getBoolean("wired", false)))
                     .putBoolean("autoBluetooth", Boolean.TRUE.equals(call.getBoolean("bluetooth", false)))
                     .apply();
-        } catch (Throwable ignored) {}
+        } catch (Throwable err) {
+            NativeDiag.record(getContext(), "audio-device-prefs", err);
+        }
         JSObject ret = new JSObject();
         ret.put("ok", true);
         call.resolve(ret);
@@ -2451,7 +2463,7 @@ public class VenxMediaPlugin extends Plugin {
                     os.close();
                     restored = true;
                 }
-            } catch (Throwable ignored) { restored = false; }
+            } catch (Throwable err) { restored = false; NativeDiag.record(getContext(), "tag-restore", err); }
             finishTagWrite(call, false, restored
                     ? "the file did not read back as audio, the original was put back"
                     : "the file did not read back as audio and the original could not be put back");

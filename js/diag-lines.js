@@ -24,6 +24,8 @@ export async function diagLines(d, sum) {
   // the home-screen widget: its last tap and its last rebuild, straight from
   // the phone. A card that stopped updating says so here.
   if (d.widget) push(tf('diagWidget', { state: d.widget }));
+  // what the app used to fail at silently: covers, resume state, timers
+  if (d.native) push(tf('diagNative', { state: d.native }));
 
   // the app's own record of itself
   const self = sum.self;

@@ -174,7 +174,9 @@ public class MediaPlaybackService extends MediaSessionService {
                             player.prepare();
                         }
                         player.play();
-                    } catch (Throwable ignored) { /* a route change must never crash the service */ }
+                    } catch (Throwable err) { /* a route change must never crash the service */
+                        NativeDiag.record(MediaPlaybackService.this, "route-change", err);
+                    }
                 }
             };
             android.content.IntentFilter f = new android.content.IntentFilter();
@@ -385,7 +387,9 @@ public class MediaPlaybackService extends MediaSessionService {
                     art = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length);
                 }
                 VenxWidgetProvider.refresh(this, meta, player.isPlaying(), art);
-            } catch (Throwable ignored) { /* a widget update must never break playback */ }
+            } catch (Throwable err) { /* a widget update must never break playback */
+                NativeDiag.record(this, "widget-refresh", err);
+            }
             if (player == null) { stateReady = false; return; }
             statePlayWhenReady = player.getPlayWhenReady();
             statePlaybackState = player.getPlaybackState();
@@ -402,7 +406,9 @@ public class MediaPlaybackService extends MediaSessionService {
                 nearEndAtMs = System.currentTimeMillis();
             }
             stateReady = true;
-        } catch (Throwable ignored) { /* a snapshot must never break playback */ }
+        } catch (Throwable err) { /* a snapshot must never break playback */
+            NativeDiag.record(this, "snapshot", err);
+        }
     }
 
     /** Safe from any thread: reads the cached fields, never the player. */
