@@ -711,3 +711,14 @@ html[data-motion="off"] .view > *{animation:none}
    purpose - this is a placeholder, not a screen. */
 .boot-skel{padding:10px 14px}
 .boot-skel-row{height:56px;border-radius:14px;margin-bottom:10px;background:linear-gradient(100deg,var(--card,rgba(255,255,255,.04)) 0%,rgba(255,255,255,.07) 45%,var(--card,rgba(255,255,255,.04)) 90%);opacity:.55}
+
+/* A row whose file is not there: dimmed, with a small marker that is also the way to
+   ask the phone to look again. The row is never removed for being missing. */
+.track.is-missing .track-name{ opacity:.55 }
+.track.is-missing .track-sub{ opacity:.45 }
+.track-missing{
+  font: inherit; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06);
+  color: var(--muted); margin-inline-end: 6px; white-space: nowrap;
+}
+.queue-foot{ padding: 10px 14px 4px; display: flex; justify-content: center }

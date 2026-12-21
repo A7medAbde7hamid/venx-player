@@ -63,4 +63,24 @@ public class TailStoreTest {
         assertEquals(3, store.take(0, 20).size());
         assertTrue(store.take(0, 20).isEmpty());
     }
+
+    @Test public void moreRowsForTheSameSelectionAreAppendedBehindTheOnesHeld() {
+        TailStore<String> store = new TailStore<>();
+        store.setGeneration(3);
+        store.accept(rows(2), 3);
+        assertEquals(2, store.remaining());
+        assertTrue(store.append(rows(2), 3));
+        assertEquals(4, store.remaining());
+        assertEquals("the first chunk covers both batches", 4, store.take(0, 20).size());
+        assertFalse("a stale generation cannot add rows", store.append(rows(2), 2));
+    }
+
+    @Test public void aNewOrderReplacesWhatIsStillWaiting() {
+        TailStore<String> store = new TailStore<>();
+        store.setGeneration(4);
+        store.accept(rows(3), 4);
+        store.take(0, 1);                       // one row already went into the timeline
+        assertTrue(store.accept(rows(2), 4));   // the rest is replaced with the new order
+        assertEquals(2, store.remaining());
+    }
 }

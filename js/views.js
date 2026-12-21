@@ -88,7 +88,10 @@ function trackRow(t, i, { showArt = true, sub = null } = {}) {
     : `<bdi dir="auto">${esc(artistLabel(t.artist))}</bdi>${t.album ? `<span class="dot">·</span><bdi dir="auto">${esc(t.album)}</bdi>` : ''}`;
   // without artwork the row needs its own column set, or the text lands in the
   // art column and gets squeezed to a few characters
-  return `<div class="track ${showArt ? '' : 'no-art'} ${playing ? 'is-playing' : ''}" data-track-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${tf('byArtist', { title: esc(t.title), artist: esc(artistLabel(t.artist)) })}">
+  // A row whose file is not there says so on the row itself. Before this it looked
+  // exactly like a playable row and only failed when he pressed it.
+  const missing = !!t.missing;
+  return `<div class="track ${showArt ? '' : 'no-art'} ${playing ? 'is-playing' : ''} ${missing ? 'is-missing' : ''}" data-track-id="${esc(t.id)}" data-missing="${missing ? '1' : '0'}" role="button" tabindex="0" aria-label="${tf('byArtist', { title: esc(t.title), artist: esc(artistLabel(t.artist)) })}">
     <span class="idx">${showArt ? i + 1 : (t.trackNo || i + 1)}</span>
     <span class="eq"><i></i><i></i><i></i></span>
     ${showArt ? artBox(t) : ''}
@@ -99,7 +102,8 @@ function trackRow(t, i, { showArt = true, sub = null } = {}) {
     <span class="track-end">
       ${viewState.selectMode
         ? `<i class="pick ${viewState.selected.has(t.id) ? 'is-on' : ''}"></i>`
-        : `<span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
+        : `${missing ? `<button class="track-missing" data-act="missing-rescan" data-id="${esc(t.id)}" aria-label="${tr('missingRescan')}">${tr('missingBadge')}</button>` : ''}
+           <span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
            <button class="track-add" data-act="queue-add" data-id="${esc(t.id)}" aria-label="${tr('addToQueue')}"><svg class="ico"><use href="#i-plus"/></svg></button>
            <button class="track-more" data-act="track-menu" data-id="${esc(t.id)}" aria-label="${tr('moreOptions')}"><svg class="ico"><use href="#i-more"/></svg></button>`}
     </span>
@@ -1475,7 +1479,7 @@ function sourceLabel(track) {
   // The demo import stamped its label in whatever language the app was in at that
   // moment, so an install that imported in Arabic kept «مكتبة تجريبية» in English mode.
   // The label is a known one, so it is translated at the moment it is shown.
-  if (ctx && (ctx === STR_DEMO.ar || ctx === STR_DEMO.en)) return t('demoLibrary');
+  if (ctx === '@demo' || (ctx && (ctx === STR_DEMO.ar || ctx === STR_DEMO.en))) return t('demoLibrary');
   const leaf = (v) => String(v || '').split('/').filter(Boolean).pop() || '';
   if (ctx && !ctx.includes('/') && !/^library$/i.test(ctx)) return ctx;
   if (track?.album) return track.album;
@@ -2195,11 +2199,29 @@ export function openQueue() {
   </div>`;
   openSheet({
     title: `${t('queue')} · ${player.queue.length}`,
-    body: player.queue.length ? player.queue.map(rowHtml).join('') : `<div class="empty"><p>${t('emptyNothingQueued')}</p></div>`,
+    body: player.queue.length
+      ? player.queue.map(rowHtml).join('') + `<div class="queue-foot"><button class="btn btn-ghost" data-qclear>${t('clearQueue')}</button></div>`
+      : `<div class="empty"><p>${t('emptyNothingQueued')}</p></div>`,
     onMount: (body) => {
       hydrateArt(body);
       // a row can leave the queue without anyone discovering a horizontal swipe
       body.addEventListener('click', async (e) => {
+        const clear = e.target.closest('[data-qclear]');
+        if (clear) {
+          // Emptying the queue is the one destructive thing this sheet can do, so it is
+          // done and then offered back rather than guarded by a dialog he has to read.
+          const before = player.queue.slice();
+          const at = player.index;
+          const ctx = player.context;
+          const P = await import('./player.js');
+          await P.clearQueue();
+          closeSheet();
+          const { toastAction } = await import('./ui.js');
+          toastAction(t('queueCleared'), t('undo'), async () => {
+            await P.setQueue(before, at, ctx);
+          }, 8000);
+          return;
+        }
         const b = e.target.closest('[data-qdel]');
         if (!b) return;
         e.stopPropagation();

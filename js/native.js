@@ -392,6 +392,16 @@ export const native = {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().exists({ uri }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
+  /** More rows for the same selection, behind the ones the phone already holds. */
+  async extendTail(items, gen = 0) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().extendTail({ items, gen }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+  /** A new order for the same selection, without touching what already plays. */
+  async resetTail(items, gen = 0) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().resetTail({ items, gen }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
   /** Rows added to the end of the phone's timeline. No index to race with. */
   async appendQueueItems(items, gen = 0) {
     if (!this.available()) return { ok: false, error: 'web' };

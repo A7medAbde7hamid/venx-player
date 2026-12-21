@@ -1939,3 +1939,26 @@ Object.assign(STR.en, {
 Object.assign(STR.ar, {
   diagQueueReady: 'من الدوس لحد ما القائمة تبقى جاهزة: {list} مللي', diagTimeline: 'اللي في الجلسة - {list}', diagNextYes: 'فيه تالي', diagNextNo: 'مفيش تالي',
 });
+
+// ---- the last batch's strings -------------------------------------------------
+// Appended as one block, in both languages, so a key cannot land in one table and not
+// the other: a missing key is a blank button, and that has taken a screen down before.
+Object.assign(STR.en, {
+  missingBadge: 'Not found',
+  missingRescan: 'Check for this file again',
+  missingRowBody: 'This file is not on the phone right now. The row is kept, and nothing is removed.',
+  missingRowAsk: 'Check again',
+  clearQueue: 'Clear the queue',
+  queueCleared: 'Queue emptied',
+  diagLibraryCount: 'Tracks: {visible} shown, {hidden} hidden as recordings, {total} in the database',
+});
+
+Object.assign(STR.ar, {
+  missingBadge: 'مش موجود',
+  missingRescan: 'دوّر على الملف ده تاني',
+  missingRowBody: 'الملف ده مش موجود على التليفون دلوقتي. السطر باقي، ومفيش حاجة اتشالت.',
+  missingRowAsk: 'دوّر تاني',
+  clearQueue: 'فضّي الطابور',
+  queueCleared: 'الطابور اتفضّى',
+  diagLibraryCount: 'الأغاني: {visible} ظاهرة، {hidden} مخفية كتسجيلات، {total} في قاعدة البيانات',
+});

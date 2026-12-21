@@ -67,6 +67,10 @@ public final class WidgetCard {
             g.colW = Math.max(70, w - 110 - 12);
             g.colLeft = rtl ? 12 : 110;
             g.titleY = 16; g.titleSize = 15; g.artistY = 38; g.artistSize = 11.5f;
+            // The glyph spacing and the layout's weighted spacers are derived from the
+            // same numbers, so a wider button alone moves the taps off the glyphs; the
+            // width stays 20 and the row keeps its 28dp height. Enlarging it needs the
+            // drawing and the layout changed together, which is a design change.
             g.count = 5; g.btnW = 20; g.glyph = 18;
             g.barY = h - 46; g.rowCentreY = h - 26;
             spread(g);

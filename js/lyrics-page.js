@@ -113,7 +113,15 @@ export async function openLyricsPage() {
   if (!rec) {
     // A lookup that throws is a failed question, not an answer. It is turned into an
     // explicit state here so the screen can say which of the two happened.
-    try { rec = await ensureLyrics(t); } catch { rec = { state: 'offline' }; }
+    // One deadline for the whole lookup, not one per provider: the screen used to sit on
+    // "..." for about eight seconds because each site got its own wait. Past the
+    // deadline it is a failed question, and it says so.
+    try {
+      rec = await Promise.race([
+        ensureLyrics(t),
+        new Promise((r) => setTimeout(() => r({ state: 'offline' }), 6000)),
+      ]);
+    } catch { rec = { state: 'offline' }; }
   }
   if (openId !== requestId || player.current?.id !== t.id) return;
   record = rec;

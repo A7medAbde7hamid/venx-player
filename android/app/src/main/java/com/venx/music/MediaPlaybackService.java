@@ -674,6 +674,21 @@ public class MediaPlaybackService extends MediaSessionService {
 
     public int tailRemaining() { return tailStore.remaining(); }
 
+    /** More rows behind the ones the service already holds, same selection. */
+    public boolean extendTail(java.util.List<androidx.media3.common.MediaItem> more, int generation) {
+        if (!tailStore.append(more, generation)) return false;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(this::appendFromTail);
+        return true;
+    }
+
+    /** A new order for the same selection. What is already in the timeline stays; the
+     *  rows still waiting are replaced, so the playing track is never restarted. */
+    public boolean resetTail(java.util.List<androidx.media3.common.MediaItem> rows, int generation) {
+        if (!tailStore.accept(rows, generation)) return false;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(this::appendFromTail);
+        return true;
+    }
+
     /** Append the next chunk when fewer than five rows are left ahead of the current
      *  one. Nothing is replaced, so the track that is playing is never restarted. */
     private void appendFromTail() {

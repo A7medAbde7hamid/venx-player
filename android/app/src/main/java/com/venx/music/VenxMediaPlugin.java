@@ -1147,6 +1147,72 @@ public class VenxMediaPlugin extends Plugin {
      * thread and stored without touching the player, so it cannot sit in front of the
      * first sample: the seed has already started the sound by the time this arrives.
      */
+    /** More rows for the same selection, appended to the tail the service already holds.
+     *  The page sends the queue in chunks so the phone can hold the whole of it. */
+    @PluginMethod
+    public void extendTail(PluginCall call) {
+        final JSArray items = call.getArray("items");
+        final int gen = call.getInt("gen", 0);
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            try {
+                java.util.List<MediaItem> list = tailItems(items);
+                MediaPlaybackService svc = MediaPlaybackService.get();
+                boolean ok = svc != null && svc.extendTail(list, gen);
+                ret.put("ok", ok);
+                ret.put("count", list.size());
+                call.resolve(ret);
+            } catch (Throwable e) {
+                lastError = "extendTail: " + e;
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(e.getMessage()));
+                call.resolve(ret);
+            }
+        }, "venx-tail-more").start();
+    }
+
+    /** A new order for the same selection - after a shuffle change - without touching
+     *  what is already in the timeline or restarting the playing track. */
+    @PluginMethod
+    public void resetTail(PluginCall call) {
+        final JSArray items = call.getArray("items");
+        final int gen = call.getInt("gen", 0);
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            try {
+                java.util.List<MediaItem> list = tailItems(items);
+                MediaPlaybackService svc = MediaPlaybackService.get();
+                boolean ok = svc != null && svc.resetTail(list, gen);
+                ret.put("ok", ok);
+                ret.put("count", list.size());
+                call.resolve(ret);
+            } catch (Throwable e) {
+                lastError = "resetTail: " + e;
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(e.getMessage()));
+                call.resolve(ret);
+            }
+        }, "venx-tail-order").start();
+    }
+
+    /** The bridge's row shape, in one place for the three tail calls. */
+    private java.util.List<MediaItem> tailItems(JSArray items) throws org.json.JSONException {
+        java.util.List<MediaItem> list = new java.util.ArrayList<>();
+        if (items == null) return list;
+        for (int i = 0; i < items.length(); i++) {
+            org.json.JSONObject row = items.getJSONObject(i);
+            String uri = row.optString("uri", null);
+            if (uri == null || uri.isEmpty()) continue;
+            MediaMetadata.Builder meta = new MediaMetadata.Builder()
+                    .setTitle(row.optString("title", ""))
+                    .setArtist(row.optString("artist", ""))
+                    .setAlbumTitle(row.optString("album", ""));
+            list.add(new MediaItem.Builder().setUri(Uri.parse(uri))
+                    .setMediaMetadata(meta.build()).build());
+        }
+        return list;
+    }
+
     @PluginMethod
     public void setTail(PluginCall call) {
         final JSArray items = call.getArray("items");
@@ -3020,7 +3086,9 @@ public class VenxMediaPlugin extends Plugin {
                 } catch (Throwable e) {
                     lastError = "ticker: " + e;
                 }
-                handler.postDelayed(this, 500);
+                // Once a second: the bar has no animation of its own, and stepping it
+                // twice a second redrew the notification for movement nobody can see.
+                handler.postDelayed(this, 1000);
             }
 
             private void tick() {

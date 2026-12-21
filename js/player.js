@@ -287,18 +287,6 @@ export function windowAfter(queue, start, repeat, size = 20) {
   return windowOf(list, start, repeat, size);
 }
 
-/** The album around a single tapped song, or the library when it has none. */
-async function widenSingle(track) {
-  try {
-    const { lib } = await import('./library.js');
-    const all = (lib.tracks || []).filter((x) => x && x.id && !x.missing);
-    if (!track) return [];
-    const sameAlbum = all.filter((x) => x.album && track.album && x.album === track.album && (x.artist || '') === (track.artist || ''));
-    const pool = sameAlbum.length > 1 ? sameAlbum : all;
-    return pool.slice().sort((a, b) => (a.trackNo || 0) - (b.trackNo || 0) || String(a.title || '').localeCompare(String(b.title || '')));
-  } catch { return []; }
-}
-
 /** The queue indices in the order they will play: his shuffle order when shuffle is
  *  on, the library order when it is not. The phone is given rows from this order, so a
  *  backgrounded app plays the same next track the screen would have played. */
@@ -307,20 +295,12 @@ function playbackOrder() {
   return player._order.slice();
 }
 
-export async function setQueue(tracks, startIndex = 0, context = 'Library', { autoplay = true, widen = false } = {}) {
+export async function setQueue(tracks, startIndex = 0, context = 'Library', { autoplay = true } = {}) {
   // One song tapped on its own used to be a queue of one: no next, no previous, and a
   // notification that honestly offered neither. If he tapped a single song, the album
   // it belongs to (or the library, when it belongs to no album) is the queue.
-  if (tracks.length === 1 && widen && !tracks[0].missing) {
-    const widened = await widenSingle(tracks[0]);
-    const at = widened.findIndex((x) => x.id === tracks[0].id);
-    // Only when the song he chose is actually in what we widened to: a list that does
-    // not contain it would start some other track instead of the one he tapped.
-    if (widened.length > 1 && at >= 0) {
-      tracks = widened;
-      startIndex = at;
-    }
-  }
+  // A list is played as it was given, however short: widening one row into an album
+  // changed what he had chosen.
   player.queue = tracks.slice();
   player.context = context;
   player.index = clamp(startIndex, 0, tracks.length - 1);
@@ -383,6 +363,13 @@ function landFullQueue(track, pressAt) {
       // few times, then say so where Device check can read it.
       if (++tries <= 3 && player.current === track) { setTimeout(attempt, 500); return; }
       import('./diag.js').then((d) => d.playback('queue-failed', { tries })).catch(() => {});
+      // The same treatment the tail failure got: if the phone never took the queue, next
+      // and previous stop working with the app closed, and silence leaves him pressing a
+      // button that looks fine.
+      if (!player._queueTold) {
+        player._queueTold = true;
+        toast(t('queueTailFailed'), 5000);
+      }
     });
   };
   setTimeout(attempt, 60);
@@ -800,6 +787,10 @@ function handTailToService(token) {
   if (!rest.length) return;
   const gen = player._queueGen;
   const cont = player._cont;
+  const CHUNK = 400;
+  const all = rest.slice();
+  const first = all.slice(0, CHUNK);
+  const more = all.slice(CHUNK);
   // Ownership is claimed before the bridge call, not after it: until the phone answers,
   // the page appends nothing, so a delayed acknowledgement cannot race a fallback.
   if (cont) {
@@ -812,12 +803,25 @@ function handTailToService(token) {
       import('./diag.js').then((d) => d.playback('tail', { ok: false, count: 0, error: 'no-answer' })).catch(() => {});
     }, 2600);
   }
-  Promise.resolve(native.setTail?.(rest.map(nativeItem), gen)).then((res) => {
+  Promise.resolve(native.setTail?.(first.map(nativeItem), gen)).then(async (res) => {
     if (player._cont !== cont) return;              // a newer selection owns the player now
     const state = cont ? cont.ack(gen, !!(res && res.ok)) : 'stale';
     if (state === 'stale') return;
     const ok = !!(res && res.ok);
-    if (ok) player._tailRows = Number(res.count) || rest.length;
+    if (ok) player._tailRows = Number(res.count) || first.length;
+    // The phone can hold the whole queue, not the first four hundred rows: the rest is
+    // sent in chunks behind the sound, and each one is checked against the same
+    // selection before it is accepted.
+    if (ok && more.length && player._cont === cont) {
+      let at = 0;
+      while (at < more.length && player._cont === cont) {
+        const slice = more.slice(at, at + CHUNK);
+        at += slice.length;
+        const r = await native.extendTail?.(slice.map(nativeItem), gen);
+        if (!r || !r.ok) break;
+        player._tailRows += slice.length;
+      }
+    }
     // Named, not swallowed: a tail that never lands is the state that stopped playback
     // in the background, and Device check now says so in one line.
     import('./diag.js').then((d) => d.playback('tail', {
@@ -839,6 +843,23 @@ function handTailToService(token) {
 // after the twentieth track if the full queue never landed. When the window gets
 // short, the rows that follow it are appended instead of the queue being replaced,
 // which would restart the track that is playing.
+// The order changed under a queue the phone is already playing. The rows still waiting
+// are replaced with the new order; what is already in the timeline stays, so the track
+// that is playing is never restarted.
+function rehandOrder() {
+  if (!isNative() || player._nativeQueue || !player._cont) return;
+  const gen = player._queueGen;
+  const cont = player._cont;
+  const order = playbackOrder();
+  const from = Math.max(Number(cont.cursor) || 0, 0);
+  const rows = windowOf(order, from, player.repeat === 'all' ? 'all' : 'off', 400);
+  const items = rows.map((qi) => player.queue[qi]).filter(Boolean).map(nativeItem);
+  Promise.resolve(native.resetTail?.(items, gen)).then((res) => {
+    if (player._cont !== cont) return;
+    if (res && res.ok) cont.ack(gen, true);
+  }).catch(() => {});
+}
+
 function topUpNativeWindow() {
   if (!isNative() || player._nativeQueue) return;
   const gen = player._queueGen;
@@ -1033,7 +1054,11 @@ export function toggleShuffle() {
     // resolves after the mode has landed, so a caller that builds a queue right
     // after this gets a shuffled order and not the old one.
     toast(want ? t('shuffleOn') : t('shuffleOff'), 1200);
-    return native.setShuffleMode(want).then((m) => { if (m) mirrorModes(m); return want; }).catch(() => want);
+    return native.setShuffleMode(want).then((m) => {
+      if (m) mirrorModes(m);
+      rehandOrder();
+      return want;
+    }).catch(() => want);
   } else {
     player.shuffle = want;
     buildShuffleOrder();
@@ -1109,6 +1134,22 @@ export async function reorderQueue(from, to) {
   }
   bus.emit('queue', player.queue);
   return true;
+}
+
+/** Empty the queue and stop. The sheet offers this back with an undo, so the caller
+ *  keeps the rows it removed. */
+export async function clearQueue() {
+  pause();
+  player.queue = [];
+  player.index = 0;
+  player.current = null;
+  player._pos = 0;
+  player._dur = 0;
+  player.playing = false;
+  syncPlayState();
+  bus.emit('queue', null);
+  if (isNative()) { try { await native.setPlaylist([], 0, 0); } catch { /* nothing to clear */ } }
+  schedulePersist();
 }
 
 export async function removeFromQueue(i) {

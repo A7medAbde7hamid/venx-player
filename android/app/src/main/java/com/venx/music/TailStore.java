@@ -37,6 +37,13 @@ public final class TailStore<T> {
         return true;
     }
 
+    /** More rows for the same selection, behind the ones already held. */
+    public synchronized boolean append(List<T> list, int gen) {
+        if (gen != generation || tailGeneration != gen) return false;
+        if (list != null) rows.addAll(list);
+        return true;
+    }
+
     public synchronized int remaining() {
         if (tailGeneration != generation) return 0;
         return Math.max(0, rows.size() - cursor);

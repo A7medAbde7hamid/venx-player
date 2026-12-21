@@ -980,6 +980,17 @@ async function handleAction(act, el) {
       if (list.length) { if (!player.shuffle) await toggleShuffle(); await setQueue(list, 0, V.viewState.context); }
       break;
     }
+    case 'missing-rescan': {
+      // From the row itself: say why it is still here, and offer the check.
+      const { toastAction } = await import('./ui.js');
+      toastAction(t('missingRowBody'), t('missingRowAsk'), async () => {
+        const { refreshLibrary } = await import('./library.js');
+        const res = await refreshLibrary();
+        await render();
+        toast(res.missing ? t('refreshMissing')(res.missing) : t('refreshAdded')(res.added || 0), 4000);
+      }, 9000);
+      break;
+    }
     case 'track-menu': {
       const id = el.dataset.id;
       const t = lib.byId.get(id);
@@ -1483,7 +1494,7 @@ async function loadDemo() {
       const blob = await r.blob();
       files.push(new File([blob], item.file.split('/').pop(), { type: 'audio/mpeg' }));
     }
-    await importFiles(files, { label: t('demoLibrary') });
+    await importFiles(files, { label: '@demo' });
     // Seed two lyric records so the lyrics surfaces are visible in the demo.
     const { put } = await import('./lyrics.js');
     const seeded = lib.tracks.slice().sort((a, b) => a.title.localeCompare(b.title));
@@ -1512,6 +1523,10 @@ async function loadDemo() {
 
 // ---------- boot ----------
 async function boot() {
+  // The language comes first. The boot-failure screen is the one screen that cannot be
+  // navigated away from, and it used to be built before the language was loaded, so an
+  // English user met it in Arabic.
+  await initLang();
   try {
     const { resumeIfUnfinished } = await import('./loudjob.js');
     resumeIfUnfinished().catch(() => {});

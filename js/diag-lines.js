@@ -164,6 +164,17 @@ export async function diagLines(d, sum) {
 
   // Counts only. The sheet is read off a screenshot and pasted into reports, so it
   // says how many, never which folder: those names are people's names.
+  // The library count, in the open: visible rows, rows hidden as recordings, and the
+  // total the database holds. A drop between two builds shows up as a number here
+  // instead of as a mystery in the library.
+  try {
+    const { db } = await import('./db.js');
+    const all = await db.getAll('tracks');
+    push(tf('diagLibraryCount', {
+      visible: lib.tracks.length, hidden: lib.hiddenCalls || 0, total: all.length,
+    }));
+  } catch { /* a missing count is not worth a broken sheet */ }
+
   const hiddenFolders = (lib.hiddenFolders || []).length;
   const hiddenFiles = (lib.hiddenFolders || []).reduce((n, h) => n + (Number(h.n) || 0), 0);
   push(hiddenFolders ? tf('diagHiddenCount', { files: hiddenFiles, folders: hiddenFolders }) : t('diagNoHidden'));

@@ -12,16 +12,40 @@ tasks.register('syncWebAssets', Exec) {
     commandLine 'bash', 'scripts-copy.sh'
 }
 
+// The demo library is for the harness and for debug builds, not for his phone: 5.9MB of
+// sample audio in a release he installs is weight he never asked for. The release copy
+// leaves it out; the debug copy puts it back.
 tasks.register('copyWebAssets', Copy) {
     dependsOn 'syncWebAssets'
     from rootProject.projectDir.parentFile
     into layout.projectDirectory.dir('src/main/assets/public')
     include 'index.html', 'manifest.webmanifest', 'sw.js'
-    include 'css/**', 'icons/**', 'js/**', 'fonts/**', 'demo/**'
+    include 'css/**', 'icons/**', 'js/**', 'fonts/**'
+}
+
+tasks.register('copyDemoAssets', Copy) {
+    dependsOn 'syncWebAssets'
+    from rootProject.projectDir.parentFile
+    into layout.projectDirectory.dir('src/main/assets/public')
+    include 'demo/**'
 }
 
 tasks.matching { it.name == 'preBuild' }.configureEach {
     dependsOn 'copyWebAssets'
+}
+
+tasks.matching { it.name == 'mergeDebugAssets' }.configureEach {
+    dependsOn 'copyDemoAssets'
+}
+
+// A Copy does not delete what it did not write, so a previous build's demo folder would
+// still be merged into a release. It is removed before the release assets are merged.
+tasks.register('stripDemoAssets', Delete) {
+    delete layout.projectDirectory.dir('src/main/assets/public/demo')
+}
+
+tasks.matching { it.name == 'mergeReleaseAssets' }.configureEach {
+    dependsOn 'stripDemoAssets'
 }
 
 
@@ -32,8 +56,8 @@ android {
         applicationId "com.venx.music"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 267
-        versionName "0.2.258"
+        versionCode 268
+        versionName "0.2.259"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
