@@ -4,7 +4,7 @@ import { t, tf } from './i18n.js';
 import { bus, clamp, fmtTime, toast, ensureArt } from './ui.js';
 import { getMeta, setMeta, getSettings, setSettings } from './db.js';
 import { native } from './native.js';
-import { Continuation } from './continuation.js';
+import { Continuation, tailRows, rehandRows, chunksOf } from './continuation.js';
 
 const audio = () => document.getElementById('audio');
 const isNative = () => native.available();
@@ -778,19 +778,16 @@ function handTailToService(token) {
   if (!isNative() || player._nativeQueue) return;
   const from = Number(player._seedEnd) || 0;
   const order = playbackOrder();
-  // With repeat all the rows after the window are not the end of the queue: they wrap
-  // to the start, so the phone keeps playing instead of stopping at the last row.
-  const rows = player.repeat === 'all'
-    ? windowOf(order, from, 'all', 400)
-    : order.slice(from, from + 400);
-  const rest = rows.map((qi) => player.queue[qi]).filter(Boolean);
+  // Every row after the window, with no cap: the whole queue goes over, in the batches
+  // the bridge takes. With repeat all it wraps to the start as well.
+  const rest = tailRows(order, from, player.repeat).map((qi) => player.queue[qi]).filter(Boolean);
   if (!rest.length) return;
   const gen = player._queueGen;
   const cont = player._cont;
   const CHUNK = 400;
-  const all = rest.slice();
-  const first = all.slice(0, CHUNK);
-  const more = all.slice(CHUNK);
+  const batches = chunksOf(rest, CHUNK);
+  const first = batches[0] || [];
+  const more = batches.slice(1).flat();
   // Ownership is claimed before the bridge call, not after it: until the phone answers,
   // the page appends nothing, so a delayed acknowledgement cannot race a fallback.
   if (cont) {
@@ -850,9 +847,11 @@ function rehandOrder() {
   if (!isNative() || player._nativeQueue || !player._cont) return;
   const gen = player._queueGen;
   const cont = player._cont;
+  // By identity, not by index: the cursor is an offset in the old order and means
+  // nothing in the new one. The rows after the track that is playing are the rows to
+  // hand over.
   const order = playbackOrder();
-  const from = Math.max(Number(cont.cursor) || 0, 0);
-  const rows = windowOf(order, from, player.repeat === 'all' ? 'all' : 'off', 400);
+  const rows = rehandRows(order, player.index, player.repeat);
   const items = rows.map((qi) => player.queue[qi]).filter(Boolean).map(nativeItem);
   Promise.resolve(native.resetTail?.(items, gen)).then((res) => {
     if (player._cont !== cont) return;

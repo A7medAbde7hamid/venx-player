@@ -1374,11 +1374,22 @@ function showBootFailure(err) {
   try {
     const host = document.getElementById('view') || document.body;
     const blocked = String(err && err.message) === 'open-blocked';
+    // If the failure happened while the language was loading, the table may not be there:
+    // the screen then uses a plain pair of sentences rather than a row of key names.
+    // The language table itself may be the thing that failed to load, so this screen does
+    // not ask it: it reads the language that was set from the saved choice before the
+    // database was touched, and carries both sentences itself.
+    // The language table defaults to Arabic until the saved choice is applied, and that
+    // never happens if the database is what failed - so this screen carries its own two
+    // sentences and picks by the language attribute, not by the table.
+    const english = document.documentElement.lang === 'en';
+    const say = (key, en, ar) => (english ? en : ar);
     host.innerHTML = `<div class="empty" style="padding:36px 20px;text-align:center">
-      <h3>${t('bootFailTitle')}</h3>
-      <p>${blocked ? t('bootFailBlocked') : t('bootFailBody')}</p>
+      <h3>${say('bootFailTitle', 'Venx could not start', 'فينكس مقدرش يبدأ')}</h3>
+      <p>${blocked ? say('bootFailBlocked', 'Another copy of Venx has the library open. Close it and try again.', 'نسخة تانية من فينكس فاتحة المكتبة. اقفلها وجرّب تاني.')
+        : say('bootFailBody', 'Something went wrong while the library was opening.', 'حصلت مشكلة والمكتبة بتفتح.')}</p>
       <div style="margin-top:18px">
-        <button class="btn btn-primary" data-act="reset-index">${t('bootFailReset')}</button>
+        <button class="btn btn-primary" data-act="reset-index">${say('bootFailReset', 'Reset the index', 'صلّح الفهرس')}</button>
       </div>
     </div>`;
     document.addEventListener('click', async (e) => {
@@ -1523,11 +1534,23 @@ async function loadDemo() {
 
 // ---------- boot ----------
 async function boot() {
-  // The language comes first. The boot-failure screen is the one screen that cannot be
-  // navigated away from, and it used to be built before the language was loaded, so an
-  // English user met it in Arabic.
-  await initLang();
+  // The saved language is applied from storage before anything opens a database, so the
+  // one screen that cannot be navigated away from is in the right language even when the
+  // database is the thing that failed.
   try {
+    const saved = localStorage.getItem('venx.lang');
+    const want = saved === 'en' || saved === 'ar' ? saved : null;
+    if (want) {
+      document.documentElement.lang = want;
+      document.documentElement.dir = want === 'ar' ? 'rtl' : 'ltr';
+    }
+  } catch { /* storage that will not read is not a boot failure */ }
+  try {
+    // The language comes first, and it is inside this try because loading it opens the
+    // database: an index that will not open must land on the boot-failure screen, not on
+    // an unhandled rejection with nothing on screen. The screen itself reads the language
+    // if it loaded and falls back to a plain pair of sentences if it did not.
+    await initLang();
     const { resumeIfUnfinished } = await import('./loudjob.js');
     resumeIfUnfinished().catch(() => {});
     const { resumeCoverJob } = await import('./coverjob.js');

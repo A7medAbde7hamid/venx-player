@@ -276,7 +276,8 @@ def row_geometry(apk, name):
         problems += 1
     step = steps[0] if steps else inner[0][1]
     missing = len(all_boxes) - len(inner)
-    centres = [centres[0] - step * missing] + centres
+    if missing:
+        centres = [centres[0] - step * missing] + centres
     want = min(48.0, max(20.0, step - 2.0))
     for i, (_, w) in enumerate(all_boxes):
         if w + 0.01 < want:
@@ -284,15 +285,18 @@ def row_geometry(apk, name):
             problems += 1
     # a target wider than its glyph reaches past the row's box on purpose; what matters is
     # that it stays on the card
-    if centres[0] - all_boxes[0][1] / 2.0 < -0.51:
-        print('  FAIL %s: the first control starts outside the card' % name)
-        problems += 1
-    if centres[-1] + all_boxes[-1][1] / 2.0 > 250.51:
-        print('  FAIL %s: the last control runs past the card' % name)
-        problems += 1
+    # the effective hit area is what is inside the card: a box that hangs off the edge is
+    # smaller than it claims, and the part outside belongs to whatever is behind it
+    card_w = 250.0 if name.startswith('venx_widget') and 'square' not in name else None
+    for i, (l, w) in enumerate(all_boxes):
+        left = ml + l
+        if left < -0.51 or (card_w and left + w > card_w + 0.51):
+            print('  FAIL %s: control %d reaches outside the card (%.1f..%.1f)'
+                  % (name, i + 1, left, left + w))
+            problems += 1
     if not problems:
-        print('  packaged %s: %d controls, %.1fx%.1fdp targets, centres %s'
-              % (name, len(boxes), boxes[0][1], 28.0, ' '.join('%.1f' % c for c in centres)))
+        print('  packaged %s: %d controls, %.1fx%.1fdp targets fully inside the card, centres %s'
+              % (name, len(boxes), boxes[0][1], 32.0, ' '.join('%.1f' % c for c in centres)))
     return problems
 
 

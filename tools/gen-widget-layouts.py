@@ -20,7 +20,7 @@ reversed - it could not fail. This one can: see --mutate.
 import json, os, re, subprocess, sys
 
 SHIM = '/home/sandbox/shim'
-ROW_H = 28   # the row's height: the tallest a target can be without touching the bar
+ROW_H = 32   # the tallest a target can be and still clear the bar above it
 HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(HERE, '..', 'android/app/src/main/res/layout')
 JAVA = '/home/sandbox/android/jdk-17.0.21.1+2/bin/java'
@@ -82,8 +82,12 @@ def layout(g, rtl, path):
     btn, row, left, w, h = g['btnW'], g['rowW'], g['rowLeft'], g['w'], g['h']
     tw, bh = target_size(g)
     bottom = round(h - (g['rowCentreY'] + bh / 2.0), 2)
-    ml = round(left, 2)
-    mr = round(w - (left + row), 2)
+    # The end boxes are wider than their glyphs, so the row's box is widened by that
+    # overflow on both sides: every pixel of every target is inside the row that carries
+    # the taps, instead of half of the end ones falling through to the card.
+    over = (tw - btn) / 2.0
+    ml = round(left - over, 2)
+    mr = round(w - (left + row) - over, 2)
     centred = g['centre']
     order = LOGICAL5 if n == 5 else LOGICAL3
     spacing = (btn + g['gap']) if n > 1 else row
@@ -91,8 +95,8 @@ def layout(g, rtl, path):
     kids = []
     for i, k in enumerate(order):
         # the centre comes from the drawing; the box is placed around it
-        centre = i * spacing + btn / 2.0
-        mleft = round(centre - tw / 2.0, 2)
+        # relative to the widened row's own left edge, so the glyph does not move
+        mleft = round(i * spacing, 2)
         kids.append('        <ImageButton\n'
                     '            android:clickable="true"\n'
                     '            android:focusable="false"\n'
@@ -141,7 +145,7 @@ def layout(g, rtl, path):
 ''' % (w, h, 'true' if rtl else 'false', n, dp(btn), dp(btn + g['gap']), dp(row),
         dp(left), dp(bottom), dp(tw), dp(bh),
         'rtl' if rtl else 'ltr',
-        dp(row), dp(bh),
+        dp(row + 2 * over), dp(bh),
         'bottom|center_horizontal' if centred else 'bottom|left',
         dp(ml), dp(mr), dp(bottom), '\n'.join(kids))
     open(path, 'w').write(xml)
@@ -206,6 +210,11 @@ def check(path, g):
             problems.append('button %d is %.2fdp tall, the row is %.2fdp' % (i + 1, bhh, bh))
         if KIND.get(wid) != drawn_kind[i]:
             problems.append('button %d is %s, the glyph there is %s' % (i + 1, wid, drawn_kind[i]))
+        # the whole box has to be inside the card: a target that hangs off the edge is
+        # smaller than it says it is, and the part outside goes to whatever is behind it
+        if ml + bml < -0.51 or ml + bml + bw > g['w'] + 0.51:
+            problems.append('button %d reaches outside the card (%.1f..%.1f of %.0f)'
+                            % (i + 1, ml + bml, ml + bml + bw, g['w']))
 
     if abs((g['h'] - mb - bh / 2.0) - g['rowCentreY']) > 0.51:
         problems.append('row centre %.2fdp from the top, the drawing puts it at %.2fdp'

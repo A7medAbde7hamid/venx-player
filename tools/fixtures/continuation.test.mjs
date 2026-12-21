@@ -78,3 +78,31 @@ test('a refusal arriving after the wait hands the page its chunk', () => {
   c.end(10, 20, true);
   assert.equal(c.cursor, 40);
 });
+
+test('the tail is the whole remaining queue, not the first four hundred rows', async () => {
+  const { tailRows, chunksOf } = await import('../../js/continuation.js');
+  const order = Array.from({ length: 900 }, (_, i) => i);
+  const rest = tailRows(order, 20, 'off');
+  assert.equal(rest.length, 880, 'every row after the window, with no cap');
+  const batches = chunksOf(rest, 400);
+  assert.deepEqual(batches.map((b) => b.length), [400, 400, 80]);
+  assert.equal(batches.flat().length, 880, 'no row is lost between batches');
+});
+
+test('repeat all wraps the whole remaining queue, once', async () => {
+  const { tailRows } = await import('../../js/continuation.js');
+  const order = [0, 1, 2, 3];
+  assert.deepEqual(tailRows(order, 2, 'all'), [2, 3, 0, 1]);
+  assert.deepEqual(tailRows(order, 2, 'off'), [2, 3]);
+});
+
+test('a shuffle toggle continues from the playing track, not from an old offset', async () => {
+  const { rehandRows } = await import('../../js/continuation.js');
+  const before = [0, 1, 2, 3, 4, 5];
+  const after = [4, 2, 0, 5, 1, 3];
+  // the playing track is queue row 2; the old cursor was 4, which in the new order would
+  // skip two rows and end on a duplicate
+  assert.deepEqual(rehandRows(after, 2, 'off'), [0, 5, 1, 3]);
+  assert.deepEqual(rehandRows(before, 2, 'off'), [3, 4, 5]);
+  assert.deepEqual(rehandRows(after, 99, 'off'), []);
+});

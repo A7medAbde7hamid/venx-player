@@ -68,3 +68,36 @@ export class Continuation {
   /** True when the phone owns the rest and the page must keep its hands off. */
   get serviceOwns() { return this.state === 'service'; }
 }
+
+/** Every row after `from` in the playback order. No cap: the phone can hold the whole
+ *  queue, and the caller sends it in chunks. */
+export function tailRows(order, from, repeat) {
+  const list = Array.isArray(order) ? order : [];
+  if (!list.length) return [];
+  const at = Math.max(0, Math.min(from, list.length - 1));
+  const out = [];
+  for (let k = at; k < list.length; k++) out.push(list[k]);
+  if (repeat === 'all') {
+    for (let k = 0; k < at; k++) out.push(list[k]);
+  }
+  return out;
+}
+
+/** The rows after the track that is playing, found by identity in the new order. An
+ *  index from the old order means nothing in the new one: it would skip rows or repeat
+ *  the last one. */
+export function rehandRows(order, playingQueueIndex, repeat) {
+  const list = Array.isArray(order) ? order : [];
+  const at = list.indexOf(playingQueueIndex);
+  if (at < 0) return [];
+  return tailRows(list, at + 1, repeat);
+}
+
+/** Split rows into the batches the bridge takes. */
+export function chunksOf(rows, size) {
+  const list = Array.isArray(rows) ? rows : [];
+  const n = Math.max(1, Number(size) || 400);
+  const out = [];
+  for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n));
+  return out;
+}
