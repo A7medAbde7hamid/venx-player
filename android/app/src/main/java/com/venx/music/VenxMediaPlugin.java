@@ -89,11 +89,6 @@ public class VenxMediaPlugin extends Plugin {
     // were attached to, so the identity has to be the instance, and the two listeners
     // need one each or the first would block the second.
     private boolean volumeUnknownTold = false;
-    // When the timeline was last replaced. Replacing it makes the player end the item it
-    // was on, which reads as STATE_ENDED with the old item's position and duration for a
-    // tick: reporting that as "the track ended" advanced the page one track every time a
-    // queue was set, which is a track that starts and moves on by itself.
-    private volatile long lastQueueSetAt = 0;
     private ExoPlayer itemListenersOn = null;
     private ExoPlayer errorListenersOn = null;
 
@@ -1165,7 +1160,7 @@ public class VenxMediaPlugin extends Plugin {
                 }
                 endedSent = false;
                 attachErrorListener(p);
-                lastQueueSetAt = System.currentTimeMillis();
+                MediaPlaybackService.noteTimelineChange();
                 MediaController c = controller;
                 if (c != null && c.isConnected()) {
                     c.setMediaItem(item);
@@ -1435,7 +1430,7 @@ public class VenxMediaPlugin extends Plugin {
                     p.prepare();
                     p.setPlayWhenReady(true);
                 }
-                lastQueueSetAt = System.currentTimeMillis();
+                MediaPlaybackService.noteTimelineChange();
                 if (full && svcGen != null) svcGen.timelineAuthoritative(gen);
                 startTicker();
                 ret.put("ok", true);
@@ -1476,6 +1471,7 @@ public class VenxMediaPlugin extends Plugin {
                 if (p == null || from < 0 || to < 0 || from >= n || to >= n) {
                     ret.put("ok", false); ret.put("error", "range"); call.resolve(ret); return;
                 }
+                MediaPlaybackService.noteTimelineChange();
                 p.moveMediaItem(from, to);
                 ret.put("ok", true);
             } catch (Throwable e) {
@@ -1498,6 +1494,7 @@ public class VenxMediaPlugin extends Plugin {
                 if (p == null || index < 0 || index >= n) {
                     ret.put("ok", false); ret.put("error", "range"); call.resolve(ret); return;
                 }
+                MediaPlaybackService.noteTimelineChange();
                 p.removeMediaItem(index);
                 ret.put("ok", true);
             } catch (Throwable e) {
@@ -1629,6 +1626,7 @@ public class VenxMediaPlugin extends Plugin {
                     list.add(new MediaItem.Builder().setUri(Uri.parse(uri))
                             .setMediaMetadata(meta.build()).build());
                 }
+                MediaPlaybackService.noteTimelineChange();
                 p.addMediaItems(list);
                 // Marked only once the rows are in the timeline: marking first meant a
                 // failed append left the generation page-owned with nothing appended, and
@@ -1683,6 +1681,7 @@ public class VenxMediaPlugin extends Plugin {
                 }
                 int n = p.getMediaItemCount();
                 int index = at < 0 ? n : Math.min(at, n);
+                MediaPlaybackService.noteTimelineChange();
                 p.addMediaItems(index, list);
                 ret.put("ok", true);
                 ret.put("count", list.size());
@@ -3437,7 +3436,7 @@ public class VenxMediaPlugin extends Plugin {
                     notifyListeners("modes", modes);
                 }
 
-                boolean justSet = System.currentTimeMillis() - lastQueueSetAt < 1200;
+                boolean justSet = System.currentTimeMillis() - MediaPlaybackService.lastTimelineChangeAt() < 1200;
                 if (p.getPlaybackState() == Player.STATE_ENDED && !endedSent && justSet) {
                     endedSent = true;
                     NativeDiag.note(getContext(), "ended-suppressed", "reason=just-set"

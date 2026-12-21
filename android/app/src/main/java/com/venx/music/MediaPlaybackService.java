@@ -66,6 +66,15 @@ public class MediaPlaybackService extends MediaSessionService {
     // `session` is written on the main thread; describe() is read from the plugin thread,
     // so what it reports is this copy rather than a racy read of the field.
     private volatile boolean sessionAlive = false;
+    // Every mutation of the timeline stamps this: set, append, insert, remove, move, and the
+    // service's own restore. Replacing the timeline makes the player end the item it was on,
+    // which reads as STATE_ENDED for a tick, so one clock here is what lets the ended rule
+    // tell a real end from a transition - and one clock cannot be forgotten at a call site
+    // the way a stamp next to two of them was.
+    private static volatile long timelineChangedAt = 0;
+
+    public static void noteTimelineChange() { timelineChangedAt = System.currentTimeMillis(); }
+    public static long lastTimelineChangeAt() { return timelineChangedAt; }
 
     // Everything the rest of the app is allowed to read about playback lives in
     // these plain fields, written on the main thread as the player changes. Any
@@ -213,6 +222,7 @@ public class MediaPlaybackService extends MediaSessionService {
                             androidx.media3.common.MediaMetadata.Builder md = new androidx.media3.common.MediaMetadata.Builder()
                                     .setTitle(sp.getString("lastTitle", ""))
                                     .setArtist(sp.getString("lastArtist", ""));
+                            noteTimelineChange();
                             player.setMediaItem(new androidx.media3.common.MediaItem.Builder()
                                     .setUri(android.net.Uri.parse(uri))
                                     .setMediaMetadata(md.build())
@@ -761,6 +771,7 @@ public class MediaPlaybackService extends MediaSessionService {
             int ahead = p.getMediaItemCount() - (p.getCurrentMediaItemIndex() + 1);
             java.util.List<androidx.media3.common.MediaItem> chunk = tailStore.take(ahead, TAIL_CHUNK);
             if (chunk.isEmpty()) return;
+            noteTimelineChange();
             p.addMediaItems(chunk);
         } catch (Throwable err) {
             // The sound continues and then stops at the end of the timeline, which looks

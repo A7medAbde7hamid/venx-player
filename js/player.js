@@ -207,6 +207,22 @@ export function initPlayer({ resolve }) {
     });
     native.onError((msg) => {
       player.lastError = msg;
+      // A track that cannot play must never stop an album. Consecutive failures are counted
+      // so a broken folder cannot run through every row in silence either.
+      failedInARow = (failedAt && performance.now() - failedAt < 5000) ? failedInARow + 1 : 1;
+      failedAt = performance.now();
+      const stuck = player.current;
+      if (failedInARow <= 3 && player.index < player.queue.length - 1) {
+        setTimeout(() => {
+          if (player.current !== stuck) return;
+          import('./diag.js').then((d) => d.playback('advance', {
+            by: 'page', why: 'track-failed', from: player.index, to: player.index + 1,
+          })).catch(() => {});
+          next(true);
+        }, 300);
+      } else if (failedInARow > 3) {
+        toast(t('playbackFailedPlain'), 6000);
+      }
       import('./diag.js').then((d) => d.log('playback-error', { where: 'native', message: msg })).catch(() => {});
       player.playing = false;
       setLoading(false);
@@ -845,6 +861,10 @@ export function prev() {
 
 let lastAdvanceAt = 0;
 let advancedFor = null;
+// Consecutive failures and when the last one was: one broken file advances the queue, a
+// broken folder stops and says so.
+let failedInARow = 0;
+let failedAt = 0;
 
 // The rest of the queue, handed to the service so it can keep going on its own. This
 // runs after the seed has already started the sound: the rows are mapped on a worker
@@ -1225,7 +1245,7 @@ export async function insertNext(tracks) {
   const at = player.index + 1;
   player.queue.splice(at, 0, ...add);
   if (native.available()) {
-    const res = await native.insertQueueItems(at, add.map(nativeItem));
+    const res = await answer(() => native.insertQueueItems(at, add.map(nativeItem)), 2500);
     if (!res?.ok) await pushQueueToPlayer();
   }
   bus.emit('queue', player.queue);
@@ -1238,7 +1258,7 @@ export async function addToQueue(tracks) {
   const at = player.queue.length;
   player.queue = player.queue.concat(add);
   if (native.available()) {
-    const res = await native.insertQueueItems(at, add.map(nativeItem));
+    const res = await answer(() => native.insertQueueItems(at, add.map(nativeItem)), 2500);
     if (!res?.ok) await pushQueueToPlayer();
   }
   bus.emit('queue', player.queue);
@@ -1305,7 +1325,7 @@ export async function removeFromQueue(i) {
   if (wasCurrent) { player.index = Math.min(i, q.length - 1); }
   else if (i < player.index) player.index -= 1;
   if (native.available()) {
-    const res = await native.removeQueueItem(i);
+    const res = await answer(() => native.removeQueueItem(i), 2500);
     if (!res?.ok) await pushQueueToPlayer();
   }
   bus.emit('queue', player.queue);
