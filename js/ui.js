@@ -392,7 +392,7 @@ function showAction(msg, label, onAct, ms) {
   const el = $('#toast');
   if (!el) return;
   toastKey = '';                           // an offer owns the toast; no keyed message is on it
-  el.innerHTML = `<span class="toast-msg"></span><button class="toast-act" type="button"></button>`;
+  el.innerHTML = `<span class="toast-msg"></span><button class="toast-act" type="button" aria-label="${escapeHtml(label)}"></button>`;
   el.querySelector('.toast-msg').textContent = msg;
   const btn = el.querySelector('.toast-act');
   btn.textContent = label;

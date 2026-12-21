@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The only two places this app hands a file to another app: the share sheet
+     (a copy written to cache/share) and the updater's downloaded APK
+     (cache/updates). This file used to name the whole external-storage root and
+     the whole cache directory, which let any receiver the app ever shares with
+     ask for anything in either. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <cache-path name="share" path="share/" />
+    <cache-path name="updates" path="updates/" />
 </paths>

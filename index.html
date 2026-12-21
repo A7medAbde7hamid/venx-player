@@ -218,7 +218,7 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
   <div class="lyr-bg" id="lyrBg" aria-hidden="true"></div>
   <header class="lyr-head">
     <button class="iconbtn" id="lyrClose" data-i18n-aria="ariaCloseLyrics" aria-label="Close lyrics"><svg class="ico"><use href="#i-x"/></svg></button>
-    <button class="lyr-off-btn" id="lyrTransBtn" hidden aria-pressed="false"></button>
+    <button class="lyr-off-btn" id="lyrTransBtn" hidden aria-pressed="false" data-i18n-aria="lyrTranslation" aria-label="Translate to Arabic"></button>
     <button class="iconbtn" id="lyrFindAgain" data-i18n-aria="lyrSearchByName" aria-label="Search lyrics"><svg class="ico"><use href="#i-search"/></svg></button>
   </header>
   <div class="lyr-find" id="lyrFindPanel" hidden>
@@ -231,13 +231,13 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
   </div>
   <div id="lyrTranslatePrompt" class="lyr-translate-prompt" hidden>
     <p id="lyrTranslateMessage" role="status"></p>
-    <button class="lyr-off-btn" id="lyrTranslateCancel" type="button"></button>
-    <button class="lyr-off-btn" id="lyrTranslateGo" type="button"></button>
+    <button class="lyr-off-btn" id="lyrTranslateCancel" type="button" data-i18n-aria="cancel" aria-label="Cancel"></button>
+    <button class="lyr-off-btn" id="lyrTranslateGo" type="button" data-i18n-aria="lyrTranslation" aria-label="Translate to Arabic"></button>
   </div>
   <div class="lyr-view" id="lyrView"><div class="lyr-list" id="lyrList"></div></div>
   <div class="lyr-offset" id="lyrOffset" hidden>
     <div class="lyr-off-row">
-      <button class="lyr-off-btn" id="lyrOffMinus" data-i18n-aria="lyrOffEarlier" data-i18n-aria="ariaEarlier" aria-label="Earlier">−0.2s</button>
+      <button class="lyr-off-btn" id="lyrOffMinus" data-i18n-aria="ariaEarlier" aria-label="Earlier">−0.2s</button>
       <span class="lyr-off-val" id="lyrOffVal">0.0s</span>
       <button class="lyr-off-btn" id="lyrOffPlus" data-i18n-aria="lyrOffLater" data-i18n-aria="ariaLater" aria-label="Later">+0.2s</button>
     </div>

@@ -26,7 +26,8 @@
 ## Data
 
 IndexedDB `venx`: `tracks`, `art`, `lyrics`, `sources`, `playlists`, `meta`,
-`settings`. Schema version 1, unchanged since the first build.
+`backups`, `files`. Schema version 3. (`settings` is a key inside `meta`, not a
+store; the store list is what `js/db.js` creates.)
 
 ## Verification
 

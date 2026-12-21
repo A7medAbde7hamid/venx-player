@@ -8,9 +8,16 @@ remediation cycle: nothing here needed a schema change, so nothing was migrated.
 | Store | Key | Holds |
 |---|---|---|
 | `tracks` | `id` | one row per track: path, uri, nativeId, tags, artId, duration, missing flag |
+| `art` | `id` | artwork blobs, keyed by the track or album that owns them |
+| `lyrics` | `id` | fetched or pasted lyrics per track |
+| `sources` | `id` | the catalogue rows he saved from a search source |
 | `playlists` | `id` | name and the ordered track ids |
-| `folders` | `id` | folder rows for the folder view |
 | `meta` | `k` | settings, per-track lyric and translation caches, counters, restore snapshots |
+| `backups` | `id` | the app's own library snapshots (v2) |
+| `files` | `id` | the bytes of a track that arrived as a file rather than a path (v3) |
+
+There is no `folders` store: the folder view is built from the `folder` index on
+`tracks`.
 
 ## Settings
 

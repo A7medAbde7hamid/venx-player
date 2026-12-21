@@ -138,6 +138,31 @@ export const SOURCES = {
 
 const first = (v) => String(Array.isArray(v) ? v[0] : v || '').trim();
 
+// Commons reports OGG audio as application/ogg, not audio/ogg, and OGG is the
+// commonest audio format there. A gate that only accepted audio/* kept the mp3s
+// and dropped most of what the search returned, which is why the source looked
+// empty while the search behind it was working.
+export function audioMimeOk(mime) {
+  const m = String(mime || '').toLowerCase();
+  return /^audio\//.test(m)
+    || m === 'application/ogg' || m === 'application/x-ogg'
+    || m === 'application/x-flac' || m === 'application/ogg-flac';
+}
+
+// Wikimedia's search backend answers "too busy" with HTTP 200 and an error
+// object, so a busy moment arrives looking like an empty result. One retry tells
+// a busy moment apart from a source with nothing to say; a second busy answer is
+// reported as a failure rather than shown as "no results".
+async function getJsonBusyOk(url, { tries = 2, gapMs = 400 } = {}) {
+  for (let i = 0; i < tries; i++) {
+    const json = await getJson(url, { strict: true });
+    if (!json?.error) return json;
+    if (json.error.code !== 'cirrussearch-too-busy-error') throw new Error(String(json.error.code || 'search error'));
+    if (i + 1 < tries) await new Promise((r) => setTimeout(r, gapMs));
+  }
+  throw new Error('search busy');
+}
+
 function norm(s) {
   return String(s || '')
     .toLowerCase()
@@ -216,14 +241,14 @@ export async function searchCommons(query, { rows = 10 } = {}) {
     + `&gsrlimit=${rows}`
     + '&prop=imageinfo&iiprop=url%7Csize%7Cmime%7Cextmetadata'
     + '&iiextmetadatafilter=Artist%7CLicenseShortName';
-  const json = await getJson(url, { strict: true });
+  const json = await getJsonBusyOk(url);
   const pages = Object.values(json?.query?.pages || {});
   return pages.map((page) => {
     const info = (page.imageinfo || [])[0] || {};
     const meta = info.extmetadata || {};
     const raw = String(page.title || '').replace(/^File:/, '');
     const name = raw.replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ');
-    if (!info.url || !/^audio\//.test(info.mime || '')) return null;
+    if (!info.url || !audioMimeOk(info.mime)) return null;
     return {
       id: `commons:${page.title}`,
       rawId: page.title,
@@ -242,37 +267,61 @@ export async function searchCommons(query, { rows = 10 } = {}) {
   }).filter(Boolean);
 }
 
-// LibriVox: public-domain audiobooks, one row per chapter. The files are hosted on
-// archive.org, so the same CORS and range behaviour the rest of the Archive gives applies.
-export async function searchLibrivox(query, { rows = 5 } = {}) {
+// LibriVox: public-domain audiobooks, one row per chapter. Its own API searches an
+// exact title — "pride" answers 404, "Pride and Prejudice" answers the book — so the
+// catalogue is searched where the books actually live, the Archive's librivoxaudio
+// collection, and each chapter resolves to its mp3 on archive.org. Same host, same
+// CORS and range behaviour as the rest of the Archive, and a query that behaves like
+// a query. The old endpoint is still alive; it was the search that was wrong.
+export function parseLength(v) {
+  const s = String(v ?? '').trim();
+  if (!s) return 0;
+  if (s.includes(':')) return s.split(':').reduce((acc, part) => acc * 60 + (Number(part) || 0), 0);
+  return Math.round(Number(s) || 0);
+}
+
+export function librivoxChapters(identifier, bookTitle, author, files, limit = 3) {
+  const list = (Array.isArray(files) ? files : [])
+    .filter((f) => /\.mp3$/i.test(f?.name || '') && f.source !== 'metadata');
+  // every chapter is published twice, at 128kb and 64kb: streaming the smaller one
+  // costs half the data, and listing both would double every book in the results
+  const small = list.filter((f) => /_64kb\.mp3$/i.test(f.name));
+  return (small.length ? small : list).slice(0, limit).map((f) => {
+    const name = String(f.name || '');
+    const title = String(f.title || name.replace(/\.mp3$/i, '')).trim().slice(0, 80);
+    return {
+      id: `librivox:${identifier}:${name}`,
+      rawId: String(identifier),
+      title: title || bookTitle,
+      artist: bookTitle,
+      album: author || '',
+      art: '',
+      seconds: parseLength(f.length),
+      preview: '',
+      source: 'librivox',
+      full: true,
+      spoken: true,
+      url: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(name)}`,
+      license: 'Public domain',
+    };
+  });
+}
+
+export async function searchLibrivox(query, { rows = 3, chapters = 3 } = {}) {
   const q = String(query || '').trim();
   if (!q) return [];
-  const url = 'https://librivox.org/api/feed/audiobooks/?format=json&extended=1'
-    + '&limit=' + encodeURIComponent(rows) + '&title=' + encodeURIComponent(q);
+  const url = 'https://archive.org/advancedsearch.php'
+    + `?q=${encodeURIComponent(`(${q}) AND mediatype:(audio) AND collection:(librivoxaudio)`)}`
+    + '&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator'
+    + `&rows=${rows}&page=1&output=json`;
   const json = await getJson(url, { strict: true });
-  const books = Array.isArray(json?.books) ? json.books : [];
+  const docs = json?.response?.docs || [];
   const out = [];
-  for (const book of books) {
-    const sections = Array.isArray(book.sections) ? book.sections : [];
-    for (const sec of sections.slice(0, 3)) {
-      if (!sec || !sec.listen_url) continue;
-      const title = String(sec.title || '').trim();
-      out.push({
-        id: `librivox:${book.id}:${title}`,
-        rawId: String(book.id || ''),
-        title: title || String(book.title || ''),
-        artist: String(book.title || ''),
-        album: String(book.title || ''),
-        art: '',
-        seconds: Number(sec.playtime) || 0,
-        preview: '',
-        source: 'librivox',
-        full: true,
-        spoken: true,
-        url: sec.listen_url,
-        license: 'Public domain',
-      });
-    }
+  for (const doc of docs) {
+    const id = first(doc.identifier);
+    if (!id) continue;
+    const meta = await getJson(`https://archive.org/metadata/${encodeURIComponent(id)}`);
+    out.push(...librivoxChapters(id, first(doc.title) || id, first(doc.creator), meta?.files, chapters));
   }
   return out;
 }

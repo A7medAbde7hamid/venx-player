@@ -26,8 +26,8 @@ See `BUILD_AND_RELEASE.md` for signing, the version rule and the checks that mus
 ## Test
 
 ```
-node --test tools/fixtures/*.test.mjs     # 58 page-side tests
-cd android && ./gradlew testReleaseUnitTest   # 42 JVM tests
+node --test tools/fixtures/*.test.mjs     # 97 page-side tests
+cd android && ./gradlew testReleaseUnitTest   # 60 JVM tests
 python3 tools/check-remoteviews.py --apk <apk>
 ```
 
