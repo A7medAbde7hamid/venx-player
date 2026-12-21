@@ -60,6 +60,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         current = this;
+        // Before anything else: if this process dies, the next launch can say why.
+        CrashLog.install(this);
         registerPlugin(VenxMediaPlugin.class);
         registerPlugin(VenxCastPlugin.class);
         super.onCreate(savedInstanceState);

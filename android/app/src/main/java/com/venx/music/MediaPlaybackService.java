@@ -299,6 +299,16 @@ public class MediaPlaybackService extends MediaSessionService {
     }
 
     private void buildPlayer() {
+        try {
+            buildPlayerInner();
+        } catch (Throwable err) {
+            // A session that cannot be built is a broken player, not a dead app: the
+            // failure is written down and the service stays alive.
+            NativeDiag.record(this, "player-build", err);
+        }
+    }
+
+    private void buildPlayerInner() {
         // The notification is the app's face on the lock screen and in the shade.
         // It gets an explicit channel, an explicit small icon and an explicit id,
         // so nothing depends on a default resource that may not exist in this app.
@@ -337,36 +347,12 @@ public class MediaPlaybackService extends MediaSessionService {
         // and both go through PlaybackCommands so the widget and the notification can
         // never disagree about what shuffle means.
         MediaSession.Callback callback = new MediaSession.Callback() {
-            // Shuffle and speed are ours, not standard transport. A controller that is
-            // neither our own process nor the media notification is not shown them, and
-            // cannot run them even if it asks: the advertisement and the dispatch agree,
-            // so a button that is offered and a button that works are the same set.
-            @Override
-            public MediaSession.ConnectionResult onConnect(MediaSession s, MediaSession.ControllerInfo controller) {
-                boolean allowed = ControllerPolicy.mayUseAppCommands(
-                        android.os.Process.myUid(), controller.getUid(),
-                        s.isMediaNotificationController(controller));
-                if (allowed) {
-                    controllersAllowed++;
-                    SessionCommands full = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                            .add(new SessionCommand(PlaybackCommands.SHUFFLE, android.os.Bundle.EMPTY))
-                            .add(new SessionCommand(PlaybackCommands.SPEED, android.os.Bundle.EMPTY))
-                            .build();
-                    return MediaSession.ConnectionResult.accept(full, playerCommands());
-                }
-                controllersDenied++;
-                // Aggregate counts only: no package names, no per-app identity.
-                NativeDiag.note(MediaPlaybackService.this, "controllers",
-                        "allowed=" + controllersAllowed + " denied=" + controllersDenied);
-                // Standard transport is left exactly as it was; only the app's own two
-                // commands are taken off what this controller is offered.
-                SessionCommands limited = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                        .remove(new SessionCommand(PlaybackCommands.SHUFFLE, android.os.Bundle.EMPTY))
-                        .remove(new SessionCommand(PlaybackCommands.SPEED, android.os.Bundle.EMPTY))
-                        .build();
-                return MediaSession.ConnectionResult.accept(limited, playerCommands());
-            }
-
+            // The connect decision is deliberately not narrowed here. media3 validates a
+            // connection result against the custom layout the session declares, and a
+            // narrowed command set with the full layout is rejected at connect time - which
+            // took the whole app down when a controller appeared. The app's own commands
+            // are therefore refused where they are run, below, which is the enforcement
+            // that matters and cannot break a connection.
             @Override
             public com.google.common.util.concurrent.ListenableFuture<SessionResult> onCustomCommand(
                     MediaSession s, MediaSession.ControllerInfo controller,
@@ -377,9 +363,13 @@ public class MediaPlaybackService extends MediaSessionService {
                             android.os.Process.myUid(), controller.getUid(),
                             s.isMediaNotificationController(controller));
                     if (!allowed) {
+                        controllersDenied++;
+                        NativeDiag.note(MediaPlaybackService.this, "controllers",
+                                "denied=" + controllersDenied);
                         return com.google.common.util.concurrent.Futures.immediateFuture(
                                 new SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED));
                     }
+                    controllersAllowed++;
                     PlaybackCommands.run(player, a);
                     pushNotificationButtons();
                     return com.google.common.util.concurrent.Futures.immediateFuture(

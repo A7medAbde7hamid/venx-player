@@ -149,6 +149,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void fetchAudio(PluginCall call) {
+        try {
         final String pageUrl = call.getString("pageUrl");
         final String name = call.getString("name", "track");
         final int timeoutMs = call.getInt("timeoutMs", 45000);
@@ -249,6 +250,7 @@ public class VenxMediaPlugin extends Plugin {
                 destroyDownloadWeb();
             }
         });
+        } catch (Throwable vxErr) { fail(call, "fetchAudio", vxErr); }
     }
 
     // The converter sites refuse the app's own WebView, but they are built for a
@@ -262,6 +264,7 @@ public class VenxMediaPlugin extends Plugin {
     // song is already in the library and that is the part that matters.
     @PluginMethod
     public void removeSharedSource(PluginCall call) {
+        try {
         final String uri = call.getString("uri");
         JSObject r = new JSObject();
         if (uri == null || !uri.startsWith("content:")) { r.put("ok", false); r.put("reason", "not-shared"); call.resolve(r); return; }
@@ -274,10 +277,12 @@ public class VenxMediaPlugin extends Plugin {
             r.put("error", String.valueOf(e.getMessage()));
         }
         call.resolve(r);
+        } catch (Throwable vxErr) { fail(call, "removeSharedSource", vxErr); }
     }
 
     @PluginMethod
     public void openExternal(PluginCall call) {
+        try {
         final String url = call.getString("url");
         JSObject r = new JSObject();
         if (url == null || url.isEmpty()) { r.put("ok", false); r.put("error", "no url"); call.resolve(r); return; }
@@ -291,10 +296,12 @@ public class VenxMediaPlugin extends Plugin {
             r.put("error", String.valueOf(e.getMessage()));
         }
         call.resolve(r);
+        } catch (Throwable vxErr) { fail(call, "openExternal", vxErr); }
     }
 
     @PluginMethod
     public void audioStatus(PluginCall call) {
+        try {
         String id = call.getString("id");
         JSObject r = new JSObject();
         try {
@@ -318,16 +325,20 @@ public class VenxMediaPlugin extends Plugin {
             r.put("error", String.valueOf(e.getMessage()));
         }
         call.resolve(r);
+        } catch (Throwable vxErr) { fail(call, "audioStatus", vxErr); }
     }
 
     @PluginMethod
     public void ringtoneAccess(PluginCall call) {
+        try {
         if (Build.VERSION.SDK_INT < 29) { ringtoneResult(call, "unsupported"); return; }
         ringtoneResult(call, android.provider.Settings.System.canWrite(getContext()) ? null : "permission");
+        } catch (Throwable vxErr) { fail(call, "ringtoneAccess", vxErr); }
     }
 
     @PluginMethod
     public void openRingtoneAccess(PluginCall call) {
+        try {
         if (Build.VERSION.SDK_INT < 29) { ringtoneResult(call, "unsupported"); return; }
         onMain(() -> {
             try {
@@ -336,6 +347,7 @@ public class VenxMediaPlugin extends Plugin {
                 ringtoneResult(call, null);
             } catch (Exception e) { ringtoneResult(call, "settings"); }
         });
+        } catch (Throwable vxErr) { fail(call, "openRingtoneAccess", vxErr); }
     }
 
     private static String ringtoneExtension(String mime) {
@@ -353,6 +365,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public synchronized void setTrackRingtone(PluginCall call) {
+        try {
         if (Build.VERSION.SDK_INT < 29) { ringtoneResult(call, "unsupported"); return; }
         Context context = getContext();
         if (!android.provider.Settings.System.canWrite(context)) { ringtoneResult(call, "permission"); return; }
@@ -437,6 +450,7 @@ public class VenxMediaPlugin extends Plugin {
             }
         }
         ringtoneResult(call, set ? null : reason);
+        } catch (Throwable vxErr) { fail(call, "setTrackRingtone", vxErr); }
     }
 
     private static boolean sameMediaUri(ContentResolver resolver, Uri expected, Uri actual) {
@@ -462,13 +476,16 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void hasPermission(PluginCall call) {
+        try {
         JSObject ret = new JSObject();
         ret.put("granted", hasAudioPermission());
         call.resolve(ret);
+        } catch (Throwable vxErr) { fail(call, "hasPermission", vxErr); }
     }
 
     @PluginMethod
     public void requestPermission(PluginCall call) {
+        try {
         if (hasAudioPermission()) {
             JSObject ret = new JSObject();
             ret.put("ok", true);
@@ -499,6 +516,7 @@ public class VenxMediaPlugin extends Plugin {
             perms.add(Manifest.permission.POST_NOTIFICATIONS);
         }
         getActivity().requestPermissions(perms.toArray(new String[0]), REQ_PERMISSIONS);
+        } catch (Throwable vxErr) { fail(call, "requestPermission", vxErr); }
     }
 
     // ---------------- the permission that can no longer be asked for ----------------
@@ -526,6 +544,7 @@ public class VenxMediaPlugin extends Plugin {
     @PluginMethod
     public void openAppSettings(PluginCall call) {
         try {
+        try {
             Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
             i.setData(Uri.fromParts("package", getContext().getPackageName(), null));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -536,6 +555,7 @@ public class VenxMediaPlugin extends Plugin {
         } catch (Exception e) {
             call.reject(String.valueOf(e.getMessage()), e);
         }
+        } catch (Throwable vxErr) { fail(call, "openAppSettings", vxErr); }
     }
 
     @Override
@@ -564,6 +584,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void scan(PluginCall call) {
+        try {
         if (!hasAudioPermission()) {
             JSObject ret = new JSObject();
             ret.put("tracks", new JSArray());
@@ -655,10 +676,12 @@ public class VenxMediaPlugin extends Plugin {
                 pending.resolve(ret);
             }
         }).start();
+        } catch (Throwable vxErr) { fail(call, "scan", vxErr); }
     }
 
     @PluginMethod
     public void diagnostics(PluginCall call) {
+        try {
         JSObject ret = new JSObject();
         ret.put("sdk", Build.VERSION.SDK_INT);
         ret.put("permission", hasAudioPermission());
@@ -734,6 +757,7 @@ public class VenxMediaPlugin extends Plugin {
             ret.put("mediaError", String.valueOf(e.getMessage()));
         }
         call.resolve(ret);
+        } catch (Throwable vxErr) { fail(call, "diagnostics", vxErr); }
     }
 
     private String folderOf(String path) {
@@ -755,6 +779,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void getArtwork(PluginCall call) {
+        try {
         String albumId = call.getString("albumId");
         String trackId = call.getString("trackId");
         String key = (trackId != null ? trackId : "") + "/" + (albumId != null ? albumId : "");
@@ -798,6 +823,7 @@ public class VenxMediaPlugin extends Plugin {
             NativeDiag.record(getContext(), "artwork-encode", err);
         }
         call.resolve(ret);
+        } catch (Throwable vxErr) { fail(call, "getArtwork", vxErr); }
     }
 
     private byte[] embeddedArt(Uri uri) {
@@ -817,6 +843,19 @@ public class VenxMediaPlugin extends Plugin {
     // ExoPlayer is single-threaded and throws IllegalStateException if it is
     // touched from anywhere but the main thread, so every call that reaches the
     // player is posted to the main looper. One helper, used everywhere.
+
+    /** A method that throws must answer, not kill the process. Capacitor rethrows
+     *  anything a plugin method lets escape on its own thread, which is a closed app
+     *  with nothing to read. The name and the first frames go to the device check, and
+     *  the page gets a rejection it can show. */
+    private void fail(PluginCall call, String method, Throwable error) {
+        String what = error.getClass().getSimpleName()
+                + (error.getMessage() == null ? "" : ": " + error.getMessage());
+        try { NativeDiag.note(getContext(), "plugin", method + " " + what + " " + CrashLog.framesOf(error)); }
+        catch (Throwable ignored) { /* recording must not fail the call twice */ }
+        lastError = method + ": " + what;
+        try { call.reject(method + ": " + what); } catch (Throwable ignored) { /* already answered */ }
+    }
 
     private void onMain(Runnable work) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -903,6 +942,7 @@ public class VenxMediaPlugin extends Plugin {
      *  follow the app, so an Arabic app on an English phone is not half English. */
     @PluginMethod
     public void setAppLocale(PluginCall call) {
+        try {
         final String tag = call.getString("tag", "ar");
         // the widget has to know which way the app reads, and it is drawn with the
         // process dead, so the choice is written where the provider can find it
@@ -920,12 +960,15 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve();
         });
+        } catch (Throwable vxErr) { fail(call, "setAppLocale", vxErr); }
     }
 
     @PluginMethod
     public void warmService(PluginCall call) {
+        try {
         warmSession();
         call.resolve();
+        } catch (Throwable vxErr) { fail(call, "warmService", vxErr); }
     }
 
     private boolean ensureService() {
@@ -965,6 +1008,7 @@ public class VenxMediaPlugin extends Plugin {
      *  wait for artwork any more: the sound starts, the cover follows. */
     @PluginMethod
     public void setArt(PluginCall call) {
+        try {
         final String artUrl = call.getString("artUrl");
         if (artUrl == null || !artUrl.startsWith("data:image")) { call.resolve(); return; }
         final byte[] bytes;
@@ -993,10 +1037,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve();
         });
+        } catch (Throwable vxErr) { fail(call, "setArt", vxErr); }
     }
 
     @PluginMethod
     public void load(PluginCall call) {
+        try {
         final JSObject ret = new JSObject();
         // The page stamps the moment the finger landed. Everything after it is timed
         // against that, so "press play, wait three seconds" can be split into the part
@@ -1032,6 +1078,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             loadRest(call, ret);
         }, "venx-load").start();
+        } catch (Throwable vxErr) { fail(call, "load", vxErr); }
     }
 
     /** The rest of a load, once the session is up. Never waits on the session here. */
@@ -1138,7 +1185,6 @@ public class VenxMediaPlugin extends Plugin {
     // ExoPlayer only plays seamlessly when it owns the queue, so this hands it
     // the whole list at once. The old one-file-at-a-time path stays in place as
     // the fallback; nothing here runs unless the setting turns it on.
-    @PluginMethod
     private static final java.util.concurrent.atomic.AtomicInteger queueSeq =
             new java.util.concurrent.atomic.AtomicInteger();
 
@@ -1151,6 +1197,7 @@ public class VenxMediaPlugin extends Plugin {
      *  The page sends the queue in chunks so the phone can hold the whole of it. */
     @PluginMethod
     public void extendTail(PluginCall call) {
+        try {
         final JSArray items = call.getArray("items");
         final int gen = call.getInt("gen", 0);
         new Thread(() -> {
@@ -1169,12 +1216,14 @@ public class VenxMediaPlugin extends Plugin {
                 call.resolve(ret);
             }
         }, "venx-tail-more").start();
+        } catch (Throwable vxErr) { fail(call, "extendTail", vxErr); }
     }
 
     /** A new order for the same selection - after a shuffle change - without touching
      *  what is already in the timeline or restarting the playing track. */
     @PluginMethod
     public void resetTail(PluginCall call) {
+        try {
         final JSArray items = call.getArray("items");
         final int gen = call.getInt("gen", 0);
         new Thread(() -> {
@@ -1193,6 +1242,7 @@ public class VenxMediaPlugin extends Plugin {
                 call.resolve(ret);
             }
         }, "venx-tail-order").start();
+        } catch (Throwable vxErr) { fail(call, "resetTail", vxErr); }
     }
 
     /** The bridge's row shape, in one place for the three tail calls. */
@@ -1215,6 +1265,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void setTail(PluginCall call) {
+        try {
         final JSArray items = call.getArray("items");
         final int gen = call.getInt("gen", 0);
         if (items == null || items.length() == 0) {
@@ -1254,9 +1305,12 @@ public class VenxMediaPlugin extends Plugin {
                 call.resolve(ret);
             }
         }, "venx-tail").start();
+        } catch (Throwable vxErr) { fail(call, "setTail", vxErr); }
     }
 
+    @PluginMethod
     public void setPlaylist(PluginCall call) {
+        try {
         // Two quick taps start two of these. Whichever lands last used to win, which
         // could be the older album, so the newest call is the only one allowed to
         // touch the player.
@@ -1354,20 +1408,24 @@ public class VenxMediaPlugin extends Plugin {
             call.resolve(ret);
         });
         }, "venx-setqueue").start();
+        } catch (Throwable vxErr) { fail(call, "setPlaylist", vxErr); }
     }
 
     // Asked once at boot: did the app come up from the card or the widget?
     @PluginMethod
     public void takeOpenRequest(PluginCall call) {
+        try {
         JSObject ret = new JSObject();
         ret.put("open", MainActivity.takeOpen());
         call.resolve(ret);
+        } catch (Throwable vxErr) { fail(call, "takeOpenRequest", vxErr); }
     }
 
     // Queue edits happen on the phone's own player, not by re-sending the whole
     // list. Re-sending restarts the current track; moving one item does not.
     @PluginMethod
     public void moveQueueItem(PluginCall call) {
+        try {
         final int from = call.getInt("from", -1);
         final int to = call.getInt("to", -1);
         onMain(() -> {
@@ -1385,10 +1443,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         });
+        } catch (Throwable vxErr) { fail(call, "moveQueueItem", vxErr); }
     }
 
     @PluginMethod
     public void removeQueueItem(PluginCall call) {
+        try {
         final int index = call.getInt("index", -1);
         onMain(() -> {
             JSObject ret = new JSObject();
@@ -1405,6 +1465,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         });
+        } catch (Throwable vxErr) { fail(call, "removeQueueItem", vxErr); }
     }
 
     /** Rows appended to the end of the phone's timeline, for a given selection. No
@@ -1416,6 +1477,7 @@ public class VenxMediaPlugin extends Plugin {
      *  its own. */
     @PluginMethod
     public void exists(PluginCall call) {
+        try {
         final String uri = call.getString("uri", "");
         final JSObject ret = new JSObject();
         if (uri == null || uri.isEmpty()) { ret.put("ok", false); ret.put("error", "uri"); call.resolve(ret); return; }
@@ -1434,10 +1496,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }, "venx-exists").start();
+        } catch (Throwable vxErr) { fail(call, "exists", vxErr); }
     }
 
     @PluginMethod
     public void appendQueueItems(PluginCall call) {
+        try {
         final JSArray items = call.getArray("items");
         final int gen = call.getInt("gen", 0);
         onMain(() -> {
@@ -1473,10 +1537,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         });
+        } catch (Throwable vxErr) { fail(call, "appendQueueItems", vxErr); }
     }
 
     @PluginMethod
     public void insertQueueItems(PluginCall call) {
+        try {
         final JSArray items = call.getArray("items");
         final int at = call.getInt("index", -1);
         final int gen = call.getInt("gen", 0);
@@ -1518,10 +1584,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         });
+        } catch (Throwable vxErr) { fail(call, "insertQueueItems", vxErr); }
     }
 
     @PluginMethod
     public void skipToIndex(PluginCall call) {
+        try {
         final int index = call.getInt("index", 0);
         onMain(() -> {
             JSObject ret = new JSObject();
@@ -1548,6 +1616,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         });
+        } catch (Throwable vxErr) { fail(call, "skipToIndex", vxErr); }
     }
 
     private void attachErrorListener(ExoPlayer p) {
@@ -1574,6 +1643,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void play(PluginCall call) {
+        try {
         onMain(() -> {
             MediaController c = controller;
             if (c != null && c.isConnected()) { c.play(); startTicker(); call.resolve(); return; }
@@ -1584,10 +1654,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve();
         });
+        } catch (Throwable vxErr) { fail(call, "play", vxErr); }
     }
 
     @PluginMethod
     public void pause(PluginCall call) {
+        try {
         onMain(() -> {
             MediaController c = controller;
             if (c != null && c.isConnected()) { c.pause(); call.resolve(); return; }
@@ -1595,10 +1667,12 @@ public class VenxMediaPlugin extends Plugin {
             if (p != null) p.setPlayWhenReady(false);
             call.resolve();
         });
+        } catch (Throwable vxErr) { fail(call, "pause", vxErr); }
     }
 
     @PluginMethod
     public void seek(PluginCall call) {
+        try {
         final double seconds = call.getDouble("position", 0d);
         onMain(() -> {
             MediaController c = controller;
@@ -1607,10 +1681,12 @@ public class VenxMediaPlugin extends Plugin {
             if (p != null) p.seekTo((long) (seconds * 1000));
             call.resolve();
         });
+        } catch (Throwable vxErr) { fail(call, "seek", vxErr); }
     }
 
     @PluginMethod
     public void setVolume(PluginCall call) {
+        try {
         final double v = call.getDouble("volume", 1d);
         onMain(() -> {
             // The level the page asked for. The service multiplies its own fade
@@ -1624,6 +1700,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve();
         });
+        } catch (Throwable vxErr) { fail(call, "setVolume", vxErr); }
     }
 
     // Fade length in seconds at the join between two tracks. 0 is off. The
@@ -1631,17 +1708,20 @@ public class VenxMediaPlugin extends Plugin {
     // the screen is off and the page's timers are throttled.
     @PluginMethod
     public void setCrossfade(PluginCall call) {
+        try {
         final double sec = call.getDouble("seconds", 0d);
         onMain(() -> {
             MediaPlaybackService.setCrossfadeMs(Math.round(Math.max(0d, Math.min(12d, sec)) * 1000));
             call.resolve();
         });
+        } catch (Throwable vxErr) { fail(call, "setCrossfade", vxErr); }
     }
 
     // A script error in the web layer is a crash to the person holding the
     // phone, so it belongs in the same file the Device check reads.
     @PluginMethod
     public void appendCrash(PluginCall call) {
+        try {
         final String body = call.getString("text", "");
         new Thread(() -> {
             JSObject ret = new JSObject();
@@ -1657,6 +1737,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }).start();
+        } catch (Throwable vxErr) { fail(call, "appendCrash", vxErr); }
     }
 
     // Reads the same file back. Without this the Device check row could only
@@ -1664,6 +1745,7 @@ public class VenxMediaPlugin extends Plugin {
     // plugin methods and only the writer existed.
     @PluginMethod
     public void getCrashLog(PluginCall call) {
+        try {
         new Thread(() -> {
             JSObject ret = new JSObject();
             try {
@@ -1682,10 +1764,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }).start();
+        } catch (Throwable vxErr) { fail(call, "getCrashLog", vxErr); }
     }
 
     @PluginMethod
     public void clearCrashLog(PluginCall call) {
+        try {
         new Thread(() -> {
             JSObject ret = new JSObject();
             try {
@@ -1696,6 +1780,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }).start();
+        } catch (Throwable vxErr) { fail(call, "clearCrashLog", vxErr); }
     }
 
     // ---------------- equaliser ----------------
@@ -1725,6 +1810,7 @@ public class VenxMediaPlugin extends Plugin {
     // The file another app handed over, taken once and then forgotten.
     @PluginMethod
     public void takeIncomingFile(PluginCall call) {
+        try {
         final String uri = MainActivity.pendingUri;
         final String name = MainActivity.pendingName;
         MainActivity.pendingUri = null;
@@ -1763,6 +1849,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }).start();
+        } catch (Throwable vxErr) { fail(call, "takeIncomingFile", vxErr); }
     }
 
     // ---------- staging: a content:// handle the page can actually read ----------
@@ -1811,6 +1898,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void stageFile(PluginCall call) {
+        try {
         final String uriStr = call.getString("uri");
         if (uriStr == null) { call.reject("missing uri"); return; }
         new Thread(() -> {
@@ -1823,10 +1911,12 @@ public class VenxMediaPlugin extends Plugin {
                 call.reject("could not stage this file: " + e.getMessage());
             }
         }).start();
+        } catch (Throwable vxErr) { fail(call, "stageFile", vxErr); }
     }
 
     @PluginMethod
     public void prepareTrack(PluginCall call) {
+        try {
         final String id = call.getString("id");
         if (id == null) { call.reject("missing id"); return; }
         new Thread(() -> {
@@ -1841,6 +1931,7 @@ public class VenxMediaPlugin extends Plugin {
                 call.reject("could not prepare this track: " + e.getMessage());
             }
         }).start();
+        } catch (Throwable vxErr) { fail(call, "prepareTrack", vxErr); }
     }
 
     /** A download that finished and was never published stays in the app's own folder
@@ -1856,6 +1947,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void downloadUrl(PluginCall call) {
+        try {
         final String url = call.getString("url", "");
         final String name = call.getString("name", "download.mp3");
         if (url == null || url.isEmpty()) { call.reject("no url"); return; }
@@ -1957,6 +2049,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }).start();
+        } catch (Throwable vxErr) { fail(call, "downloadUrl", vxErr); }
     }
 
     /** Publish a finished audio file into Music/<folder> through MediaStore.
@@ -2047,6 +2140,7 @@ public class VenxMediaPlugin extends Plugin {
     // This never blocks the transfer; the screen warns and he decides.
     @PluginMethod
     public void wifiPrivacy(PluginCall call) {
+        try {
         JSObject r = new JSObject();
         boolean open = false, vpn = false;
         try {
@@ -2072,10 +2166,12 @@ public class VenxMediaPlugin extends Plugin {
         r.put("open", open);
         r.put("vpn", vpn);
         call.resolve(r);
+        } catch (Throwable vxErr) { fail(call, "wifiPrivacy", vxErr); }
     }
 
     @PluginMethod
     public synchronized void startWifiTransfer(PluginCall call) {
+        try {
         JSObject result = new JSObject();
         try {
             if (Build.VERSION.SDK_INT < 29) { result.put("ok", false); result.put("reason", "version"); call.resolve(result); return; }
@@ -2105,15 +2201,18 @@ public class VenxMediaPlugin extends Plugin {
             result.put("reason", "start");
         }
         call.resolve(result);
+        } catch (Throwable vxErr) { fail(call, "startWifiTransfer", vxErr); }
     }
 
     @PluginMethod
     public void stopWifiTransfer(PluginCall call) {
+        try {
         String id = call.getString("id");
         if (id != null) stopWifi(id);
         JSObject result = new JSObject();
         result.put("ok", true);
         call.resolve(result);
+        } catch (Throwable vxErr) { fail(call, "stopWifiTransfer", vxErr); }
     }
 
     private synchronized void stopWifi(String id) {
@@ -2332,6 +2431,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void ensureBluetooth(PluginCall call) {
+        try {
         JSObject ret = new JSObject();
         try {
             if (android.os.Build.VERSION.SDK_INT < 31) { ret.put("granted", true); call.resolve(ret); return; }
@@ -2349,10 +2449,12 @@ public class VenxMediaPlugin extends Plugin {
             ret.put("granted", false);
             call.resolve(ret);
         }
+        } catch (Throwable vxErr) { fail(call, "ensureBluetooth", vxErr); }
     }
 
     @PluginMethod
     public void setSleepTimer(PluginCall call) {
+        try {
         try {
             double endsAt = call.getDouble("endsAt", 0d);
             if (endsAt <= 0) MediaPlaybackService.cancelSleep();
@@ -2363,10 +2465,12 @@ public class VenxMediaPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("ok", true);
         call.resolve(ret);
+        } catch (Throwable vxErr) { fail(call, "setSleepTimer", vxErr); }
     }
 
     @PluginMethod
     public void setAutoPlay(PluginCall call) {
+        try {
         try {
             getContext().getSharedPreferences("venx_prefs", android.content.Context.MODE_PRIVATE).edit()
                     .putBoolean("autoWired", Boolean.TRUE.equals(call.getBoolean("wired", false)))
@@ -2378,10 +2482,12 @@ public class VenxMediaPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("ok", true);
         call.resolve(ret);
+        } catch (Throwable vxErr) { fail(call, "setAutoPlay", vxErr); }
     }
 
     @PluginMethod
     public void watchAudioDevices(PluginCall call) {
+        try {
         onMain(() -> {
             try {
                 if (deviceCallback == null) {
@@ -2415,6 +2521,7 @@ public class VenxMediaPlugin extends Plugin {
                 call.reject(String.valueOf(t.getMessage()));
             }
         });
+        } catch (Throwable vxErr) { fail(call, "watchAudioDevices", vxErr); }
     }
 
     private static String deviceKind(android.media.AudioDeviceInfo d) {
@@ -2433,6 +2540,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void shareFile(PluginCall call) {
+        try {
         // the caller supplies this string, so it is reduced to a bare file name:
         // a name with a slash in it used to build a path inside the cache
         String raw = call.getString("name", "venx-file");
@@ -2485,10 +2593,12 @@ public class VenxMediaPlugin extends Plugin {
                 call.resolve(ret);
             });
         }, "venx-share").start();
+        } catch (Throwable vxErr) { fail(call, "shareFile", vxErr); }
     }
 
     @PluginMethod
     public void analyseLoudness(PluginCall call) {
+        try {
         final String path = call.getString("path", "");
         final double maxSeconds = call.getDouble("maxSeconds", 25d);
         if (path == null || path.isEmpty()) { call.reject("no path"); return; }
@@ -2567,6 +2677,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }).start();
+        } catch (Throwable vxErr) { fail(call, "analyseLoudness", vxErr); }
     }
 
     /**
@@ -2582,6 +2693,7 @@ public class VenxMediaPlugin extends Plugin {
      */
     @PluginMethod
     public void updateFetch(PluginCall call) {
+        try {
         final String url = call.getString("url", "");
         new Thread(() -> {
             JSObject ret = new JSObject();
@@ -2615,6 +2727,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }).start();
+        } catch (Throwable vxErr) { fail(call, "updateFetch", vxErr); }
     }
 
     /**
@@ -2625,6 +2738,7 @@ public class VenxMediaPlugin extends Plugin {
      */
     @PluginMethod
     public void updateDownload(PluginCall call) {
+        try {
         final String url = call.getString("url", "");
         final String name = call.getString("name", "venx-update.apk");
         new Thread(() -> {
@@ -2667,11 +2781,13 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }).start();
+        } catch (Throwable vxErr) { fail(call, "updateDownload", vxErr); }
     }
 
     /** Write a verified update into the app's cache, where the installer can read it. */
     @PluginMethod
     public void saveUpdate(PluginCall call) {
+        try {
         final String name = call.getString("name", "venx-update.apk");
         final String base64 = call.getString("base64", "");
         new Thread(() -> {
@@ -2693,6 +2809,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         }).start();
+        } catch (Throwable vxErr) { fail(call, "saveUpdate", vxErr); }
     }
 
     /**
@@ -2703,6 +2820,7 @@ public class VenxMediaPlugin extends Plugin {
      */
     @PluginMethod
     public void installApk(PluginCall call) {
+        try {
         final String path = call.getString("path", "");
         onMain(() -> {
             JSObject ret = new JSObject();
@@ -2743,10 +2861,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         });
+        } catch (Throwable vxErr) { fail(call, "installApk", vxErr); }
     }
 
     @PluginMethod
     public void measureLoudness(PluginCall call) {
+        try {
         final String path = call.getString("path", "");
         new Thread(() -> {
             JSObject ret = new JSObject();
@@ -2819,6 +2939,7 @@ public class VenxMediaPlugin extends Plugin {
                 try { ex.release(); } catch (Throwable ignored) {}
             }
         }).start();
+        } catch (Throwable vxErr) { fail(call, "measureLoudness", vxErr); }
     }
 
     /**
@@ -2829,6 +2950,7 @@ public class VenxMediaPlugin extends Plugin {
      */
     @PluginMethod
     public void setLoudness(PluginCall call) {
+        try {
         final double gainDb = call.getDouble("gainDb", 0.0);
         onMain(() -> {
             JSObject ret = new JSObject();
@@ -2871,10 +2993,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         });
+        } catch (Throwable vxErr) { fail(call, "setLoudness", vxErr); }
     }
 
     @PluginMethod
     public void equalizerInfo(PluginCall call) {
+        try {
         onMain(() -> {
             JSObject ret = new JSObject();
             try {
@@ -2899,10 +3023,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         });
+        } catch (Throwable vxErr) { fail(call, "equalizerInfo", vxErr); }
     }
 
     @PluginMethod
     public void setEqualizer(PluginCall call) {
+        try {
         final boolean enabled = call.getBoolean("enabled", true);
         final JSArray bands = call.getArray("bands");
         onMain(() -> {
@@ -2950,6 +3076,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         });
+        } catch (Throwable vxErr) { fail(call, "setEqualizer", vxErr); }
     }
 
     // Shuffle and repeat belong to the session, not to the page. The widget already
@@ -2959,6 +3086,7 @@ public class VenxMediaPlugin extends Plugin {
     // page then shows - not what it hoped to set.
     @PluginMethod
     public void setShuffleMode(PluginCall call) {
+        try {
         final boolean on = call.getBoolean("on", false);
         onMain(() -> {
             JSObject out = new JSObject();
@@ -2972,10 +3100,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(out);
         });
+        } catch (Throwable vxErr) { fail(call, "setShuffleMode", vxErr); }
     }
 
     @PluginMethod
     public void setRepeatMode(PluginCall call) {
+        try {
         final String mode = call.getString("mode", "off");
         onMain(() -> {
             JSObject out = new JSObject();
@@ -2993,6 +3123,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(out);
         });
+        } catch (Throwable vxErr) { fail(call, "setRepeatMode", vxErr); }
     }
 
     private static String repeatName(ExoPlayer p) {
@@ -3004,6 +3135,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void setRate(PluginCall call) {
+        try {
         final double r = call.getDouble("rate", 1d);
         onMain(() -> {
             try {
@@ -3014,10 +3146,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve();
         });
+        } catch (Throwable vxErr) { fail(call, "setRate", vxErr); }
     }
 
     @PluginMethod
     public void stop(PluginCall call) {
+        try {
         onMain(() -> {
             ExoPlayer p = player();
             if (p != null) {
@@ -3032,10 +3166,12 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve();
         });
+        } catch (Throwable vxErr) { fail(call, "stop", vxErr); }
     }
 
     @PluginMethod
     public void getState(PluginCall call) {
+        try {
         final JSObject ret = new JSObject();
         onMain(() -> {
             ExoPlayer p = player();
@@ -3074,6 +3210,7 @@ public class VenxMediaPlugin extends Plugin {
             }
             call.resolve(ret);
         });
+        } catch (Throwable vxErr) { fail(call, "getState", vxErr); }
     }
 
     private void startTicker() {
@@ -3193,6 +3330,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void readFile(PluginCall call) {
+        try {
         final String uriStr = call.getString("uri");
         if (uriStr == null) { call.reject("missing uri"); return; }
         new Thread(() -> {
@@ -3217,10 +3355,12 @@ public class VenxMediaPlugin extends Plugin {
                 call.reject("read failed: " + e.getMessage());
             }
         }).start();
+        } catch (Throwable vxErr) { fail(call, "readFile", vxErr); }
     }
 
     @PluginMethod
     public void writeTags(PluginCall call) {
+        try {
         final String uriStr = call.getString("uri");
         final String b64 = call.getString("data");
         if (uriStr == null || b64 == null) { call.reject("missing uri or data"); return; }
@@ -3262,6 +3402,7 @@ public class VenxMediaPlugin extends Plugin {
                 call.reject("could not prepare the write: " + e.getMessage());
             }
         }, "venx-tag-write").start();
+        } catch (Throwable vxErr) { fail(call, "writeTags", vxErr); }
     }
 
     private void copyFromUri(Uri uri, java.io.File out) throws java.io.IOException {
@@ -3448,6 +3589,7 @@ public class VenxMediaPlugin extends Plugin {
 
     @PluginMethod
     public void createMusicFolder(final PluginCall call) {
+        try {
         final String name = safeFolderName(call.getString("name", ""));
         if (name.isEmpty()) { call.reject("no name"); return; }
         new Thread(new Runnable() {
@@ -3509,6 +3651,7 @@ public class VenxMediaPlugin extends Plugin {
                 call.resolve(ret);
             }
         }).start();
+        } catch (Throwable vxErr) { fail(call, "createMusicFolder", vxErr); }
     }
 
     @Override
