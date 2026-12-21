@@ -53,14 +53,25 @@ public final class NativeQueue {
      */
     public static Planned plan(List<String> uris, int requestedStart) {
         List<String> kept = new ArrayList<>();
+        // The position of the requested row among the rows that survive. Dropping a row
+        // and then using the original index as if nothing had been dropped starts playback
+        // one row later than the row he tapped - which is what "it plays the song below the
+        // one I pressed" means.
+        int start = 0;
+        boolean seenRequested = false;
+        int sent = uris == null ? 0 : uris.size();
+        int want = Math.max(0, requestedStart);
         if (uris != null) {
-            for (String u : uris) {
-                if (u != null && !u.isEmpty()) kept.add(u);
+            for (int i = 0; i < uris.size(); i++) {
+                String u = uris.get(i);
+                if (u == null || u.isEmpty()) continue;
+                if (i == want && !seenRequested) { start = kept.size(); seenRequested = true; }
+                kept.add(u);
             }
         }
-        int sent = uris == null ? 0 : uris.size();
-        int start = kept.isEmpty() ? 0 : Math.max(0, Math.min(requestedStart, kept.size() - 1));
-        return new Planned(kept, start, sent);
+        if (kept.isEmpty()) start = 0;
+        else if (!seenRequested) start = Math.min(want, kept.size() - 1);
+        return new Planned(kept, Math.max(0, Math.min(start, Math.max(0, kept.size() - 1))), sent);
     }
 
     /**

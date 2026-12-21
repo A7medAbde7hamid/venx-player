@@ -1390,6 +1390,10 @@ public class VenxMediaPlugin extends Plugin {
                             .setMediaMetadata(meta.build()).build());
                 }
                 if (list.isEmpty()) { ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return; }
+                NativeDiag.note(getContext(), "queue-set",
+                        "asked=" + startIndex + " start=" + plan.start + " sent=" + plan.sent
+                        + " kept=" + plan.size() + " full=" + full
+                        + " first=" + (plan.size() > 0 ? uris.get(plan.start) : "none"));
                 if (plan.dropped() > 0) {
                     // rows with no uri are dropped here, so say how many: a queue that
                     // lands short is the difference between next working and not
@@ -3423,8 +3427,25 @@ public class VenxMediaPlugin extends Plugin {
                 }
 
                 if (p.getPlaybackState() == Player.STATE_ENDED && !endedSent) {
-                    endedSent = true;
-                    notifyListeners("ended", new JSObject());
+                    endedSent = true;   // once per state, whatever the verdict below
+                    long durMs = 0, posMs = 0;
+                    int atIndex = -1, items = -1;
+                    boolean hasNext = false, repeatAll = false;
+                    try {
+                        durMs = p.getDuration();
+                        posMs = p.getCurrentPosition();
+                        atIndex = p.getCurrentMediaItemIndex();
+                        items = p.getMediaItemCount();
+                        hasNext = p.hasNextMediaItem();
+                        repeatAll = p.getRepeatMode() == Player.REPEAT_MODE_ALL;
+                    } catch (Throwable ignored) { /* a released player answers nothing */ }
+                    boolean real = com.venx.music.playback.EndedRule.isRealEnd(posMs, durMs, hasNext, repeatAll);
+                    // Named either way: a suppressed end is the line that explains a queue
+                    // that stopped, and a reported one explains a queue that moved.
+                    NativeDiag.note(getContext(), real ? "ended" : "ended-suppressed",
+                            "index=" + atIndex + " items=" + items + " pos=" + posMs + " dur=" + durMs
+                            + " next=" + hasNext + " repeat=" + (repeatAll ? "all" : "off"));
+                    if (real) notifyListeners("ended", new JSObject());
                 }
                 if (p.getPlaybackState() == Player.STATE_READY && p.getPlayWhenReady()) {
                     endedSent = false;

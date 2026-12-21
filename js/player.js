@@ -4,6 +4,7 @@ import { t, tf } from './i18n.js';
 import { bus, clamp, fmtTime, toast, ensureArt } from './ui.js';
 import { getMeta, setMeta, getSettings, setSettings } from './db.js';
 import { native } from './native.js';
+import { endIsReal } from './playbackrules.js';
 import { Continuation, tailRows, rehandRows, chunksOf, handOff, answer } from './continuation.js';
 
 const audio = () => document.getElementById('audio');
@@ -191,6 +192,9 @@ export function initPlayer({ resolve }) {
         ? rows[raw]
         : (Number(player._nativeBase) || 0) + raw;
       if (!Number.isFinite(i) || i === player.index || !player.queue[i]) return;
+      import('./diag.js').then((d) => d.playback('advance', {
+        by: 'service', why: 'item-changed', from: player.index, to: i, raw,
+      })).catch(() => {});
       player.index = i;
       player._orderPos = Math.max(0, player._order.indexOf(i));
       player.current = player.queue[i];
@@ -975,12 +979,25 @@ function topUpNativeWindow() {
 
 function onEnded() {
   if (player.sleep?.mode === 'track') { stopSleep(); pause(); seekTo(0); return; }
+  // A transient "ended" - a playlist being replaced, an item that never opened - is not an
+  // end. Advancing on one walked down the queue a track at a time, which is what a folder
+  // tap did at 0.2.270: the first song played a moment and the next one started.
+  if (!endIsReal({ pos: Number(player._pos) || 0, dur: Number(player._dur) || 0 })) {
+    import('./diag.js').then((d) => d.playback('advance-ignored', {
+      by: 'page', why: 'ended-not-real', index: player.index,
+      pos: Number(player._pos) || 0, dur: Number(player._dur) || 0,
+    })).catch(() => {});
+    return;
+  }
   // The end can arrive twice for one track. Remember which track was advanced for
   // rather than timing it: a stopwatch guard swallowed a real end on any track
   // shorter than the guard, which is a sting or a broken file, not a duplicate.
   if (advancedFor === player.current) return;
   advancedFor = player.current;
   lastAdvanceAt = performance.now();
+  import('./diag.js').then((d) => d.playback('advance', {
+    by: 'page', why: 'ended', from: player.index, to: Math.min(player.queue.length - 1, player.index + 1),
+  })).catch(() => {});
   next(true);
 }
 

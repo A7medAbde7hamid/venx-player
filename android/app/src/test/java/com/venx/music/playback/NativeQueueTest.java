@@ -99,4 +99,29 @@ public class NativeQueueTest {
         assertEquals(3, NativeQueue.tailChunk(0, 3, 20));      // the tail itself runs out
         assertEquals(0, NativeQueue.tailChunk(0, 0, 20));
     }
+
+    // The regression: tapping row N played row N+1, because a row with no address was
+    // dropped and the original index was then used against the shortened list.
+
+    @Test public void theRowHeTappedIsTheRowThatStarts() {
+        java.util.List<String> rows = java.util.Arrays.asList("a", "b", "c", "d");
+        for (int n = 0; n < rows.size(); n++) {
+            assertEquals("tap " + n, n, NativeQueue.plan(rows, n).start);
+        }
+    }
+
+    @Test public void aDroppedRowBeforeTheTapDoesNotShiftTheStart() {
+        java.util.List<String> rows = java.util.Arrays.asList("", "b", "c", "d");
+        NativeQueue.Planned p = NativeQueue.plan(rows, 2);
+        assertEquals("b", p.uris.get(0));
+        assertEquals(1, p.start);
+        assertEquals("c", p.uris.get(p.start));
+    }
+
+    @Test public void aDroppedTappedRowStartsAtTheNextOne() {
+        java.util.List<String> rows = java.util.Arrays.asList("a", "", "c");
+        NativeQueue.Planned p = NativeQueue.plan(rows, 1);
+        assertEquals(1, p.start);
+        assertEquals("c", p.uris.get(p.start));
+    }
 }
