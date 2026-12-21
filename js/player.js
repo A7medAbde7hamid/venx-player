@@ -6,7 +6,7 @@ import { getMeta, setMeta, getSettings, setSettings } from './db.js';
 import { native } from './native.js';
 import { endIsReal } from './playbackrules.js';
 import { failureAction, isConsecutive } from './failpolicy.js';
-import { Continuation, tailRows, rehandRows, chunksOf, handOff, answer } from './continuation.js';
+import { Continuation, tailRows, rehandRows, chunksOf, handOff, answer, pushWithAnswer } from './continuation.js';
 
 const audio = () => document.getElementById('audio');
 const isNative = () => native.available();
@@ -381,7 +381,11 @@ function landFullQueue(track, pressAt) {
         ok: !!res?.ok, sent: player.queue.length, got: Number(res?.count || 0),
         error: String(res?.error || ''),
       })).catch(() => {});
-      if (!res?.ok) throw new Error('queue push refused');
+      if (!res?.ok) {
+        const refused = new Error('queue push refused');
+        refused.unknown = !!res?.unknown;      // silence is not a refusal, and is not retried
+        throw refused;
+      }
       if (Number(res?.count || 0) < Math.min(player.queue.length, 2)) throw new Error('queue landed short');
       if (player.current !== track) return;
       // The phone took every row, or it did not. The flag is set from the count the push
@@ -407,7 +411,14 @@ function landFullQueue(track, pressAt) {
       const ms = Math.round(performance.now() - pressAt);
       import('./diag.js').then((d) => d.playback('queue-ready', { ms, items: player.queue.length })).catch(() => {});
       logTimeline('queue-landed');
-    }).catch(() => {
+    }).catch((err) => {
+      // A push the phone never answered is unknown, not failed: sending again would replace
+      // a timeline that may already be the right one, which is what he hears as the song
+      // restarting. Unknown is written down and left alone.
+      if (err && err.unknown) {
+        import('./diag.js').then((d) => d.playback('queue-unknown', { items: player.queue.length })).catch(() => {});
+        return;
+      }
       // One failed push used to leave the service holding a single item for the rest of
       // the session, and with one item the shade offers no next button. Keep trying a
       // few times, then say so where Device check can read it.
@@ -1403,6 +1414,7 @@ export async function removeFromQueue(i) {
 }
 
 async function pushQueueToPlayer() {
+  const gen = player._queueGen;
   const push = async () => {
     if (!native.available()) return { ok: true };
     // Bounded, and bounded here rather than at each caller: the retry below, the late
@@ -1424,70 +1436,52 @@ async function pushQueueToPlayer() {
     // tail it was still holding for this selection.
     return await native.setPlaylist(player.queue.map(nativeItem), player.index, pos, 0, player._queueGen, true);
   };
-  try {
-    // Bounded like every other call in this path. A late insert that lands after a completed
-    // push would leave its row in the timeline twice, so a push that did not answer is
-    // followed by one replacement push - the operation that rewrites the timeline rather
-    // than adding to it.
-    let res = await answer(() => push(), 2500);
-    if (res && res.error === 'no-answer') {
-      import('./diag.js').then((d) => d.playback('queue-push-late', { sent: player.queue.length })).catch(() => {});
-      setTimeout(() => {
-        push().then((late) => {
-          if (late && late.ok) {
-            player._pushTries = 0;
-            player._queueEpoch = (Number(player._queueEpoch) || 0) + 1;
-            if (Number(late.count || 0) === player.queue.length) {
-              player._nativeQueue = true;
-              player._nativeBase = 0;
-              player._nativeRows = null;
-            }
-            import('./diag.js').then((d) => d.playback('queue-push-replaced', { count: player.queue.length })).catch(() => {});
-          }
-        }).catch(() => {});
-      }, 1500);
-      bus.emit('queueStale');
-      return false;
-    }
-    if (!res?.ok) {
-      // The service is often just not up yet - after a process kill, or while it
-      // is starting. One retry covers that; the old code threw the answer away
-      // and left the screen showing an order the phone had never been told.
-      await new Promise((r) => setTimeout(r, 250));
-      res = await push();
-    }
-    if (!res?.ok) {
-      bus.emit('queueStale');
-      return false;
-    }
-    // A replacement landed: the budget starts again, and the epoch moves so an insert that
-    // was in flight knows the timeline changed under it.
-    player._queueEpoch = (Number(player._queueEpoch) || 0) + 1;
-    player._pushTries = 0;
-    // The phone holds the whole queue only if it says it took every row. A push that
-    // answers ok with fewer rows - rows with no address are dropped - is a truncated
-    // timeline, and claiming the queue for it would stop the page feeding the phone and
-    // send every later skip off the end of what it actually has.
-    // The queue landed after all, so the sentence the failed attempts put on screen is no
-    // longer true. Every completed push passes through here, including the retry and the
-    // late replacement, which is where the message was being left to time out on its own.
-    withdrawToast('queue-push');
-    withdrawToast('tail');
-    const landed = Number(res?.count || 0);
-    if (landed === player.queue.length) {
-      player._nativeQueue = true;
-      player._nativeBase = 0;
-      player._nativeRows = null;
-    } else {
-      import('./diag.js').then((d) => d.playback('queue-short', {
-        sent: player.queue.length, landed,
-      })).catch(() => {});
-    }
-    return true;
-  } catch {
-    bus.emit('queueStale');
-    return false;
+  // One send, the phone's own answer, and a second send only if the phone refused. A call
+  // that has not answered is not a call that failed, and every re-send is a replacement -
+  // which restarts the item that is playing. Six restarts came out of one press that way.
+  const { result: res, stale } = await pushWithAnswer({
+    send: push,
+    current: () => gen === player._queueGen,
+  });
+  if (stale) {
+    // A newer selection owns the player. The answer was about a queue nobody is looking at
+    // any more, and applying it would put a stale timeline under a different row.
+    import('./diag.js').then((d) => d.playback('queue-stale-answer', { gen })).catch(() => {});
+    return { ok: false, stale: true };
   }
+  if (res && res.error === 'no-answer') {
+    import('./diag.js').then((d) => d.playback('queue-unknown', { items: player.queue.length })).catch(() => {});
+    bus.emit('queueStale');
+    return { ok: false, unknown: true };
+  }
+  if (!res?.ok) {
+    bus.emit('queueStale');
+    return { ok: false, refused: true, error: String(res?.error || '') };
+  }
+  // A replacement landed: the budget starts again, and the epoch moves so an insert that
+  // was in flight knows the timeline changed under it.
+  player._queueEpoch = (Number(player._queueEpoch) || 0) + 1;
+  player._pushTries = 0;
+  // The queue landed after all, so the sentence the failed attempts put on screen is no
+  // longer true. Every completed push passes through here, including the retry and the
+  // late replacement, which is where the message was being left to time out on its own.
+  withdrawToast('queue-push');
+  withdrawToast('tail');
+  // The phone holds the whole queue only if it says it took every row. A push that
+  // answers ok with fewer rows - rows with no address are dropped - is a truncated
+  // timeline, and claiming the queue for it would stop the page feeding the phone and
+  // send every later skip off the end of what it actually has.
+  const landed = Number(res?.count || 0);
+  if (landed === player.queue.length) {
+    player._nativeQueue = true;
+    player._nativeBase = 0;
+    player._nativeRows = null;
+  } else {
+    import('./diag.js').then((d) => d.playback('queue-short', {
+      sent: player.queue.length, landed,
+    })).catch(() => {});
+  }
+  return { ok: true, count: landed };
 }
 
 // ---------- sleep timer ----------

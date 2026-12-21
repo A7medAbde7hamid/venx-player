@@ -161,6 +161,44 @@ export async function answer(call, wait = 2500) {
   }
 }
 
+/**
+ * One replacement, sent and waited for.
+ *
+ * The queue push used to be given 2.5 seconds and to treat silence as a refusal, so a call
+ * that was still going to succeed was abandoned and sent again - and every send that landed
+ * replaced the phone's timeline and restarted the item that was playing. One press produced
+ * five or six restarts that way, which is what he heard.
+ *
+ * The rule now: send once, wait for the phone's own answer, and send again only when the
+ * phone actually refused. A call that never settles is unknown, not failed, and an unknown
+ * is never retried, because a retry is a replacement.
+ *
+ * `current()` is asked before every send and again before an answer is applied: a newer
+ * selection owns the player, and an answer about a queue nobody is looking at any more must
+ * not land on the one they are.
+ */
+export async function pushWithAnswer({ send, current = () => true, wait = 20000,
+                                       retryDelay = 250,
+                                       pause = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  let sends = 0;
+  const attempt = async () => {
+    if (!current()) return { sends, result: { ok: false, error: 'stale' }, stale: true };
+    sends += 1;
+    const result = await answer(send, wait);
+    if (!current()) return { sends, result, stale: true };
+    return { sends, result, stale: false };
+  };
+  const first = await attempt();
+  if (first.stale) return first;
+  if (first.result && first.result.ok) return first;
+  // Silence is not a refusal. The phone is still working, and the answer may still be a
+  // success; sending again would replace a timeline that is about to be correct.
+  if (first.result && first.result.error === 'no-answer') return first;
+  await pause(retryDelay);
+  const second = await attempt();
+  return { sends: second.sends, result: second.result, stale: second.stale };
+}
+
 export async function handOff({ expected = 0, first = [], more = [], gen = 0, cont = null,
                                 chunk = 400, send = {}, wait = 2500, acknowledge = true } = {}) {
   const ask = (fn) => answer(fn, wait);
