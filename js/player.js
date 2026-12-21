@@ -893,7 +893,15 @@ function handTailToService(token) {
     },
   }).then((v) => {
     if (player._cont !== cont) return;              // a newer selection owns the player now
-    if (v.ok) player._tailRows = v.landed;
+    if (v.ok) {
+      player._tailRows = v.landed;
+      // The phone's items now include the appended rows, so the mapping from its index to
+      // the queue row has to grow with them. Without this a transition past the seed falls
+      // back to base + index, which is only the right row when the order is not shuffled.
+      if (Array.isArray(player._nativeRows)) {
+        player._nativeRows = player._nativeRows.concat(rest.slice(0, Math.max(0, v.landed | 0)));
+      }
+    }
     if (v.ok) withdrawToast('tail');                // the rows landed after all
     // Named, not swallowed, and with both numbers: how many rows were sent and how many
     // the phone took. "ok" alone said success for a tail that stopped halfway.
@@ -999,6 +1007,10 @@ function topUpNativeWindow() {
     send: { setTail: (rows, g) => native.appendQueueItems?.(rows, g) },
   }).then((v) => {
     if (player._cont !== cont) return;              // a newer selection took over
+    if (v.ok && Array.isArray(player._nativeRows)) {
+      // Same as the tail: the rows that landed are the phone's next items, in this order.
+      player._nativeRows = player._nativeRows.concat(rows.slice(0, Math.max(0, v.landed | 0)));
+    }
     cont.end(gen, v.landed, v.ok);
   }).catch(() => {
     if (player._cont === cont) cont.end(gen, 0, false);
