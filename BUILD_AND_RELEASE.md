@@ -46,10 +46,10 @@ of the release record, not a detail.
 
 ## This release
 
-- Version: 0.2.270, versionCode 279, package `com.venx.music`, minSdk 24, targetSdk 34.
-- Size: 9,182,537 bytes.
-- sha256: ffaa7e841cf1c8b58bd375447ee051eeb6663b49292efd59537cf7ac106f4c42
-- md5: 7dcad8b671ee32bf203bf8db0c1ca864
+- Version: 0.2.276, versionCode 285, package `com.venx.music`, minSdk 24, targetSdk 34.
+- Size: 9,186,092 bytes.
+- sha256: 139c715d25e7d44536dbde90605828b2ac30702b27a6df82775897604d986979
+- md5: 6af9859b76fe58b6525c334c516fd783
 - Packaged icons: 11 files (five store-listing images excluded; see CHANGELOG).
 - Commit: the tree this document is committed with.
 
