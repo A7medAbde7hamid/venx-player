@@ -320,37 +320,50 @@ function openNP() {
 function closeNP() {
   const np = $('#np');
   if (np.getAttribute('aria-hidden') === 'true') return;
-  // Going back is the same journey in reverse: the cover returns to the bar it came
-  // from, and the screen follows it down. Closing with no motion is what made the
-  // screen feel like it vanished rather than like it was put away.
-  const from = $('#npArt').getBoundingClientRect();
-  const to = $('#pbArt').getBoundingClientRect();
+  document.body.classList.remove('no-scroll');
+  // Going back is the same journey in reverse, in the same time it took to arrive: the
+  // screen leaves at once and the parts follow it out in the reverse of the order they came
+  // in, with the cover flying back to the bar it came from. Closing used to be a dismissal
+  // with no motion when the bar could not be measured, which is what made the screen look
+  // like it vanished instead of being put away.
+  const duration = 440;
+  const parts = ['.np-row', '.np-controls', '.np-timeline', '.np-titles', '.np-head'];
+  const cleanup = () => {
+    np.style.transition = '';
+    parts.forEach((sel) => document.querySelectorAll(sel).forEach((el) => el.getAnimations?.().forEach((a) => a.cancel())));
+    $('#npArt')?.getAnimations?.().forEach((a) => a.cancel());
+  };
+  if (motionOff()) {
+    np.setAttribute('aria-hidden', 'true');
+    cleanup();
+    return;
+  }
+  const artFrom = $('#npArt')?.getBoundingClientRect();
+  const artTo = $('#pbArt')?.getBoundingClientRect();
   const bar = $('#playerbar');
-  const canFly = !motionOff() && from.width && to.width && bar && !bar.hidden;
+  const canFly = !!(artFrom && artFrom.width && artTo && artTo.width && bar && !bar.hidden);
+  parts.forEach((sel, i) => {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    el.animate(
+      [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }],
+      { duration: 300, delay: i * 40, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' },
+    );
+  });
   if (canFly) {
-    const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
-    const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
-    const scale = to.width / from.width;
+    const dx = (artTo.left + artTo.width / 2) - (artFrom.left + artFrom.width / 2);
+    const dy = (artTo.top + artTo.height / 2) - (artFrom.top + artFrom.height / 2);
+    const scale = artTo.width / artFrom.width;
     $('#npArt').animate(
       [{ transform: 'none', borderRadius: '18px' }, { transform: `translate(${dx}px,${dy}px) scale(${scale})`, borderRadius: '9px' }],
-      { duration: 340, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' },
+      { duration: 380, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards' },
     );
-    document.querySelectorAll('.np-head, .np-titles, .np-timeline, .np-controls, .np-row').forEach((el) => {
-      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
-    });
-    np.style.transition = 'transform .34s cubic-bezier(.4,0,1,1)';
-    setTimeout(() => {
-      np.setAttribute('aria-hidden', 'true');
-      np.style.transition = '';
-      document.querySelectorAll('.np-head, .np-titles, .np-timeline, .np-controls, .np-row').forEach((el) => {
-        el.getAnimations?.().forEach((a) => a.cancel());
-      });
-      $('#npArt').getAnimations?.().forEach((a) => a.cancel());
-    }, 340);
-  } else {
-    np.setAttribute('aria-hidden', 'true');
   }
-  document.body.classList.remove('no-scroll');
+  // The page itself leaves on the same clock the open used, whether or not there is a bar
+  // to fly the cover back to.
+  np.style.transition = `transform ${duration}ms var(--ease-out)`;
+  np.setAttribute('aria-hidden', 'true');
+  setTimeout(cleanup, duration);
 }
 
 // ---------- import ----------

@@ -1481,11 +1481,26 @@ function sourceLabel(track) {
   // The label is a known one, so it is translated at the moment it is shown.
   if (ctx === '@demo' || (ctx && (ctx === STR_DEMO.ar || ctx === STR_DEMO.en))) return t('demoLibrary');
   const leaf = (v) => String(v || '').split('/').filter(Boolean).pop() || '';
-  if (ctx && !ctx.includes('/') && !/^library$/i.test(ctx)) return ctx;
-  if (track?.album) return track.album;
-  const fromFolder = folderName(track || {});
+  const title = String(track?.title || '').trim().toLowerCase();
+  // "Playing from" naming the song that is playing tells him nothing, and a single whose
+  // album tag repeats its own title lands exactly there. Anything that is the title is not
+  // an answer.
+  const usable = (v) => {
+    const s = String(v || '').trim();
+    if (!s) return '';
+    if (title && s.toLowerCase() === title) return '';
+    return s;
+  };
+  // The place he started from is the answer. The album tag is a fallback, not the source:
+  // a folder of singles is where he pressed play, whatever the tags say.
+  const fromCtx = usable(leaf(ctx));
+  if (ctx && !ctx.includes('/') && !/^library$/i.test(ctx)) return usable(ctx) || t('library');
+  if (fromCtx && !/^library$/i.test(fromCtx)) return fromCtx;
+  const album = usable(track?.album);
+  if (album) return album;
+  const fromFolder = usable(folderName(track || {}));
   if (fromFolder) return fromFolder;
-  return leaf(ctx);
+  return t('library');
 }
 
 function openRingtoneSheet(track) {
