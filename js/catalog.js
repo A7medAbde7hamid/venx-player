@@ -316,13 +316,15 @@ export async function searchLibrivox(query, { rows = 3, chapters = 3 } = {}) {
     + `&rows=${rows}&page=1&output=json`;
   const json = await getJson(url, { strict: true });
   const docs = json?.response?.docs || [];
+  const ids = docs.map((d) => first(d.identifier)).filter(Boolean);
+  // the chapter list lives in each item's metadata, and a search that waits for
+  // three of those one after another is a search that feels broken on a phone
+  const metas = await Promise.all(ids.map((id) => getJson(`https://archive.org/metadata/${encodeURIComponent(id)}`).catch(() => null)));
   const out = [];
-  for (const doc of docs) {
-    const id = first(doc.identifier);
-    if (!id) continue;
-    const meta = await getJson(`https://archive.org/metadata/${encodeURIComponent(id)}`);
-    out.push(...librivoxChapters(id, first(doc.title) || id, first(doc.creator), meta?.files, chapters));
-  }
+  ids.forEach((id, i) => {
+    const doc = docs[i];
+    out.push(...librivoxChapters(id, first(doc.title) || id, first(doc.creator), metas[i]?.files, chapters));
+  });
   return out;
 }
 
