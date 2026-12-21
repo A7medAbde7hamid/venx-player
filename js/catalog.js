@@ -125,6 +125,14 @@ export const SOURCES = {
   // like after eighty years and one needle - surface noise, narrow band, uneven levels
   // between items. Every row says "Public domain 78" for that reason.
   archive78: { label: 'Great 78 Project', short: '78rpm', kind: 'full' },
+  // Independent-label releases published under Creative Commons, in their own collection.
+  netlabels: { label: 'Netlabels', short: 'Netlabels', kind: 'full' },
+  // Public-domain classical recordings Musopen put on the Archive. Their own API is gone;
+  // the collection is what survived, and it is reachable through the same door as the rest.
+  musopen: { label: 'Musopen', short: 'Musopen', kind: 'full' },
+  // Public-domain audiobooks, read by volunteers. Not music: it is its own labelled section,
+  // never mixed into a music search.
+  librivox: { label: 'LibriVox', short: 'LibriVox', kind: 'full', spoken: true },
   commons: { label: 'Wikimedia Commons', short: 'Commons', kind: 'full' },
 };
 
@@ -144,6 +152,8 @@ function norm(s) {
 const ARCHIVE_SCOPE = {
   archive: '(collection:(audio_music) OR collection:(etree) OR collection:(opensource_audio))',
   archive78: '(collection:(georgeblood))',
+  netlabels: '(collection:(netlabels))',
+  musopen: '(collection:(musopen))',
 };
 
 export async function searchArchive(query, { rows = 10, source = 'archive' } = {}) {
@@ -170,7 +180,10 @@ export async function searchArchive(query, { rows = 10, source = 'archive' } = {
       source,
       full: true,
       url: '',
-      license: source === 'archive78' ? 'Public domain 78' : '',
+      license: source === 'archive78' ? 'Public domain 78'
+        : source === 'musopen' ? 'Public domain'
+        : source === 'netlabels' ? 'Creative Commons'
+        : '',
     };
   }).filter((r) => r.rawId);
 }
@@ -229,11 +242,47 @@ export async function searchCommons(query, { rows = 10 } = {}) {
   }).filter(Boolean);
 }
 
+// LibriVox: public-domain audiobooks, one row per chapter. The files are hosted on
+// archive.org, so the same CORS and range behaviour the rest of the Archive gives applies.
+export async function searchLibrivox(query, { rows = 5 } = {}) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+  const url = 'https://librivox.org/api/feed/audiobooks/?format=json&extended=1'
+    + '&limit=' + encodeURIComponent(rows) + '&title=' + encodeURIComponent(q);
+  const json = await getJson(url, { strict: true });
+  const books = Array.isArray(json?.books) ? json.books : [];
+  const out = [];
+  for (const book of books) {
+    const sections = Array.isArray(book.sections) ? book.sections : [];
+    for (const sec of sections.slice(0, 3)) {
+      if (!sec || !sec.listen_url) continue;
+      const title = String(sec.title || '').trim();
+      out.push({
+        id: `librivox:${book.id}:${title}`,
+        rawId: String(book.id || ''),
+        title: title || String(book.title || ''),
+        artist: String(book.title || ''),
+        album: String(book.title || ''),
+        art: '',
+        seconds: Number(sec.playtime) || 0,
+        preview: '',
+        source: 'librivox',
+        full: true,
+        spoken: true,
+        url: sec.listen_url,
+        license: 'Public domain',
+      });
+    }
+  }
+  return out;
+}
+
 // Resolve the downloadable file for a result, whichever source it came from.
 export async function downloadUrlFor(item) {
   if (!item) return null;
-  if (item.source === 'commons') return item.url || null;
-  if (item.source === 'archive' || item.source === 'archive78') return archiveFileUrl(item.rawId);
+  if (item.source === 'commons' || item.source === 'librivox') return item.url || null;
+  if (item.source === 'archive' || item.source === 'archive78'
+      || item.source === 'netlabels' || item.source === 'musopen') return archiveFileUrl(item.rawId);
   return null;
 }
 
@@ -369,7 +418,10 @@ export async function searchAllSources(query, { previews = 20, full = 10 } = {})
     ['itunes', searchCatalog(q, { limit: previews })],
     ['archive', searchArchive(q, { rows: full })],
     ['archive78', searchArchive(q, { rows: full, source: 'archive78' })],
+    ['netlabels', searchArchive(q, { rows: full, source: 'netlabels' })],
+    ['musopen', searchArchive(q, { rows: full, source: 'musopen' })],
     ['commons', searchCommons(q, { rows: full })],
+    ['librivox', searchLibrivox(q, { rows: 3 })],
   ];
   // A source with no key is not a source: it is not queried, it cannot fail, and it never
   // appears as a row. One place reads the key, and this is it.

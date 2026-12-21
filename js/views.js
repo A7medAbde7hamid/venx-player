@@ -561,11 +561,19 @@ export function renderCatalogRows() {
   // The transliterated rows are shown under their own line, never mixed in as if the
   // Arabic query had found them: it did not, and he is told what did.
   let note = '';
+  let spoken = '';
+  // The transliterated rows are shown under their own line, never mixed in as if the
+  // Arabic query had found them: it did not, and he is told what did. Audiobooks get the
+  // same treatment for the same reason - a novel is not a song.
   box.innerHTML = list.map((r) => {
     let out = '';
     if (r.translit && !note) {
       note = tf('catTranslitNote', { as: r.translit });
       out += `<div class="cat-note" dir="auto">${esc(note)}</div>`;
+    }
+    if (r.spoken && !spoken) {
+      spoken = t('catSpokenNote');
+      out += `<div class="cat-note" dir="auto">${esc(spoken)}</div>`;
     }
     return out + catalogRow(r);
   }).join('');
