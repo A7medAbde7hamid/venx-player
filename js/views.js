@@ -558,7 +558,17 @@ export function renderCatalogRows() {
     box.innerHTML = `<div class="empty"><p>${esc(onlyFull ? t('catNoFull') : t('catalogNoResults'))}</p></div>`;
     return;
   }
-  box.innerHTML = list.map(catalogRow).join('');
+  // The transliterated rows are shown under their own line, never mixed in as if the
+  // Arabic query had found them: it did not, and he is told what did.
+  let note = '';
+  box.innerHTML = list.map((r) => {
+    let out = '';
+    if (r.translit && !note) {
+      note = tf('catTranslitNote', { as: r.translit });
+      out += `<div class="cat-note" dir="auto">${esc(note)}</div>`;
+    }
+    return out + catalogRow(r);
+  }).join('');
 }
 
 export async function runCatalogSearch(query) {

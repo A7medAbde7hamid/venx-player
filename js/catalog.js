@@ -118,6 +118,12 @@ export const SOURCES = {
   // one place in a licensed catalogue where Arabic music exists in any number - 312 items
   // for "arabic" alone. Same API, same host, same licence discipline as the rest of the
   // Archive: the collection is the one that says the recording may be downloaded.
+  //
+  // What it actually is, because a row must not pretend otherwise: transfers of shellac
+  // records from the 1900s to the 1950s. They are public domain, the metadata is
+  // transliterated ("om kalthoum", never "أم كلثوم"), and the sound is what a 78 sounds
+  // like after eighty years and one needle - surface noise, narrow band, uneven levels
+  // between items. Every row says "Public domain 78" for that reason.
   archive78: { label: 'Great 78 Project', short: '78rpm', kind: 'full' },
   commons: { label: 'Wikimedia Commons', short: 'Commons', kind: 'full' },
 };
@@ -164,6 +170,7 @@ export async function searchArchive(query, { rows = 10, source = 'archive' } = {
       source,
       full: true,
       url: '',
+      license: source === 'archive78' ? 'Public domain 78' : '',
     };
   }).filter((r) => r.rawId);
 }
@@ -251,15 +258,123 @@ function score(item, qn) {
 
 // One search across every source. A source that fails is reported and the
 // others still come back: one bad provider must not empty the screen.
+// ---------- sources that need a key ----------
+// Two catalogues answer properly only with a key of his own: Jamendo and Pixabay Music.
+// The key is the only thing that turns them on - with no key there is no source, no failed
+// request and no row in the search - and there is exactly one place it is read from.
+export async function sourceKeys() {
+  try {
+    const { getSettings } = await import('./db.js');
+    const s = await getSettings();
+    const k = (s && s.sourceKeys) || {};
+    return { jamendo: String(k.jamendo || '').trim(), pixabay: String(k.pixabay || '').trim() };
+  } catch { return { jamendo: '', pixabay: '' }; }
+}
+
+export async function searchJamendo(query, { rows = 10, key = '' } = {}) {
+  const q = String(query || '').trim();
+  if (!q || !key) return [];
+  const url = 'https://api.jamendo.com/v3.0/tracks/?client_id=' + encodeURIComponent(key)
+    + '&format=json&limit=' + encodeURIComponent(rows)
+    + '&search=' + encodeURIComponent(q)
+    + '&audioformat=mp32&imagesize=300&include=licenses';
+  const json = await getJson(url, { strict: true });
+  const list = Array.isArray(json?.results) ? json.results : [];
+  return list.filter((t) => t && t.audio).map((t) => ({
+    id: `jamendo:${t.id}`,
+    rawId: String(t.id || ''),
+    title: String(t.name || '').trim(),
+    artist: String(t.artist_name || '').trim(),
+    album: String(t.album_name || '').trim(),
+    art: t.image || t.album_image || '',
+    seconds: Number(t.duration) || 0,
+    preview: '',
+    source: 'jamendo',
+    full: true,
+    url: t.audio,
+    license: String(t.license_ccurl || '').replace(/^https?:\/\/creativecommons.org\/licenses\//, 'CC ').replace(/\/$/, ''),
+  }));
+}
+
+export async function searchPixabay(query, { rows = 10, key = '' } = {}) {
+  const q = String(query || '').trim();
+  if (!q || !key) return [];
+  const url = 'https://pixabay.com/api/audio/?key=' + encodeURIComponent(key)
+    + '&q=' + encodeURIComponent(q) + '&per_page=' + encodeURIComponent(Math.min(20, rows));
+  const json = await getJson(url, { strict: true });
+  const list = Array.isArray(json?.hits) ? json.hits : [];
+  return list.filter((h) => h && (h.audio || h.previewURL)).map((h) => ({
+    id: `pixabay:${h.id}`,
+    rawId: String(h.id || ''),
+    title: String(h.title || h.tags || '').trim(),
+    artist: String(h.user || '').trim(),
+    album: '',
+    art: h.picture_id ? `https://i.vimeocdn.com/video/${h.picture_id}_295x166.jpg` : '',
+    seconds: Number(h.duration) || 0,
+    preview: '',
+    source: 'pixabay',
+    full: true,
+    url: h.audio || h.previewURL,
+    license: 'Pixabay',
+  }));
+}
+
+// ---------- the same search in the other script ----------
+// The Archive's older material carries transliterated names: "om kalthoum" finds a record
+// and "أم كلثوم" finds nothing. A handful of names are known exactly; anything else is
+// transliterated letter by letter, which is a guess and is labelled as one.
+const ARABIC_NAMES = {
+  'أم كلثوم': 'om kalthoum', 'ام كلثوم': 'om kalthoum',
+  'فيروز': 'fairuz', 'محمد عبد الوهاب': 'mohammed abdel wahab',
+  'عبد الحليم حافظ': 'abdel halim hafez', 'عمرو دياب': 'amr diab',
+  'وردة': 'warda', 'فايزة أحمد': 'fayza ahmed', 'نجاة الصغيرة': 'najat al saghira',
+  'محمد منير': 'mohamed mounir', 'كاظم الساهر': 'kadim al sahir',
+  'طلال مداح': 'talal maddah', 'ماجدة الرومي': 'majida el roumi',
+  'صابر الرباعي': 'saber rebai', 'لطيفة': 'latifa', 'شيرين': 'sherine',
+  'تامر حسني': 'tamer hosny', 'عمرو دياب': 'amr diab', 'راشد الماجد': 'rashed al majed',
+};
+
+const AR_LETTERS = [
+  [/[أإآا]/g, 'a'], [/ب/g, 'b'], [/ت/g, 't'], [/ث/g, 'th'], [/ج/g, 'j'], [/ح/g, 'h'],
+  [/خ/g, 'kh'], [/د/g, 'd'], [/ذ/g, 'dh'], [/ر/g, 'r'], [/ز/g, 'z'], [/س/g, 's'],
+  [/ش/g, 'sh'], [/ص/g, 's'], [/ض/g, 'd'], [/ط/g, 't'], [/ظ/g, 'z'], [/ع/g, ''], [/غ/g, 'gh'],
+  [/ف/g, 'f'], [/ق/g, 'q'], [/ك/g, 'k'], [/ل/g, 'l'], [/م/g, 'm'], [/ن/g, 'n'], [/ه/g, 'h'],
+  [/و/g, 'ou'], [/ي/g, 'i'], [/ى/g, 'a'], [/ة/g, 'a'], [/[ءئؤ]/g, ''],
+];
+
+export function hasArabic(text) {
+  return /[\u0600-\u06FF]/.test(String(text || ''));
+}
+
+/** The Latin spellings worth trying for an Arabic query: the known name first, then a
+ *  letter-by-letter transliteration. Deduplicated, and never the query itself. */
+export function latinForms(query) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+  const out = [];
+  const known = ARABIC_NAMES[q] || ARABIC_NAMES[norm(q)];
+  if (known) out.push(known);
+  let t = q;
+  for (const [re, rep] of AR_LETTERS) t = t.replace(re, rep);
+  t = t.replace(/\s+/g, ' ').trim();
+  if (t && t !== q) out.push(t);
+  return out.filter((v, i) => v && out.indexOf(v) === i);
+}
+
 export async function searchAllSources(query, { previews = 20, full = 10 } = {}) {
   const q = String(query || '').trim();
   if (!q) return { items: [], failed: [] };
+  const keys = await sourceKeys();
   const jobs = [
     ['itunes', searchCatalog(q, { limit: previews })],
     ['archive', searchArchive(q, { rows: full })],
     ['archive78', searchArchive(q, { rows: full, source: 'archive78' })],
     ['commons', searchCommons(q, { rows: full })],
   ];
+  // A source with no key is not a source: it is not queried, it cannot fail, and it never
+  // appears as a row. One place reads the key, and this is it.
+  if (keys.jamendo) jobs.push(['jamendo', searchJamendo(q, { rows: full, key: keys.jamendo })]);
+  if (keys.pixabay) jobs.push(['pixabay', searchPixabay(q, { rows: full, key: keys.pixabay })]);
   const settled = await Promise.allSettled(jobs.map(([, p]) => p));
   const items = [];
   const failed = [];
@@ -271,6 +386,26 @@ export async function searchAllSources(query, { previews = 20, full = 10 } = {})
   const qn = norm(q);
   const seen = new Set();
   const kept = [];
+  // An Arabic query that found nothing in the whole-file sources gets one second attempt in
+  // Latin letters, because that is how the Archive's older records are named. The rows it
+  // returns are marked, and the screen shows them under their own line: he asked in Arabic,
+  // and he is told that these are not the same search.
+  let transliterated = null;
+  const fullFound = items.filter((i) => i.full).length;
+  if (!fullFound && hasArabic(q)) {
+    for (const latin of latinForms(q)) {
+      const pass = await Promise.allSettled([
+        searchArchive(latin, { rows: full }),
+        searchArchive(latin, { rows: full, source: 'archive78' }),
+      ]);
+      const rows = pass.flatMap((o) => (o.status === 'fulfilled' && Array.isArray(o.value) ? o.value : []));
+      if (rows.length) {
+        transliterated = { from: q, as: latin, count: rows.length };
+        items.push(...rows.map((r) => ({ ...r, translit: latin })));
+        break;
+      }
+    }
+  }
   for (const item of items.sort((a, b) => score(b, qn) - score(a, qn))) {
     // Collapse exact repeats from the same source; two different recordings of
     // the same title stay two rows.
@@ -279,5 +414,5 @@ export async function searchAllSources(query, { previews = 20, full = 10 } = {})
     seen.add(key);
     kept.push({ ...item, match: Math.round(score(item, qn)) });
   }
-  return { items: kept, failed };
+  return { items: kept, failed, transliterated };
 }
