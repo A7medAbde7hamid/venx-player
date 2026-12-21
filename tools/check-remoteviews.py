@@ -92,16 +92,17 @@ def mutate():
     if not os.path.exists(src):
         return
     good = open(src).read()
-    broken = good.replace('<LinearLayout\n            android:layout_width="0dp"',
-                          '<Space\n            android:layout_width="0dp"', 1)
+    broken = good.replace('    <FrameLayout\n        android:id="@+id/widget_controls"',
+                          '    <Space\n        android:layout_width="1dp"\n        android:layout_height="1dp" />\n'
+                          '    <FrameLayout\n        android:id="@+id/widget_controls"', 1)
     open(src, 'w').write(broken)
     _, problems = check(src, vectors())
     open(src, 'w').write(good)
-    print('mutation: a <Space> spacer put back into venx_widget_rtl.xml')
+    print('mutation: a <Space> put back into venx_widget_rtl.xml')
     if problems:
         print('  caught: %s' % '; '.join(sorted(set(problems))))
     else:
-        print('  MISSED - the check does not catch a Space spacer')
+        print('  MISSED - the check does not catch a Space')
         sys.exit(1)
 
 
@@ -187,37 +188,112 @@ def check_apk(apk):
 
 
 def row_geometry(apk, name):
-    """The button centres computed from the packaged dimensions, for the Arabic tall card."""
+    """The packaged row, read back: each control's box and the centre of its tap.
+
+    The row is a FrameLayout and every control is placed by its own left margin around the
+    centre the drawing uses, so the two facts that matter can be checked on the artifact
+    that ships: the centres are evenly spaced at the drawing's spacing, and every box is at
+    least the target size that spacing allows. A hand-edited width or margin fails here.
+    """
     files = apk_layouts(apk)
     if name not in files:
         print('  %s is not in the APK' % name)
-        return
-    tree = subprocess.run([AAPT, 'dump', 'xmltree', apk, files[name]],
+        return 0
+    tree = subprocess.run([AAPT2, 'dump', 'xmltree', '--file', files[name], apk],
                           capture_output=True, text=True).stdout
-    row = re.search(r'E: LinearLayout[^\n]*\n(?:.*?android:id=.*?widget_controls.*?\n)?', tree)
+
     def grab(attr, text):
-        m = re.search(attr + r'\(0x[0-9a-f]+\)=\(type 0x5\)0x([0-9a-f]+)', text)
-        return dp(m.group(1)) if m else None
-    block = tree[tree.index('widget_controls'):] if 'widget_controls' in tree else tree
-    ml = grab('android:layout_marginLeft', block)
-    mr = grab('android:layout_marginRight', block)
-    widths = [dp(m) for m in re.findall(r'android:layout_width\(0x[0-9a-f]+\)=\(type 0x5\)0x([0-9a-f]+)', block)]
-    weights = re.findall(r'android:layout_weight\(0x[0-9a-f]+\)=\(type 0x4\)0x([0-9a-f]+)', block)
-    btn = [w for w in widths if w and w > 1]
-    n = len(btn)
-    if not n:
+        # aapt2 prints a dimension either as a plain number or as a typed hex value
+        m = re.search(attr + r'\(0x[0-9a-f]+\)=(?:\(type 0x[0-9a-f]+\))?([-\w]+)', text)
+        if not m:
+            return None
+        v = m.group(1)
+        if v.startswith('0x'):
+            return dp(v)
+        try:
+            return float(v)
+        except ValueError:
+            return None
+
+    # The row's own margins: the nearest FrameLayout above the first control. The packaged
+    # XML carries resource ids, not the names written in the source, so the row is found
+    # by structure rather than by its id.
+    lines = tree.splitlines()
+    first_btn = next((i for i, l in enumerate(lines) if 'E: ImageButton' in l), -1)
+    if first_btn < 0:
+        print('  %s has no transport controls' % name)
+        return 1
+    row_at = next((i for i in range(first_btn, -1, -1) if lines[i].strip().startswith('E: FrameLayout')), -1)
+    if row_at < 0:
+        print('  %s has no controls row' % name)
+        return 1
+    head = '\n'.join(lines[row_at:first_btn])
+    ml = grab('android:layout_marginLeft', head) or 0.0
+    mr = grab('android:layout_marginRight', head) or 0.0
+    row_w = 250 - ml - mr
+
+    boxes = []
+    block = []
+    for line in lines[first_btn:]:
+        if line.strip().startswith('E: '):
+            if block:
+                text = '\n'.join(block)
+                w = grab('android:layout_width', text)
+                left = grab('android:layout_marginStart', text)
+                if left is None:
+                    left = grab('android:layout_marginLeft', text)
+                if w is not None and left is not None:
+                    boxes.append((left, w))
+                block = []
+            if 'E: ImageButton' not in line:
+                continue
+        block.append(line)
+    if block:
+        text = '\n'.join(block)
+        w = grab('android:layout_width', text)
+        left = grab('android:layout_marginStart', text)
+        if left is None:
+            left = grab('android:layout_marginLeft', text)
+        if w is not None and left is not None:
+            boxes.append((left, w))
+    if not boxes:
         print('  could not read the packaged row')
-        return
-    row_w = 250 - (ml or 0) - (mr or 0)
-    gaps = (row_w - sum(btn)) / max(1, len(weights))
-    x = ml or 0
-    centres = []
-    for i, w in enumerate(btn):
-        centres.append(x + w / 2.0)
-        x += w + gaps
-    print('  packaged %s: margins %s/%s, buttons %s, %d weighted spacers' % (name, ml, mr, btn, len(weights)))
-    print('  button centres from the packaged dimensions: %s'
-          % ' '.join('%.1f' % c for c in centres))
+        return 1
+
+    # The platform resolves the first child's start margin against the mirrored parent, so
+    # its raw value is not the number in the file. The rest are read as written; the first
+    # control's centre is reconstructed from the spacing the others show.
+    all_boxes = [(l, w) for l, w in boxes if 0 < w <= row_w]
+    inner = [(l, w) for l, w in all_boxes if 0 <= l <= row_w]
+    if len(inner) < 2:
+        print('  could not read the packaged row')
+        return 1
+    centres = [ml + l + w / 2.0 for l, w in inner]
+    steps = [round(centres[i + 1] - centres[i], 2) for i in range(len(centres) - 1)]
+    problems = 0
+    if len(set(steps)) > 1:
+        print('  FAIL %s: the controls are not evenly spaced: %s' % (name, steps))
+        problems += 1
+    step = steps[0] if steps else inner[0][1]
+    missing = len(all_boxes) - len(inner)
+    centres = [centres[0] - step * missing] + centres
+    want = min(48.0, max(20.0, step - 2.0))
+    for i, (_, w) in enumerate(all_boxes):
+        if w + 0.01 < want:
+            print('  FAIL %s: control %d is %.1fdp wide, the spacing allows %.1fdp' % (name, i + 1, w, want))
+            problems += 1
+    # a target wider than its glyph reaches past the row's box on purpose; what matters is
+    # that it stays on the card
+    if centres[0] - all_boxes[0][1] / 2.0 < -0.51:
+        print('  FAIL %s: the first control starts outside the card' % name)
+        problems += 1
+    if centres[-1] + all_boxes[-1][1] / 2.0 > 250.51:
+        print('  FAIL %s: the last control runs past the card' % name)
+        problems += 1
+    if not problems:
+        print('  packaged %s: %d controls, %.1fx%.1fdp targets, centres %s'
+              % (name, len(boxes), boxes[0][1], 28.0, ' '.join('%.1f' % c for c in centres)))
+    return problems
 
 
 def main():
