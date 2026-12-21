@@ -544,9 +544,16 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         // Controls are dropped rather than squeezed: five where the drawing puts five,
         // three where it does not, and the invisible buttons line up with the drawn
         // glyphs because both are generated from WidgetCard.geo().
+        // Only the ids this layout actually has. The three-control layouts carry no shuffle
+        // or repeat view, and a RemoteViews action aimed at an id the layout does not have is
+        // not refused here - it fails later, in the launcher, when the whole card is applied.
+        // That is why a narrow card's buttons did nothing: the update was rejected after the
+        // card's own click was already in place.
         int gone = android.view.View.GONE, shown = android.view.View.VISIBLE;
-        try { views.setViewVisibility(R.id.widget_shuffle, five ? shown : gone); } catch (Throwable ignored) {}
-        try { views.setViewVisibility(R.id.widget_repeat, five ? shown : gone); } catch (Throwable ignored) {}
+        if (five) {
+            try { views.setViewVisibility(R.id.widget_shuffle, shown); } catch (Throwable ignored) {}
+            try { views.setViewVisibility(R.id.widget_repeat, shown); } catch (Throwable ignored) {}
+        }
         views.setContentDescription(R.id.widget_play,
                 context.getString(sPlaying ? R.string.widget_pause : R.string.widget_play));
 
@@ -581,8 +588,10 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         wired += setIfPresent(context, views, R.id.widget_prev, pending(context, ACTION_PREV, 1)) ? 1 : 0;
         wired += setIfPresent(context, views, R.id.widget_play, pending(context, ACTION_PLAY_PAUSE, 2)) ? 1 : 0;
         wired += setIfPresent(context, views, R.id.widget_next, pending(context, ACTION_NEXT, 3)) ? 1 : 0;
-        wired += setIfPresent(context, views, R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4)) ? 1 : 0;
-        wired += setIfPresent(context, views, R.id.widget_repeat, pending(context, ACTION_REPEAT, 5)) ? 1 : 0;
+        if (five) {
+            wired += setIfPresent(context, views, R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4)) ? 1 : 0;
+            wired += setIfPresent(context, views, R.id.widget_repeat, pending(context, ACTION_REPEAT, 5)) ? 1 : 0;
+        }
         // Each button's own handler, counted: a tap that opens the app instead of running
         // its command is either a handler that never applied or a touch box that is not
         // over its glyph. The size is here because the layout files are generated for one

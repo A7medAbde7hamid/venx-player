@@ -626,6 +626,10 @@ function wire() {
       // stamped here, at the tap, before anything is awaited: this is the number the
       // Device check reports as finger-to-sound
       player._pressAt = performance.now();
+      // The bridge needs a timestamp on the same clock the phone reads, and performance.now()
+      // is milliseconds since this page loaded: the plugin subtracted it from the wall clock
+      // and reported the age of the epoch as the time to start. Two clocks, one tap.
+      player._pressEpoch = Date.now();
       try {
         await setQueue(list, idx < 0 ? 0 : idx, ctx);
       } catch (err) {

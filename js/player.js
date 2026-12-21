@@ -175,6 +175,7 @@ export function initPlayer({ resolve }) {
         if (player._pressAt) {
           const ms = Math.round(performance.now() - player._pressAt);
           player._pressAt = 0;
+          player._pressEpoch = 0;
           // A track that started playing is proof the run of failures is over: waiting for a
       // five-second gap would count a folder where every other file is broken as a run.
       failedInARow = 0;
@@ -441,6 +442,9 @@ async function handQueueToNative() {
     // 1.4-second tap came from. One item goes over now; the rest follows once sound
     // is coming out.
     const pressAt = player._pressAt || performance.now();
+    // What the bridge is given is a wall-clock stamp: the plugin measures against
+    // System.currentTimeMillis(). The page keeps _pressAt for its own measurement.
+    const tapAt = player._pressEpoch || 0;
     // The phone is given the track he asked for and the one after it, before the sound
     // starts. One item alone meant that a song ending in the background had nowhere to
     // go until the page woke up - which is exactly the report.
@@ -458,7 +462,7 @@ async function handQueueToNative() {
     player._nativeBase = seedRows[0] ?? start;
     player._seedEnd = at + seedRows.length;
     player._cont = new Continuation(player._queueGen, player._seedEnd);
-    const pending = native.setPlaylist(seed, 0, 0, pressAt, player._queueGen);
+    const pending = native.setPlaylist(seed, 0, 0, tapAt, player._queueGen);
     // The seed keeps its 150ms window, and it is a deadline like any other: a call that
     // never answers is reported as no-answer and the tap carries on with the fallback,
     // which is what the null from the old race meant.
@@ -588,6 +592,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   bumpQueueGen();
   const pressAt = performance.now();
   player._pressAt = pressAt;
+  player._pressEpoch = Date.now();
   player.current = track;
   advancedFor = null;
   player._trackStartAt = performance.now();
@@ -633,12 +638,12 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       player._cont = new Continuation(player._queueGen, player._seedEnd);
       player._nativeBase = seedRows[0] ?? player.index;
       const pending = seedRows.length > 1
-        ? native.setPlaylist(seedRows.map((qi) => nativeItem(player.queue[qi])), 0, seek || 0, player._pressAt || 0, player._queueGen)
+        ? native.setPlaylist(seedRows.map((qi) => nativeItem(player.queue[qi])), 0, seek || 0, player._pressEpoch || 0, player._queueGen)
         : native.load({
           uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
           title: track.title, artist: sessionArtist(track), album: track.album || '',
           position: seek || 0,
-          t0: player._pressAt || 0,
+          t0: player._pressEpoch || 0,
           gen: player._queueGen,
         });
       const res = await answer(() => pending, 2500);
@@ -711,6 +716,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       if (player._pressAt) {
         const ms = Math.round(performance.now() - player._pressAt);
         player._pressAt = 0;
+        player._pressEpoch = 0;
         import('./diag.js').then((d2) => d2.playback('started', { ms, track: player.current?.title || '' })).catch(() => {});
       }
       prefetchSourceForNext();
@@ -1462,6 +1468,11 @@ async function pushQueueToPlayer() {
     // answers ok with fewer rows - rows with no address are dropped - is a truncated
     // timeline, and claiming the queue for it would stop the page feeding the phone and
     // send every later skip off the end of what it actually has.
+    // The queue landed after all, so the sentence the failed attempts put on screen is no
+    // longer true. Every completed push passes through here, including the retry and the
+    // late replacement, which is where the message was being left to time out on its own.
+    withdrawToast('queue-push');
+    withdrawToast('tail');
     const landed = Number(res?.count || 0);
     if (landed === player.queue.length) {
       player._nativeQueue = true;

@@ -1082,7 +1082,11 @@ public class VenxMediaPlugin extends Plugin {
                     svcGen.setTail(new java.util.ArrayList<>(), gen);
                 }
             } catch (Throwable ignored) {}
-            playServiceMs = System.currentTimeMillis() - playTapAtMs;
+            long delta = System.currentTimeMillis() - playTapAtMs;
+            // A duration, or nothing: a stamp from another clock (the page used to send
+            // milliseconds since it loaded) would otherwise be reported as the age of the
+            // epoch dressed up as a start time.
+            playServiceMs = (delta >= 0 && delta < 60000) ? delta : -1;
             if (!started) {
                 ret.put("error", "service");
                 ret.put("message", lastError != null ? lastError
@@ -1362,7 +1366,11 @@ public class VenxMediaPlugin extends Plugin {
         // coming up or something inside it. Guarded by the same seq that decides who may
         // touch the player, so a superseded call cannot write its timing over the winner's.
         if (hasTap && seq == queueSeq.get()) {
-            playServiceMs = System.currentTimeMillis() - playTapAtMs;
+            long delta = System.currentTimeMillis() - playTapAtMs;
+            // A duration, or nothing: a stamp from another clock (the page used to send
+            // milliseconds since it loaded) would otherwise be reported as the age of the
+            // epoch dressed up as a start time.
+            playServiceMs = (delta >= 0 && delta < 60000) ? delta : -1;
         }
         try { MediaPlaybackService svc1 = MediaPlaybackService.get(); if (svc1 != null) svc1.markLoadStart(); } catch (Throwable ignored) {}
         final JSArray items = call.getArray("items");
