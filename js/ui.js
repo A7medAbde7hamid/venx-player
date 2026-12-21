@@ -1,5 +1,6 @@
 // Venx — shared UI helpers: DOM, formatting, art cache, colour extraction,
 // toasts and bottom sheets.
+import { createToastQueue } from './toastqueue.js';
 import { db } from './db.js';
 import { t, tf, countLabel } from './i18n.js';
 
@@ -303,13 +304,32 @@ export function openFailureDetails() {
   });
 }
 
-export function toast(msg, ms = 2200) {
+// One element, one timer, and a rule for what may interrupt what: the rule lives in
+// toastqueue.js, where it is tested without a DOM. A plain toast arriving while an undo
+// is on screen waits instead of taking the button with it.
+const toasts = createToastQueue();
+
+function showToast(msg, ms) {
   const t = $('#toast');
   if (!t) return;
   t.textContent = msg;
   t.classList.add('is-on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('is-on'), ms);
+  toastTimer = setTimeout(() => {
+    t.classList.remove('is-on');
+    drainToasts();
+  }, ms);
+}
+
+function drainToasts() {
+  if (toasts.blocked()) return;            // an offer is still on screen
+  const next = toasts.next();
+  if (next) showToast(next[0], next[1]);
+}
+
+export function toast(msg, ms = 2200) {
+  if (toasts.blocked()) { toasts.push([msg, ms]); return; }
+  showToast(msg, ms);
 }
 
 // A toast with one way back. Used where an action is worth doing quickly but
@@ -321,14 +341,21 @@ export function toastAction(msg, label, onAct, ms = 6000) {
   el.querySelector('.toast-msg').textContent = msg;
   const btn = el.querySelector('.toast-act');
   btn.textContent = label;
+  toasts.offer(ms);
   btn.addEventListener('click', () => {
     el.classList.remove('is-on');
     clearTimeout(toastTimer);
+    toasts.clearOffer();
     onAct();
+    drainToasts();
   });
   el.classList.add('is-on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('is-on'), ms);
+  toastTimer = setTimeout(() => {
+    el.classList.remove('is-on');
+    toasts.clearOffer();
+    drainToasts();
+  }, ms);
 }
 
 // ---------- bottom sheet ----------

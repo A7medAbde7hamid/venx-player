@@ -63,6 +63,9 @@ public class MediaPlaybackService extends MediaSessionService {
     // and how many were not.
     private volatile int controllersAllowed = 0;
     private volatile int controllersDenied = 0;
+    // `session` is written on the main thread; describe() is read from the plugin thread,
+    // so what it reports is this copy rather than a racy read of the field.
+    private volatile boolean sessionAlive = false;
 
     // Everything the rest of the app is allowed to read about playback lives in
     // these plain fields, written on the main thread as the player changes. Any
@@ -334,6 +337,7 @@ public class MediaPlaybackService extends MediaSessionService {
 
     private void teardownPlayer() {
         try { if (session != null) { session.release(); session = null; } } catch (Throwable ignored) {}
+        sessionAlive = false;
         try { if (player != null) { player.release(); player = null; } } catch (Throwable ignored) {}
         stateReady = false;
     }
@@ -466,6 +470,7 @@ public class MediaPlaybackService extends MediaSessionService {
                 .setSessionActivity(contentIntent)
                 .setCallback(callback)
                 .build();
+        sessionAlive = session != null;
         pushNotificationButtons();
 
         // The compact card shows three buttons and Android picks them from what
@@ -678,7 +683,7 @@ public class MediaPlaybackService extends MediaSessionService {
                 + " state=" + statePlaybackState
                 + " items=" + stateItemCount
                 + " index=" + stateIndex
-                + " session=" + (session != null)
+                + " session=" + sessionAlive
                 + " next=" + stateHasNext
                 + " queue=" + stateItemCount
                 + " player=" + playerState;
@@ -725,6 +730,11 @@ public class MediaPlaybackService extends MediaSessionService {
      *  rows in the timeline a second time. */
     public void pageOwnsTail(int generation) { tailStore.markPageOwned(generation); }
 
+    /** The page's append did not happen, so the phone may hold these rows again. */
+    public void pageReleasedTail(int generation) { tailStore.clearPageOwned(generation); }
+
+    public boolean tailIsPageOwned(int generation) { return tailStore.isPageOwned(generation); }
+
     public int tailRemaining() { return tailStore.remaining(); }
 
     /** More rows behind the ones the service already holds, same selection. */
@@ -737,7 +747,7 @@ public class MediaPlaybackService extends MediaSessionService {
     /** A new order for the same selection. What is already in the timeline stays; the
      *  rows still waiting are replaced, so the playing track is never restarted. */
     public boolean resetTail(java.util.List<androidx.media3.common.MediaItem> rows, int generation) {
-        if (!tailStore.accept(rows, generation)) return false;
+        if (!tailStore.replace(rows, generation)) return false;
         new android.os.Handler(android.os.Looper.getMainLooper()).post(this::appendFromTail);
         return true;
     }

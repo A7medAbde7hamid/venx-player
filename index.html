@@ -3,6 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<script>
+  // Before anything else, and before the first paint: the language the app will speak.
+  // The boot-failure screen exists for a launch where the database will not open, and it
+  // cannot read the saved choice from there, so the choice lives in localStorage and the
+  // default is the app's own default - Arabic - rather than the English the markup ships
+  // with. A returning user sees their own language here; a first launch sees Arabic.
+  try {
+    var savedLang = localStorage.getItem('venx.lang');
+    var bootLang = (savedLang === 'en' || savedLang === 'ar') ? savedLang : 'ar';
+    document.documentElement.lang = bootLang;
+    document.documentElement.dir = bootLang === 'ar' ? 'rtl' : 'ltr';
+  } catch (e) { /* storage that will not read leaves the markup's own value */ }
+</script>
 <title>Venx</title>
 <meta name="description" content="Venx is a local-first music player. Your library stays on your device.">
 <meta name="theme-color" content="#08080b">

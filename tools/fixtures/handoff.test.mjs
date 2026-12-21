@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 
 const { Continuation, handOff, tailVerdict } = await import('../../js/continuation.js');
 
+// NEW-MODULE TESTS, not regression tests. handOff() and tailVerdict() do not exist at
+// 23f8f8c, so this file cannot run against the old code and it is not evidence that the
+// old code failed. What each test does prove is that the new rule behaves as stated,
+// including the two cases that were wrong before: a tail reported as success when only
+// part of it landed, and an explicit zero read as a whole batch.
+//
 // The queue path asks the phone to hold the rest of a selection. Two things used to be
 // wrong with the answer: a call that never came back left the page waiting for ever (it
 // killed the process before 0.2.263, which at least ended), and a tail that stopped

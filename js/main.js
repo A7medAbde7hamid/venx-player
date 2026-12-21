@@ -1543,11 +1543,12 @@ async function boot() {
   // database is the thing that failed.
   try {
     const saved = localStorage.getItem('venx.lang');
-    const want = saved === 'en' || saved === 'ar' ? saved : null;
-    if (want) {
-      document.documentElement.lang = want;
-      document.documentElement.dir = want === 'ar' ? 'rtl' : 'ltr';
-    }
+    // The app's default is Arabic, and it is the same default the pre-boot script in
+    // index.html applies. Null here meant the failure screen read the markup's English
+    // on a first launch, which is not what this app defaults to.
+    const want = saved === 'en' || saved === 'ar' ? saved : 'ar';
+    document.documentElement.lang = want;
+    document.documentElement.dir = want === 'ar' ? 'rtl' : 'ltr';
   } catch { /* storage that will not read is not a boot failure */ }
   try {
     // The language comes first, and it is inside this try because loading it opens the

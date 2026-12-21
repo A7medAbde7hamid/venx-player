@@ -125,6 +125,40 @@ public class TailStoreTest {
         assertTrue(store.isPageOwned(12));
     }
 
+    @Test public void aReHandAfterThePageAppendedTakesOwnershipBack() {
+        TailStore<String> store = new TailStore<>();
+        store.setGeneration(14);
+        assertTrue(store.accept(rows(6), 14));
+        store.markPageOwned(14);            // a top-up ran, so the page is appending
+        assertFalse("new rows for the same continuation are refused",
+                store.append(rows(2), 14));
+        // A shuffle or a repeat change sends a replacement, and that is the page handing
+        // the continuation back. Refusing it left the phone playing the old order with
+        // nothing on screen to say so - the regression this test exists for.
+        assertTrue(store.replace(rows(4), 14));
+        assertEquals(4, store.remaining());
+        assertFalse(store.isPageOwned(14));
+    }
+
+    @Test public void aGenerationThatComesRoundAgainIsNotStillPageOwned() {
+        TailStore<String> store = new TailStore<>();
+        store.setGeneration(15);
+        store.markPageOwned(15);
+        store.setGeneration(15);            // a reloaded page reusing the counter
+        assertFalse(store.isPageOwned(15));
+        assertTrue(store.accept(rows(3), 15));
+        assertEquals(3, store.remaining());
+    }
+
+    @Test public void aFailedAppendReleasesThePageOwnedMark() {
+        TailStore<String> store = new TailStore<>();
+        store.setGeneration(16);
+        store.markPageOwned(16);
+        store.clearPageOwned(16);           // addMediaItems threw: nothing was appended
+        assertTrue(store.accept(rows(3), 16));
+        assertEquals(3, store.remaining());
+    }
+
     @Test public void thePageOwningOneSelectionDoesNotAffectTheNext() {
         TailStore<String> store = new TailStore<>();
         store.setGeneration(12);

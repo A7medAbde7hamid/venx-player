@@ -2773,7 +2773,8 @@ export async function openEqualizerSheet() {
           ${bands.map((v, i) => `
             <div class="eq-band">
               <span class="eq-freq">${EQ_FREQS[i] >= 1000 ? (EQ_FREQS[i] / 1000) + 'k' : EQ_FREQS[i]}</span>
-              <input type="range" class="eq-slider" data-eq="${i}" min="-12" max="12" step="1" value="${v}">
+              <input type="range" class="eq-slider" data-eq="${i}" min="-12" max="12" step="1" value="${v}"
+                     aria-label="${esc(t('eqBand')(EQ_FREQS[i]))}">
               <span class="eq-db" id="eqDb${i}">${v > 0 ? '+' : ''}${v}</span>
             </div>`).join('')}
         </div>

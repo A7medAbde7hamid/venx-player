@@ -1301,7 +1301,14 @@ public class VenxMediaPlugin extends Plugin {
                 boolean redundant = took && svc.tailIsAuthoritative(gen);
                 JSObject ret = new JSObject();
                 ret.put("ok", took);
-                if (!took) ret.put("error", svc == null ? "service" : "stale");
+                if (!took) {
+                    // Three different refusals, three different words: the service was not
+                    // there, the generation has moved on, or the page owns this
+                    // continuation itself. Calling all three "stale" made the next
+                    // debugging pass read a current selection as an old one.
+                    ret.put("error", svc == null ? "service"
+                            : (svc.tailIsPageOwned(gen) ? "page-owns" : "stale"));
+                }
                 ret.put("count", took && !redundant ? list.size() : 0);
                 if (redundant) ret.put("redundant", true);
                 call.resolve(ret);
@@ -1519,8 +1526,9 @@ public class VenxMediaPlugin extends Plugin {
         final int gen = call.getInt("gen", 0);
         onMain(() -> {
             JSObject ret = new JSObject();
+            MediaPlaybackService svcGen = null;
             try {
-                MediaPlaybackService svcGen = MediaPlaybackService.get();
+                svcGen = MediaPlaybackService.get();
                 if (svcGen != null && gen != svcGen.queueGeneration()) {
                     ret.put("ok", false); ret.put("error", "stale"); call.resolve(ret); return;
                 }
@@ -1528,9 +1536,6 @@ public class VenxMediaPlugin extends Plugin {
                 if (p == null || items == null || items.length() == 0) {
                     ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return;
                 }
-                // These rows are the page's to append. Saying so here is what stops a
-                // tail that timed out and then landed from adding them a second time.
-                if (svcGen != null) svcGen.pageOwnsTail(gen);
                 java.util.List<MediaItem> list = new java.util.ArrayList<>();
                 for (int i = 0; i < items.length(); i++) {
                     org.json.JSONObject row = items.getJSONObject(i);
@@ -1544,9 +1549,14 @@ public class VenxMediaPlugin extends Plugin {
                             .setMediaMetadata(meta.build()).build());
                 }
                 p.addMediaItems(list);
+                // Marked only once the rows are in the timeline: marking first meant a
+                // failed append left the generation page-owned with nothing appended, and
+                // every later tail for it refused.
+                if (svcGen != null) svcGen.pageOwnsTail(gen);
                 ret.put("ok", true);
                 ret.put("count", list.size());
             } catch (Throwable e) {
+                if (svcGen != null) svcGen.pageReleasedTail(gen);
                 lastError = "appendQueueItems: " + e;
                 ret.put("ok", false);
                 ret.put("error", String.valueOf(e.getMessage()));

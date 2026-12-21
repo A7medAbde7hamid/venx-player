@@ -4,7 +4,7 @@ import { t, tf } from './i18n.js';
 import { bus, clamp, fmtTime, toast, ensureArt } from './ui.js';
 import { getMeta, setMeta, getSettings, setSettings } from './db.js';
 import { native } from './native.js';
-import { Continuation, tailRows, rehandRows, chunksOf, handOff } from './continuation.js';
+import { Continuation, tailRows, rehandRows, chunksOf, handOff, answer } from './continuation.js';
 
 const audio = () => document.getElementById('audio');
 const isNative = () => native.available();
@@ -62,6 +62,10 @@ export const player = {
   _persistTimer: null,
   _sleepTimer: null,
 };
+
+// The selection counter continues from the last page load, never from 1 again. See
+// bumpQueueGen: the phone refuses a tail it has already seen owned by the page.
+try { player._queueGen = Number(localStorage.getItem('venx.qgen')) || 0; } catch { player._queueGen = 0; }
 
 // What counts as listening: position that moved forward while playing. A jump
 // is a seek, a long gap is a stall or a backgrounded tab, and neither is time
@@ -309,7 +313,7 @@ export async function setQueue(tracks, startIndex = 0, context = 'Library', { au
   // previous in the notification work, and what keeps playing across tracks
   // with the screen off. One item at a time stays as the fallback.
   player._nativeQueue = false;
-  player._queueGen = (Number(player._queueGen) || 0) + 1;
+  bumpQueueGen();
   if (isNative() && player.queue.length > 1) {
     const ok = await handQueueToNative();
     if (ok) return;
@@ -411,8 +415,11 @@ async function handQueueToNative() {
     player._seedEnd = at + seedRows.length;
     player._cont = new Continuation(player._queueGen, player._seedEnd);
     const pending = native.setPlaylist(seed, 0, 0, pressAt, player._queueGen);
-    const res = await Promise.race([pending, new Promise((r) => setTimeout(() => r(null), 150))]);
-    if (res && !res.ok && res.error !== 'superseded') return false;
+    // The seed keeps its 150ms window, and it is a deadline like any other: a call that
+    // never answers is reported as no-answer and the tap carries on with the fallback,
+    // which is what the null from the old race meant.
+    const res = await answer(() => pending, 150);
+    if (res && !res.ok && res.error !== 'superseded' && res.error !== 'no-answer') return false;
     if (res && res.error === 'superseded') return true;      // a newer tap owns the player
     pending.then((late) => {
       // A late failure used to leave a spinner and no sound: the 150ms path had already
@@ -454,6 +461,17 @@ async function handQueueToNative() {
   } catch { return false; }
 }
 
+// The selection counter is what the phone compares a tail against. It used to restart at
+// 1 with every page load, so a reloaded page could hand the phone a generation it had
+// already seen - and once a generation could be marked page-owned, that tail was refused
+// for the rest of the session. It is persisted and only ever moves forward.
+function bumpQueueGen() {
+  const next = (Number(player._queueGen) || 0) + 1;
+  player._queueGen = next;
+  try { localStorage.setItem('venx.qgen', String(next)); } catch { /* it still moves */ }
+  return next;
+}
+
 function buildShuffleOrder() {
   const n = player.queue.length;
   const idx = Array.from({ length: n }, (_, i) => i);
@@ -479,7 +497,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   const track = player.queue[player.index];
   if (!track) return;
   const token = supersedeLoads();
-  player._queueGen = (Number(player._queueGen) || 0) + 1;
+  bumpQueueGen();
   const pressAt = performance.now();
   player._pressAt = pressAt;
   player.current = track;
@@ -527,14 +545,14 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       player._cont = new Continuation(player._queueGen, player._seedEnd);
       player._nativeBase = seedRows[0] ?? player.index;
       const res = seedRows.length > 1
-        ? await native.setPlaylist(seedRows.map((qi) => nativeItem(player.queue[qi])), 0, seek || 0, player._pressAt || 0, player._queueGen)
-        : await native.load({
+        ? await answer(() => native.setPlaylist(seedRows.map((qi) => nativeItem(player.queue[qi])), 0, seek || 0, player._pressAt || 0, player._queueGen))
+        : await answer(() => native.load({
           uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
           title: track.title, artist: sessionArtist(track), album: track.album || '',
           position: seek || 0,
           t0: player._pressAt || 0,
           gen: player._queueGen,
-        });
+        }));
       if (token !== loadToken) return;          // it began, but a newer tap wins
       if (!res?.ok) throw new Error(res?.message || 'native load failed');
       artPromise.then((art) => { if (art && token === loadToken) native.setArt?.(art); }).catch(() => {});
@@ -853,9 +871,16 @@ function rehandOrder() {
     wait: 2500,
   }).then((v) => {
     if (player._cont !== cont) return;
-    if (!v.ok) import('./diag.js').then((d) => d.playback('rehand', {
+    if (v.ok) return;
+    import('./diag.js').then((d) => d.playback('rehand', {
       ok: false, landed: v.landed, expected: v.expected, error: v.error || '',
     })).catch(() => {});
+    // A dropped re-hand used to be a diagnostic only: the phone kept the order it had
+    // before the shuffle, and nothing on screen said so. Said once, like the tail.
+    if (!player._tailTold) {
+      player._tailTold = true;
+      toast(t('queueTailFailed'), 5000);
+    }
   }).catch(() => {});
 }
 

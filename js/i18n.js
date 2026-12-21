@@ -470,7 +470,6 @@ const STR = {
     addedDevice: (n) => `Added ${n} tracks from this device`, libraryUpToDate: 'Library is already up to date',
     refreshed: (n) => `Refreshed ${n} tracks`,
     diagHelp: 'If a scan finds nothing, mediaRows tells us whether Android itself has indexed any audio. withCover says how many of your files carry a cover we could read.',
-    diagHelp2: '',
     fetchCovers: 'هات الأغلفة الناقصة', fetchCoversHint: 'بيدوّر على غلاف لكل أغنية من غير غلاف، وبيحطّه بس لو مفيش حاجة موجودة.',
     clearCovers: 'امسح الأغلفة اللي اتجابت', clearCoversHint: 'بيشيل بس الأغلفة اللي التطبيق جابها. أغلفتك متتمسحش.',
     tCoversStart: (n) => `بيدوّر على ${n} غلاف…`, tCoversDone: (f, m) => `اتجاب ${f} غلاف${m ? `، ${m} ملقاش` : ''}`,
@@ -1964,4 +1963,10 @@ Object.assign(STR.ar, {
   clearQueue: 'فضّي الطابور',
   queueCleared: 'الطابور اتفضّى',
   diagLibraryCount: 'الأغاني: {visible} ظاهرة، {hidden} مخفية كتسجيلات، {total} في قاعدة البيانات',
+});
+Object.assign(STR.ar, {
+  eqBand: (hz) => `نطاق ${hz} هرتز`,
+});
+Object.assign(STR.en, {
+  eqBand: (hz) => `${hz} Hz band`,
 });

@@ -139,23 +139,31 @@ export function tailVerdict(expected, landed) {
  * is therefore treated exactly like a refusal: the phone does not own the rows, the page
  * takes them back, and the cursor advances only by what actually landed.
  */
+/**
+ * One bridge call with a deadline. A call that never answers used to kill the process and
+ * now would simply never settle, so every call in the queue path goes through this: the
+ * deadline always produces an answer, and an answer that arrives afterwards cannot
+ * reopen it.
+ */
+export async function answer(call, wait = 2500) {
+  let timer = null;
+  const deadline = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ ok: false, error: 'no-answer', expired: true }), wait);
+  });
+  try {
+    const settled = Promise.resolve()
+      .then(call)
+      .then((r) => r || { ok: false, error: 'absent' })
+      .catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
+    return await Promise.race([settled, deadline]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function handOff({ expected = 0, first = [], more = [], gen = 0, cont = null,
                                 chunk = 400, send = {}, wait = 2500, acknowledge = true } = {}) {
-  const ask = async (fn) => {
-    let timer = null;
-    const deadline = new Promise((resolve) => {
-      timer = setTimeout(() => resolve({ ok: false, error: 'no-answer', expired: true }), wait);
-    });
-    try {
-      const call = Promise.resolve()
-        .then(fn)
-        .then((r) => r || { ok: false, error: 'absent' })
-        .catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
-      return await Promise.race([call, deadline]);
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-  };
+  const ask = (fn) => answer(fn, wait);
 
   const handBack = (landed) => {
     // With acknowledge:false the caller owns the continuation's bookkeeping - an append
