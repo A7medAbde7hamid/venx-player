@@ -80,6 +80,12 @@ export async function diagLines(d, sum) {
   // the last keyed message and whether it was taken back: a toast that is gone from
   // the screen leaves nothing else behind, so the retraction is recorded too
   if (sum.toast) push(tf('diagToast', { state: `${sum.toast.key} ${sum.toast.state}` }));
+  // What Android itself has indexed against what the library holds. A scan that skipped a
+  // folder was only caught a launch later, by the upgrade snapshot's count, and even then
+  // it said a number had dropped without saying what was missing.
+  if (Number(d.mediaRows) >= 0 && Number.isFinite(sum.library)) {
+    push(tf('diagMediaRows', { android: Number(d.mediaRows), library: Number(sum.library) }));
+  }
 
   // the app's own record of itself
   const self = sum.self;

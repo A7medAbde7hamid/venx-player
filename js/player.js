@@ -366,75 +366,6 @@ function logTimeline(where) {
   }).catch(() => {});
 }
 
-function landFullQueue(track, pressAt) {
-  const deadline = performance.now() + 3000;
-  let tries = 0;
-  const attempt = () => {
-    if (player.current !== track) return;                 // a newer tap owns the player
-    if (player.loading && performance.now() < deadline) { setTimeout(attempt, 80); return; }
-    if (player.current !== track) return;
-    pushQueueToPlayer().then((res) => {
-      // The push used to fail into silence three times and leave the phone holding one
-      // item while the screen showed 224. The answer is written down now, with the
-      // numbers, so the next report says which of the two it was.
-      import('./diag.js').then((d) => d.playback('queue-push', {
-        ok: !!res?.ok, sent: player.queue.length, got: Number(res?.count || 0),
-        error: String(res?.error || ''), ms: Number(res?.ms || 0),
-      })).catch(() => {});
-      if (!res?.ok) {
-        const refused = new Error('queue push refused');
-        refused.unknown = !!res?.unknown;      // silence is not a refusal, and is not retried
-        throw refused;
-      }
-      if (Number(res?.count || 0) < Math.min(player.queue.length, 2)) throw new Error('queue landed short');
-      if (player.current !== track) return;
-      // The phone took every row, or it did not. The flag is set from the count the push
-      // reported, not from the call having answered: a truncated timeline that the page
-      // believes is whole is worse than a slow one.
-      if (Number(res?.count || 0) !== player.queue.length) {
-        import('./diag.js').then((d) => d.playback('queue-short', {
-          where: 'land', sent: player.queue.length, landed: Number(res?.count || 0),
-        })).catch(() => {});
-        return;
-      }
-      player._nativeQueue = true;
-      player._nativeBase = 0;            // the whole queue is on the phone, from row 0
-      // And the phone's rows are now the queue, not the seed window. Leaving the seed
-      // here made every transition after the queue landed map through it: row 0 was the
-      // identity by luck, every other row moved by the window's start.
-      player._nativeRows = null;
-      // The queue landed, so whatever was said about the tail or the push is no longer
-      // true: a message that outlives the failure it described is the same lie as
-      // silence was, in the other direction.
-      withdrawToast('queue-push');
-      withdrawToast('tail');
-      const ms = Math.round(performance.now() - pressAt);
-      import('./diag.js').then((d) => d.playback('queue-ready', { ms, items: player.queue.length })).catch(() => {});
-      logTimeline('queue-landed');
-    }).catch((err) => {
-      // A push the phone never answered is unknown, not failed: sending again would replace
-      // a timeline that may already be the right one, which is what he hears as the song
-      // restarting. Unknown is written down and left alone.
-      if (err && err.unknown) {
-        import('./diag.js').then((d) => d.playback('queue-unknown', { items: player.queue.length })).catch(() => {});
-        return;
-      }
-      // One failed push used to leave the service holding a single item for the rest of
-      // the session, and with one item the shade offers no next button. Keep trying a
-      // few times, then say so where Device check can read it.
-      if (++tries <= 3 && player.current === track) { setTimeout(attempt, 500); return; }
-      import('./diag.js').then((d) => d.playback('queue-failed', { tries })).catch(() => {});
-      // The same treatment the tail failure got: if the phone never took the queue, next
-      // and previous stop working with the app closed, and silence leaves him pressing a
-      // button that looks fine. Its own sentence and its own name: "the queue" and "the
-      // rest of the queue" are two different failures, and one message for both was
-      // unreadable without the log. Keyed, so a later push that works takes it back.
-      toast(t('queuePushFailed'), 6000, 'queue-push');
-    });
-  };
-  setTimeout(attempt, 60);
-}
-
 async function handQueueToNative() {
   const start = player.index;
   const track = player.queue[start];
@@ -499,12 +430,20 @@ async function handQueueToNative() {
     // only if this is still the track that is playing: a cover that arrives after a
     // skip must not land on the next track
     native.artDataUrl(track).then((a) => { if (a && player.current === track) native.setArt?.(a); }).catch(() => {});
-    // The queue is in place a moment after the sound, not before it. Until it lands
-    // next/previous fall back to the single-item path, which plays the right track -
-    // a skip in that window lands on the song he asked for, it just does not use the
-    // native queue for that one move.
+    // The rest of the queue goes on behind the sound, not over the top of it.
+    //
+    // It used to be a replacement: about 60 to 140 ms after the first note the page sent the
+    // whole queue and the phone rebuilt its timeline, which re-prepares the item that is
+    // playing. That is the restart he hears on every tap, and no argument passed to the
+    // replacement avoids it - media3 has no way to swap the items underneath a playing one.
+    // The tail appends instead. Nothing in this path touches the track that has started.
+    //
+    // What that costs: the phone holds the seed window plus the rows appended behind it, and
+    // the page owns that continuation, so a skip re-seeds rather than calling skipToIndex.
+    // With the app closed the phone still advances through the rows it holds. If the tail is
+    // refused, next and previous stop at the end of the seed and the message says so.
     player._nativeQueue = false;
-    landFullQueue(track, pressAt);
+    handTailToService(player._queueGen);
     player.current = track;
     player.loading = true;      // the ticker clears it, and logs the tap's ms
     player._trackStartAt = performance.now();
@@ -1454,6 +1393,12 @@ async function pushQueueToPlayer() {
     import('./diag.js').then((d) => d.playback('queue-stale-answer', { gen })).catch(() => {});
     return { ok: false, stale: true };
   }
+  // The answer is written down where Device check can read it, from the one place that
+  // sends: the count that landed, the time it took, and why it did not land when it did not.
+  import('./diag.js').then((d) => d.playback('queue-push', {
+    ok: !!res?.ok, sent: player.queue.length, got: Number(res?.count || 0),
+    error: String(res?.error || ''), ms: tookMs,
+  })).catch(() => {});
   if (res && res.error === 'no-answer') {
     import('./diag.js').then((d) => d.playback('queue-unknown', { items: player.queue.length })).catch(() => {});
     bus.emit('queueStale');
@@ -1461,6 +1406,10 @@ async function pushQueueToPlayer() {
   }
   if (!res?.ok) {
     bus.emit('queueStale');
+    // Said, not swallowed: the phone refused the queue, so next and previous stop working
+    // with the app closed until something puts it on. Keyed, so a later push that works
+    // takes the sentence back.
+    toast(t('queuePushFailed'), 6000, 'queue-push');
     return { ok: false, refused: true, error: String(res?.error || '') };
   }
   // A replacement landed: the budget starts again, and the epoch moves so an insert that

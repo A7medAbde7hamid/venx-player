@@ -1306,7 +1306,7 @@ async function handleAction(act, el) {
       const d = await native.diagnostics();
       const { diagLines } = await import('./diag-lines.js');
       const diag = await import('./diag.js');
-      const sum = diag.summary();
+      const sum = { ...diag.summary(), library: lib.tracks.length };
       const withCover = lib.tracks.filter((t) => t.artId).length;
       const health = {
         tracks: lib.tracks.length,

@@ -696,15 +696,6 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static void openApp(Context context) {
-        try {
-            Intent open = new Intent(context, MainActivity.class)
-                    .putExtra("venx.open", "player")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            context.startActivity(open);
-        } catch (Throwable ignored) { /* nothing more to do */ }
-    }
-
     /**
      * Transport buttons are handed to the media session the way a headset button
      * is, not through a broadcast of our own. A media-button intent is delivered

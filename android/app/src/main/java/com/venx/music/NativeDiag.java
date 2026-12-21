@@ -69,16 +69,53 @@ public final class NativeDiag {
         try {
             android.content.SharedPreferences p =
                     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            String all = p.getString(key, "");
-            StringBuilder sb = new StringBuilder();
-            sb.append(where).append(": ").append(trim(scrub(what)));
-            if (all != null && !all.isEmpty()) {
-                String[] lines = all.split("\n");
-                int from = Math.max(0, lines.length - (max - 1));
-                for (int i = from; i < lines.length; i++) sb.append('\n').append(lines[i]);
-            }
-            p.edit().putString(key, sb.toString()).apply();
+            String line = where + ": " + trim(scrub(what));
+            p.edit().putString(key, collapse(p.getString(key, ""), line, max)).apply();
         } catch (Throwable ignored) { /* recording a failure must not fail */ }
+    }
+
+    private static final java.util.regex.Pattern REPEAT =
+            java.util.regex.Pattern.compile("^(.*) \\(x(\\d+)\\)$");
+
+    /**
+     * The record after adding one line.
+     *
+     * The same failure happening again and again is one fact, not forty: consecutive
+     * identical lines collapse into one carrying a count. Before this, a burst of the same
+     * failure filled the record and pushed out the line that explained why it was happening,
+     * which is the one anybody reads it for.
+     */
+    public static String collapse(String all, String line, int max) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        if (all != null && !all.isEmpty()) {
+            for (String l : all.split("\n")) if (!l.isEmpty()) lines.add(l);
+        }
+        if (!lines.isEmpty()) {
+            String last = lines.get(lines.size() - 1);
+            String base = last;
+            int n = 1;
+            java.util.regex.Matcher m = REPEAT.matcher(last);
+            if (m.matches()) {
+                base = m.group(1);
+                try { n = Integer.parseInt(m.group(2)); } catch (NumberFormatException ignored) { n = 1; }
+            }
+            if (base.equals(line)) {
+                lines.set(lines.size() - 1, base + " (x" + (n + 1) + ")");
+                return joinFrom(lines, max);
+            }
+        }
+        lines.add(line);
+        return joinFrom(lines, max);
+    }
+
+    private static String joinFrom(java.util.List<String> lines, int max) {
+        int from = Math.max(0, lines.size() - Math.max(1, max));
+        StringBuilder sb = new StringBuilder();
+        for (int i = from; i < lines.size(); i++) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(lines.get(i));
+        }
+        return sb.toString();
     }
 
     /** The last few failures, newest first, short enough for one screen line. */
