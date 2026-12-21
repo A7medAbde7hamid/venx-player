@@ -114,6 +114,11 @@ export async function playPreview(item) {
 export const SOURCES = {
   itunes: { label: 'iTunes catalog', short: 'iTunes', kind: 'preview' },
   archive: { label: 'Internet Archive', short: 'Archive', kind: 'full' },
+  // The Great 78 Project: 78rpm records digitised by the Archive, public domain, and the
+  // one place in a licensed catalogue where Arabic music exists in any number - 312 items
+  // for "arabic" alone. Same API, same host, same licence discipline as the rest of the
+  // Archive: the collection is the one that says the recording may be downloaded.
+  archive78: { label: 'Great 78 Project', short: '78rpm', kind: 'full' },
   commons: { label: 'Wikimedia Commons', short: 'Commons', kind: 'full' },
 };
 
@@ -130,10 +135,15 @@ function norm(s) {
 }
 
 // Internet Archive: public audio collections whose items may be downloaded.
-export async function searchArchive(query, { rows = 10 } = {}) {
+const ARCHIVE_SCOPE = {
+  archive: '(collection:(audio_music) OR collection:(etree) OR collection:(opensource_audio))',
+  archive78: '(collection:(georgeblood))',
+};
+
+export async function searchArchive(query, { rows = 10, source = 'archive' } = {}) {
   const q = String(query || '').trim();
   if (!q) return [];
-  const scoped = `(${q}) AND mediatype:(audio) AND (collection:(audio_music) OR collection:(etree) OR collection:(opensource_audio))`;
+  const scoped = `(${q}) AND mediatype:(audio) AND ${ARCHIVE_SCOPE[source] || ARCHIVE_SCOPE.archive}`;
   const url = 'https://archive.org/advancedsearch.php'
     + `?q=${encodeURIComponent(scoped)}`
     + '&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&fl%5B%5D=downloads'
@@ -151,7 +161,7 @@ export async function searchArchive(query, { rows = 10 } = {}) {
       art: `https://archive.org/services/img/${encodeURIComponent(id)}`,
       seconds: 0,
       preview: '',
-      source: 'archive',
+      source,
       full: true,
       url: '',
     };
@@ -216,7 +226,7 @@ export async function searchCommons(query, { rows = 10 } = {}) {
 export async function downloadUrlFor(item) {
   if (!item) return null;
   if (item.source === 'commons') return item.url || null;
-  if (item.source === 'archive') return archiveFileUrl(item.rawId);
+  if (item.source === 'archive' || item.source === 'archive78') return archiveFileUrl(item.rawId);
   return null;
 }
 
@@ -247,6 +257,7 @@ export async function searchAllSources(query, { previews = 20, full = 10 } = {})
   const jobs = [
     ['itunes', searchCatalog(q, { limit: previews })],
     ['archive', searchArchive(q, { rows: full })],
+    ['archive78', searchArchive(q, { rows: full, source: 'archive78' })],
     ['commons', searchCommons(q, { rows: full })],
   ];
   const settled = await Promise.allSettled(jobs.map(([, p]) => p));
