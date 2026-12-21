@@ -11,3 +11,8 @@ export const VERSION = { code: ${CODE:-0}, name: '${NAME}' };
 JS
 rm -rf www && mkdir -p www
 cp -r index.html manifest.webmanifest sw.js css js icons fonts demo www/
+# Four images in icons/ are for the store listing and for design review, not for the app:
+# nothing in the page, the manifest or the native resources names them, and together they
+# are 1.7 MB of a 11 MB APK. They stay in the repository; they do not ship.
+rm -f www/icons/preview-icon.png www/icons/preview-light.png www/icons/preview-small.png \
+      www/icons/icon-1024.png www/icons/p400.png

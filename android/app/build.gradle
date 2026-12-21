@@ -21,6 +21,10 @@ tasks.register('copyWebAssets', Copy) {
     into layout.projectDirectory.dir('src/main/assets/public')
     include 'index.html', 'manifest.webmanifest', 'sw.js'
     include 'css/**', 'icons/**', 'js/**', 'fonts/**'
+    // Store-listing and design-review images: nothing in the page, the manifest or the
+    // native resources names them, and together they are 1.7 MB of an 11 MB APK.
+    exclude 'icons/preview-icon.png', 'icons/preview-light.png', 'icons/preview-small.png'
+    exclude 'icons/icon-1024.png', 'icons/p400.png'
 }
 
 tasks.register('copyDemoAssets', Copy) {
@@ -56,8 +60,8 @@ android {
         applicationId "com.venx.music"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 276
-        versionName "0.2.267"
+        versionCode 278
+        versionName "0.2.269"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

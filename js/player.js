@@ -504,6 +504,14 @@ function buildShuffleOrder() {
 let loadToken = 0;
 function supersedeLoads() { loadToken += 1; return loadToken; }
 
+/** Stops the webview stream, if the fallback is the thing making sound. */
+function stopWebFallback() {
+  try {
+    const a = audio();
+    if (a && !a.paused) { a.pause(); a.removeAttribute('src'); a.load?.(); }
+  } catch { /* nothing was playing */ }
+}
+
 /** The web view's own audio, used only when the phone will not play at all. Returns true
  *  when sound started, so the caller knows whether to keep the error path. */
 async function webFallback(track) {
@@ -600,6 +608,9 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
           if (!late || !late.ok || token !== loadToken) return;
           answered = true;
           player.lastError = null;
+          // The backstop may already have started the webview stream. Two streams is the
+          // thing this was supposed to remove, not delay, so the fallback stops here.
+          stopWebFallback();
           import('./diag.js').then((d) => d.log('playback', { late: true })).catch(() => {});
         }).catch(() => {});
       }

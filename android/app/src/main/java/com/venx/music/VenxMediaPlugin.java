@@ -1524,6 +1524,11 @@ public class VenxMediaPlugin extends Plugin {
                     }
                 }
             }
+            // A named volume that is not in the list is not mounted: after a reboot with an
+            // SD card still out, Android does not list it at all. Reporting it as mounted
+            // made every track on it read as deleted, which is the case this check exists
+            // for.
+            return false;
         } catch (Throwable ignored) { /* an unreadable storage service is not evidence */ }
         return true;
     }
@@ -2894,6 +2899,50 @@ public class VenxMediaPlugin extends Plugin {
      * not allowed this app to install packages, the settings screen for that is
      * what opens, which is the only honest thing to show him.
      */
+    /** null when the downloaded package is signed by the same certificate as this app,
+     *  otherwise a short reason. Anything unreadable is refused: an update that cannot be
+     *  checked is not an update this app should hand to the installer. */
+    private String updateSignerMismatch(java.io.File apk) {
+        try {
+            android.content.pm.PackageManager pm = getContext().getPackageManager();
+            int flags = android.os.Build.VERSION.SDK_INT >= 28
+                    ? android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+                    : android.content.pm.PackageManager.GET_SIGNATURES;
+            android.content.pm.PackageInfo candidate = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+            if (candidate == null) return "unreadable";
+            android.content.pm.PackageInfo installed = pm.getPackageInfo(getContext().getPackageName(), flags);
+            java.util.List<String> want = signerDigests(installed);
+            java.util.List<String> got = signerDigests(candidate);
+            if (want.isEmpty() || got.isEmpty()) return "unsigned";
+            for (String d : got) if (!want.contains(d)) return "signer-mismatch";
+            return null;
+        } catch (Throwable err) {
+            NativeDiag.record(getContext(), "update-check", err);
+            return "unreadable";
+        }
+    }
+
+    private java.util.List<String> signerDigests(android.content.pm.PackageInfo info) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            android.content.pm.Signature[] sigs;
+            if (android.os.Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) {
+                sigs = info.signingInfo.hasMultipleSigners()
+                        ? info.signingInfo.getApkContentsSigners()
+                        : info.signingInfo.getSigningCertificateHistory();
+            } else {
+                sigs = info.signatures;
+            }
+            if (sigs != null) {
+                for (android.content.pm.Signature sig : sigs) {
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                    out.add(android.util.Base64.encodeToString(md.digest(sig.toByteArray()), android.util.Base64.NO_WRAP));
+                }
+            }
+        } catch (Throwable ignored) { /* an unreadable signature is caught by the caller */ }
+        return out;
+    }
+
     @PluginMethod
     public void installApk(PluginCall call) {
         try {
@@ -2920,6 +2969,19 @@ public class VenxMediaPlugin extends Plugin {
                     } catch (Throwable err) {
                         NativeDiag.record(getContext(), "install-permission", err);
                     }
+                    call.resolve(ret);
+                    return;
+                }
+                // The update comes from a feed the app cannot sign, so the one control that
+                // matters is the one Android itself enforces at install time: the package
+                // must carry the same signing certificate as the app already installed.
+                // Checking it here means a tampered download is refused with a sentence
+                // instead of being handed to the installer to fail silently.
+                String signerProblem = updateSignerMismatch(file);
+                if (signerProblem != null) {
+                    NativeDiag.note(getContext(), "update", "refused: " + signerProblem);
+                    ret.put("ok", false);
+                    ret.put("error", signerProblem);
                     call.resolve(ret);
                     return;
                 }

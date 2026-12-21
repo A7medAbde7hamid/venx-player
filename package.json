@@ -1,1 +1,18 @@
-{"name":"venx","type":"module","version":"0.1.0","private":true,"dependencies":{"@capacitor/android":"^6.2.4","@capacitor/cli":"^6.2.4","@capacitor/core":"^6.2.4"}}
+{
+  "name": "venx",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "check:deps": "node tools/dependency-check.mjs",
+    "check:a11y": "node tools/a11y-audit.mjs",
+    "check:i18n": "node tools/i18n-unused.mjs",
+    "check:exports": "node tools/unused-exports.mjs",
+    "test:js": "node --test tools/fixtures/*.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.4",
+    "@capacitor/cli": "6.2.4",
+    "@capacitor/core": "6.2.4"
+  }
+}

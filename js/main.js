@@ -1556,6 +1556,15 @@ async function boot() {
     document.documentElement.lang = want;
     document.documentElement.dir = want === 'ar' ? 'rtl' : 'ltr';
   } catch { /* storage that will not read is not a boot failure */ }
+  // The phone's selection counter is taken before anything can start a selection. The
+  // self-check runs on a 3.5s timer, which left a window where the page was behind.
+  if (native.available()) {
+    native.diagnostics().then((d) => {
+      if (d && Number.isFinite(Number(d.queueGeneration))) {
+        import('./player.js').then((m) => m.reconcileQueueGen(Number(d.queueGeneration))).catch(() => {});
+      }
+    }).catch(() => {});
+  }
   try {
     // The language comes first, and it is inside this try because loading it opens the
     // database: an index that will not open must land on the boot-failure screen, not on
