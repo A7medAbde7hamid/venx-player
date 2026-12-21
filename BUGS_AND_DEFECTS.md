@@ -7,20 +7,21 @@ summary.
 
 ## Closed in this cycle
 
-VX-032, VX-033, VX-034, VX-035, VX-036, VX-037, VX-038, VX-039, VX-040, VX-041, VX-042,
-VX-043, VX-044, VX-045, VX-046, VX-047, VX-048, VX-049, AX-01, AX-03, UX-01, DAT-01,
-DAT-02, I18N-01, PKG-01, SEC-03, DEP-01, DEP-02.
+VX-032 (tail path only), VX-033, VX-034, VX-035, VX-036, VX-037, VX-038, VX-039, VX-040,
+VX-041, VX-042, VX-043, VX-044, VX-045, VX-046, VX-047, VX-048, VX-049, AX-01, AX-03, UX-01,
+DAT-01, DAT-02, I18N-01, PKG-01, SEC-03, DEP-01, DEP-02.
 
-Four of those are closed at the desk and need a phone before they are called done: VX-044
-(the queue must not grow duplicates), VX-037 (a failed player build), VX-046 (a restarted
-service re-attaches its listener), DAT-01 (an unmounted card is not deleted music) and
-SEC-03 (a package with a foreign signer is refused). They are listed in
-`HARDWARE_TEST_PLAN.md`.
+Six of those are closed at the desk and need a phone before they are called done: VX-044
+(the queue must not grow duplicates), VX-035 (a repeat change re-hands the tail), VX-037 (a
+failed player build), VX-046 (a restarted service re-attaches its listener), DAT-01 (an
+unmounted card is not deleted music) and SEC-03 (a package with a foreign signer is
+refused). They are listed in `HARDWARE_TEST_PLAN.md`.
 
 ## Still open
 
 | ID | What it is | Why it is still open |
 |---|---|---|
+| VX-050 | `insertNext`, `addToQueue` and `removeFromQueue` await their bridge call with no deadline, and their failure path calls `pushQueueToPlayer` unbounded, so a call that never answers leaves the action stuck while the screen already shows the new order | Not fixed in this cycle; it is the same deadline treatment as the tail path, applied to three calls |
 | PRF-01 | A library refresh runs three passes over MediaStore | The cost is device-side. Measuring it here would produce a number from a different machine, which is worse than no number |
 | PRF-02 | The tail costs one bridge call per 400 rows, sequentially | The order is what makes the cursor accounting correct; changing it needs a device measurement first |
 | PRF-03 | DOMContentLoaded regressed from ~150 ms to ~420 ms between 0.2.219 and 0.2.255 | Not re-measured in this environment |
