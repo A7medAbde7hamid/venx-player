@@ -379,7 +379,7 @@ function landFullQueue(track, pressAt) {
       // numbers, so the next report says which of the two it was.
       import('./diag.js').then((d) => d.playback('queue-push', {
         ok: !!res?.ok, sent: player.queue.length, got: Number(res?.count || 0),
-        error: String(res?.error || ''),
+        error: String(res?.error || ''), ms: Number(res?.ms || 0),
       })).catch(() => {});
       if (!res?.ok) {
         const refused = new Error('queue push refused');
@@ -1439,10 +1439,15 @@ async function pushQueueToPlayer() {
   // One send, the phone's own answer, and a second send only if the phone refused. A call
   // that has not answered is not a call that failed, and every re-send is a replacement -
   // which restarts the item that is playing. Six restarts came out of one press that way.
+  // How long the phone took to answer, in the same units as the rest of the timing lines.
+  // This is the number that decides whether the whole queue can go on in the first call:
+  // it is the cost of a 152-row set, measured rather than estimated.
+  const sentAt = performance.now();
   const { result: res, stale } = await pushWithAnswer({
     send: push,
     current: () => gen === player._queueGen,
   });
+  const tookMs = Math.round(performance.now() - sentAt);
   if (stale) {
     // A newer selection owns the player. The answer was about a queue nobody is looking at
     // any more, and applying it would put a stale timeline under a different row.
@@ -1481,7 +1486,7 @@ async function pushQueueToPlayer() {
       sent: player.queue.length, landed,
     })).catch(() => {});
   }
-  return { ok: true, count: landed };
+  return { ok: true, count: landed, ms: tookMs };
 }
 
 // ---------- sleep timer ----------
