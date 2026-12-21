@@ -979,6 +979,15 @@ function topUpNativeWindow() {
 
 function onEnded() {
   if (player.sleep?.mode === 'track') { stopSleep(); pause(); seekTo(0); return; }
+  // Replacing the timeline makes the phone end the item it was on, and that arrives as an
+  // end a moment after a load. A track that has only just started cannot have ended.
+  if (performance.now() - (player._trackStartAt || 0) < 1200) {
+    import('./diag.js').then((d) => d.playback('advance-ignored', {
+      by: 'page', why: 'ended-just-started', index: player.index,
+      ms: Math.round(performance.now() - (player._trackStartAt || 0)),
+    })).catch(() => {});
+    return;
+  }
   // A transient "ended" - a playlist being replaced, an item that never opened - is not an
   // end. Advancing on one walked down the queue a track at a time, which is what a folder
   // tap did at 0.2.270: the first song played a moment and the next one started.
