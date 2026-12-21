@@ -5,6 +5,7 @@ import { bus, clamp, fmtTime, toast, ensureArt } from './ui.js';
 import { getMeta, setMeta, getSettings, setSettings } from './db.js';
 import { native } from './native.js';
 import { endIsReal } from './playbackrules.js';
+import { failureAction, isConsecutive } from './failpolicy.js';
 import { Continuation, tailRows, rehandRows, chunksOf, handOff, answer } from './continuation.js';
 
 const audio = () => document.getElementById('audio');
@@ -174,7 +175,11 @@ export function initPlayer({ resolve }) {
         if (player._pressAt) {
           const ms = Math.round(performance.now() - player._pressAt);
           player._pressAt = 0;
-          import('./diag.js').then((d2) => d2.playback('started', { ms })).catch(() => {});
+          // A track that started playing is proof the run of failures is over: waiting for a
+      // five-second gap would count a folder where every other file is broken as a run.
+      failedInARow = 0;
+      failedAt = 0;
+      import('./diag.js').then((d2) => d2.playback('started', { ms })).catch(() => {});
         }
       }
       bus.emit('time', { t: player._pos, d: player._dur });
@@ -209,10 +214,11 @@ export function initPlayer({ resolve }) {
       player.lastError = msg;
       // A track that cannot play must never stop an album. Consecutive failures are counted
       // so a broken folder cannot run through every row in silence either.
-      failedInARow = (failedAt && performance.now() - failedAt < 5000) ? failedInARow + 1 : 1;
+      failedInARow = isConsecutive(failedAt, performance.now()) ? failedInARow + 1 : 1;
       failedAt = performance.now();
       const stuck = player.current;
-      if (failedInARow <= 3 && player.index < player.queue.length - 1) {
+      const action = failureAction({ consecutive: failedInARow, index: player.index, length: player.queue.length });
+      if (action.advance) {
         setTimeout(() => {
           if (player.current !== stuck) return;
           import('./diag.js').then((d) => d.playback('advance', {
@@ -220,7 +226,9 @@ export function initPlayer({ resolve }) {
           })).catch(() => {});
           next(true);
         }, 300);
-      } else if (failedInARow > 3) {
+      } else if (action.say) {
+        // Also when the failed row is the last one: nowhere to advance to is still a thing
+        // to say, not silence.
         toast(t('playbackFailedPlain'), 6000);
       }
       import('./diag.js').then((d) => d.log('playback-error', { where: 'native', message: msg })).catch(() => {});
@@ -1342,7 +1350,24 @@ async function pushQueueToPlayer() {
     return await native.setPlaylist(player.queue.map(nativeItem), player.index, Math.round(pos * 1000), 0, player._queueGen, true);
   };
   try {
-    let res = await push();
+    // Bounded like every other call in this path. A late insert that lands after a completed
+    // push would leave its row in the timeline twice, so a push that did not answer is
+    // followed by one replacement push - the operation that rewrites the timeline rather
+    // than adding to it.
+    let res = await answer(() => push(), 2500);
+    if (res && res.error === 'no-answer') {
+      import('./diag.js').then((d) => d.playback('queue-push-late', { sent: player.queue.length })).catch(() => {});
+      setTimeout(() => {
+        push().then((late) => {
+          if (late && late.ok) {
+            player._nativeQueue = true;
+            import('./diag.js').then((d) => d.playback('queue-push-replaced', { count: player.queue.length })).catch(() => {});
+          }
+        }).catch(() => {});
+      }, 1500);
+      bus.emit('queueStale');
+      return false;
+    }
     if (!res?.ok) {
       // The service is often just not up yet - after a process kill, or while it
       // is starting. One retry covers that; the old code threw the answer away
