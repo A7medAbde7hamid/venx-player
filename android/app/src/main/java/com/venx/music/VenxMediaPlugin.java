@@ -88,6 +88,7 @@ public class VenxMediaPlugin extends Plugin {
     // itemChanged stopped reaching the page. The closures also capture the player they
     // were attached to, so the identity has to be the instance, and the two listeners
     // need one each or the first would block the second.
+    private boolean volumeUnknownTold = false;
     private ExoPlayer itemListenersOn = null;
     private ExoPlayer errorListenersOn = null;
 
@@ -1556,7 +1557,17 @@ public class VenxMediaPlugin extends Plugin {
                 // volume it lives on is not mounted right now. An SD card that is out is
                 // not a deleted track, and marking it deleted told him his music had
                 // vanished when it was sitting in a drawer.
-                if (!there && !volumeMounted(volumeOf(Uri.parse(uri)))) {
+                String volume = volumeOf(Uri.parse(uri));
+                if (!there && !volumeMounted(volume)) {
+                    // Below Android 10, and on any uri whose volume segment does not match,
+                    // this answer is "unknown" for a file that really is gone - so the
+                    // missing badge will not appear. Said once, where it can be read,
+                    // instead of being left for someone to discover.
+                    if (!volumeUnknownTold) {
+                        volumeUnknownTold = true;
+                        NativeDiag.note(getContext(), "exists",
+                                "unknown volume=" + (volume == null ? "none" : volume));
+                    }
                     ret.put("ok", false);
                     ret.put("error", "volume");
                     call.resolve(ret);
@@ -2910,9 +2921,12 @@ public class VenxMediaPlugin extends Plugin {
                     : android.content.pm.PackageManager.GET_SIGNATURES;
             android.content.pm.PackageInfo candidate = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
             if (candidate == null) return "unreadable";
+            // A package with another name is another app, however it is signed: Android
+            // would offer to install it beside this one instead of updating it.
+            if (!getContext().getPackageName().equals(candidate.packageName)) return "package-mismatch";
             android.content.pm.PackageInfo installed = pm.getPackageInfo(getContext().getPackageName(), flags);
-            java.util.List<String> want = signerDigests(installed);
-            java.util.List<String> got = signerDigests(candidate);
+            java.util.List<String> want = signerDigests(installed, false);
+            java.util.List<String> got = signerDigests(candidate, false);
             if (want.isEmpty() || got.isEmpty()) return "unsigned";
             for (String d : got) if (!want.contains(d)) return "signer-mismatch";
             return null;
@@ -2922,12 +2936,15 @@ public class VenxMediaPlugin extends Plugin {
         }
     }
 
-    private java.util.List<String> signerDigests(android.content.pm.PackageInfo info) {
+    /** The signers of this package. current=true asks for the signer the package carries
+     *  now; false asks for the whole history, which is more permissive than Android's own
+     *  upgrade rule and must not be used to decide whether an update may install. */
+    private java.util.List<String> signerDigests(android.content.pm.PackageInfo info, boolean current) {
         java.util.List<String> out = new java.util.ArrayList<>();
         try {
             android.content.pm.Signature[] sigs;
             if (android.os.Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) {
-                sigs = info.signingInfo.hasMultipleSigners()
+                sigs = (!current || info.signingInfo.hasMultipleSigners())
                         ? info.signingInfo.getApkContentsSigners()
                         : info.signingInfo.getSigningCertificateHistory();
             } else {

@@ -1559,11 +1559,15 @@ async function boot() {
   // The phone's selection counter is taken before anything can start a selection. The
   // self-check runs on a 3.5s timer, which left a window where the page was behind.
   if (native.available()) {
-    native.diagnostics().then((d) => {
+    // Awaited, not fired and forgotten: a selection started in the first milliseconds would
+    // otherwise still hand the phone a generation it has already finished with.
+    try {
+      const d = await native.diagnostics();
       if (d && Number.isFinite(Number(d.queueGeneration))) {
-        import('./player.js').then((m) => m.reconcileQueueGen(Number(d.queueGeneration))).catch(() => {});
+        const m = await import('./player.js');
+        m.reconcileQueueGen(Number(d.queueGeneration));
       }
-    }).catch(() => {});
+    } catch { /* the self-check repeats this on the 3.5s timer */ }
   }
   try {
     // The language comes first, and it is inside this try because loading it opens the
