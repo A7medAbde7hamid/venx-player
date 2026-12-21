@@ -53,3 +53,13 @@ test('a burst behind an offer is bounded', () => {
   c.tick(8000);
   assert.deepEqual(q.next(), ['m6', 100]);
 });
+
+test('a second offer does not replace a live one', () => {
+  const c = clock();
+  const q = createToastQueue(c.now);
+  assert.equal(q.offer(8000), true);
+  // A second undo offer arriving inside the first one would take its button away, which
+  // is the same loss as a plain toast doing it.
+  assert.equal(q.offer(8000), false);
+  assert.equal(q.blocked(), true);
+});

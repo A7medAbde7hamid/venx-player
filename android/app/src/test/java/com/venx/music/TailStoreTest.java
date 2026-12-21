@@ -137,7 +137,10 @@ public class TailStoreTest {
         // nothing on screen to say so - the regression this test exists for.
         assertTrue(store.replace(rows(4), 14));
         assertEquals(4, store.remaining());
-        assertFalse(store.isPageOwned(14));
+        // The mark stays: a setTail that expired and then landed must still be refused,
+        // or the pre-shuffle rows would be appended behind the post-shuffle ones.
+        assertTrue(store.isPageOwned(14));
+        assertFalse(store.accept(rows(5), 14));
     }
 
     @Test public void aGenerationThatComesRoundAgainIsNotStillPageOwned() {

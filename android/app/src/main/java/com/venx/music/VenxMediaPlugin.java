@@ -706,6 +706,10 @@ public class VenxMediaPlugin extends Plugin {
         MediaPlaybackService svc = MediaPlaybackService.get();
         ret.put("session", svc == null ? "no service" : svc.describe());
         ret.put("playerState", svc == null ? "no service" : svc.playerState());
+        // The selection the phone is holding. The page takes the larger of this and its
+        // own at boot, so a page that lost its storage cannot fall behind and spend a
+        // selection per track catching up.
+        ret.put("queueGeneration", svc == null ? 0 : svc.queueGeneration());
         ret.put("loadLatencyMs", svc == null ? -1 : svc.loadLatency());
         // the play path, split: tap to service up, service up to first sound
         ret.put("playServiceMs", playServiceMs);
@@ -1488,6 +1492,42 @@ public class VenxMediaPlugin extends Plugin {
         } catch (Throwable vxErr) { fail(call, "removeQueueItem", vxErr); }
     }
 
+    /** The storage volume a MediaStore uri names, or null when the uri names none. */
+    private String volumeOf(Uri uri) {
+        try {
+            if (uri == null || !"media".equals(uri.getAuthority())) return null;
+            java.util.List<String> segments = uri.getPathSegments();
+            if (segments == null || segments.size() < 2) return null;
+            return segments.get(0);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** Whether the volume that holds a uri is mounted. Unknown counts as mounted: a
+     *  missing row on a volume we cannot identify is still best read as a missing file. */
+    private boolean volumeMounted(String volume) {
+        try {
+            if (volume == null || "external".equals(volume) || "external_primary".equals(volume)) {
+                return android.os.Environment.MEDIA_MOUNTED.equals(android.os.Environment.getExternalStorageState());
+            }
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.os.storage.StorageManager sm = (android.os.storage.StorageManager)
+                        getContext().getSystemService(android.content.Context.STORAGE_SERVICE);
+                if (sm != null) {
+                    for (android.os.storage.StorageVolume v : sm.getStorageVolumes()) {
+                        String name = null;
+                        try { name = v.getMediaStoreVolumeName(); } catch (Throwable ignored) {}
+                        if (volume.equals(name) || volume.equals(v.getUuid())) {
+                            return android.os.Environment.MEDIA_MOUNTED.equals(v.getState());
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) { /* an unreadable storage service is not evidence */ }
+        return true;
+    }
+
     /** Rows appended to the end of the phone's timeline, for a given selection. No
      *  index is read and then used, so there is nothing for a concurrent change to
      *  move them past. */
@@ -1507,6 +1547,16 @@ public class VenxMediaPlugin extends Plugin {
                         .query(Uri.parse(uri), new String[]{"_id"}, null, null, null);
                 boolean there = c != null && c.getCount() > 0;
                 if (c != null) c.close();
+                // No row means one of two very different things: the file is gone, or the
+                // volume it lives on is not mounted right now. An SD card that is out is
+                // not a deleted track, and marking it deleted told him his music had
+                // vanished when it was sitting in a drawer.
+                if (!there && !volumeMounted(volumeOf(Uri.parse(uri)))) {
+                    ret.put("ok", false);
+                    ret.put("error", "volume");
+                    call.resolve(ret);
+                    return;
+                }
                 ret.put("ok", true);
                 ret.put("exists", there);
             } catch (Throwable e) {

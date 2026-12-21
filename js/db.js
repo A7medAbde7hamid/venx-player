@@ -1,4 +1,5 @@
 // Venx — IndexedDB layer. One database, small focused stores.
+import { settingsHash, settingsFromRow } from './settingsguard.js';
 const DB_NAME = 'venx';
 const DB_VERSION = 3;
 
@@ -192,18 +193,46 @@ export const DEFAULTS = {
 };
 
 let settingsCache = null;
+let lastBackupHash = null;
 
 export async function getSettings() {
   if (settingsCache) return settingsCache;
-  const row = await db.get('meta', 'settings');
-  settingsCache = Object.assign({}, DEFAULTS, row?.v || {});
+  const row = await db.get('meta', 'settings').catch(() => null);
+  const good = settingsFromRow(row);
+  if (good) {
+    settingsCache = Object.assign({}, DEFAULTS, good);
+    return settingsCache;
+  }
+  // Missing is normal on a first launch. Damaged is not, and it must not look like a
+  // fresh install: try the copy kept for exactly this, then the defaults, and leave a
+  // line Device check can show.
+  const backup = await db.get('meta', 'settings.bak').catch(() => null);
+  const recovered = settingsFromRow(backup);
+  if (recovered) {
+    settingsCache = Object.assign({}, DEFAULTS, recovered);
+    import('./diag.js').then((d) => d.log('settings', { restored: true })).catch(() => {});
+    return settingsCache;
+  }
+  if (row) import('./diag.js').then((d) => d.log('settings', { damaged: true })).catch(() => {});
+  settingsCache = Object.assign({}, DEFAULTS);
   return settingsCache;
 }
 
 export async function setSettings(patch) {
   const cur = await getSettings();
   settingsCache = Object.assign({}, cur, patch);
-  await db.put('meta', { k: 'settings', v: settingsCache });
+  const prev = await db.get('meta', 'settings').catch(() => null);
+  const prevOk = settingsFromRow(prev);
+  await db.put('meta', { k: 'settings', v: settingsCache, h: settingsHash(settingsCache) });
+  // The previous good copy, so one bad write cannot take every preference with it. Written
+  // only when it actually differs, because the volume and the position pass through here.
+  if (prevOk) {
+    const hash = settingsHash(prevOk);
+    if (hash && hash !== lastBackupHash) {
+      lastBackupHash = hash;
+      await db.put('meta', { k: 'settings.bak', v: prevOk, h: hash });
+    }
+  }
   return settingsCache;
 }
 

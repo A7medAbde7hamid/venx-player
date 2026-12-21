@@ -465,6 +465,17 @@ async function handQueueToNative() {
 // 1 with every page load, so a reloaded page could hand the phone a generation it had
 // already seen - and once a generation could be marked page-owned, that tail was refused
 // for the rest of the session. It is persisted and only ever moves forward.
+/** The service's counter is the one that matters if it is ahead: a page that lost its
+ *  storage must not spend a selection per track catching up while playback drops to the
+ *  webview path. Ahead is safe, behind is not. */
+export function reconcileQueueGen(serviceGen) {
+  const svc = Number(serviceGen) || 0;
+  if (svc > (Number(player._queueGen) || 0)) {
+    player._queueGen = svc;
+    try { localStorage.setItem('venx.qgen', String(svc)); } catch { /* it still moves */ }
+  }
+}
+
 function bumpQueueGen() {
   const next = (Number(player._queueGen) || 0) + 1;
   player._queueGen = next;
@@ -492,6 +503,27 @@ function buildShuffleOrder() {
 // interrupted and then restarted by the load that was already on its way.
 let loadToken = 0;
 function supersedeLoads() { loadToken += 1; return loadToken; }
+
+/** The web view's own audio, used only when the phone will not play at all. Returns true
+ *  when sound started, so the caller knows whether to keep the error path. */
+async function webFallback(track) {
+  try {
+    const path = await native.stageFile(track.uri || `content://media/external/audio/media/${track.nativeId}`);
+    if (!path) return false;
+    const a = audio();
+    a.src = window.Capacitor.convertFileSrc(path);
+    a.playbackRate = player.rate;
+    a.volume = player.volume;
+    await a.play();
+    player.playing = true;
+    syncPlayState();
+    bus.emit('playback-error', `${player.lastError} (playing through the fallback)`);
+    toast(t('fallbackPlaying'), 3500);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   const track = player.queue[player.index];
@@ -544,17 +576,33 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       player._seedEnd = at + seedRows.length;
       player._cont = new Continuation(player._queueGen, player._seedEnd);
       player._nativeBase = seedRows[0] ?? player.index;
-      const res = seedRows.length > 1
-        ? await answer(() => native.setPlaylist(seedRows.map((qi) => nativeItem(player.queue[qi])), 0, seek || 0, player._pressAt || 0, player._queueGen))
-        : await answer(() => native.load({
+      const pending = seedRows.length > 1
+        ? native.setPlaylist(seedRows.map((qi) => nativeItem(player.queue[qi])), 0, seek || 0, player._pressAt || 0, player._queueGen)
+        : native.load({
           uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
           title: track.title, artist: sessionArtist(track), album: track.album || '',
           position: seek || 0,
           t0: player._pressAt || 0,
           gen: player._queueGen,
-        }));
+        });
+      const res = await answer(() => pending, 2500);
       if (token !== loadToken) return;          // it began, but a newer tap wins
-      if (!res?.ok) throw new Error(res?.message || 'native load failed');
+      // A call that has not answered is unknown, not failed. Bringing the service up is
+      // the slow part of a cold start, and calling that a failure started the webview
+      // fallback while the native call could still land - two players, one of them with no
+      // notification. It stays unknown until either the real answer arrives or the
+      // backstop below decides.
+      const unknown = !res || res.error === 'no-answer';
+      if (!unknown && !res.ok) throw new Error(res.error || res.message || 'native load failed');
+      let answered = !unknown;
+      if (unknown) {
+        pending.then((late) => {
+          if (!late || !late.ok || token !== loadToken) return;
+          answered = true;
+          player.lastError = null;
+          import('./diag.js').then((d) => d.log('playback', { late: true })).catch(() => {});
+        }).catch(() => {});
+      }
       artPromise.then((art) => { if (art && token === loadToken) native.setArt?.(art); }).catch(() => {});
       handTailToService(token);
       // the screen was already switched on the tap; this only settles the state
@@ -564,7 +612,16 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       syncPlayState();
       // the progress ticker clears loading the moment ExoPlayer is really
       // playing; this is the backstop for a file that never opens
-      setTimeout(() => { if (token === loadToken) setLoading(false); }, 6000);
+      setTimeout(() => {
+        if (token !== loadToken) return;
+        setLoading(false);
+        // Still nothing at all after the backstop: now the fallback is the only way there
+        // is sound, and it is entered with the reason written down.
+        if (!answered && !player.playing) {
+          player.lastError = 'native load did not answer within 6s';
+          webFallback(track).catch(() => {});
+        }
+      }, 6000);
       return;
     } catch (err) {
       console.warn('native playback failed', err);
@@ -573,21 +630,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       // Last resort: stage the one track in cache and let the web view play it.
       // It keeps sound working while the app is on screen, and the error stays
       // visible so the native path can be fixed rather than hidden.
-      try {
-        const path = await native.stageFile(track.uri || `content://media/external/audio/media/${track.nativeId}`);
-        if (path) {
-          const a = audio();
-          a.src = window.Capacitor.convertFileSrc(path);
-          a.playbackRate = player.rate;
-          a.volume = player.volume;
-          await a.play();
-          player.playing = true;
-          syncPlayState();
-          bus.emit('playback-error', `${player.lastError} (playing through the fallback)`);
-          toast(t('fallbackPlaying'), 3500);
-          return;
-        }
-      } catch { /* fall through */ }
+      if (await webFallback(track)) return;
       player.playing = false;
       syncPlayState();
       bus.emit('playback-error', player.lastError);

@@ -10,8 +10,14 @@ export function createToastQueue(now = () => Date.now()) {
   const MAX_WAITING = 4;
 
   return {
-    /** An offer with an undo button is on screen until this many ms have passed. */
-    offer(ms) { actionUntil = now() + ms; },
+    /** An offer with an undo button is on screen until this many ms have passed.
+     *  Returns false when an offer is already showing: two offers at once means the
+     *  first one's button vanishes, which is the same loss as a plain toast replacing it. */
+    offer(ms) {
+      if (actionUntil > now()) return false;
+      actionUntil = now() + ms;
+      return true;
+    },
     /** The offer was taken or expired. */
     clearOffer() { actionUntil = 0; },
     /** True while an offer owns the toast. */

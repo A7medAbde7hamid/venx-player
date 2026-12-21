@@ -323,6 +323,8 @@ function showToast(msg, ms) {
 
 function drainToasts() {
   if (toasts.blocked()) return;            // an offer is still on screen
+  const action = pendingActions.shift();
+  if (action) { showAction(action[0], action[1], action[2], action[3]); return; }
   const next = toasts.next();
   if (next) showToast(next[0], next[1]);
 }
@@ -334,7 +336,22 @@ export function toast(msg, ms = 2200) {
 
 // A toast with one way back. Used where an action is worth doing quickly but
 // not worth losing sleep over: the offer expires with the toast.
+let pendingActions = [];
+
 export function toastAction(msg, label, onAct, ms = 6000) {
+  const el = $('#toast');
+  if (!el) return;
+  if (toasts.blocked()) {
+    // An offer is already on screen. Replacing it would take its undo button away, which
+    // is the same loss UX-01 is about; this one waits its turn instead.
+    pendingActions.push([msg, label, onAct, ms]);
+    if (pendingActions.length > 2) pendingActions.shift();
+    return;
+  }
+  showAction(msg, label, onAct, ms);
+}
+
+function showAction(msg, label, onAct, ms) {
   const el = $('#toast');
   if (!el) return;
   el.innerHTML = `<span class="toast-msg"></span><button class="toast-act" type="button"></button>`;

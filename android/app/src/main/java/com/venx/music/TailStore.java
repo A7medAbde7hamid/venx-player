@@ -88,7 +88,9 @@ public final class TailStore<T> {
     public synchronized boolean replace(List<T> list, int gen) {
         if (gen != generation) return false;
         if (gen == authoritativeGen) return true;
-        if (gen == pageOwnedGen) pageOwnedGen = -1;
+        // It bypasses the page-owned check on purpose, and it does not clear the mark:
+        // clearing it would let a setTail that expired and then landed store the
+        // pre-shuffle rows behind the post-shuffle ones.
         return store(list, gen);
     }
 

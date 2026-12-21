@@ -1337,6 +1337,12 @@ async function runSelfCheck(reason) {
   if (!native.available()) return;
   try {
     const d = await native.diagnostics();
+    // The phone's selection counter wins if it is ahead of ours: a page whose storage was
+    // cleared must not hand the phone generations it has already finished with.
+    if (d && Number.isFinite(Number(d.queueGeneration))) {
+      const { reconcileQueueGen } = await import('./player.js');
+      reconcileQueueGen(Number(d.queueGeneration));
+    }
     const { position } = await import('./player.js');
     const diag = await import('./diag.js');
     diag.selfCheck(reason, {

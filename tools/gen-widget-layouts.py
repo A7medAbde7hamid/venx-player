@@ -74,7 +74,13 @@ def target_size(g):
     """
     n = int(g['count'])
     spacing = (g['btnW'] + g['gap']) if n > 1 else g['rowW']
-    return min(48.0, max(20.0, spacing - 2.0)), ROW_H
+    # The row may not cross the bar above it and may not stick out of the card below it.
+    # 1dp of air on each side of the space it actually has, capped at the 32dp that is
+    # worth tapping. The 4x1 card is the case that needed this: 32dp centred at h-15 put
+    # its bottom edge 1dp below the card.
+    room = min(g['rowCentreY'] - g['barY'], g['h'] - 1 - g['rowCentreY'])
+    height = min(ROW_H, max(20.0, 2.0 * room))
+    return min(48.0, max(20.0, spacing - 2.0)), height
 
 
 def layout(g, rtl, path):
