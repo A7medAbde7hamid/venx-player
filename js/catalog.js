@@ -52,35 +52,56 @@ export async function searchCatalog(query, { limit = 20 } = {}) {
 // disturbed by something that is not in the library.
 let el = null;
 let playingId = null;
+// Whether what is playing is the whole track rather than a clip: the countdown and the
+// button label both depend on it, and neither can guess it from the element.
+let playingFull = false;
 
 export function stopPreview() {
   if (el) { try { el.pause(); } catch { /* noop */ } }
   playingId = null;
+  playingFull = false;
 }
 
 export function previewing() { return playingId; }
 
-// The preview is a 30-second clip; it should never outlive the screen or fight
-// the library for the speaker.
+// What a preview means depends on the source: a clip where the source only serves a clip,
+// and the whole track where the source serves the whole file. The second is the one he
+// asked for - hear the song before deciding - and it needs no new source: Archive and
+// Commons both send the whole file with range requests and a CORS header.
+export function previewIsFull(item) {
+  return SOURCES[item?.source]?.kind === 'full';
+}
+
+// How much is left. A clip that does not report its length is 30 seconds; a whole track
+// that has not started reporting yet is not thirty seconds of anything, so it says 0 and
+// the screen shows no countdown rather than a wrong one.
 export function previewSecondsLeft() {
   if (!el || !playingId) return 0;
-  const dur = isFinite(el.duration) && el.duration > 0 ? el.duration : 30;
-  return Math.max(0, Math.round(dur - el.currentTime));
+  const known = isFinite(el.duration) && el.duration > 0;
+  if (!known) return playingFull ? 0 : 30;
+  return Math.max(0, Math.round(el.duration - el.currentTime));
 }
 
 export async function playPreview(item) {
   stopPreview();
-  if (!item?.preview) return { ok: false, error: 'no preview' };
+  if (!item) return { ok: false, error: 'no item' };
+  // A whole-file source plays the whole file. The URL is resolved the same way the
+  // download resolves it, so there is one answer to "where is this track".
+  const full = previewIsFull(item);
+  let src = full ? (item.url || await downloadUrlFor(item).catch(() => null)) : item.preview;
+  if (!src) return { ok: false, error: full ? 'no file' : 'no preview' };
   try {
     el = el || new Audio();
     el.crossOrigin = 'anonymous';
-    el.src = item.preview;
+    el.src = src;
     el.currentTime = 0;
+    playingFull = full;
     await el.play();
     playingId = item.id;
-    el.onended = () => { playingId = null; document.dispatchEvent(new CustomEvent('venx:preview-ended')); };
-    return { ok: true };
+    el.onended = () => { playingId = null; playingFull = false; document.dispatchEvent(new CustomEvent('venx:preview-ended')); };
+    return { ok: true, full };
   } catch (e) {
+    playingFull = false;
     return { ok: false, error: String(e?.message || e) };
   }
 }
@@ -141,9 +162,18 @@ export async function searchArchive(query, { rows = 10 } = {}) {
 export async function archiveFileUrl(identifier) {
   const json = await getJson(`https://archive.org/metadata/${encodeURIComponent(identifier)}`);
   const files = json?.files || [];
-  const audio = files.find((f) => /\.(mp3|ogg|m4a|flac)$/i.test(f.name || '') && f.source !== 'metadata');
-  if (!audio) return null;
-  return `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(audio.name)}`;
+  // The smallest thing that will play, not the first one in the listing. An etree item can
+  // hold a 40-minute FLAC, and a preview that takes half a minute to start is worse than the
+  // clip it replaced; an mp3 of the same track starts in a second and costs a tenth of the
+  // data. FLAC stays as the last resort, because it does play.
+  const order = [/\.mp3$/i, /\.(ogg|oga)$/i, /\.m4a$/i, /\.flac$/i];
+  for (const want of order) {
+    const audio = files.find((f) => want.test(f.name || '') && f.source !== 'metadata');
+    if (audio) {
+      return `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(audio.name)}`;
+    }
+  }
+  return null;
 }
 
 // Wikimedia Commons: free-licensed audio with a stable direct file URL.

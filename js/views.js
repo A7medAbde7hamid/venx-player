@@ -13,7 +13,7 @@ import { findDuplicates, rowFacts } from './dupes.js';
 import { canWriteTrack, albumKeyOf } from './library.js';
 // a native bridge that is missing or unhappy must never take a screen with it
 const canNative = () => { try { return native.available(); } catch { return false; } };
-import { searchCatalog, searchAllSources, SOURCES, playPreview, stopPreview, previewing } from './catalog.js';
+import { searchCatalog, searchAllSources, SOURCES, playPreview, stopPreview, previewing, previewIsFull } from './catalog.js';
 import { seekUI } from './seek.js';
 import { native } from './native.js';
 
@@ -536,7 +536,7 @@ function catalogRow(r) {
       </div>
       ${r.full
         ? `<button class="cat-play" data-dl="${esc(r.id)}">${esc(t('archiveDownload'))}</button>`
-        : `<button class="cat-play" data-cat-play="${esc(r.id)}">${previewing() === r.id ? esc(t('previewStop')) : esc(t('previewPlay'))}</button>`}
+        : `<button class="cat-play" data-cat-play="${esc(r.id)}">${previewing() === r.id ? esc(t('previewStop')) : esc(previewIsFull(r) ? t('previewPlayFull') : t('previewPlay'))}</button>`}
     </div>`;
 }
 

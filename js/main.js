@@ -744,7 +744,12 @@ function wire() {
       const { playPreview, stopPreview, previewing } = await import('./catalog.js');
       const id = catPlay.dataset.catPlay;
       const item = (V.viewState.catalogResults || []).find((r) => r.id === id);
-      if (previewing() === id) { stopPreview(); } else if (item) { await playPreview(item); }
+      if (previewing() === id) { stopPreview(); } else if (item) {
+        const res = await playPreview(item);
+        // A whole-file preview can fail where a clip could not: the source has to be
+        // reachable and the file has to be there. Said, not swallowed.
+        if (res && res.ok === false) toast(t('previewFailed'), 4000);
+      }
       V.renderCatalogRows();
       return;
     }
