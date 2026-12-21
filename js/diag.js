@@ -8,12 +8,41 @@
 const KEY = 'venx.diag';
 const MAX = 160;
 
+// The lines that explain a failure have to survive to be read: a queue that never landed,
+// a tail that was refused, a playback error. They get their own slice of the record, so a
+// hundred pause and resume lines cannot push the evidence out before anyone looks - which
+// is what happened on the phone: the toast fired, and by the time Device check was open
+// the line that said which failure it was had already been evicted.
+const RESERVED = 40;
+const EVIDENCE = new Set(['tail', 'queue-failed', 'queue-push', 'rehand']);
+
+/** True for a line worth keeping past the cap: a failure, or the state of a hand-off. */
+export function isEvidence(entry) {
+  if (!entry) return false;
+  if (entry.kind === 'playback-error' || entry.kind === 'error') return true;
+  return entry.kind === 'playback' && EVIDENCE.has(entry.action);
+}
+
+/**
+ * The record after trimming to `max`, with the evidence keeping a reserved slice.
+ * Order is the order it arrived in; nothing is reordered, only dropped.
+ */
+export function trimEntries(list, max = MAX, reserved = RESERVED) {
+  const all = Array.isArray(list) ? list : [];
+  if (all.length <= max) return all.slice();
+  const kept = new Set();
+  for (const e of all.filter(isEvidence).slice(-reserved)) kept.add(e);
+  const room = Math.max(0, max - kept.size);
+  for (const e of all.filter((e) => !kept.has(e)).slice(-room)) kept.add(e);
+  return all.filter((e) => kept.has(e));
+}
+
 function read() {
   try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; }
 }
 
 function write(list) {
-  try { localStorage.setItem(KEY, JSON.stringify(list.slice(-MAX))); } catch { /* storage full */ }
+  try { localStorage.setItem(KEY, JSON.stringify(trimEntries(list))); } catch { /* storage full */ }
 }
 
 // A diagnostic is read off a screenshot or pasted into a report, so it carries
@@ -174,5 +203,6 @@ export function summary() {
   const errors = entries('playback-error');
   const jsErrors = entries('error');
   const load = entries('library-load').slice(-1)[0] || null;
-  return { upgrade, play, eq, self, load, errors: errors.length, lastError: errors.slice(-1)[0] || null, jsErrors: jsErrors.length, lastJsError: jsErrors.slice(-1)[0] || null, total: read().length };
+  const toast = entries('toast').slice(-1)[0] || null;
+  return { upgrade, play, eq, self, load, toast, errors: errors.length, lastError: errors.slice(-1)[0] || null, jsErrors: jsErrors.length, lastJsError: jsErrors.slice(-1)[0] || null, total: read().length };
 }

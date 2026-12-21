@@ -555,7 +555,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent openPi = PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        setIfPresent(context, views, R.id.widget_card, openPi);
+        int wired = setIfPresent(context, views, R.id.widget_card, openPi) ? 1 : 0;
 
         // Nothing loaded and nothing remembered: there is no track to shuffle, skip or
         // play and no last track to restore, so the controls open the app instead,
@@ -578,11 +578,22 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         // synthetic media-button broadcasts to media3's receiver, a path that needs a
         // resolvable session and an allowed background service start and drops the tap
         // silently when either is missing.
-        setIfPresent(context, views, R.id.widget_prev, pending(context, ACTION_PREV, 1));
-        setIfPresent(context, views, R.id.widget_play, pending(context, ACTION_PLAY_PAUSE, 2));
-        setIfPresent(context, views, R.id.widget_next, pending(context, ACTION_NEXT, 3));
-        setIfPresent(context, views, R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4));
-        setIfPresent(context, views, R.id.widget_repeat, pending(context, ACTION_REPEAT, 5));
+        wired += setIfPresent(context, views, R.id.widget_prev, pending(context, ACTION_PREV, 1)) ? 1 : 0;
+        wired += setIfPresent(context, views, R.id.widget_play, pending(context, ACTION_PLAY_PAUSE, 2)) ? 1 : 0;
+        wired += setIfPresent(context, views, R.id.widget_next, pending(context, ACTION_NEXT, 3)) ? 1 : 0;
+        wired += setIfPresent(context, views, R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4)) ? 1 : 0;
+        wired += setIfPresent(context, views, R.id.widget_repeat, pending(context, ACTION_REPEAT, 5)) ? 1 : 0;
+        // Each button's own handler, counted: a tap that opens the app instead of running
+        // its command is either a handler that never applied or a touch box that is not
+        // over its glyph. The size is here because the layout files are generated for one
+        // width per composition (250, 180, 160, 110dp) while the card is drawn at the
+        // width the launcher gives it: if those two differ, the drawn glyphs and the
+        // invisible boxes are not in the same places, and the card body takes the tap.
+        String layoutName = String.valueOf(layout);
+        try { layoutName = context.getResources().getResourceEntryName(layout); } catch (Throwable ignored) { }
+        WidgetDiag.recordCard(context, (comp == WidgetCard.TALL ? "tall" : comp == WidgetCard.SQUARE ? "square" : "short")
+                + " " + widthDp + "x" + heightDp + "dp " + layoutName
+                + " wired=" + wired + "/" + (1 + (five ? 5 : 3)));
         return views;
     }
 
@@ -643,14 +654,16 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         return new Bundle();
     }
 
-    /** A click listener is only set on a view the layout actually has. */
-    private static void setIfPresent(Context context, RemoteViews views, int id, PendingIntent pi) {
-        if (pi == null) return;
-        try { views.setOnClickPendingIntent(id, pi); }
+    /** A click listener is only set on a view the layout actually has. Returns true when
+     *  the handler went on, so a card can report how many of its buttons are wired. */
+    private static boolean setIfPresent(Context context, RemoteViews views, int id, PendingIntent pi) {
+        if (pi == null) return false;
+        try { views.setOnClickPendingIntent(id, pi); return true; }
         catch (Throwable err) {
             // Not in this layout, or the RemoteViews refused it. Either way the button
             // is dead, so it goes in the record Device check reads instead of vanishing.
             WidgetDiag.record(context, "wire", "id " + id + ": " + err);
+            return false;
         }
     }
 

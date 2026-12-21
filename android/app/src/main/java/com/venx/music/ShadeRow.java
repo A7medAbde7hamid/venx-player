@@ -34,4 +34,27 @@ public final class ShadeRow {
         if (speed) row.add(SPEED);
         return row;
     }
+
+    /**
+     * The line the phone keeps about this row.
+     *
+     * It is keyed on the row itself - which buttons are available, in this order - and
+     * on nothing else. It used to carry whether the player was playing, its playback
+     * state and its item count, so every pause, every resume and every track change
+     * wrote a new line. Forty of those is a whole record, and it filled one: the line
+     * that says why the shade was wrong was evicted by the line saying it had not
+     * changed. A note that only moves when the row moves cannot do that.
+     */
+    public static String note(List<String> row, boolean next, boolean previous) {
+        List<String> names = row == null ? new ArrayList<String>(0) : row;
+        StringBuilder sb = new StringBuilder("row=");
+        for (int i = 0; i < names.size(); i++) {
+            if (i > 0) sb.append(',');
+            sb.append(names.get(i));
+        }
+        sb.append(" count=").append(names.size());
+        sb.append(" next=").append(next);
+        sb.append(" prev=").append(previous);
+        return sb.toString();
+    }
 }

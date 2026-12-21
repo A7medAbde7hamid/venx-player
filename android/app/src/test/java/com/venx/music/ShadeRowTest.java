@@ -28,4 +28,31 @@ public class ShadeRowTest {
     @Test public void anEmptyRowStaysEmpty() {
         assertEquals(0, ShadeRow.order(false, false, false, false, false).size());
     }
+
+    @Test public void theNoteNamesTheRowItActuallyHas() {
+        assertEquals("row=previous,play_pause,next count=3 next=true prev=true",
+                ShadeRow.note(Arrays.asList("previous", "play_pause", "next"), true, true));
+        assertEquals("row=shuffle,play_pause,speed count=3 next=false prev=false",
+                ShadeRow.note(Arrays.asList("shuffle", "play_pause", "speed"), false, false));
+    }
+
+    @Test public void theNoteDoesNotMoveWhenOnlyPlaybackMoves() {
+        // The row is the same on a pause, on a resume and on a track change; a note that
+        // said otherwise filled the record it was meant to explain.
+        java.util.List<String> row = ShadeRow.order(true, true, true, true, true);
+        String a = ShadeRow.note(row, true, true);
+        String b = ShadeRow.note(ShadeRow.order(true, true, true, true, true), true, true);
+        assertEquals(a, b);
+    }
+
+    @Test public void theNoteMovesWhenAButtonAppearsOrGoes() {
+        String withPrev = ShadeRow.note(ShadeRow.order(true, true, true, true, true), true, true);
+        String withoutPrev = ShadeRow.note(ShadeRow.order(true, false, true, true, true), true, false);
+        org.junit.Assert.assertNotEquals(withPrev, withoutPrev);
+    }
+
+    @Test public void anEmptyRowHasANoteToo() {
+        assertEquals("row= count=0 next=false prev=false",
+                ShadeRow.note(java.util.Collections.<String>emptyList(), false, false));
+    }
 }

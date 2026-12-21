@@ -74,6 +74,12 @@ export async function diagLines(d, sum) {
   }
   // what the app used to fail at silently: covers, resume state, timers
   if (d.native) push(tf('diagNative', { state: d.native }));
+  // Notes are not failures: the shade row, which buttons the player offers. Shown on
+  // their own line so a count of the line above cannot read as a count of faults.
+  if (d.nativeNotes) push(tf('diagNativeNotes', { state: d.nativeNotes }));
+  // the last keyed message and whether it was taken back: a toast that is gone from
+  // the screen leaves nothing else behind, so the retraction is recorded too
+  if (sum.toast) push(tf('diagToast', { state: `${sum.toast.key} ${sum.toast.state}` }));
 
   // the app's own record of itself
   const self = sum.self;

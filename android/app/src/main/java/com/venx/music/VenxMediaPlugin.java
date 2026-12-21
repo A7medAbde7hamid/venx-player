@@ -702,6 +702,9 @@ public class VenxMediaPlugin extends Plugin {
         // the failures that used to happen in silence: a cover that would not
         // decode, a resume position that would not save, a timer that was ignored
         ret.put("native", NativeDiag.summary(getContext()));
+        // notes are not failures: the shade row, which buttons the player offers. Their
+        // own field, so a count of this line can never read as a count of faults.
+        ret.put("nativeNotes", NativeDiag.notesSummary(getContext()));
         // what the media session itself thinks: this is the row that says whether
         // the phone has a notification to show at all
         MediaPlaybackService svc = MediaPlaybackService.get();
@@ -1337,7 +1340,14 @@ public class VenxMediaPlugin extends Plugin {
         // touch the player.
         final int seq = queueSeq.incrementAndGet();
         Double t0q = call.getDouble("t0", 0d);
-        if (t0q != null && t0q > 0) playTapAtMs = t0q.longValue();
+        final boolean hasTap = t0q != null && t0q > 0;
+        if (hasTap) {
+            playTapAtMs = t0q.longValue();
+            // Cleared here, on the calling thread, so a diagnostics call between the tap
+            // and the service coming up reads "not measured yet" rather than the last
+            // tap's number dressed up as this one's.
+            playServiceMs = -1;
+        }
         // A queue edit has to bring the service up itself. Without this, an edit
         // made while the process was dead failed and the app could only say that it
         // would apply from the next track - a race, not a guarantee.
@@ -1346,6 +1356,14 @@ public class VenxMediaPlugin extends Plugin {
         // folder, so it used to hold every other plugin call behind it.
         new Thread(() -> {
         ensureService();
+        // The queue path is the one a folder or an album tap takes, and it was the only
+        // one that never recorded the wait: playServiceMs stayed at -1 for the whole
+        // session, so the next dump could not say whether the seconds were the service
+        // coming up or something inside it. Guarded by the same seq that decides who may
+        // touch the player, so a superseded call cannot write its timing over the winner's.
+        if (hasTap && seq == queueSeq.get()) {
+            playServiceMs = System.currentTimeMillis() - playTapAtMs;
+        }
         try { MediaPlaybackService svc1 = MediaPlaybackService.get(); if (svc1 != null) svc1.markLoadStart(); } catch (Throwable ignored) {}
         final JSArray items = call.getArray("items");
         final int startIndex = call.getInt("startIndex", 0);
@@ -1399,6 +1417,13 @@ public class VenxMediaPlugin extends Plugin {
                         "asked=" + startIndex + " start=" + plan.start + " sent=" + plan.sent
                         + " kept=" + plan.size() + " full=" + full
                         + " first=" + (plan.size() > 0 ? plan.uris.get(plan.start) : "none"));
+                if (plan.start != Math.max(0, startIndex)) {
+                    // The row that was asked for is not the row that will play: it carried no
+                    // address, so the start was clamped to whatever row is now at that
+                    // position. A different song playing in silence is worse than saying so.
+                    NativeDiag.note(getContext(), "queue-substituted",
+                            "asked=" + startIndex + " start=" + plan.start);
+                }
                 if (plan.dropped() > 0) {
                     // rows with no uri are dropped here, so say how many: a queue that
                     // lands short is the difference between next working and not

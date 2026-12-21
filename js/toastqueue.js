@@ -34,6 +34,13 @@ export function createToastQueue(now = () => Date.now()) {
       if (actionUntil > now()) return null;
       return waiting.length ? waiting.shift() : null;
     },
+    /** Takes back a message that has not been shown yet. A failure message that a later
+     *  attempt disproved must not arrive afterwards and be the last word on it. */
+    drop(pred) {
+      const before = waiting.length;
+      waiting = waiting.filter((item) => !pred(item));
+      return before - waiting.length;
+    },
     waiting() { return waiting.length; },
   };
 }

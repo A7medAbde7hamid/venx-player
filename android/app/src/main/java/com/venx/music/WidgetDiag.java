@@ -67,9 +67,25 @@ public final class WidgetDiag {
                     + (p.getString("updateError", "").isEmpty() ? "" : " | last error: " + p.getString("updateError", ""))
                     + " | adds: " + p.getInt("addOk", 0) + "/" + p.getInt("addTotal", 0)
                     + (p.getLong("addAt", 0) > 0 ? " at " + new java.util.Date(p.getLong("addAt", 0)).toString() : "")
-                    + (p.getString("addError", "").isEmpty() ? "" : " | add error: " + p.getString("addError", ""));
+                    + (p.getString("addError", "").isEmpty() ? "" : " | add error: " + p.getString("addError", ""))
+                    + (p.getString("card", "").isEmpty() ? "" : " | card: " + p.getString("card", ""));
         } catch (Throwable err) {
             return "widget diagnostics unavailable";
         }
+    }
+
+    /**
+     * The card as it was last built: which composition, the size in dp the launcher gave
+     * it, how many click handlers were actually applied out of how many the row has, and
+     * any that the RemoteViews refused. A tap that opens the app instead of running its
+     * command is either a handler that was never applied or a touch box that is not where
+     * the glyph is; this line separates those two, and the size says whether the card is
+     * the width the layout files were generated for.
+     */
+    public static void recordCard(Context context, String detail) {
+        try {
+            context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+                    .putString("card", detail == null ? "" : detail).apply();
+        } catch (Throwable ignored) { /* same */ }
     }
 }

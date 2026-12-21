@@ -309,14 +309,21 @@ export function openFailureDetails() {
 // is on screen waits instead of taking the button with it.
 const toasts = createToastQueue();
 
-function showToast(msg, ms) {
+// Which keyed message is on screen. A message about a failure can be taken back by the
+// success that disproves it, so it needs a name: the queue push, the tail, the re-hand.
+let toastKey = '';
+
+function showToast(msg, ms, key = '') {
   const t = $('#toast');
   if (!t) return;
   t.textContent = msg;
+  toastKey = key;
+  noteToast(key, 'shown');
   t.classList.add('is-on');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     t.classList.remove('is-on');
+    toastKey = '';
     drainToasts();
   }, ms);
 }
@@ -326,12 +333,42 @@ function drainToasts() {
   const action = pendingActions.shift();
   if (action) { showAction(action[0], action[1], action[2], action[3]); return; }
   const next = toasts.next();
-  if (next) showToast(next[0], next[1]);
+  if (next) showToast(next[0], next[1], next[2] || '');
 }
 
-export function toast(msg, ms = 2200) {
-  if (toasts.blocked()) { toasts.push([msg, ms]); return; }
-  showToast(msg, ms);
+// A keyed message is a claim about the phone, so what it said and whether it was taken
+// back has to be readable afterwards: a toast that is gone from the screen leaves no
+// other trace, and "did the success retract it" was not answerable from Device check.
+function noteToast(key, state) {
+  if (!key) return;
+  import('./diag.js').then((d) => d.log('toast', { key, state })).catch(() => {});
+}
+
+export function toast(msg, ms = 2200, key = '') {
+  // The same keyed message arriving again is the same news: refresh it rather than
+  // stacking a second copy behind it.
+  if (key && key === toastKey) {
+    const t = $('#toast');
+    if (t) { t.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.classList.remove('is-on'); toastKey = ''; drainToasts(); }, ms); }
+    return;
+  }
+  if (toasts.blocked()) { toasts.push([msg, ms, key]); return; }
+  showToast(msg, ms, key);
+}
+
+/** Takes back a message by name, on screen or still waiting: a later attempt succeeded,
+ *  so what was said about the earlier failure is no longer true. */
+export function withdrawToast(key) {
+  if (!key) return;
+  toasts.drop((item) => item[2] === key);
+  if (toastKey !== key) return;
+  noteToast(key, 'withdrawn');
+  const t = $('#toast');
+  toastKey = '';
+  clearTimeout(toastTimer);
+  if (!t) return;
+  t.classList.remove('is-on');
+  drainToasts();
 }
 
 // A toast with one way back. Used where an action is worth doing quickly but
@@ -354,6 +391,7 @@ export function toastAction(msg, label, onAct, ms = 6000) {
 function showAction(msg, label, onAct, ms) {
   const el = $('#toast');
   if (!el) return;
+  toastKey = '';                           // an offer owns the toast; no keyed message is on it
   el.innerHTML = `<span class="toast-msg"></span><button class="toast-act" type="button"></button>`;
   el.querySelector('.toast-msg').textContent = msg;
   const btn = el.querySelector('.toast-act');

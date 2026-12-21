@@ -63,3 +63,25 @@ test('a second offer does not replace a live one', () => {
   assert.equal(q.offer(8000), false);
   assert.equal(q.blocked(), true);
 });
+
+// A failure message that a later attempt disproved must not arrive afterwards and be the
+// last word on it: a queued message has to be takeable back before it is shown.
+test('a message can be taken back while it is still waiting', () => {
+  const c = clock();
+  const q = createToastQueue(c.now);
+  q.offer(8000);
+  q.push(['the phone did not take the queue', 6000, 'queue-push']);
+  q.push(['saved', 2200]);
+  assert.equal(q.drop((item) => item[2] === 'queue-push'), 1, 'exactly one message was dropped');
+  c.tick(8000);
+  assert.deepEqual(q.next(), ['saved', 2200], 'the other message still shows');
+  assert.equal(q.waiting(), 0);
+});
+
+test('dropping a message that is not waiting changes nothing', () => {
+  const c = clock();
+  const q = createToastQueue(c.now);
+  q.push(['saved', 2200]);
+  assert.equal(q.drop((item) => item[2] === 'tail'), 0);
+  assert.equal(q.waiting(), 1);
+});

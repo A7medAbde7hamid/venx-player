@@ -1,7 +1,7 @@
 // Venx — the player. One audio element, a queue, and the small extras that
 import { t, tf } from './i18n.js';
 // make a phone player feel finished: speed, volume, sleep timer, media keys.
-import { bus, clamp, fmtTime, toast, ensureArt } from './ui.js';
+import { bus, clamp, fmtTime, toast, withdrawToast, ensureArt } from './ui.js';
 import { getMeta, setMeta, getSettings, setSettings } from './db.js';
 import { native } from './native.js';
 import { endIsReal } from './playbackrules.js';
@@ -200,8 +200,7 @@ export function initPlayer({ resolve }) {
       import('./diag.js').then((d) => d.playback('advance', {
         by: 'service', why: 'item-changed', from: player.index, to: i, raw,
       })).catch(() => {});
-      player.index = i;
-      player._orderPos = Math.max(0, player._order.indexOf(i));
+      setIndex(i);
       player.current = player.queue[i];
       player._trackStartAt = performance.now();
       player._dur = player.current.duration || 0;
@@ -384,8 +383,26 @@ function landFullQueue(track, pressAt) {
       if (!res?.ok) throw new Error('queue push refused');
       if (Number(res?.count || 0) < Math.min(player.queue.length, 2)) throw new Error('queue landed short');
       if (player.current !== track) return;
+      // The phone took every row, or it did not. The flag is set from the count the push
+      // reported, not from the call having answered: a truncated timeline that the page
+      // believes is whole is worse than a slow one.
+      if (Number(res?.count || 0) !== player.queue.length) {
+        import('./diag.js').then((d) => d.playback('queue-short', {
+          where: 'land', sent: player.queue.length, landed: Number(res?.count || 0),
+        })).catch(() => {});
+        return;
+      }
       player._nativeQueue = true;
       player._nativeBase = 0;            // the whole queue is on the phone, from row 0
+      // And the phone's rows are now the queue, not the seed window. Leaving the seed
+      // here made every transition after the queue landed map through it: row 0 was the
+      // identity by luck, every other row moved by the window's start.
+      player._nativeRows = null;
+      // The queue landed, so whatever was said about the tail or the push is no longer
+      // true: a message that outlives the failure it described is the same lie as
+      // silence was, in the other direction.
+      withdrawToast('queue-push');
+      withdrawToast('tail');
       const ms = Math.round(performance.now() - pressAt);
       import('./diag.js').then((d) => d.playback('queue-ready', { ms, items: player.queue.length })).catch(() => {});
       logTimeline('queue-landed');
@@ -397,11 +414,10 @@ function landFullQueue(track, pressAt) {
       import('./diag.js').then((d) => d.playback('queue-failed', { tries })).catch(() => {});
       // The same treatment the tail failure got: if the phone never took the queue, next
       // and previous stop working with the app closed, and silence leaves him pressing a
-      // button that looks fine.
-      if (!player._queueTold) {
-        player._queueTold = true;
-        toast(t('queueTailFailed'), 5000);
-      }
+      // button that looks fine. Its own sentence and its own name: "the queue" and "the
+      // rest of the queue" are two different failures, and one message for both was
+      // unreadable without the log. Keyed, so a later push that works takes it back.
+      toast(t('queuePushFailed'), 6000, 'queue-push');
     });
   };
   setTimeout(attempt, 60);
@@ -507,6 +523,10 @@ export function reconcileQueueGen(serviceGen) {
 function bumpQueueGen() {
   const next = (Number(player._queueGen) || 0) + 1;
   player._queueGen = next;
+  // A new selection starts with a fresh budget and a fresh replacement counter: both are
+  // per-selection, so one tap can never be starved by the one before it.
+  player._pushTries = 0;
+  player._queueEpoch = 0;
   try { localStorage.setItem('venx.qgen', String(next)); } catch { /* it still moves */ }
   return next;
 }
@@ -770,10 +790,17 @@ async function setMediaSession(track) {
   } catch { /* noop */ }
 }
 
-export function playIndex(i, { autoplay = true } = {}) {
-  if (i < 0 || i >= player.queue.length) return;
+/** The current row and its place in the play order move together, or they do not move.
+ *  They were set by hand in several places, and a path that moved one without the other
+ *  left the seed starting from a row the screen was not showing. */
+function setIndex(i) {
   player.index = i;
   player._orderPos = Math.max(0, player._order.indexOf(i));
+}
+
+export function playIndex(i, { autoplay = true } = {}) {
+  if (i < 0 || i >= player.queue.length) return;
+  setIndex(i);
   if (player._nativeQueue && isNative()) {
     supersedeLoads();
     const track = player.queue[i];
@@ -911,6 +938,7 @@ function handTailToService(token) {
   }).then((v) => {
     if (player._cont !== cont) return;              // a newer selection owns the player now
     if (v.ok) player._tailRows = v.landed;
+    if (v.ok) withdrawToast('tail');                // the rows landed after all
     // Named, not swallowed, and with both numbers: how many rows were sent and how many
     // the phone took. "ok" alone said success for a tail that stopped halfway.
     import('./diag.js').then((d) => d.playback('tail', {
@@ -919,9 +947,8 @@ function handTailToService(token) {
     // Said once, not every track: if the phone did not get the rest of the queue, next
     // and previous stop working with the app closed, and silence would leave him
     // pressing a button that looks fine.
-    if (!v.ok && !player._tailTold) {
-      player._tailTold = true;
-      toast(t('queueTailFailed'), 5000);
+    if (!v.ok) {
+      toast(t('queueTailFailed'), 6000, 'tail');
     }
   }).catch(() => {});
 }
@@ -957,17 +984,31 @@ function rehandOrder() {
     wait: 2500,
   }).then((v) => {
     if (player._cont !== cont) return;
-    if (v.ok) return;
+    if (v.ok) { withdrawToast('rehand'); return; }
     import('./diag.js').then((d) => d.playback('rehand', {
       ok: false, landed: v.landed, expected: v.expected, error: v.error || '',
     })).catch(() => {});
     // A dropped re-hand used to be a diagnostic only: the phone kept the order it had
-    // before the shuffle, and nothing on screen said so. Said once, like the tail.
-    if (!player._tailTold) {
-      player._tailTold = true;
-      toast(t('queueTailFailed'), 5000);
-    }
+    // before the shuffle, and nothing on screen said so. Its own sentence now - the
+    // order is what failed, not the rows - and keyed, so a re-hand that lands later
+    // takes the message back.
+    toast(t('queueRehandFailed'), 6000, 'rehand');
   }).catch(() => {});
+}
+
+/** The rows the next append should carry, or none. Pure, so the numbering rule can be
+ *  tested without a phone: the cursor and the current row are both positions in the
+ *  playback order, and the window only runs when the phone is close to the end of what
+ *  it holds. */
+export function topUpRows(order, cursor, at, repeat, size = 20) {
+  if (!Array.isArray(order) || !order.length) return [];
+  if (repeat !== 'all' && cursor >= order.length) return [];
+  if (cursor - at > 4) return [];
+  // Past the end with repeat all the cursor wraps to the start of the order. windowOf
+  // clamps an index past the end back onto the last row instead, which would have
+  // appended the track that just finished a second time.
+  const start = repeat === 'all' ? cursor % order.length : cursor;
+  return windowOf(order, start, repeat === 'all' ? 'all' : 'off', size);
 }
 
 function topUpNativeWindow() {
@@ -977,11 +1018,14 @@ function topUpNativeWindow() {
   // One owner per selection: while the phone holds the tail the page appends nothing,
   // and while a chunk is in flight a second request cannot send the same rows again.
   if (!cont || !cont.canAppend(gen)) return;
-  if (player.repeat !== 'all' && cont.cursor >= player.queue.length) return;
-  const ahead = cont.cursor - player.index;
-  if (ahead > 4) return;
+  // The cursor counts in the playback order - that is what the continuation documents and
+  // what windowOf consumes - so the row that is playing has to be measured the same way.
+  // It was compared against the queue length and subtracted from the queue index, and
+  // with shuffle on those are two different numbering schemes: the window then appended
+  // the wrong rows, or stopped early.
   const order = playbackOrder();
-  const rows = windowOf(order, cont.cursor, player.repeat === 'all' ? 'all' : 'off', 20);
+  const at = player.shuffle ? Math.max(0, player._orderPos) : player.index;
+  const rows = topUpRows(order, cont.cursor, at, player.repeat, 20);
   if (!rows.length) return;
   if (!cont.begin(gen)) return;
   const items = rows.map((qi) => nativeItem(player.queue[qi]));
@@ -1253,8 +1297,14 @@ export async function insertNext(tracks) {
   const at = player.index + 1;
   player.queue.splice(at, 0, ...add);
   if (native.available()) {
+    const epoch = Number(player._queueEpoch) || 0;
     const res = await answer(() => native.insertQueueItems(at, add.map(nativeItem)), 2500);
-    if (!res?.ok) await pushQueueToPlayer();
+    // An insert that answers after the timeline was replaced has added its row to a
+    // timeline the page no longer describes, and the replacement it lost to did not
+    // contain it: the row is in the phone's queue once more than it is in ours. One
+    // replacement rewrites the timeline from the page's queue, which is the queue with
+    // the row in it exactly once. An insert that simply failed gets the same treatment.
+    if (!res?.ok || epoch !== (Number(player._queueEpoch) || 0)) await pushQueueToPlayer();
   }
   bus.emit('queue', player.queue);
   return add.length;
@@ -1266,8 +1316,14 @@ export async function addToQueue(tracks) {
   const at = player.queue.length;
   player.queue = player.queue.concat(add);
   if (native.available()) {
+    const epoch = Number(player._queueEpoch) || 0;
     const res = await answer(() => native.insertQueueItems(at, add.map(nativeItem)), 2500);
-    if (!res?.ok) await pushQueueToPlayer();
+    // An insert that answers after the timeline was replaced has added its row to a
+    // timeline the page no longer describes, and the replacement it lost to did not
+    // contain it: the row is in the phone's queue once more than it is in ours. One
+    // replacement rewrites the timeline from the page's queue, which is the queue with
+    // the row in it exactly once. An insert that simply failed gets the same treatment.
+    if (!res?.ok || epoch !== (Number(player._queueEpoch) || 0)) await pushQueueToPlayer();
   }
   bus.emit('queue', player.queue);
   return add.length;
@@ -1343,11 +1399,24 @@ export async function removeFromQueue(i) {
 async function pushQueueToPlayer() {
   const push = async () => {
     if (!native.available()) return { ok: true };
+    // Bounded, and bounded here rather than at each caller: the retry below, the late
+    // replacement and a queue edit falling back to a push all come through this one
+    // place, and together they could keep rewriting the timeline for one selection.
+    player._pushTries = (Number(player._pushTries) || 0) + 1;
+    if (player._pushTries > 4) {
+      import('./diag.js').then((d) => d.playback('queue-push-budget', { tries: player._pushTries })).catch(() => {});
+      return { ok: false, error: 'budget' };
+    }
+    // Seconds, like every other position in the app: the plugin multiplies by 1000 to
+    // reach the millisecond the player wants. This used to convert here as well, so the
+    // phone was asked to start a thousand times further in than the track had played -
+    // past the end of almost every song, which ended it at once and moved to the next
+    // item. That is why the row he tapped started and the song below it played.
     const pos = player._pos || 0;
     // The whole queue, so the phone's timeline is the queue and nothing has to be
     // appended behind it: the last argument says so, and the service clears whatever
     // tail it was still holding for this selection.
-    return await native.setPlaylist(player.queue.map(nativeItem), player.index, Math.round(pos * 1000), 0, player._queueGen, true);
+    return await native.setPlaylist(player.queue.map(nativeItem), player.index, pos, 0, player._queueGen, true);
   };
   try {
     // Bounded like every other call in this path. A late insert that lands after a completed
@@ -1360,7 +1429,13 @@ async function pushQueueToPlayer() {
       setTimeout(() => {
         push().then((late) => {
           if (late && late.ok) {
-            player._nativeQueue = true;
+            player._pushTries = 0;
+            player._queueEpoch = (Number(player._queueEpoch) || 0) + 1;
+            if (Number(late.count || 0) === player.queue.length) {
+              player._nativeQueue = true;
+              player._nativeBase = 0;
+              player._nativeRows = null;
+            }
             import('./diag.js').then((d) => d.playback('queue-push-replaced', { count: player.queue.length })).catch(() => {});
           }
         }).catch(() => {});
@@ -1378,6 +1453,24 @@ async function pushQueueToPlayer() {
     if (!res?.ok) {
       bus.emit('queueStale');
       return false;
+    }
+    // A replacement landed: the budget starts again, and the epoch moves so an insert that
+    // was in flight knows the timeline changed under it.
+    player._queueEpoch = (Number(player._queueEpoch) || 0) + 1;
+    player._pushTries = 0;
+    // The phone holds the whole queue only if it says it took every row. A push that
+    // answers ok with fewer rows - rows with no address are dropped - is a truncated
+    // timeline, and claiming the queue for it would stop the page feeding the phone and
+    // send every later skip off the end of what it actually has.
+    const landed = Number(res?.count || 0);
+    if (landed === player.queue.length) {
+      player._nativeQueue = true;
+      player._nativeBase = 0;
+      player._nativeRows = null;
+    } else {
+      import('./diag.js').then((d) => d.playback('queue-short', {
+        sent: player.queue.length, landed,
+      })).catch(() => {});
     }
     return true;
   } catch {

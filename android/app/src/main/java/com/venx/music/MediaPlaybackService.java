@@ -557,6 +557,12 @@ public class MediaPlaybackService extends MediaSessionService {
             if (session == null) return;
             boolean shuffling = player != null && player.getShuffleModeEnabled();
             float speed = player == null ? 1f : player.getPlaybackParameters().speed;
+            // What the app declares, recorded on the device itself: this is the line
+            // Device check prints, so "how many buttons" is answered from his phone
+            // rather than from our guess about the shade.
+            Player.Commands cmds = player == null ? Player.Commands.EMPTY : player.getAvailableCommands();
+            boolean canNext = cmds.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM);
+            boolean canPrev = cmds.contains(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM);
             // His order, left to right: shuffle, previous, play/pause, next, speed.
             // The three transport buttons are the player's own commands; the two ends
             // are custom commands handled by this session, so every one of the five
@@ -587,25 +593,29 @@ public class MediaPlaybackService extends MediaSessionService {
             // are added here and the row comes out as previous, play/pause, next, then
             // shuffle and speed. All five are real; the order is not his yet, and
             // matching it exactly needs our own MediaNotification.Provider.
-            java.util.List<CommandButton> row = java.util.Arrays.asList(shuffle, prev, playPause, next, speedBtn);
+            //
+            // What is declared is what ShadeRow says the row is: only the buttons the
+            // player can actually take, in his order. This used to be all five, always,
+            // which declared a previous button to a player that had no command for it and
+            // made the note below describe a row that was not the one being drawn.
+            java.util.List<String> names = ShadeRow.order(true, canPrev, true, canNext, true);
+            java.util.List<CommandButton> row = new java.util.ArrayList<>(names.size());
+            for (String key : names) {
+                if (ShadeRow.SHUFFLE.equals(key)) row.add(shuffle);
+                else if (ShadeRow.PREVIOUS.equals(key)) row.add(prev);
+                else if (ShadeRow.PLAY_PAUSE.equals(key)) row.add(playPause);
+                else if (ShadeRow.NEXT.equals(key)) row.add(next);
+                else if (ShadeRow.SPEED.equals(key)) row.add(speedBtn);
+            }
             session.setCustomLayout(row);
-            // What the app declares, recorded on the device itself: this is the line
-            // Device check prints, so "how many buttons" is answered from his phone
-            // rather than from our guess about the shade.
-            Player.Commands cmds = session.getPlayer().getAvailableCommands();
-            // Written when the row changes, not on every play, pause and track change.
-            // Forty of these is the whole ring buffer, which is where the crash line
-            // lives: a diagnostic that evicts the failure it exists to explain is worse
-            // than none at all.
-            String note = "declared=" + row.size() + " order=shuffle,previous,play/pause,next,speed"
-                    + " playing=" + (player != null && player.isPlaying())
-                    + " state=" + (player == null ? -1 : player.getPlaybackState())
-                    + " next=" + cmds.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
-                    + " prev=" + cmds.contains(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
-                    + " items=" + (player == null ? 0 : player.getMediaItemCount());
+            // Written when the row changes, not on every play, pause and track change:
+            // the note carries the row and the two availability flags, nothing else. It
+            // is a note, not a failure, so it goes in its own record and cannot push a
+            // real failure out of the forty lines that record keeps.
+            String note = ShadeRow.note(names, canNext, canPrev);
             if (!note.equals(lastButtonsNote)) {
                 lastButtonsNote = note;
-                NativeDiag.note(this, "shade-buttons", note);
+                NativeDiag.info(this, "shade-buttons", note);
             }
         } catch (Throwable err) {
             NativeDiag.record(this, "notification-buttons", err);
