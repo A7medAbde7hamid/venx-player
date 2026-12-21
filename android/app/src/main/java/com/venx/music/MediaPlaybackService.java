@@ -719,6 +719,12 @@ public class MediaPlaybackService extends MediaSessionService {
 
     public boolean tailIsAuthoritative(int generation) { return tailStore.isAuthoritative(generation); }
 
+    /** The page is appending this selection's continuation itself, so a tail that lands
+     *  late for the same selection is a duplicate source and is refused. This is the
+     *  other half of a deadline: a call that expired and then succeeded must not put the
+     *  rows in the timeline a second time. */
+    public void pageOwnsTail(int generation) { tailStore.markPageOwned(generation); }
+
     public int tailRemaining() { return tailStore.remaining(); }
 
     /** More rows behind the ones the service already holds, same selection. */

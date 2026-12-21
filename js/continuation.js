@@ -112,6 +112,18 @@ export function chunksOf(rows, size) {
  *  was sent. A batch that fails halfway used to be reported as success because the first
  *  answer had already made the phone the owner, so the page never took the rest back and
  *  the queue simply stopped where the batches did. */
+/** How many rows an answer says landed.
+ *
+ *  An explicit zero is zero. The fallback is only for an answer that carries no count at
+ *  all, because `Number(res.count) || batch.length` turns a legitimate 0 into "the whole
+ *  batch landed", which is the same false success as reading only the first answer. */
+function countOf(res, fallback) {
+  const raw = res ? res.count : undefined;
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.max(0, n) : fallback;
+}
+
 export function tailVerdict(expected, landed) {
   const want = Math.max(0, Number(expected) || 0);
   const got = Math.max(0, Math.min(want, Number(landed) || 0));
@@ -161,7 +173,11 @@ export async function handOff({ expected = 0, first = [], more = [], gen = 0, co
     return { ...tailVerdict(expected, 0), state: 'page', error: String(firstRes.error || 'absent') };
   }
 
-  let landed = Number(firstRes.count) || first.length;
+  // "Redundant" is the phone saying the whole queue is already in its timeline: the rows
+  // are there, just not because of this call. That is a landed tail, and the count it
+  // reports is honestly zero.
+  const redundant = !!firstRes.redundant;
+  let landed = redundant ? expected : countOf(firstRes, first.length);
   for (let at = 0; at < more.length; at += chunk) {
     const slice = more.slice(at, at + chunk);
     const res = await ask(() => send.extendTail && send.extendTail(slice, gen));
@@ -169,10 +185,11 @@ export async function handOff({ expected = 0, first = [], more = [], gen = 0, co
       handBack(landed);
       return { ...tailVerdict(expected, landed), state: 'page', error: String(res.error || 'absent') };
     }
-    landed += Number(res.count) || slice.length;
+    landed += countOf(res, slice.length);
   }
 
   const verdict = tailVerdict(expected, landed);
+  if (redundant) verdict.redundant = true;
   if (!verdict.ok) {
     handBack(landed);
     return { ...verdict, state: 'page', error: 'short' };

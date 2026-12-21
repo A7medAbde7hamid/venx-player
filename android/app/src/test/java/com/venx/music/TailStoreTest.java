@@ -112,6 +112,28 @@ public class TailStoreTest {
         assertTrue(store.take(0, 20).isEmpty());
     }
 
+    @Test public void aTailThatLandsAfterThePageTookOverIsRefused() {
+        TailStore<String> store = new TailStore<>();
+        store.setGeneration(12);
+        // The page's call expired, it took the continuation back and appended the rows
+        // itself. The call then landed late: storing those rows too would put every one
+        // of them in the timeline twice.
+        store.markPageOwned(12);
+        assertFalse(store.accept(rows(5), 12));
+        assertFalse(store.append(rows(5), 12));
+        assertEquals(0, store.remaining());
+        assertTrue(store.isPageOwned(12));
+    }
+
+    @Test public void thePageOwningOneSelectionDoesNotAffectTheNext() {
+        TailStore<String> store = new TailStore<>();
+        store.setGeneration(12);
+        store.markPageOwned(12);
+        store.setGeneration(13);
+        assertTrue(store.accept(rows(3), 13));
+        assertEquals(3, store.remaining());
+    }
+
     @Test public void aNewSelectionIsNotAuthoritative() {
         TailStore<String> store = new TailStore<>();
         store.setGeneration(9);
@@ -135,6 +157,9 @@ public class TailStoreTest {
             taken += chunk.size();
         }
         assertEquals(0, store.remaining());
+        // A trim must not move the cursor wrongly: what was taken plus what is left must
+        // still add up to the 600 rows that were accepted.
+        assertEquals(600, taken + store.remaining());
         // Every row has gone into the timeline. At 0.2.263 all 600 were still held, one
         // MediaItem each, for the rest of the session; the consumed prefix is now freed
         // once it is worth freeing.

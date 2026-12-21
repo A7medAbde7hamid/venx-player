@@ -26,6 +26,10 @@ public final class TailStore<T> {
     // it, and a tail that arrives afterwards is accepted as nothing to do rather than
     // appended a second time at the end of the queue.
     private int authoritativeGen = -1;
+    // The selection whose continuation the page is appending itself. A tail that arrives
+    // late for it - a call that timed out and then landed - must be refused, or the same
+    // rows would be in the timeline twice, once from the page and once from the store.
+    private int pageOwnedGen = -1;
 
     /** The selection now playing. Anything stamped with another generation is stale. */
     public synchronized void setGeneration(int gen) {
@@ -46,9 +50,21 @@ public final class TailStore<T> {
 
     public synchronized boolean isAuthoritative(int gen) { return gen == authoritativeGen; }
 
+    /** The page is appending this selection's continuation itself. */
+    public synchronized void markPageOwned(int gen) {
+        pageOwnedGen = gen;
+        if (gen == tailGeneration) {
+            rows.clear();
+            cursor = 0;
+        }
+    }
+
+    public synchronized boolean isPageOwned(int gen) { return gen == pageOwnedGen; }
+
     /** Accept rows for a selection, or drop them if a newer selection has landed. */
     public synchronized boolean accept(List<T> list, int gen) {
         if (gen != generation) return false;
+        if (gen == pageOwnedGen) return false;      // the page owns these rows, not us
         if (gen == authoritativeGen) return true;   // already in the timeline, nothing to add
         rows.clear();
         if (list != null) rows.addAll(list);
@@ -59,6 +75,7 @@ public final class TailStore<T> {
 
     /** More rows for the same selection, behind the ones already held. */
     public synchronized boolean append(List<T> list, int gen) {
+        if (gen == pageOwnedGen && gen == generation) return false;
         if (gen == authoritativeGen && gen == generation) return true;
         if (gen != generation || tailGeneration != gen) return false;
         if (list != null) rows.addAll(list);

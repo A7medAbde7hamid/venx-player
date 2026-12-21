@@ -1293,10 +1293,17 @@ public class VenxMediaPlugin extends Plugin {
                 // tail had landed, kept the phone as the owner, and never appended the
                 // rows itself: the queue stopped at the seed with a green diagnostic.
                 boolean took = svc != null && svc.setTail(list, gen);
+                // Redundant: the whole queue is already in the timeline for this
+                // selection, so the phone holds these rows without storing them again.
+                // The count has to say zero, or the page records a batch that was never
+                // written - and a zero that the page reads as "no count given" is the
+                // same lie from the other side, so the flag travels with it.
+                boolean redundant = took && svc.tailIsAuthoritative(gen);
                 JSObject ret = new JSObject();
                 ret.put("ok", took);
                 if (!took) ret.put("error", svc == null ? "service" : "stale");
-                ret.put("count", took ? list.size() : 0);
+                ret.put("count", took && !redundant ? list.size() : 0);
+                if (redundant) ret.put("redundant", true);
                 call.resolve(ret);
             } catch (Throwable e) {
                 lastError = "setTail: " + e;
@@ -1521,6 +1528,9 @@ public class VenxMediaPlugin extends Plugin {
                 if (p == null || items == null || items.length() == 0) {
                     ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return;
                 }
+                // These rows are the page's to append. Saying so here is what stops a
+                // tail that timed out and then landed from adding them a second time.
+                if (svcGen != null) svcGen.pageOwnsTail(gen);
                 java.util.List<MediaItem> list = new java.util.ArrayList<>();
                 for (int i = 0; i < items.length(); i++) {
                     org.json.JSONObject row = items.getJSONObject(i);

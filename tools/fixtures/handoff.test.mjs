@@ -108,3 +108,50 @@ test('the count is what decides, not the first answer', () => {
   assert.equal(tailVerdict(880, 880).ok, true);
   assert.equal(tailVerdict(0, 0).ok, true);
 });
+
+test('an explicit zero count is zero, not "the whole batch landed"', async () => {
+  const cont = new Continuation(9, 20);
+  cont.claim(9);
+  const verdict = await handOff({
+    expected: 200, gen: 9, cont,
+    first: rows(200),
+    // The phone answered, and it stored nothing. `Number(res.count) || batch.length`
+    // would have recorded 200 here - the same false success VX-043 removed from the
+    // native side, arriving from the page instead.
+    send: { setTail: async () => ({ ok: true, count: 0 }) },
+  });
+  assert.equal(verdict.landed, 0);
+  assert.equal(verdict.ok, false);
+  assert.equal(cont.state, 'page');
+});
+
+test('a redundant tail counts as landed without claiming the phone stored it', async () => {
+  const cont = new Continuation(10, 20);
+  cont.claim(10);
+  const verdict = await handOff({
+    expected: 200, gen: 10, cont,
+    first: rows(200),
+    send: { setTail: async () => ({ ok: true, count: 0, redundant: true }) },
+  });
+  assert.equal(verdict.ok, true);
+  assert.equal(verdict.landed, 200, 'the rows are in the timeline, so they did land');
+  assert.equal(verdict.redundant, true);
+  assert.equal(cont.state, 'service');
+});
+
+test('a late success after the deadline cannot move ownership back', async () => {
+  const cont = new Continuation(11, 20);
+  cont.claim(11);
+  let release;
+  const verdict = await handOff({
+    expected: 50, gen: 11, cont, wait: 20,
+    first: rows(50),
+    send: { setTail: () => new Promise((r) => { release = r; }) },
+  });
+  assert.equal(verdict.ok, false, 'the deadline decided the outcome');
+  assert.equal(cont.state, 'page');
+  // The call lands afterwards, exactly as a slow bridge would.
+  release({ ok: true, count: 50 });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(cont.state, 'page', 'a late answer cannot take ownership back');
+});

@@ -32,7 +32,7 @@
 
 /* 3. Porcelain — daytime paper. Warm white, ink type, no grey anywhere. */
 [data-theme="porcelain"]{
-  --bg:#f2eee5; --bg-2:#fbf8f1; --text:#16140f; --text-dim:#3a352b; --muted:#736c5f;
+  --bg:#f2eee5; --bg-2:#fbf8f1; --text:#16140f; --text-dim:#3a352b; --muted:#6f6859;
   --line:rgba(22,20,15,.1); --line-strong:rgba(22,20,15,.22);
   --glass:rgba(255,255,255,.58); --glass-strong:rgba(255,253,247,.86);
   --hover:rgba(22,20,15,.05);
