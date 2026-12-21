@@ -281,10 +281,28 @@ window.__venxOpenPlayer = async () => {
   if (player.current) openNP();
 };
 
+// The screen's parts, in the order they arrive.
+const NP_PARTS = ['.np-head', '.np-titles', '.np-timeline', '.np-controls', '.np-row'];
+// The close's cleanup runs 440 ms after the close starts. Reopening inside that window used
+// to leave it scheduled: it fired over the fresh entrance, snapping the parts and cancelling
+// the cover's flight. One timer, cleared by whoever takes the screen back.
+let npCloseTimer = 0;
+
+/** Stops whatever the last close or open was doing, so a new one starts clean. */
+function cancelNpMotion() {
+  clearTimeout(npCloseTimer);
+  npCloseTimer = 0;
+  NP_PARTS.forEach((sel) => document.querySelectorAll(sel).forEach((el) => el.getAnimations?.().forEach((a) => a.cancel())));
+  $('#npArt')?.getAnimations?.().forEach((a) => a.cancel());
+  const el = $('#np');
+  if (el) el.style.transition = '';
+}
+
 function openNP() {
   if (!player.current) return;
   const np = $('#np');
   if (np.getAttribute('aria-hidden') === 'false') return;
+  cancelNpMotion();
   np.setAttribute('aria-hidden', 'false');
   document.body.classList.add('no-scroll');
   // the screen can be opened long after the track event fired (from the card,
@@ -293,7 +311,7 @@ function openNP() {
   // The screen is a place, not a page: it arrives in the order it is read - cover,
   // then the words, then the controls - instead of all at once. Each part fades and
   // rises a few pixels, so the eye is led rather than jumped at.
-  const parts = ['.np-head', '.np-titles', '.np-timeline', '.np-controls', '.np-row'];
+  const parts = NP_PARTS;
   if (!motionOff()) {
     parts.forEach((sel, i) => {
       const el = document.querySelector(sel);
@@ -329,9 +347,10 @@ function closeNP() {
   const duration = 440;
   const parts = ['.np-row', '.np-controls', '.np-timeline', '.np-titles', '.np-head'];
   const cleanup = () => {
-    np.style.transition = '';
-    parts.forEach((sel) => document.querySelectorAll(sel).forEach((el) => el.getAnimations?.().forEach((a) => a.cancel())));
-    $('#npArt')?.getAnimations?.().forEach((a) => a.cancel());
+    // Only the close that is still the close may clean up. A reopen inside the window
+    // clears the timer, and this is the second guard for anything that slips past it.
+    if (np.getAttribute('aria-hidden') !== 'true') return;
+    cancelNpMotion();
   };
   if (motionOff()) {
     np.setAttribute('aria-hidden', 'true');
@@ -363,7 +382,8 @@ function closeNP() {
   // to fly the cover back to.
   np.style.transition = `transform ${duration}ms var(--ease-out)`;
   np.setAttribute('aria-hidden', 'true');
-  setTimeout(cleanup, duration);
+  clearTimeout(npCloseTimer);
+  npCloseTimer = setTimeout(cleanup, duration);
 }
 
 // ---------- import ----------
