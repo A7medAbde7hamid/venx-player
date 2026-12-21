@@ -610,6 +610,9 @@ export async function initLang() {
   current = next;
   document.documentElement.lang = current;
   document.documentElement.dir = current === 'ar' ? 'rtl' : 'ltr';
+  // Written here so the one screen that renders before the language loads can read the
+  // choice without opening a database.
+  try { localStorage.setItem('venx.lang', current); } catch { /* storage full */ }
   return current;
 }
 

@@ -8,7 +8,7 @@ import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-u
 import { openLyricsPage, closeLyricsPage, lyricsPageOpen, lyricsTick as pageTick } from './lyrics-page.js';
 import { seekUI } from './seek.js';
 import { native } from './native.js';
-import { t, tf, initLang, setLang, applyStatic, lang } from './i18n.js';
+import { t, tf, initLang, setLang, applyStatic, lang, __STR as STR } from './i18n.js';
 
 const state = { route: { name: 'library' }, lastAccent: null, accentToken: 0 };
 
@@ -1379,17 +1379,21 @@ function showBootFailure(err) {
     // The language table itself may be the thing that failed to load, so this screen does
     // not ask it: it reads the language that was set from the saved choice before the
     // database was touched, and carries both sentences itself.
-    // The language table defaults to Arabic until the saved choice is applied, and that
-    // never happens if the database is what failed - so this screen carries its own two
-    // sentences and picks by the language attribute, not by the table.
+    // The sentences stay in the translation table, but the language is taken from the
+    // attribute set from the saved choice before the database was touched: the table's
+    // "current" language is still its default when the database is what failed.
     const english = document.documentElement.lang === 'en';
-    const say = (key, en, ar) => (english ? en : ar);
+    const say = (key) => {
+      try {
+        const table = english ? STR.en : STR.ar;
+        return table[key] || STR.en[key] || key;
+      } catch { return key; }
+    };
     host.innerHTML = `<div class="empty" style="padding:36px 20px;text-align:center">
-      <h3>${say('bootFailTitle', 'Venx could not start', 'فينكس مقدرش يبدأ')}</h3>
-      <p>${blocked ? say('bootFailBlocked', 'Another copy of Venx has the library open. Close it and try again.', 'نسخة تانية من فينكس فاتحة المكتبة. اقفلها وجرّب تاني.')
-        : say('bootFailBody', 'Something went wrong while the library was opening.', 'حصلت مشكلة والمكتبة بتفتح.')}</p>
+      <h3>${say('bootFailTitle')}</h3>
+      <p>${blocked ? say('bootFailBlocked') : say('bootFailBody')}</p>
       <div style="margin-top:18px">
-        <button class="btn btn-primary" data-act="reset-index">${say('bootFailReset', 'Reset the index', 'صلّح الفهرس')}</button>
+        <button class="btn btn-primary" data-act="reset-index">${say('bootFailReset')}</button>
       </div>
     </div>`;
     document.addEventListener('click', async (e) => {

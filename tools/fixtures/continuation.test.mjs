@@ -106,3 +106,12 @@ test('a shuffle toggle continues from the playing track, not from an old offset'
   assert.deepEqual(rehandRows(before, 2, 'off'), [3, 4, 5]);
   assert.deepEqual(rehandRows(after, 99, 'off'), []);
 });
+
+test('a window that already covered the queue has nothing to hand over', async () => {
+  const { tailRows } = await import('../../js/continuation.js');
+  const twenty = Array.from({ length: 20 }, (_, i) => i);
+  assert.deepEqual(tailRows(twenty, 20, 'off'), [], 'no row is repeated at the end');
+  assert.deepEqual(tailRows(twenty, 19, 'off'), [19]);
+  assert.equal(tailRows(twenty, 20, 'all').length, 20, 'the cycle is the whole queue');
+  assert.deepEqual(tailRows(twenty, 20, 'all').slice(0, 3), [0, 1, 2], 'and it starts at the first row');
+});

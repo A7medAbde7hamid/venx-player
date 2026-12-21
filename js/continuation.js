@@ -74,13 +74,17 @@ export class Continuation {
 export function tailRows(order, from, repeat) {
   const list = Array.isArray(order) ? order : [];
   if (!list.length) return [];
-  const at = Math.max(0, Math.min(from, list.length - 1));
-  const out = [];
-  for (let k = at; k < list.length; k++) out.push(list[k]);
+  const start = Math.max(0, Number(from) || 0);
   if (repeat === 'all') {
-    for (let k = 0; k < at; k++) out.push(list[k]);
+    // a cycle starting at that position: past the end wraps to the first row rather than
+    // repeating the last one
+    const at = start % list.length;
+    return list.slice(at).concat(list.slice(0, at));
   }
-  return out;
+  // nothing follows the end of the list. Clamping here used to hand the last row over
+  // again, which played it twice on any queue the window already covered.
+  if (start >= list.length) return [];
+  return list.slice(start);
 }
 
 /** The rows after the track that is playing, found by identity in the new order. An
