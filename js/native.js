@@ -363,9 +363,11 @@ export const native = {
     if (!this.available()) return;
     try { await plugin().clearCrashLog(); } catch {}
   },
-  async setPlaylist(items, startIndex = 0, position = 0, tapAt = 0, gen = 0) {
+  async setPlaylist(items, startIndex = 0, position = 0, tapAt = 0, gen = 0, full = false) {
     if (!this.available()) return { ok: false, error: 'web' };
-    try { return await plugin().setPlaylist({ items, startIndex, position, t0: tapAt, gen }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+    // full means "this is the whole queue": the phone can then drop any tail it was
+    // still holding for this selection instead of appending those rows again at the end.
+    try { return await plugin().setPlaylist({ items, startIndex, position, t0: tapAt, gen, full: !!full }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
   async takeOpenRequest() {
     if (!this.available()) return null;

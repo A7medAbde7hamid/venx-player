@@ -105,3 +105,77 @@ export function chunksOf(rows, size) {
   for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n));
   return out;
 }
+
+/** Did every row the page sent reach the phone?
+ *
+ *  A hand-off is only a success when the count the phone reports matches the count that
+ *  was sent. A batch that fails halfway used to be reported as success because the first
+ *  answer had already made the phone the owner, so the page never took the rest back and
+ *  the queue simply stopped where the batches did. */
+export function tailVerdict(expected, landed) {
+  const want = Math.max(0, Number(expected) || 0);
+  const got = Math.max(0, Math.min(want, Number(landed) || 0));
+  return { ok: got >= want, expected: want, landed: got, missing: want - got };
+}
+
+/**
+ * Hand the rest of a selection to the phone, batch by batch, and report what landed.
+ *
+ * Every batch carries its own deadline. A bridge call that never answers used to kill
+ * the process; now the process survives and the call never settles, which is worse for
+ * the queue because the continuation would sit in "the phone owns it" for ever. Expiry
+ * is therefore treated exactly like a refusal: the phone does not own the rows, the page
+ * takes them back, and the cursor advances only by what actually landed.
+ */
+export async function handOff({ expected = 0, first = [], more = [], gen = 0, cont = null,
+                                chunk = 400, send = {}, wait = 2500, acknowledge = true } = {}) {
+  const ask = async (fn) => {
+    let timer = null;
+    const deadline = new Promise((resolve) => {
+      timer = setTimeout(() => resolve({ ok: false, error: 'no-answer', expired: true }), wait);
+    });
+    try {
+      const call = Promise.resolve()
+        .then(fn)
+        .then((r) => r || { ok: false, error: 'absent' })
+        .catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
+      return await Promise.race([call, deadline]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  const handBack = (landed) => {
+    // With acknowledge:false the caller owns the continuation's bookkeeping - an append
+    // to a queue the page already owns must not hand ownership to the phone.
+    if (!cont || !acknowledge) return;
+    // The rows that landed are behind us: advance the cursor by exactly those, so the
+    // page appends what is missing and never the same rows again.
+    cont.end(gen, landed, true);
+    cont.ack(gen, false);
+  };
+
+  const firstRes = await ask(() => send.setTail && send.setTail(first, gen));
+  if (cont && acknowledge) cont.ack(gen, !!firstRes.ok);
+  if (!firstRes.ok) {
+    return { ...tailVerdict(expected, 0), state: 'page', error: String(firstRes.error || 'absent') };
+  }
+
+  let landed = Number(firstRes.count) || first.length;
+  for (let at = 0; at < more.length; at += chunk) {
+    const slice = more.slice(at, at + chunk);
+    const res = await ask(() => send.extendTail && send.extendTail(slice, gen));
+    if (!res.ok) {
+      handBack(landed);
+      return { ...tailVerdict(expected, landed), state: 'page', error: String(res.error || 'absent') };
+    }
+    landed += Number(res.count) || slice.length;
+  }
+
+  const verdict = tailVerdict(expected, landed);
+  if (!verdict.ok) {
+    handBack(landed);
+    return { ...verdict, state: 'page', error: 'short' };
+  }
+  return { ...verdict, state: acknowledge && cont ? 'service' : 'page', error: '' };
+}

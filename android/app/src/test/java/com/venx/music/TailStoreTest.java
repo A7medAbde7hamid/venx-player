@@ -83,4 +83,68 @@ public class TailStoreTest {
         assertTrue(store.accept(rows(2), 4));   // the rest is replaced with the new order
         assertEquals(2, store.remaining());
     }
+
+    // ---- VX-044: the full queue and the tail must not both own the same rows ----
+
+    @Test public void aTailIsNotAppendedAfterTheWholeQueueLanded() {
+        TailStore<String> store = new TailStore<>();
+        store.setGeneration(9);
+        assertTrue(store.accept(rows(4), 9));   // a tail was handed over first
+        assertEquals(4, store.remaining());
+        // Then the full queue landed: the timeline is the queue, so those four rows are
+        // already in it. Before this, nothing said so and they were appended again at the
+        // end of the queue, which is a duplicate track rather than an error.
+        store.markAuthoritative(9);
+        assertEquals(0, store.remaining());
+        assertTrue(store.take(0, 20).isEmpty());
+        assertTrue(store.isAuthoritative(9));
+    }
+
+    @Test public void aLateTailForAnAuthoritativeSelectionIsAcceptedAsNothingToDo() {
+        TailStore<String> store = new TailStore<>();
+        store.setGeneration(9);
+        store.markAuthoritative(9);
+        // Accepted, not refused: a refusal would make the page append the rows itself,
+        // which is the same duplicate from the other side.
+        assertTrue(store.accept(rows(4), 9));
+        assertTrue(store.append(rows(2), 9));
+        assertEquals(0, store.remaining());
+        assertTrue(store.take(0, 20).isEmpty());
+    }
+
+    @Test public void aNewSelectionIsNotAuthoritative() {
+        TailStore<String> store = new TailStore<>();
+        store.setGeneration(9);
+        store.markAuthoritative(9);
+        store.setGeneration(10);
+        assertFalse(store.isAuthoritative(10));
+        assertTrue(store.accept(rows(3), 10));
+        assertEquals(3, store.remaining());
+    }
+
+    // ---- VX-045: a consumed prefix must not be kept for the session ----
+
+    @Test public void theConsumedPrefixIsFreedOnceItIsWorthFreeing() {
+        TailStore<String> store = new TailStore<>();
+        store.setGeneration(2);
+        store.accept(rows(600), 2);
+        int taken = 0;
+        while (taken < 600) {
+            List<String> chunk = store.take(0, 20);
+            assertFalse("the store ran out early", chunk.isEmpty());
+            taken += chunk.size();
+        }
+        assertEquals(0, store.remaining());
+        // Every row has gone into the timeline. At 0.2.263 all 600 were still held, one
+        // MediaItem each, for the rest of the session; the consumed prefix is now freed
+        // once it is worth freeing.
+        assertTrue("held " + store.heldRows() + " rows after consuming all 600",
+                store.heldRows() <= 256);
+        // And what is left is still the right rows in order.
+        TailStore<String> ordered = new TailStore<>();
+        ordered.setGeneration(3);
+        ordered.accept(rows(300), 3);
+        for (int i = 0; i < 280; i += 20) ordered.take(0, 20);
+        assertEquals(Arrays.asList("row-280", "row-281"), ordered.take(0, 2));
+    }
 }

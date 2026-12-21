@@ -83,7 +83,13 @@ public class VenxMediaPlugin extends Plugin {
     private int loudnessSession = -1;
     private float baseVolume = 1f;
     private int equalizerSession = -1;
-    private static boolean errorListenerAttached = false;
+    // Which player each listener is on. A boolean said "attached" for the rest of the
+    // process, so a service that restarted left the new player without a listener and
+    // itemChanged stopped reaching the page. The closures also capture the player they
+    // were attached to, so the identity has to be the instance, and the two listeners
+    // need one each or the first would block the second.
+    private ExoPlayer itemListenersOn = null;
+    private ExoPlayer errorListenersOn = null;
 
     // This works only on media-library audio. The original is never edited.
     private static final long MAX_RINGTONE_BYTES = 100L * 1024 * 1024;
@@ -699,6 +705,7 @@ public class VenxMediaPlugin extends Plugin {
         // the phone has a notification to show at all
         MediaPlaybackService svc = MediaPlaybackService.get();
         ret.put("session", svc == null ? "no service" : svc.describe());
+        ret.put("playerState", svc == null ? "no service" : svc.playerState());
         ret.put("loadLatencyMs", svc == null ? -1 : svc.loadLatency());
         // the play path, split: tap to service up, service up to first sound
         ret.put("playServiceMs", playServiceMs);
@@ -865,14 +872,14 @@ public class VenxMediaPlugin extends Plugin {
         }
     }
 
-    private boolean itemListenerAttached = false;
+
 
     // When ExoPlayer moves to another item on its own (the track ended, or the
     // notification's next was pressed), the web layer has to hear about it or
     // its idea of the current track drifts from what is playing.
     private void attachItemListener(ExoPlayer p) {
-        if (p == null || itemListenerAttached) return;
-        itemListenerAttached = true;
+        if (p == null || itemListenersOn == p) return;
+        itemListenersOn = p;
         p.addListener(new Player.Listener() {
             @Override
             public void onMediaItemTransition(androidx.media3.common.MediaItem item, int reason) {
@@ -1147,18 +1154,7 @@ public class VenxMediaPlugin extends Plugin {
                     NativeDiag.record(getContext(), "resume-state", err);
                 }
                 endedSent = false;
-                if (!errorListenerAttached) {
-                    errorListenerAttached = true;
-                    p.addListener(new Player.Listener() {
-                        @Override
-                        public void onPlayerError(androidx.media3.common.PlaybackException error) {
-                            lastError = "playback: " + error.getErrorCodeName() + " " + error.getMessage();
-                            JSObject ev = new JSObject();
-                            ev.put("message", lastError);
-                            notifyListeners("error", ev);
-                        }
-                    });
-                }
+                attachErrorListener(p);
                 MediaController c = controller;
                 if (c != null && c.isConnected()) {
                     c.setMediaItem(item);
@@ -1292,10 +1288,15 @@ public class VenxMediaPlugin extends Plugin {
                             .setMediaMetadata(meta.build()).build());
                 }
                 MediaPlaybackService svc = MediaPlaybackService.get();
-                if (svc != null) svc.setTail(list, gen);
+                // The store refuses rows that belong to a selection the phone has already
+                // left. That refusal used to be invisible here, so the page was told its
+                // tail had landed, kept the phone as the owner, and never appended the
+                // rows itself: the queue stopped at the seed with a green diagnostic.
+                boolean took = svc != null && svc.setTail(list, gen);
                 JSObject ret = new JSObject();
-                ret.put("ok", svc != null);
-                ret.put("count", list.size());
+                ret.put("ok", took);
+                if (!took) ret.put("error", svc == null ? "service" : "stale");
+                ret.put("count", took ? list.size() : 0);
                 call.resolve(ret);
             } catch (Throwable e) {
                 lastError = "setTail: " + e;
@@ -1330,6 +1331,10 @@ public class VenxMediaPlugin extends Plugin {
         final int startIndex = call.getInt("startIndex", 0);
         final double position = call.getDouble("position", 0d);
         final int gen = call.getInt("gen", 0);
+        // The whole queue, not the window a tap sends. When this lands, the phone's
+        // timeline is the queue, so any rows still waiting as a tail are already in it
+        // and must not be appended again at the end.
+        final boolean full = call.getBoolean("full", false);
         onMain(() -> {
             JSObject ret = new JSObject();
             if (seq != queueSeq.get()) {
@@ -1397,6 +1402,7 @@ public class VenxMediaPlugin extends Plugin {
                     p.prepare();
                     p.setPlayWhenReady(true);
                 }
+                if (full && svcGen != null) svcGen.timelineAuthoritative(gen);
                 startTicker();
                 ret.put("ok", true);
                 ret.put("count", list.size());
@@ -1620,8 +1626,8 @@ public class VenxMediaPlugin extends Plugin {
     }
 
     private void attachErrorListener(ExoPlayer p) {
-        if (errorListenerAttached) return;
-        errorListenerAttached = true;
+        if (p == null || errorListenersOn == p) return;
+        errorListenersOn = p;
         p.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(androidx.media3.common.PlaybackException error) {
@@ -3658,6 +3664,15 @@ public class VenxMediaPlugin extends Plugin {
     protected void handleOnDestroy() {
         stopWifi(null);
         if (ticker != null) handler.removeCallbacks(ticker);
+        // A MediaController is a live connection to the service: not releasing it holds
+        // both the connection and the service for the life of the process.
+        try { if (controller != null) { controller.release(); controller = null; } } catch (Throwable ignored) {}
+        synchronized (this) {
+            try { if (controllerFuture != null) { controllerFuture.cancel(true); controllerFuture = null; } }
+            catch (Throwable ignored) {}
+        }
+        itemListenersOn = null;
+        errorListenersOn = null;
         super.handleOnDestroy();
     }
 }

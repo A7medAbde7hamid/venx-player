@@ -4,7 +4,7 @@ import { t, tf } from './i18n.js';
 import { bus, clamp, fmtTime, toast, ensureArt } from './ui.js';
 import { getMeta, setMeta, getSettings, setSettings } from './db.js';
 import { native } from './native.js';
-import { Continuation, tailRows, rehandRows, chunksOf } from './continuation.js';
+import { Continuation, tailRows, rehandRows, chunksOf, handOff } from './continuation.js';
 
 const audio = () => document.getElementById('audio');
 const isNative = () => native.available();
@@ -786,54 +786,40 @@ function handTailToService(token) {
   const cont = player._cont;
   const CHUNK = 400;
   const batches = chunksOf(rest, CHUNK);
-  const first = batches[0] || [];
-  const more = batches.slice(1).flat();
   // Ownership is claimed before the bridge call, not after it: until the phone answers,
   // the page appends nothing, so a delayed acknowledgement cannot race a fallback.
-  if (cont) {
-    cont.claim(gen);
-    // If the phone is silent past the wait, that is worth knowing - but it is not a
-    // refusal, so ownership stays pending and nothing else appends. A late acceptance
-    // still wins, which is what keeps the rows from being added twice.
-    setTimeout(() => {
-      if (player._cont !== cont || !cont.expired()) return;
-      import('./diag.js').then((d) => d.playback('tail', { ok: false, count: 0, error: 'no-answer' })).catch(() => {});
-    }, 2600);
-  }
-  Promise.resolve(native.setTail?.(first.map(nativeItem), gen)).then(async (res) => {
+  if (cont) cont.claim(gen);
+  // The batches, the deadlines and the ownership hand-back all live in continuation.js,
+  // where they are tested with a bridge that hangs and a bridge that fails halfway.
+  // Nothing here waits on an answer that may never come: a call that never settles is a
+  // refusal after the wait, and the page takes the rows back.
+  handOff({
+    expected: rest.length,
+    first: (batches[0] || []).map(nativeItem),
+    more: batches.slice(1).flat().map(nativeItem),
+    gen,
+    cont,
+    chunk: CHUNK,
+    send: {
+      setTail: (rows, g) => native.setTail?.(rows, g),
+      extendTail: (rows, g) => native.extendTail?.(rows, g),
+    },
+  }).then((v) => {
     if (player._cont !== cont) return;              // a newer selection owns the player now
-    const state = cont ? cont.ack(gen, !!(res && res.ok)) : 'stale';
-    if (state === 'stale') return;
-    const ok = !!(res && res.ok);
-    if (ok) player._tailRows = Number(res.count) || first.length;
-    // The phone can hold the whole queue, not the first four hundred rows: the rest is
-    // sent in chunks behind the sound, and each one is checked against the same
-    // selection before it is accepted.
-    if (ok && more.length && player._cont === cont) {
-      let at = 0;
-      while (at < more.length && player._cont === cont) {
-        const slice = more.slice(at, at + CHUNK);
-        at += slice.length;
-        const r = await native.extendTail?.(slice.map(nativeItem), gen);
-        if (!r || !r.ok) break;
-        player._tailRows += slice.length;
-      }
-    }
-    // Named, not swallowed: a tail that never lands is the state that stopped playback
-    // in the background, and Device check now says so in one line.
+    if (v.ok) player._tailRows = v.landed;
+    // Named, not swallowed, and with both numbers: how many rows were sent and how many
+    // the phone took. "ok" alone said success for a tail that stopped halfway.
     import('./diag.js').then((d) => d.playback('tail', {
-      ok, count: ok ? player._tailRows : 0, error: ok ? '' : String(res?.error || 'absent'),
+      ok: v.ok, landed: v.landed, expected: v.expected, error: v.error || '', owner: v.state,
     })).catch(() => {});
     // Said once, not every track: if the phone did not get the rest of the queue, next
     // and previous stop working with the app closed, and silence would leave him
     // pressing a button that looks fine.
-    if (!ok && !player._tailTold) {
+    if (!v.ok && !player._tailTold) {
       player._tailTold = true;
       toast(t('queueTailFailed'), 5000);
     }
-  }).catch((err) => {
-    import('./diag.js').then((d) => d.playback('tail', { ok: false, count: 0, error: 'bridge' })).catch(() => {});
-  });
+  }).catch(() => {});
 }
 
 // The phone holds a window of twenty, so a long album would run out of next item
@@ -851,11 +837,25 @@ function rehandOrder() {
   // nothing in the new one. The rows after the track that is playing are the rows to
   // hand over.
   const order = playbackOrder();
+  // No anchor, no re-hand. An empty answer from the identity lookup means the playing
+  // row is not in the new order at all, and sending that empty list would clear the rows
+  // still waiting: the timeline would play out and the queue would stop.
+  if (order.indexOf(player.index) < 0) return;
   const rows = rehandRows(order, player.index, player.repeat);
   const items = rows.map((qi) => player.queue[qi]).filter(Boolean).map(nativeItem);
-  Promise.resolve(native.resetTail?.(items, gen)).then((res) => {
+  handOff({
+    expected: items.length,
+    first: items,
+    more: [],
+    gen,
+    cont,
+    send: { setTail: (list, g) => native.resetTail?.(list, g) },
+    wait: 2500,
+  }).then((v) => {
     if (player._cont !== cont) return;
-    if (res && res.ok) cont.ack(gen, true);
+    if (!v.ok) import('./diag.js').then((d) => d.playback('rehand', {
+      ok: false, landed: v.landed, expected: v.expected, error: v.error || '',
+    })).catch(() => {});
   }).catch(() => {});
 }
 
@@ -876,9 +876,19 @@ function topUpNativeWindow() {
   const items = rows.map((qi) => nativeItem(player.queue[qi]));
   // Appended, not inserted at a counted index: the index was read and then used, so a
   // change in between put the rows one place off. Appending has no index to get wrong.
-  Promise.resolve(native.appendQueueItems?.(items, gen)).then((res) => {
+  // The same deadline as the tail: a call that never answers must not leave the
+  // continuation marked busy, which would stop the page appending for the session.
+  handOff({
+    expected: items.length,
+    first: items,
+    more: [],
+    gen,
+    cont,
+    acknowledge: false,          // the page already owns this one; only the cursor moves
+    send: { setTail: (rows, g) => native.appendQueueItems?.(rows, g) },
+  }).then((v) => {
     if (player._cont !== cont) return;              // a newer selection took over
-    cont.end(gen, items.length, !!(res && res.ok));
+    cont.end(gen, v.landed, v.ok);
   }).catch(() => {
     if (player._cont === cont) cont.end(gen, 0, false);
   });
@@ -1070,7 +1080,15 @@ export function cycleRepeat() {
   const want = player.repeat === 'off' ? 'all' : player.repeat === 'all' ? 'one' : 'off';
   if (isNative() && native.setRepeatMode) {
     toast(want === 'off' ? t('repeatOff') : want === 'all' ? t('repeatQueue') : t('repeatOne'), 1200);
-    return native.setRepeatMode(want).then((m) => { if (m) mirrorModes(m); return want; }).catch(() => want);
+    return native.setRepeatMode(want).then((m) => {
+      if (m) mirrorModes(m);
+      // Repeat changes what follows the seed: repeat all wraps to the start of the
+      // order, repeat off stops at the end of the timeline. Only shuffle used to re-hand
+      // the tail, so turning repeat all on left the phone wrapping at the seed window -
+      // the track he tapped - and the rows before it never played.
+      rehandOrder();
+      return want;
+    }).catch(() => want);
   } else {
     player.repeat = want;
     bus.emit('state', player);
@@ -1188,7 +1206,10 @@ async function pushQueueToPlayer() {
   const push = async () => {
     if (!native.available()) return { ok: true };
     const pos = player._pos || 0;
-    return await native.setPlaylist(player.queue.map(nativeItem), player.index, Math.round(pos * 1000), 0, player._queueGen);
+    // The whole queue, so the phone's timeline is the queue and nothing has to be
+    // appended behind it: the last argument says so, and the service clears whatever
+    // tail it was still holding for this selection.
+    return await native.setPlaylist(player.queue.map(nativeItem), player.index, Math.round(pos * 1000), 0, player._queueGen, true);
   };
   try {
     let res = await push();

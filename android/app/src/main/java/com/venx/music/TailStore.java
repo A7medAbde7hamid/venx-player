@@ -15,10 +15,17 @@ import java.util.List;
  */
 public final class TailStore<T> {
 
+    /** How many consumed rows to keep before the dropped prefix is freed. */
+    private static final int TRIM_AT = 256;
+
     private final List<T> rows = new ArrayList<>();
     private int cursor = 0;
     private int generation = 0;      // the selection now playing
     private int tailGeneration = -1; // the selection these rows belong to
+    // The selection whose whole queue is already in the timeline. Nothing is waiting for
+    // it, and a tail that arrives afterwards is accepted as nothing to do rather than
+    // appended a second time at the end of the queue.
+    private int authoritativeGen = -1;
 
     /** The selection now playing. Anything stamped with another generation is stale. */
     public synchronized void setGeneration(int gen) {
@@ -27,9 +34,22 @@ public final class TailStore<T> {
 
     public synchronized int generation() { return generation; }
 
+    /** The timeline now holds this selection's whole queue: the rows that were waiting
+     *  are in it, so they are dropped, and a later tail is accepted as already done
+     *  rather than refused - a refusal would make the page append the same rows itself. */
+    public synchronized void markAuthoritative(int gen) {
+        rows.clear();
+        cursor = 0;
+        tailGeneration = gen;
+        authoritativeGen = gen;
+    }
+
+    public synchronized boolean isAuthoritative(int gen) { return gen == authoritativeGen; }
+
     /** Accept rows for a selection, or drop them if a newer selection has landed. */
     public synchronized boolean accept(List<T> list, int gen) {
         if (gen != generation) return false;
+        if (gen == authoritativeGen) return true;   // already in the timeline, nothing to add
         rows.clear();
         if (list != null) rows.addAll(list);
         cursor = 0;
@@ -39,10 +59,15 @@ public final class TailStore<T> {
 
     /** More rows for the same selection, behind the ones already held. */
     public synchronized boolean append(List<T> list, int gen) {
+        if (gen == authoritativeGen && gen == generation) return true;
         if (gen != generation || tailGeneration != gen) return false;
         if (list != null) rows.addAll(list);
         return true;
     }
+
+    /** Rows still held in memory, consumed ones included. The trim test measures this:
+     *  a store that never frees its prefix keeps a whole queue for the session. */
+    synchronized int heldRows() { return rows.size(); }
 
     public synchronized int remaining() {
         if (tailGeneration != generation) return 0;
@@ -60,6 +85,13 @@ public final class TailStore<T> {
         if (n <= 0) return new ArrayList<>();
         List<T> out = new ArrayList<>(rows.subList(cursor, cursor + n));
         cursor += n;
+        // A consumed prefix is kept only while it is small. A queue of thousands of rows
+        // would otherwise stay in memory for the whole session, one MediaItem per track,
+        // long after the sound has gone past it.
+        if (cursor >= TRIM_AT) {
+            rows.subList(0, cursor).clear();
+            cursor = 0;
+        }
         return out;
     }
 }

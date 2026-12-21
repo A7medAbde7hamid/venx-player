@@ -62,16 +62,15 @@ public class MediaPlaybackService extends MediaSessionService {
     // Counts, not identities: how many controllers were given the app's own commands
     // and how many were not.
     private volatile int controllersAllowed = 0;
-    // What the session advertises to a controller it accepts, captured once the player
-    // is wrapped: the same set the shade is built from, so nothing is narrowed by accident.
-    private volatile androidx.media3.common.Player.Commands advertisedCommands;
     private volatile int controllersDenied = 0;
 
     // Everything the rest of the app is allowed to read about playback lives in
     // these plain fields, written on the main thread as the player changes. Any
     // other thread can read them safely; nothing outside the main thread ever
     // touches the ExoPlayer instance itself, which is what crashed the app when
-    // Device check was opened.
+    // Device check was opened. Every accessor below this line to describe() is one of
+    // these copies - loadLatency, hasNext, transitions, the focus counters - and none
+    // of them reads the player, which is the rule the plugin's diagnostics depends on.
     private volatile boolean statePlayWhenReady = false;
     private volatile int statePlaybackState = 1;
     private volatile int stateItemCount = 0;
@@ -298,14 +297,45 @@ public class MediaPlaybackService extends MediaSessionService {
         fadeHandler.post(fadeTick);
     }
 
-    private void buildPlayer() {
+    private static final int BUILD_ATTEMPTS = 3;
+    private volatile String playerState = "starting";
+
+    /** "ready", "retrying" or "failed" - what Device check prints. */
+    public String playerState() { return playerState; }
+
+    private void buildPlayer() { buildPlayer(1); }
+
+    /** A player that cannot be built is not a dead app, but a service that stays alive
+     *  with no player is a dead notification and every command answering "service" for
+     *  the rest of the session. Three attempts cover a transient failure; after that the
+     *  service stops itself, so the next tap builds from scratch instead of talking to
+     *  a shell. */
+    private void buildPlayer(int attempt) {
         try {
             buildPlayerInner();
+            playerState = "ready";
+            creationError = null;
+            return;
         } catch (Throwable err) {
-            // A session that cannot be built is a broken player, not a dead app: the
-            // failure is written down and the service stays alive.
+            teardownPlayer();
+            creationError = err.getClass().getSimpleName() + ": " + err.getMessage();
             NativeDiag.record(this, "player-build", err);
+            if (attempt < BUILD_ATTEMPTS) {
+                playerState = "retrying";
+                new android.os.Handler(android.os.Looper.getMainLooper())
+                        .postDelayed(() -> buildPlayer(attempt + 1), 400L * attempt);
+                return;
+            }
+            playerState = "failed";
+            NativeDiag.note(this, "player-build", "gave up after " + BUILD_ATTEMPTS + " attempts");
+            stopSelf();
         }
+    }
+
+    private void teardownPlayer() {
+        try { if (session != null) { session.release(); session = null; } } catch (Throwable ignored) {}
+        try { if (player != null) { player.release(); player = null; } } catch (Throwable ignored) {}
+        stateReady = false;
     }
 
     private void buildPlayerInner() {
@@ -432,7 +462,6 @@ public class MediaPlaybackService extends MediaSessionService {
                         .build();
             }
         };
-        advertisedCommands = advertised.getAvailableCommands();
         session = new MediaSession.Builder(this, advertised)
                 .setSessionActivity(contentIntent)
                 .setCallback(callback)
@@ -502,6 +531,8 @@ public class MediaPlaybackService extends MediaSessionService {
         snapshot();
     }
 
+    private String lastButtonsNote = "";
+
     @Nullable
     /** Rebuilds the two extra buttons so the shuffle state and the current rate are
      *  what the icons and the label say. Called on connect, on a custom command and on
@@ -547,13 +578,20 @@ public class MediaPlaybackService extends MediaSessionService {
             // Device check prints, so "how many buttons" is answered from his phone
             // rather than from our guess about the shade.
             Player.Commands cmds = session.getPlayer().getAvailableCommands();
-            NativeDiag.note(this, "shade-buttons",
-                    "declared=" + row.size() + " order=shuffle,previous,play/pause,next,speed"
+            // Written when the row changes, not on every play, pause and track change.
+            // Forty of these is the whole ring buffer, which is where the crash line
+            // lives: a diagnostic that evicts the failure it exists to explain is worse
+            // than none at all.
+            String note = "declared=" + row.size() + " order=shuffle,previous,play/pause,next,speed"
                     + " playing=" + (player != null && player.isPlaying())
                     + " state=" + (player == null ? -1 : player.getPlaybackState())
                     + " next=" + cmds.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
                     + " prev=" + cmds.contains(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
-                    + " items=" + (player == null ? 0 : player.getMediaItemCount()));
+                    + " items=" + (player == null ? 0 : player.getMediaItemCount());
+            if (!note.equals(lastButtonsNote)) {
+                lastButtonsNote = note;
+                NativeDiag.note(this, "shade-buttons", note);
+            }
         } catch (Throwable err) {
             NativeDiag.record(this, "notification-buttons", err);
         }
@@ -577,17 +615,17 @@ public class MediaPlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        // The pending sleep callback holds this instance. The preference stays, so the
+        // timer still fires after a restart - onCreate re-arms it from there - but a
+        // destroyed service is not kept alive by it.
+        try {
+            if (sleepHandler != null && sleepRunnable != null) sleepHandler.removeCallbacks(sleepRunnable);
+        } catch (Throwable ignored) {}
+        sleepRunnable = null;
         try { if (routeReceiver != null) unregisterReceiver(routeReceiver); } catch (Throwable ignored) {}
         try { fadeHandler.removeCallbacksAndMessages(null); } catch (Throwable ignored) {}
         fadeTick = null;
-        if (session != null) {
-            session.release();
-            session = null;
-        }
-        if (player != null) {
-            player.release();
-            player = null;
-        }
+        teardownPlayer();
         instance = null;
         super.onDestroy();
     }
@@ -595,21 +633,22 @@ public class MediaPlaybackService extends MediaSessionService {
     // Called on the main thread only, from the player listener and from onStart.
     private void snapshot() {
         try {
+            ExoPlayer p = player;
+            if (p == null) { stateReady = false; return; }
             // the widget mirrors whatever the session says, on the main thread
             try {
-                androidx.media3.common.MediaMetadata meta = player.getMediaMetadata();
+                androidx.media3.common.MediaMetadata meta = p.getMediaMetadata();
                 android.graphics.Bitmap art = null;
                 byte[] data = meta.artworkData;
                 if (data != null && data.length > 0) {
                     art = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length);
                 }
-                VenxWidgetProvider.refresh(this, meta, player.isPlaying(), art,
-                        player.getCurrentPosition(), player.getDuration());
+                VenxWidgetProvider.refresh(this, meta, p.isPlaying(), art,
+                        p.getCurrentPosition(), p.getDuration());
             } catch (Throwable err) { /* a widget update must never break playback */
                 NativeDiag.record(this, "widget-refresh", err);
             }
-            if (player == null) { stateReady = false; return; }
-            statePlayWhenReady = player.getPlayWhenReady();
+            statePlayWhenReady = p.getPlayWhenReady();
             statePlaybackState = player.getPlaybackState();
             stateItemCount = player.getMediaItemCount();
             stateIndex = player.getCurrentMediaItemIndex();
@@ -632,13 +671,17 @@ public class MediaPlaybackService extends MediaSessionService {
     /** Safe from any thread: reads the cached fields, never the player. */
     public String describe() {
         if (!stateReady) return "no player";
+        // Cached fields only. This is called from the plugin thread, and reading the
+        // ExoPlayer instance from there is the read the class comment says crashed the
+        // app when Device check was opened.
         return "playWhenReady=" + statePlayWhenReady
                 + " state=" + statePlaybackState
                 + " items=" + stateItemCount
                 + " index=" + stateIndex
                 + " session=" + (session != null)
                 + " next=" + stateHasNext
-                + " queue=" + (player == null ? -1 : player.getMediaItemCount());
+                + " queue=" + stateItemCount
+                + " player=" + playerState;
     }
 
     public int sessionId() { return stateSessionId; }
@@ -656,11 +699,25 @@ public class MediaPlaybackService extends MediaSessionService {
 
     public int queueGeneration() { return tailStore.generation(); }
 
-    /** Accept the rest of the queue for a selection, or drop it as stale. */
-    public void setTail(java.util.List<androidx.media3.common.MediaItem> rest, int generation) {
-        if (!tailStore.accept(rest, generation)) return;
+    /** Accept the rest of the queue for a selection, or drop it as stale.
+     *  The answer is the contract: false means the rows were refused, and the page has
+     *  to keep the continuation itself instead of believing the phone holds them. */
+    public boolean setTail(java.util.List<androidx.media3.common.MediaItem> rest, int generation) {
+        if (!tailStore.accept(rest, generation)) return false;
         new android.os.Handler(android.os.Looper.getMainLooper()).post(this::appendFromTail);
+        return true;
     }
+
+    /** The timeline now holds this selection's whole queue. Nothing is waiting, and a
+     *  tail that arrives afterwards is accepted as already done rather than appended a
+     *  second time at the end of the queue. Called from the full-queue push only, never
+     *  from the window a tap sends. */
+    public void timelineAuthoritative(int generation) {
+        tailStore.setGeneration(generation);
+        tailStore.markAuthoritative(generation);
+    }
+
+    public boolean tailIsAuthoritative(int generation) { return tailStore.isAuthoritative(generation); }
 
     public int tailRemaining() { return tailStore.remaining(); }
 
@@ -689,15 +746,12 @@ public class MediaPlaybackService extends MediaSessionService {
             java.util.List<androidx.media3.common.MediaItem> chunk = tailStore.take(ahead, TAIL_CHUNK);
             if (chunk.isEmpty()) return;
             p.addMediaItems(chunk);
-        } catch (Throwable ignored) { /* a tail that cannot be appended must not stop the sound */ }
-    }
-
-    /** The player commands the session advertises, or the stock set if the player is
-     *  not wrapped yet. Used by the connect decision so accepting a controller never
-     *  narrows what the shade is built from. */
-    private androidx.media3.common.Player.Commands playerCommands() {
-        androidx.media3.common.Player.Commands c = advertisedCommands;
-        return c != null ? c : MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS;
+        } catch (Throwable err) {
+            // The sound continues and then stops at the end of the timeline, which looks
+            // exactly like the queue running out. It is not, and silence about it is how
+            // that stayed invisible.
+            NativeDiag.record(this, "tail-append", err);
+        }
     }
 
     public boolean hasNext() { return stateHasNext; }
