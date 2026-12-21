@@ -1367,21 +1367,25 @@ public class VenxMediaPlugin extends Plugin {
                 if (p == null) { ret.put("ok", false); ret.put("error", "service"); call.resolve(ret); return; }
                 if (items == null || items.length() == 0) { ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return; }
                 java.util.List<MediaItem> list = new java.util.ArrayList<>();
-                java.util.List<String> uris = new java.util.ArrayList<>();
-                java.util.List<org.json.JSONObject> rows = new java.util.ArrayList<>();
+                // Every row keeps its position here, including the ones with no address,
+                // because the requested start is an index into what the page sent. The
+                // filtering happens inside plan(), which is where the start is mapped onto
+                // the rows that survive - doing it here first made a dropped row shift
+                // playback one row later than the row he tapped.
+                java.util.List<String> rawUris = new java.util.ArrayList<>();
+                java.util.List<org.json.JSONObject> keptRows = new java.util.ArrayList<>();
                 for (int i = 0; i < items.length(); i++) {
                     org.json.JSONObject row = items.getJSONObject(i);
                     String uri = row.optString("uri", null);
-                    if (uri == null || uri.isEmpty()) continue;
-                    uris.add(uri);
-                    rows.add(row);
+                    rawUris.add(uri == null ? "" : uri);
+                    if (uri != null && !uri.isEmpty()) keptRows.add(row);
                 }
                 // Which rows survive and where playback starts is decided by NativeQueue,
                 // in plain Java, so the phone's own behaviour is tested on a desk rather
                 // than argued about (app/src/test/.../NativeQueueTest).
                 com.venx.music.playback.NativeQueue.Planned plan =
-                        com.venx.music.playback.NativeQueue.plan(uris, startIndex);
-                for (org.json.JSONObject row : rows) {
+                        com.venx.music.playback.NativeQueue.plan(rawUris, startIndex);
+                for (org.json.JSONObject row : keptRows) {
                     MediaMetadata.Builder meta = new MediaMetadata.Builder()
                             .setTitle(row.optString("title", ""))
                             .setArtist(row.optString("artist", ""))
@@ -1393,7 +1397,7 @@ public class VenxMediaPlugin extends Plugin {
                 NativeDiag.note(getContext(), "queue-set",
                         "asked=" + startIndex + " start=" + plan.start + " sent=" + plan.sent
                         + " kept=" + plan.size() + " full=" + full
-                        + " first=" + (plan.size() > 0 ? uris.get(plan.start) : "none"));
+                        + " first=" + (plan.size() > 0 ? plan.uris.get(plan.start) : "none"));
                 if (plan.dropped() > 0) {
                     // rows with no uri are dropped here, so say how many: a queue that
                     // lands short is the difference between next working and not

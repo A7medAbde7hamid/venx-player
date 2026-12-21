@@ -982,7 +982,12 @@ function onEnded() {
   // A transient "ended" - a playlist being replaced, an item that never opened - is not an
   // end. Advancing on one walked down the queue a track at a time, which is what a folder
   // tap did at 0.2.270: the first song played a moment and the next one started.
-  if (!endIsReal({ pos: Number(player._pos) || 0, dur: Number(player._dur) || 0 })) {
+  if (!endIsReal({
+    pos: Number(player._pos) || 0,
+    dur: Number(player._dur) || 0,
+    hasNext: player.index < player.queue.length - 1,
+    repeatAll: player.repeat === 'all',
+  })) {
     import('./diag.js').then((d) => d.playback('advance-ignored', {
       by: 'page', why: 'ended-not-real', index: player.index,
       pos: Number(player._pos) || 0, dur: Number(player._dur) || 0,
