@@ -1,6 +1,6 @@
 # VENX 2.0 — DEVELOPMENT ROADMAP
 
-**Document 7 of 12**
+**Document 7**
 Version 2.0-rev1 · 22 December 2026
 Owns: phase contents, entry and exit gates, estimates, dependencies, resources. The phase model itself is `MASTER_PLAN.md` §4 and is not redefined here.
 

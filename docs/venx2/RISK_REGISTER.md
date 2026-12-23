@@ -1,6 +1,6 @@
 # VENX 2.0 — RISK REGISTER
 
-**Document 12 of 12**
+**Document 12**
 Version 2.0-rev1 · 22 December 2026
 Owns: the 32 risks (R-01 … R-32), their triggers, owners and phases. Mitigations that are decisions live in `DECISIONS_LOG.md`; mitigations that are tests live in `TESTING_STRATEGY.md`.
 

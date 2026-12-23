@@ -1,6 +1,6 @@
 # VENX 2.0 — MASTER PLAN
 
-**Document 1 of 12 · the reference document**
+**Document 1 · the reference document**
 Version 2.0-rev1 · 22 December 2026 · supersedes nothing, governs everything in this package
 Baseline audited: `824e4d8` (383 commits), shipped build 0.2.281 / versionCode 290
 New application: **Venx Player**, `com.venx.player` — a separate install beside the current app

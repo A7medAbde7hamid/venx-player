@@ -1,6 +1,6 @@
 # VENX 2.0 — DECISIONS LOG
 
-**Document 11 of 12**
+**Document 11**
 Version 2.0-rev1 · 22 December 2026
 
 Every decision in this project, with its status, its reason, the alternatives that were rejected, and the date. Nothing is deleted: a decision that no longer holds is marked **Superseded** and stays.
@@ -13,6 +13,8 @@ Every decision in this project, with its status, its reason, the alternatives th
 | **Open** (D-xx) | Needs Ahmed. It changes scope, cost, licensing, or the product he receives | Ahmed |
 | **Superseded** (S-xx) | Was true in the first pack, no longer true. Kept for history | Closed |
 | **Deferred** | Deliberately postponed with a phase attached | Phase gate |
+
+**P0 decisions are not in this sequence.** The decisions taken while P0 was built — the token generator, the standalone gate build, the additive root build, `apps:android` inclusion, the AMOLED token derivation and two open contrast questions — are in `DECISIONS_P0.md` under the prefix **P0-**, because they are decisions about how P0 was built rather than about the product. **No P0 decision may be cited as an A-number or a D-number:** `A-11` here is Arabic normalisation at write time, and the token generator is `P0-01`. Two of them are still open for Ahmed, `P0-06` (does tertiary text carry copy at 3:1) and `P0-07` (is the strong hairline a divider or a control boundary); they are recorded there, and this paragraph is what makes them findable from here.
 
 ---
 

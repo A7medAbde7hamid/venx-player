@@ -1,6 +1,6 @@
 # VENX 2.0 — FINAL ARCHITECTURE
 
-**Document 2 of 12**
+**Document 2**
 Version 2.0-rev1 · 22 December 2026
 Reads against: `MASTER_PLAN.md` (scope, phase model), `DATABASE_SPEC.md` (schema), `SECURITY_SPEC.md` (exposure)
 Target application: **Venx Player**, `com.venx.player` (decided by Ahmed, 23 Dec 16:37) — a separate install beside the current `com.venx.music`, which stays installed as the rollback path and the behaviour reference

@@ -1,6 +1,6 @@
 # VENX 2.0 — ACCEPTANCE CRITERIA
 
-**Document 9 of 12**
+**Document 9**
 Version 2.0-rev1 · 22 December 2026
 Owns: the 41 criteria (AC-01 … AC-41), their method, their evidence, and the release gate. Requirements are `FINAL_SRS.md`; procedures are `TESTING_STRATEGY.md`.
 

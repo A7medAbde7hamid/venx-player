@@ -1,5 +1,7 @@
 # P1 Queue State Machine
 
+**Document 19 · the specification the queue machine was written against**
+
 Status: specification. The P1 implementation and its tests are written against this document.
 
 Each rule below is paraphrased from the technical manager's wording; the requirements and the test expectations are unchanged. Under each rule are the observable cases a test can fail against (what the user does, what the app does, in what order), the state the rule requires to be persisted, and how the rule interacts with others. The requirements are normative; the cases make them testable.

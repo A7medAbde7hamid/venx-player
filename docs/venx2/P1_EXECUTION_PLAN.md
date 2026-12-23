@@ -1,6 +1,6 @@
 # VENX 2.0 — P1 EXECUTION PLAN (greenfield rebuild)
 
-**Document 13 of 12 · added 23 December 2026**
+**Document 13 · added 23 December 2026**
 Version 2.1-rev1 · **approved by Ahmed on 23 December at 16:45** ("كمل", relayed by main)
 
 **Status:** P1 is authorised and W0 has started. Working scope is the **35 features that have a requirement**; Favourites (F-10) and the other 14 features outside the SRS stay untouched until D-09 is answered. Nothing beyond P1 is authorised.
@@ -203,9 +203,9 @@ P1 is done when all twelve hold, with evidence attached:
 |---|---|---|
 | **P1-C1** | Every one of the 50 audited features has a written disposition and, where retained, a written behaviour specification (observable inputs and outputs) | `FEATURE_TRACEABILITY_MATRIX.md` complete, plus the behaviour spec document |
 | **P1-C2** | The parity corpus exists: one case per behaviour and per edge case in `P1_W0_BEHAVIOUR_SPEC.md`, captured from the old app as data, with the count recorded in `P1_C2_CORPUS_CAPTURE.md` (101 at 23 Dec: 35 queue, 25 search, 20 library, 10 playlist, 10 lyric, 1 transport). Captured from its **web build in a headless browser**, the route the audit itself used — **no device needed**. The earlier wording fixed four totals before anything was captured; a total is met by padding, a rule is met by coverage | Corpus files, with the capture script and its run log |
-| **P1-C3** | `core:model` compiles with unit-typed positions; `checkUnits` fails on a bare `Long` | Gate output |
+| **P1-C3** | `core:model` compiles with unit-typed positions; `checkUnits` fails on a bare `Long`. The assignment is `P1_C3_MODEL_AND_UNIT_GATE.md` (Document 17), and the two findings it handed forward are in `P1_C3_FINDINGS.md` (Document 18) | Gate output |
 | **P1-C4** | The 13-table schema exists in SQLDelight and every invariant in `DATABASE_SPEC.md` §4 has a failing-state test — including the normalised search columns (`title_norm`, `artist_norm`, `album_norm`) with a token probe for alef, teh marbuta and yeh, and `queue_item.shuffle_position` | Test output |
-| **P1-C5** | The queue state machine passes the corpus's queue sequences against a fake engine, including stale-generation handling, the restore gate (every command but `restore` and `set` refused with `Failed(IO, ...)` while a restore is pending, and a late restore ignored after a `set`), shuffle order restored after a restart, and the single-writer check (`checkQueueWriters` fails when a second writer is introduced on purpose) | Test output + the planted-failure run |
+| **P1-C5** | The queue state machine passes the corpus's queue sequences against a fake engine, including stale-generation handling, the restore gate (every command but `restore` and `set` refused with `Failed(IO, ...)` while a restore is pending, and a late restore ignored after a `set`), shuffle order restored after a restart, and the single-writer check (`checkQueueWriters` fails when a second writer is introduced on purpose) | Test output + the planted-failure run The specification the machine and its tests were written against is `P1_QUEUE_STATE_MACHINE.md` (Document 19); until now no document cited it by name, which is how a code base gets built against a spec nobody is checking. |
 | **P1-C6** | The old app's backup file is **read, not imported**: a real backup parses, validates, and produces a report of what it *would* do — counts, unmatched keys, playlists rebuildable — **with nothing written to the database**. The importer is P3 (`DATABASE_SPEC.md` §6) | Reader report from a real backup file |
 | **P1-C7** | One vertical slice runs end to end on the emulator and in a JVM test: scan a folder → tracks in the database → library list on screen, with playback driven through the fake engine. **No physical device required** | Emulator recording + the JVM test |
 | **P1-C8** | `checkProvenance` passes: no old package name, no Capacitor import, no copied file in the new tree | Gate output |

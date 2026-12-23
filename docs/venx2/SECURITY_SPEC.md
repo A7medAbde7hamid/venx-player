@@ -1,6 +1,6 @@
 # VENX 2.0 — SECURITY SPEC
 
-**Document 4 of 12**
+**Document 4**
 Version 2.0-rev1 · 22 December 2026
 Owns: threat model, permissions, exposure, controls SR-01…SR-22. Cited by `FINAL_ARCHITECTURE.md` §13 and `ACCEPTANCE_CRITERIA.md`.
 

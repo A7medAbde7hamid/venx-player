@@ -3,7 +3,7 @@
 **Document 14 · added 23 December 2026**
 Every one of the 50 audited features, with an explicit disposition. Nothing is dropped silently: a feature that does not ship in v1 says so, says why, and says where it could return.
 
-Source of the 50: `VENX_NEW_VERSION_PLANNING/01-audit/01_CURRENT_APPLICATION_AUDIT.md` §3 (features 1–50, statuses as recorded there on 21 December). Target requirements: `FINAL_SRS.md`. Acceptance: `ACCEPTANCE_CRITERIA.md`.
+Source of the 50: `docs/venx2/01_CURRENT_APPLICATION_AUDIT.md` §3 (features 1–50, statuses as recorded there on 21 December). Target requirements: `FINAL_SRS.md`. Acceptance: `ACCEPTANCE_CRITERIA.md`.
 
 **Dispositions**
 

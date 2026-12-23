@@ -1,6 +1,6 @@
 # VENX 2.0 — AGENT EXECUTION GUIDE
 
-**Document 10 of 12**
+**Document 10**
 Version 2.0-rev1 · 22 December 2026
 Audience: whoever builds this, human or agent. If you are an agent picking this project up cold, read this document second, after `MASTER_PLAN.md`.
 
@@ -186,7 +186,9 @@ A report that says "all good" without evidence is worse than no report: it moves
 | Design tokens | `VENX_NEW_VERSION_PLANNING/design/tokens.json`, `tokens.css`, `Theme.kt` |
 | Rendered screens (16) | `VENX_NEW_VERSION_PLANNING/design/*.jpg` |
 | Design book | `VENX_NEW_VERSION_PLANNING/design/VENX_DESIGN_BOOK.pdf` |
-| Audit and evidence log | `VENX_NEW_VERSION_PLANNING/01-audit/01_CURRENT_APPLICATION_AUDIT.md` |
+
+Everything in that table except the audit was **delivered as an artefact, not committed to this repository**: the first pack, its design sources, the rendered screens and the design book were handed over on 21 December and live in the delivered zip. The paths name what is inside that zip, so a reader who cannot find them here is not looking in the wrong place. The audit is different: it is in the tree, at the path above, because every feature id in `FEATURE_TRACEABILITY_MATRIX.md` is a citation of it.
+| Audit and evidence log | `docs/venx2/01_CURRENT_APPLICATION_AUDIT.md` |
 | The current application | the repository at commit `824e4d8` (read-only for this project) |
 
 ---

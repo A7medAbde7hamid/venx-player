@@ -37,8 +37,13 @@ Ahmed read the first pack and found seven conflicts in it. This package settles 
 | 15 | `P1_W0_BEHAVIOUR_SPEC.md` | The behaviour each P1 feature is built from: F-01…F-50 and FR-01…FR-52 as behaviour, with the corpus query each is tested with |
 | 16 | `P1_C2_CORPUS_CAPTURE.md` | The parity corpus, captured from the old web build: six files, 101 cases, reproducible |
 | 17 | `P1_C3_MODEL_AND_UNIT_GATE.md` | The `core:model` assignment and the unit gate, written for the toolchain agent and governed by the plan and the behaviour spec |
+| 18 | `P1_C3_FINDINGS.md` | The two findings that assignment handed forward, with the corpus case that shows each, and what the queue machine can and cannot do about them |
+| 19 | `P1_QUEUE_STATE_MACHINE.md` | The queue specification R1–R11 that the state machine and its 66 tests were written against |
+| 20 | `REVISION_REPORT.md` | The seven answers, and the claims this package withdrew with the reason |
 
-Plus `REVISION_REPORT.md` (the seven answers) and `canon.json` (every shared number, in one place). `tools/check_consistency.py` reads every file listed above.
+This page is the twenty-first. `canon.json` holds every shared number and `tools/check_consistency.py` checks all twenty-one against it.
+
+**Four files sit in `docs/venx2/` without being part of the package**, because they record P0 and process rather than the P1 specification: `CI_GATES.md` (how the CI gates run), `DECISIONS_P0.md` (the decisions taken while P0 was built, under the `P0-` prefix), `P0_FOUNDATIONS.md` (the P0 build record) and `01_CURRENT_APPLICATION_AUDIT.md` (the audit of the current app, and the source of every feature id). They are read as provenance, and the gate reads their ids; they are not part of what is being approved.
 
 **Direction (23 December):** VENX 2.0 is a greenfield rebuild — new codebase, new architecture, product parity only. The migration plan, the old P1 and D-01's migration reading are superseded as S-04…S-06. Nothing is built before this plan is approved.
 

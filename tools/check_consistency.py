@@ -29,13 +29,22 @@ def _package_root():
 ROOT = _package_root()
 CANON = json.loads((ROOT / 'canon.json').read_text())
 
+# One limit, stated here because this is the file the next person to change it opens:
+# the id check registers ids and compares them against canon. It does not compare what two
+# documents MEAN by the same id. Two files can give one id two different meanings and this
+# check passes, because a registered id mentioned twice looks exactly like a registered id
+# mentioned twice. That is how DECISIONS_P0.md's A-11 (the token generator) sat beside this
+# log's A-11 (Arabic normalisation) with nothing failing: the id was registered, so no
+# conflict was raised. A duplicated id with divergent content has to be caught by reading.
+# The one place that is now checkable is enforced below, on DECISIONS_P0.md.
+
 DOCS = [
     'MASTER_PLAN.md', 'FINAL_ARCHITECTURE.md', 'DATABASE_SPEC.md', 'SECURITY_SPEC.md',
     'FINAL_SRS.md', 'UI_UX_SPEC.md', 'DEVELOPMENT_ROADMAP.md', 'TESTING_STRATEGY.md',
     'ACCEPTANCE_CRITERIA.md', 'AGENT_EXECUTION_GUIDE.md', 'DECISIONS_LOG.md', 'RISK_REGISTER.md',
     'P1_EXECUTION_PLAN.md', 'FEATURE_TRACEABILITY_MATRIX.md', 'README.md',
     'P1_W0_BEHAVIOUR_SPEC.md', 'P1_C2_CORPUS_CAPTURE.md', 'P1_C3_MODEL_AND_UNIT_GATE.md',
-    'REVISION_REPORT.md',
+    'REVISION_REPORT.md', 'P1_C3_FINDINGS.md', 'P1_QUEUE_STATE_MACHINE.md',
 ]
 
 # Phrases that must appear somewhere in the package, with the document that owns them.
@@ -258,6 +267,17 @@ for f in sorted(ROOT.glob('*.md')):
             unregistered.add((f.name, ident))
 for name, ident in sorted(unregistered):
     problems.append(f'UNREGISTERED: {name} mentions {ident}, which no document registers')
+
+# DECISIONS_P0.md sits beside the package rather than in it (README names the four files),
+# but it must never re-use the product's id space: an A-number there means a different
+# decision from the same A-number here, and the check above cannot see that, because the id
+# is registered either way. This is the one duplicate-meaning case the gate can catch.
+p0 = ROOT / 'DECISIONS_P0.md'
+if p0.exists():
+    for m in ROW_ID_RE.finditer(p0.read_text()):
+        ident = m.group(1)
+        if ident.startswith(('A-', 'D-', 'S-')):
+            problems.append(f'DECISIONS_P0: {ident} re-uses the product id space; P0 decisions carry the P0- prefix (DECISIONS_LOG.md says why)')
 
 # An id in two canon lists is the shape the drift took: D-09 was both open and decided.
 seen = {}

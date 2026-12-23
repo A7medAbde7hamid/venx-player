@@ -1,6 +1,6 @@
 # VENX 2.0 — TESTING STRATEGY
 
-**Document 8 of 12**
+**Document 8**
 Version 2.0-rev1 · 22 December 2026
 Owns: test layers, fixtures, the parity corpus, the device matrix, CI gates, measurement procedures, and what each layer cannot prove. Thresholds live in `ACCEPTANCE_CRITERIA.md`; requirements live in `FINAL_SRS.md`.
 

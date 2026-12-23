@@ -1,6 +1,6 @@
 # VENX 2.0 — FINAL SRS (Software Requirements Specification)
 
-**Document 5 of 12**
+**Document 5**
 Version 2.0-rev1 · 22 December 2026
 Owns: requirements FR-01…FR-52, NFR-01…NFR-14, use cases, traceability. Cites `MASTER_PLAN.md` §4 for timing and `DATABASE_SPEC.md` for data.
 

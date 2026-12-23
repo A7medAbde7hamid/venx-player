@@ -1,6 +1,6 @@
 # VENX 2.0 — UI/UX SPEC
 
-**Document 6 of 12**
+**Document 6**
 Version 2.0-rev1 · 22 December 2026
 Owns: tokens, components, screens, states, platform adaptation, design-to-requirement map. Cites `FINAL_SRS.md` for requirements and `FINAL_ARCHITECTURE.md` §11 for the token pipeline.
 

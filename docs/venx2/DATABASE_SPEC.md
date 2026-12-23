@@ -1,6 +1,6 @@
 # VENX 2.0 — DATABASE SPEC
 
-**Document 3 of 12**
+**Document 3**
 Version 2.0-rev1 · 22 December 2026
 Owns: schema, constraints, indexes, invariants, migration, backup. Cited by `FINAL_ARCHITECTURE.md` §9 and `TESTING_STRATEGY.md` §4.
 
