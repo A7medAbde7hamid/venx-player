@@ -9,3 +9,9 @@ venx-secrets/
 *.log
 .DS_Store
 __pycache__/
+
+# P0 build outputs (the existing application has its own .gitignore under android/)
+.gradle/
+build/
+**/build/
+local.properties
