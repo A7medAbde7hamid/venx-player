@@ -24,7 +24,7 @@ rows inside the queue — and `CorpusModelTest` therefore does **not** assert
 keep the order and repair lazily, or rebuild it on every mutation. Recording it
 here is what stops that decision being made by accident.
 
-**Status at 6ddc064.** The queue machine cannot reach this state yet: `QueueTransition` has twelve members and none of them removes or clears a row, so the play order can only be replaced, never shrunk. The finding is live the moment a removal transition lands, and the specification (`P1_QUEUE_STATE_MACHINE.md`, Document 19) has no removal rule to decide it with: R1–R11 cover restore, next, previous, controller policy, order ownership, insert, repeat, top-up, track end, shuffle and the queue sheet, and nothing else. The same holds for the second finding below - with no removal transition, neither has been decided in code, so both are decisions waiting for the transition rather than for a test.
+**Status at 6ddc064.** The queue machine cannot reach this state yet: `QueueTransition` has twelve members at `6ddc064` and none of them removes or clears a row, so the play order can only be replaced, never shrunk. The finding is live the moment a removal transition lands, and the specification (`P1_QUEUE_STATE_MACHINE.md`, Document 19) has no removal rule to decide it with: its rules cover restore, next, previous, controller policy, order ownership, insert, repeat, top-up, track end, shuffle and the queue sheet, and nothing else. The same holds for the second finding below - with no removal transition, neither has been decided in code, so both are decisions waiting for the transition rather than for a test.
 
 ## 2. `q-remove-current` reports the removed track as still current
 

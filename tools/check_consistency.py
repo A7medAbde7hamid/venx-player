@@ -175,6 +175,61 @@ if len(feat_rows) != CANON['features']['audited']:
     problems.append(f'COUNT: matrix dispositions {len(feat_rows)} features, canon says {CANON["features"]["audited"]}')
 
 tables = set(re.findall(r'CREATE TABLE (\w+)', texts.get('DATABASE_SPEC.md', '')))
+# Prose counts. The id scan counts ids and says nothing about the sentences that quote
+# them. A number is a claim about the whole set when it modifies "criteria" - with or
+# without "acceptance" or "device" in between - or when it is the total in an "N of M"
+# phrase on a line that names criteria. The first version of this check required the number
+# and the noun to be adjacent, so "40 acceptance criteria" and "0 of 40 have evidence" both
+# passed it: a check that confirms what it can parse and is silent about the rest. The
+# device subset is not exempt by word either - it is derived from the method column of
+# ACCEPTANCE_CRITERIA.md, so a wrong count in a sentence that mentions a device fails like
+# any other count.
+_ac_rows = [l for l in texts['ACCEPTANCE_CRITERIA.md'].split('\n')
+            if re.match(r'^\| \*\*AC-\d\d\*\* \|', l)]
+device_criteria = sum(
+    1 for l in _ac_rows
+    if 'Device' in [c.strip() for c in l.strip().strip('|').split('|')][2]
+)
+AC_CANON = CANON['product']['acceptance_criteria']
+PROSE_CRIT = re.compile(r'(?<![\w-])(\d+)\s+(?:acceptance\s+|device\s+)?criteria\b')
+# The only "N of M" shape this package uses to talk about the criteria set is the
+# evidence sentence, "0 of 41 have evidence", where no noun follows the number. A general
+# "N of M" rule flagged "61 of 61 tests" on a line that merely mentioned criteria, so the
+# rule is the sentence shape and not the pattern.
+PROSE_EVIDENCE = re.compile(r'(?<![\w-])(\d+)\s+of\s+(\d+)\s+have evidence')
+PROSE_REQ = re.compile(r'(?<![\w-])(\d+)\s+(?:(non-functional|functional)\s+)?requirements\b')
+prose_checked = 0
+for f in sorted(ROOT.glob('*.md')):
+    for line in f.read_text().split('\n'):
+        if 'criteria' in line.lower():
+            for m in PROSE_CRIT.finditer(line):
+                n = int(m.group(1))
+                if n == AC_CANON:
+                    prose_checked += 1
+                elif n == device_criteria and re.search(r'device|emulator|phone', line, re.I):
+                    prose_checked += 1
+                else:
+                    problems.append(f'PROSE COUNT: {f.name} says "{m.group(0)}"; canon has {AC_CANON} acceptance criteria, {device_criteria} of them Device')
+
+        # Outside the criteria branch on purpose: "0 of 41 have evidence" is the sentence
+        # shape that carries the count without ever naming the noun, so gating it on the
+        # word "criteria" would miss exactly the sentence this rule exists for.
+        for m in PROSE_EVIDENCE.finditer(line):
+            if int(m.group(2)) != AC_CANON:
+                problems.append(f'PROSE COUNT: {f.name} says "{m.group(0)}"; canon has {AC_CANON} acceptance criteria')
+            elif int(m.group(1)) > AC_CANON:
+                problems.append(f'PROSE COUNT: {f.name} says "{m.group(0)}"; more criteria than the {AC_CANON} that exist')
+            else:
+                prose_checked += 1
+        for m in PROSE_REQ.finditer(line):
+            kind = 'requirements_nonfunctional' if m.group(2) == 'non-functional' else 'requirements_functional'
+            if int(m.group(1)) != CANON['product'][kind]:
+                problems.append(f'PROSE COUNT: {f.name} says "{m.group(0)}"; canon has {CANON["product"][kind]} {m.group(2) or "functional"} requirements')
+            else:
+                prose_checked += 1
+print(f'prose counts: {prose_checked} claims read, canon: {AC_CANON} criteria ({device_criteria} Device), '
+      f'{CANON["product"]["requirements_functional"]} functional and {CANON["product"]["requirements_nonfunctional"]} non-functional requirements')
+
 print(f'tables defined: {len(tables)} (canon: {CANON["database"]["tables_v2"]})')
 if len(tables) != CANON['database']['tables_v2']:
     problems.append(f'COUNT: {len(tables)} tables, canon says {CANON["database"]["tables_v2"]}')

@@ -1,6 +1,6 @@
 # VENX, Current Application Audit
 
-**Document 01 of 14** · Baseline: `main` @ `824e4d8` (bundle `venx-full-62285137.bundle`), shipped build 0.2.281 / versionCode 290
+**Document 01** · Baseline: `main` @ `824e4d8` (bundle `venx-full-62285137.bundle`), shipped build 0.2.281 / versionCode 290
 **Audit date:** 21 December 2026 · **Auditor:** planning agent, read-only
 **Status of this document:** complete. Every classification below names the evidence behind it.
 

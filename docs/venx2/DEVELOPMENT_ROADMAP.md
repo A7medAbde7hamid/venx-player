@@ -123,7 +123,7 @@ Nothing is inherited from the old application, so every rule here is written and
 | Release artefacts: signed build of `com.venx.player`, versioning, licence screen | 5 |
 
 **Entry:** P4 exit; a device is available.
-**Exit:** all 40 acceptance criteria pass with evidence attached; the release gate in `ACCEPTANCE_CRITERIA.md` §6 is signed.
+**Exit:** all 41 acceptance criteria pass with evidence attached; the release gate in `ACCEPTANCE_CRITERIA.md` §6 is signed.
 **Risk:** device-only behaviour (notification, Bluetooth, background playback, gapless) has never been verified in this project. Expect the fix pass to be real work, not a formality.
 
 ### P6 — Desktop client · 60–90 hours · 4–6 weeks

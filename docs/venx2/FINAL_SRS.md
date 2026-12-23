@@ -292,7 +292,7 @@ Every Must requirement maps to at least one acceptance criterion, and every crit
 | FR-48…FR-51 (platforms) | AC-40 | P6, P7 |
 | NFR-01…NFR-14 | AC-05, AC-17…AC-20, AC-26, AC-28, AC-39 and the measured rows in `TESTING_STRATEGY.md` §6 | P2–P8 |
 
-**Coverage check:** 40 criteria cover 51 requirements because several criteria cover a group (AC-26 covers three themes, both languages and the font scale). The full matrix, with the method and the evidence field for each criterion, is `ACCEPTANCE_CRITERIA.md`.
+**Coverage check:** 41 criteria cover 53 requirements because several criteria cover a group (AC-26 covers three themes, both languages and the font scale). The full matrix, with the method and the evidence field for each criterion, is `ACCEPTANCE_CRITERIA.md`.
 
 ---
 

@@ -67,9 +67,9 @@ A criterion is met when its **evidence** exists and is attached. Not when the co
 
 | ID | Criterion | Method | Evidence | Phase | Req |
 |---|---|---|---|---|---|
-| **AC-26** | Three themes render in both languages, each following the system setting and the manual override. **Pass = zero contrast failures** (body ≥ 4.5:1, large text ≥ 3:1, computed per token pair by a script over `tokens.json`) **and zero clipping failures** (no text node's rendered bounds exceed its parent by more than 1 dp, asserted on all 16 screens in both languages) | Manual + automated | Contrast table, layout-assertion output, 12 screenshots (3 themes × 2 languages × 2 screens) | P4 | FR-26, FR-44, NFR-08 |
+| **AC-26** | Three themes render in both languages, each following the system setting and the manual override. **Pass = zero contrast failures** (body ≥ 4.5:1, large text ≥ 3:1, computed per token pair by a script over `tokens.json`) **and zero clipping failures** (no text node's rendered bounds exceed its parent by more than 1 dp, asserted on every screen in the inventory in `UI_UX_SPEC.md` §4, in both languages) | Manual + automated | Contrast table, layout-assertion output, 12 screenshots (3 themes × 2 languages × 2 screens) | P4 | FR-26, FR-44, NFR-08 |
 | **AC-27** | Each of the three seek surfaces seeks accurately by tap and by drag, and each exposes a slider to accessibility services | Device | Recording + accessibility dump | P4 | FR-27 |
-| **AC-28** | At 1.3× system font scale on the reference device, all 16 screens in both languages show **zero** text nodes exceeding their parent's bounds by more than 1 dp and **zero** overlapping text pairs detected by the layout assertion | Device | Assertion output + 4 screenshots at 1.3× | P4 | FR-28 |
+| **AC-28** | At 1.3× system font scale on the reference device, every screen in the inventory in `UI_UX_SPEC.md` §4, in both languages, shows **zero** text nodes exceeding their parent's bounds by more than 1 dp and **zero** overlapping text pairs detected by the layout assertion | Device | Assertion output + 4 screenshots at 1.3× | P4 | FR-28 |
 
 ### Lyrics
 
@@ -119,7 +119,7 @@ A criterion is met when its **evidence** exists and is attached. Not when the co
 | Platforms | AC-40 | 1 |
 | **Total** | | **41** |
 
-52 requirements map onto 41 criteria because several criteria cover a group (AC-26 alone covers three themes, both languages and the contrast requirement). The mapping is in `FINAL_SRS.md` §8.
+53 requirements map onto 41 criteria because several criteria cover a group (AC-26 alone covers three themes, both languages and the contrast requirement). The mapping is in `FINAL_SRS.md` §8.
 
 ---
 
@@ -149,7 +149,7 @@ Every criterion below is evaluated against a build of **`com.venx.player`** (Ven
 
 A build is releasable only when **all** of the following are true:
 
-1. **All 40 criteria have evidence attached**, and the 13 Device criteria have device evidence from the matrix.
+1. **All 41 criteria have evidence attached**, and the 13 Device criteria have device evidence from the matrix.
 2. **Every NFR in `FINAL_SRS.md` §4 that has a measurement procedure has been measured**, and each result is recorded — including the ones that miss, which become known limitations rather than silence.
 3. **Security controls SR-01…SR-19 each have a passing test or a documented exception** (`SECURITY_SPEC.md` §10).
 4. **No open S1 or S2 defect** (`TESTING_STRATEGY.md` §9).

@@ -2,7 +2,7 @@
 
 **Document 16 · P1-C2 deliverable**
 Captured 23 December 2026 against `venx` main `824e4d8` (383 commits), the old web build, in a headless browser
-Six corpus files, 101 cases, reproducible: two consecutive runs are byte-identical apart from the capture timestamp
+Six corpus files, 101 cases at 23 December (a snapshot - the corpus grows in P2), reproducible: two consecutive runs are byte-identical apart from the capture timestamp
 Closes P1-C2 for the behaviour the old web build can reach. Device behaviour is not in this corpus and cannot be.
 
 ---
@@ -155,7 +155,7 @@ Per `P1_W0_BEHAVIOUR_SPEC.md` §4, and unchanged: native playback, the notificat
 
 | | |
 |---|---|
-| **P1-C2** | Met for the web-reachable behaviour: six corpora, 101 cases, reproducible, harness committed beside them |
+| **P1-C2** | Met for the web-reachable behaviour: six corpora, 101 cases at 23 December, reproducible, harness committed beside them |
 | **Not met, and not claimed** | The device half. It needs the A23 |
 | **Next** | P1-C3: the comparison runner against the new core, and the contract tests. The eight findings above become the first assertions it makes |
 | **Decided 23 Dec** | CAP-01, CAP-02, CAP-04, CAP-09, CAP-10, CAP-11 and CAP-12 change; CAP-03, CAP-05, CAP-06, CAP-07 and CAP-08 are carried and recorded as carried with the case that shows each. Recorded as A-17 to A-20 and A-26 in `DECISIONS_LOG.md`, with no VX id invented for any of them |

@@ -134,7 +134,7 @@ Fifteen features have no requirement in `FINAL_SRS.md` (one of them, YouTube, is
 | 36 Set as ringtone | keep out of v1 | One intent, one permission path, one device test |
 | 49 Update check | **confirm removal** | Self-update is excluded by SR-19 |
 
-If he approves this list, the SRS stays at 51 requirements and the matrix's dispositions become the record of what was deliberately left out. If he wants any of them in v1, each becomes an FR with its own acceptance criterion and its own estimate — added openly, not slipped in.
+If he approves this list, the SRS stays at 53 requirements and the matrix's dispositions become the record of what was deliberately left out. If he wants any of them in v1, each becomes an FR with its own acceptance criterion and its own estimate — added openly, not slipped in.
 
 ---
 

@@ -33,12 +33,12 @@ Ahmed read the first pack and found seven conflicts in it. This package settles 
 | 11 | `DECISIONS_LOG.md` | A-01…A-28 accepted, D-01/D-04/D-07/D-08/D-10 decided by Ahmed, D-09 decided by main under the handover he gave on 23 Dec, D-02/D-03/D-05/D-06 open, S-01…S-06 superseded, requirement changes |
 | 12 | `RISK_REGISTER.md` | R-01…R-32 with triggers, owners and phases |
 | 13 | `P1_EXECUTION_PLAN.md` | **The greenfield P1, submitted for approval**: architecture, modules, sequence, database, playback, UI, testing, risks, revised estimates, P1 acceptance criteria |
-| 14 | `FEATURE_TRACEABILITY_MATRIX.md` | All 50 audited features with a disposition each, and the 15 that need a decision |
+| 14 | `FEATURE_TRACEABILITY_MATRIX.md` | All 50 audited features with a disposition each, and the ones that need a decision |
 | 15 | `P1_W0_BEHAVIOUR_SPEC.md` | The behaviour each P1 feature is built from: F-01…F-50 and FR-01…FR-52 as behaviour, with the corpus query each is tested with |
-| 16 | `P1_C2_CORPUS_CAPTURE.md` | The parity corpus, captured from the old web build: six files, 101 cases, reproducible |
+| 16 | `P1_C2_CORPUS_CAPTURE.md` | The parity corpus, captured from the old web build: six files, 101 cases at 23 December (a snapshot - the corpus grows in P2), reproducible |
 | 17 | `P1_C3_MODEL_AND_UNIT_GATE.md` | The `core:model` assignment and the unit gate, written for the toolchain agent and governed by the plan and the behaviour spec |
 | 18 | `P1_C3_FINDINGS.md` | The two findings that assignment handed forward, with the corpus case that shows each, and what the queue machine can and cannot do about them |
-| 19 | `P1_QUEUE_STATE_MACHINE.md` | The queue specification R1–R11 that the state machine and its 66 tests were written against |
+| 19 | `P1_QUEUE_STATE_MACHINE.md` | The queue specification the state machine and its tests were written against |
 | 20 | `REVISION_REPORT.md` | The seven answers, and the claims this package withdrew with the reason |
 
 This page is the twenty-first. `canon.json` holds every shared number and `tools/check_consistency.py` checks all twenty-one against it.
@@ -82,4 +82,4 @@ What it checks: that every document exists; that the requirement, criterion, ris
 
 ## What this package is not
 
-It is not a claim that the app works. Nothing has been built. The 40 acceptance criteria have no evidence yet, and the 13 that need a physical phone cannot be run anywhere else. Every unverified claim is labelled as unverified, in every document.
+It is not a claim that the app works. Nothing has been built. The 41 acceptance criteria have no evidence yet, and the 13 that need a physical phone cannot be run anywhere else. Every unverified claim is labelled as unverified, in every document.

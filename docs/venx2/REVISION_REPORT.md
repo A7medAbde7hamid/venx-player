@@ -7,7 +7,7 @@
 
 ## 1. Changes made
 
-**The package.** The documents in this folder, one canonical number file (`canon.json`) and one gate (`tools/check_consistency.py`) that fails if any document contradicts another. The gate passes: 52 requirements, 14 non-functional requirements, 40 acceptance criteria, 21 security controls, 32 risks, 13 tables, 50 features dispositioned, all matching canon.
+**The package.** The documents in this folder, one canonical number file (`canon.json`) and one gate (`tools/check_consistency.py`) that fails if any document contradicts another. The gate passes: 53 requirements, 14 non-functional requirements, 41 acceptance criteria, 21 security controls, 32 risks, 13 tables, 50 features dispositioned, all matching canon.
 
 **What is new, not restated:**
 
@@ -24,11 +24,28 @@
 
 **The revision after the landing (23 Dec, 19:00).** Five things, all of them found by reading the directory rather than the documents.
 
-- **The package is twenty-one documents.** `P1_QUEUE_STATE_MACHINE.md` came in because the merged queue machine and its 66 tests were written against it and no document cited it by name; `P1_C3_FINDINGS.md` came in because it holds two findings with no other home. `P1_EXECUTION_PLAN.md`'s P1-C5 and P1-C3 rows now cite both. The four files that sit beside the package rather than in it — `CI_GATES.md`, `DECISIONS_P0.md`, `P0_FOUNDATIONS.md`, `01_CURRENT_APPLICATION_AUDIT.md` — are named in the README with what each is, so the table is not mistaken for everything in the directory.
+- **The package is twenty-one documents.** `P1_QUEUE_STATE_MACHINE.md` came in because the merged queue machine and its 66 tests at `6ddc064` were written against it and no document cited it by name; `P1_C3_FINDINGS.md` came in because it holds two findings with no other home. `P1_EXECUTION_PLAN.md`'s P1-C5 and P1-C3 rows now cite both. The four files that sit beside the package rather than in it — `CI_GATES.md`, `DECISIONS_P0.md`, `P0_FOUNDATIONS.md`, `01_CURRENT_APPLICATION_AUDIT.md` — are named in the README with what each is, so the table is not mistaken for everything in the directory.
 - **Every header said "Document N of 12".** The package had thirteen documents when that was written, then seventeen, then twenty-one, and no header was ever corrected; `P1_EXECUTION_PLAN.md` read "Document 13 of 12". The total is gone from the headers: each document now carries only its own number, and the total lives in the README and in the gate's count.
 - **`DECISIONS_P0.md` used the product's id space.** Its `A-11` was the token generator and this log's `A-11` is Arabic normalisation at write time; its `D` ids collided the same way, one of them with an id the product log had already given to a different question. Every P0 decision now carries the `P0-` prefix, `DECISIONS_LOG.md` states the rule and says why, and the gate fails if a P0 decision re-uses an A, D or S number.
 - **Two citations pointed at a path that does not exist.** `VENX_NEW_VERSION_PLANNING/01-audit/01_CURRENT_APPLICATION_AUDIT.md` is not in this repository; the audit is at `docs/venx2/01_CURRENT_APPLICATION_AUDIT.md`, and both citations now point there. The design files in the same table are labelled for what they are: delivered artefacts, not committed files.
 - **The gate's limit is written down.** It registers ids and compares them against canon; it does not compare what two documents mean by the same id, so a duplicated id with divergent content passes. That is how the `A-11` collision stayed invisible. The sentence is in the header of `tools/check_consistency.py`, where the next person to change the gate will read it, and repeated in §7 below.
+
+**The counts revision (23 Dec, 19:20).** The package disagreed with itself about how many things must pass, and the gate could not see it: it counted ids and never read the sentence that quotes them.
+
+- **Criteria: four sentences said forty while the document defines 41.** `ACCEPTANCE_CRITERIA.md` line 5 says "the 41 criteria (AC-01 … AC-41)" and its release gate, ten paragraphs later, said that all forty had evidence attached. `FINAL_SRS.md`, `MASTER_PLAN.md` and `REVISION_REPORT.md` said 40 as well. All now 41.
+- **Requirements: three numbers for one set.** 52 in `ACCEPTANCE_CRITERIA.md`, 51 in `FINAL_SRS.md` and `FEATURE_TRACEABILITY_MATRIX.md`, 53 in canon. The 51 and 52 predate FR-51 and FR-52, which arrived with Favourites (D-09). All now 53, and the 14 non-functional requirement count was already right.
+- **Two acceptance criteria named a fixed number of screens.** AC-26 and AC-28 said "all 16 screens". A count inside a pass/fail criterion does not fail when a screen is added, it quietly stops covering it. Both now reference the screen inventory in `UI_UX_SPEC.md` §4, so the count lives where the screens are listed.
+- **The gate reads prose counts now.** Any "N criteria" or "N (non-)functional requirements" in a document must equal canon, and the check found two more instances than the list I was working from - `MASTER_PLAN.md` and `REVISION_REPORT.md` itself. A count qualified by the device ("13 criteria need a physical device") is a subset and is skipped, because the sentence says so.
+- **`01_CURRENT_APPLICATION_AUDIT.md` was the last header carrying a total**, "Document 01 of 14", against a package of twenty-one that it is not part of. It now carries no total, like the rest. That is the only change to that file.
+- **Hand-written test counts are gone where a reader does not need them**, and attributed where the number is the evidence: the queue machine's 66 tests are now "66 tests at `6ddc064`". The corpus size is labelled a snapshot at 23 December, because it grows in P2.
+
+**The counts revision, second pass (23 Dec, 19:40).** The first version of the prose check required the number and the noun to be adjacent. It caught a bare count followed by the word "criteria" and passed two shapes: one where a word sits between the number and the noun, and one where the number is the total in an evidence sentence with no noun after it. That is the same defect it was written to find - a check that confirms what it can parse and is silent about the rest. Seven sentences survived it, one of them in this report, half-corrected in the previous pass and arguing with itself inside a single table row.
+
+- **The check now reads three shapes**: a number modifying criteria with "acceptance" or "device" between them, the "0 of N have evidence" sentence, and a number modifying (non-)functional requirements. It prints how many claims it read, so a green run says what it looked at rather than only that it found nothing.
+- **The device subset is derived, not exempted.** The previous version skipped any sentence containing the word "device", which is a hole with a rule written on it - and the one wrong count in a device sentence passed because of it. The count now comes from the method column of `ACCEPTANCE_CRITERIA.md`: 13 criteria are Device, and a sentence that says any other number fails.
+- **Seven sentences corrected**, in `DEVELOPMENT_ROADMAP.md`, `MASTER_PLAN.md`, `README.md` (twice) and `REVISION_REPORT.md` (three times), where the criteria total had been left at forty.
+- **`FINAL_ARCHITECTURE.md` cited the queue rules to the wrong document.** "(R1 to R11)" was attributed to `P1_W0_BEHAVIOUR_SPEC.md`; the rules are in `P1_QUEUE_STATE_MACHINE.md`, so the citation now names the document that holds them and no range.
+- **The check was tested in both directions before shipping**: a planted file carrying all seven bad shapes produced seven problems, and the same file rewritten correctly produced none.
 
 **Claims withdrawn after review, and why.** Three claims were made in this package and are not true of the tree. Each is recorded here rather than quietly removed, because a reader who can see that a claim was considered can trust the ones that remain.
 
@@ -50,7 +67,7 @@ Ahmed named seven. Fourteen existed by the time this revision closed, including 
 | C-04 | Web re-skin had three different homes | P7, 1–2 weeks, after desktop, outside the MVP | no |
 | C-05 | Schema and constraint errors | Corrected: surrogate playlist entries, `origin` + `CHECK`, `RESTRICT` on source deletion, `queue`/`queue_item`, FTS5. 13 tables | no |
 | C-06 | MVP estimates contradicted the roadmap | Same as C-02. The shorter figure is withdrawn as S-01 | **D-08** |
-| C-07 | Device testing and release criteria missing | Two new documents: four test layers with a device matrix, and 40 acceptance criteria with a release gate | no |
+| C-07 | Device testing and release criteria missing | Two new documents: four test layers with a device matrix, and 41 acceptance criteria with a release gate | no |
 | C-08 | Desktop and web were Must in the SRS but absent from the MVP | Downgraded to Should, delivered in P6 and P7. A Must outside the MVP is not a Must | no |
 | C-09 | "Four independent defects" understated the audit | Eight new findings, named | no |
 | C-10 | Catalogue count drifted (ten vs eight) | Eight sources, four inside the Internet Archive; "ten" recorded as superseded | **D-05** (YouTube) |
@@ -132,12 +149,12 @@ Every document is complete for its scope. "Evidence" is a different question fro
 | `UI_UX_SPEC.md` | 100% | 16 screens designed and rendered | Tablet design; AMOLED audit |
 | `DEVELOPMENT_ROADMAP.md` | 100% | Bottom-up hours | Re-estimate at the three-screen checkpoint |
 | `TESTING_STRATEGY.md` | 100% | Procedures written | The corpus is a P1 artefact |
-| `ACCEPTANCE_CRITERIA.md` | 100% | 40 criteria defined | **0 of 40 have evidence: nothing is built** |
+| `ACCEPTANCE_CRITERIA.md` | 100% | 41 criteria defined | **0 of 41 have evidence: nothing is built** |
 | `AGENT_EXECUTION_GUIDE.md` | 100% | — | — |
 | `DECISIONS_LOG.md` | 100% | 15 accepted, 5 decided by Ahmed, 5 open, 6 superseded | The 5 open |
 | `RISK_REGISTER.md` | 100% | 32 risks scored | Reviewed each gate |
 
-**The honest overall number:** documentation 100%; P0 built and green (11 modules, three gates, 582 pinned components, 61 of 61 tests on `venx2-p0`); **0 of 40 acceptance criteria have evidence**, because no product feature has been built or run. The first pack's problem was that it read like both a plan and a result.
+**The honest overall number:** documentation 100%; P0 built and green (11 modules, three gates, 582 pinned components, 61 of 61 tests on `venx2-p0`); **0 of 41 acceptance criteria have evidence**, because no product feature has been built or run. The first pack's problem was that it read like both a plan and a result.
 
 ---
 
@@ -150,8 +167,8 @@ Every document is complete for its scope. "Evidence" is a different question fro
 3. **Accept or change D-04 and D-08.** These two decide what v1 contains and when it lands. Everything else in the package works either way.
 4. **Register a free key for Jamendo and for Pixabay** whenever he wants those two sources live. Until then six of the eight answer, and the other two are absent rather than broken.
 
-**Not ready for P4** until the design is accepted and the first three screens are estimated against real work. **Not ready to release** until the 40 criteria have evidence attached.
+**Not ready for P4** until the design is accepted and the first three screens are estimated against real work. **Not ready to release** until the 41 criteria have evidence attached.
 
-**What this package does not do:** it does not claim the app works, and it does not prove that two documents mean the same thing by the same id — the gate registers ids, and a duplicated id with divergent content passes it. The one duplicate-meaning case that is now checkable, a P0 decision re-using a product id, fails the gate. It claims that the plan is now internally consistent, that every number has one home, that every conflict is resolved or handed to you, and that every claim which has not been verified is labelled as such.
+**What this package does not do:** it does not claim the app works, and it does not prove that two documents mean the same thing by the same id, and its prose checks reach only the number shapes they can parse: a count spelled in words, written as a range, or whose noun sits in another sentence is out of reach, as is any number canon does not hold - a test count, a corpus size, an estimate. Those are attributed to a commit or labelled a snapshot instead, and nothing checks them but a reader — the gate registers ids, and a duplicated id with divergent content passes it. The one duplicate-meaning case that is now checkable, a P0 decision re-using a product id, fails the gate. It claims that the plan is now internally consistent, that every number has one home, that every conflict is resolved or handed to you, and that every claim which has not been verified is labelled as such.
 
 That is the difference between this pack and the last one.
