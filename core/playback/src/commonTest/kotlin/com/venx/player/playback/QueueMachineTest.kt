@@ -220,6 +220,8 @@ class QueueMachineTest {
         // starts on, so an end that reads the cache instead of the current row
         // reports 200,000 here and this test fails.
         val machine = machineOfLengths(listOf(DurationMs(200_000), DurationMs(50_000)), firstRow = 0)
+        machine.play()
+        machine.onEngineEvent(EngineEvent.Prepared(Prepared.Ready(machine.generation, TrackId("a"), DurationMs(200_000))))
         machine.jumpTo(QueueIndex(1))
         machine.play()
         machine.next()
@@ -233,6 +235,8 @@ class QueueMachineTest {
     fun regression_theEndedAtEndPositionIsTheCurrentRowsLengthNotTheCachedOne() {
         // The same two lengths down the track-end path, which is a second call site.
         val machine = machineOfLengths(listOf(DurationMs(200_000), DurationMs(50_000)), firstRow = 0)
+        machine.play()
+        machine.onEngineEvent(EngineEvent.Prepared(Prepared.Ready(machine.generation, TrackId("a"), DurationMs(200_000))))
         machine.jumpTo(QueueIndex(1))
         machine.play()
         machine.onTrackEnded(machine.generation, TrackId("b"))
