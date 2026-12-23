@@ -33,7 +33,7 @@ data class QueueState(
     val playing: Boolean,
     /**
      * A track is being prepared for playback. This is not the restore flag: a
-     * restore answers through the queue's return value, as a refusal, and never
+     * restore in progress is reported to the caller that started it, and never
      * through this field.
      */
     val loading: Boolean,

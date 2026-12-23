@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
  * the restore flag: a restore in flight answers through the mutators' return
  * value, as a refusal, and never through `loading`.
  *
- * The four mutators answer with [VenxResult] rather than a bare `Track?`, so that
+ * The four commands answer with [VenxResult] rather than a bare `Track?`, so that
  * an empty queue and a refusal cannot be read as the same thing. They never
  * return `Empty`: a command is not a query, and INV-3's three-way distinction
  * belongs to reads.
@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
  * A command that was not carried out, and so left the state as it found it, is
  * `Failed`.
  *
- * The refusals the amendment names:
+ * The refusals this contract names:
  *
  * - `Failed(ErrorCode.IO, "queue restoring", retryable = false)` while
  *   `QueueStore.load()` is outstanding.
@@ -47,11 +47,10 @@ interface Queue {
     val state: StateFlow<QueueState>
 
     /**
-     * Starts a queue at [startAt]. `Ok(track)` carries the track that started;
-     * `Ok(null)` only when the queue ends up with no current row. An empty
-     * [tracks], or a [startAt] outside it, is refused with
-     * `ErrorCode.INVALID_ARGUMENT`: nothing moved, so it is `Failed`, never
-     * `Ok(null)`.
+     * Starts a queue at [startAt]. `Ok(track)` carries the track that started.
+     * There is no `Ok(null)` here: a queue with no rows, or a [startAt] outside
+     * them, is refused with `ErrorCode.INVALID_ARGUMENT`, because nothing moved
+     * and a refusal is `Failed`. Emptying a queue is not this command.
      */
     fun set(tracks: List<Track>, startAt: QueueIndex, origin: QueueOrigin): VenxResult<Track?>
 
@@ -77,10 +76,9 @@ interface Queue {
     fun previous(): VenxResult<Track?>
 
     /**
-     * `Ok(track)` carries the track at [index], or `Ok(null)` when the queue has
-     * no current row. An [index] that is not in the play order is refused with
-     * `ErrorCode.INVALID_ARGUMENT`: the queue keeps the current row it had, so
-     * this is never `Ok(null)`.
+     * `Ok(track)` carries the track at [index]. An [index] that is not in the play
+     * order is refused with `ErrorCode.INVALID_ARGUMENT`: the queue keeps the
+     * current row it had, so nothing moved and this is `Failed`, never `Ok(null)`.
      */
     fun jumpTo(index: QueueIndex): VenxResult<Track?>
 
