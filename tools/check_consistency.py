@@ -37,6 +37,7 @@ CANON = json.loads((ROOT / 'canon.json').read_text())
 # log's A-11 (Arabic normalisation) with nothing failing: the id was registered, so no
 # conflict was raised. A duplicated id with divergent content has to be caught by reading.
 # The one place that is now checkable is enforced below, on DECISIONS_P0.md.
+# Second limit: the prose count check allows one word between number and noun, so "12 device-dependent acceptance criteria" is not seen.
 
 DOCS = [
     'MASTER_PLAN.md', 'FINAL_ARCHITECTURE.md', 'DATABASE_SPEC.md', 'SECURITY_SPEC.md',
