@@ -13,12 +13,16 @@
 --     an index entry whose track row is gone, and the join is what filters it out. That
 --     join belongs in the production search query, not only in the tests.
 --   * the three *_norm columns are written by the shared normaliser in core:model
---     (ArabicNormaliser) on the shared write path, on native and on web alike, and a
---     search query is normalised by that same function before it reaches MATCH. That
---     shared normaliser is what makes an Arabic query match a diacritised title; the
---     tokenizer is plain unicode61 and nothing relies on it. The evidence for that is
---     JVM-only, on Xerial's SQLite, for those Arabic tokens: it is not a claim about
---     other scripts and it is not a device result.
+--     (ArabicNormaliser), and a search query is normalised by that same function before
+--     it reaches MATCH. That shared normaliser is what makes an Arabic query match a
+--     diacritised title; the tokenizer is plain unicode61 and nothing relies on it,
+--     which is why the tokenizer's own behaviour is recorded in the documents rather
+--     than asserted in a test. The shared write path does not exist yet: it arrives
+--     with the repository wave, and until then insertTrack takes title_norm as a
+--     parameter and the tests pass a pre-normalised value in, so nothing in this wave
+--     proves the normaliser is on a production path. The evidence for the Arabic
+--     tokens is JVM-only, on Xerial's SQLite: it is not a claim about other scripts and
+--     it is not a device result.
 --     The triggers below copy stored values into the index and never compute a value.
 --     setting.norm_version records the normaliser version, so a normaliser change is a
 --     migration that reindexes rather than a silent behaviour change.
