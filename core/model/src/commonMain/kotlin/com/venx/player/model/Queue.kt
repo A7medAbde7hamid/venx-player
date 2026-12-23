@@ -40,5 +40,10 @@ data class QueueState(
 ) {
     val current: TrackId? get() = queue.getOrNull(index.value)
 
-    val hasNext: Boolean get() = index.value < queue.lastIndex || repeat == RepeatMode.ALL
+    /**
+     * Whether a next row exists. The emptiness guard is load-bearing: on an empty
+     * queue `lastIndex` is -1 and `index` is 0, so the index comparison is false
+     * and `repeat == ALL` would otherwise answer for a queue with no rows at all.
+     */
+    val hasNext: Boolean get() = queue.isNotEmpty() && (index.value < queue.lastIndex || repeat == RepeatMode.ALL)
 }

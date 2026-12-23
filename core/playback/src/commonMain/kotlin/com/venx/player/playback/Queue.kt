@@ -26,20 +26,27 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * `Ok(null)` is a fact about the state the command left behind: the command was
  * accepted and there is now no current row. It never means "nothing happened".
- * A command that was not carried out, and so left the state as it found it, is
- * `Failed`.
+ * The reverse also holds: a command that was carried out and leaves the state as
+ * it found it is still `Ok`, and `jumpTo` the current row answers `Ok(that track)`
+ * either way. Only a command that was not carried out is `Failed`.
  *
  * The refusals this contract names:
  *
- * - `Failed(ErrorCode.IO, "queue restoring", retryable = false)` while
- *   `QueueStore.load()` is outstanding.
+ * - `Failed(ErrorCode.IO, "queue restoring", retryable = false)` while a restore
+ *   is pending. The machine is constructed with one pending; `restore` and `set`
+ *   both open the gate, and a restore arriving after a `set` is ignored.
  * - `Failed(ErrorCode.PERMISSION, ...)` when the controller policy denies the
- *   command (SECURITY_SPEC SR-22). The platform adapter maps it to its
+ *   command (SECURITY_SPEC SR-22). Only `set` and `jumpTo` can be denied:
+ *   `next`, `previous` and seek are standard transport, which SR-22 keeps open to
+ *   any connected controller. The platform adapter maps the code to its
  *   permission-denied constant once, at the boundary.
  * - `Failed(ErrorCode.INVALID_ARGUMENT, ...)` for a caller bug: `set` with an
  *   empty list or a start outside it, `jumpTo` on a row outside the play order.
  *   It exists to make the bug visible, not to be handled gracefully, so it
  *   carries no user-facing copy and no retry path.
+ *
+ * An empty [PlaybackSession] is a legal value: restoring it is how a startup with
+ * nothing saved opens the gate. It is not a special case and must not be rejected.
  *
  * The detail string on any of them is diagnostic, not user-visible text.
  */

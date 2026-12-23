@@ -304,6 +304,35 @@ class CorpusModelTest {
         assertEquals(OrderPosition(0), state.order.positionOf(QueueIndex(3)))
     }
 
+    /**
+     * The corpus has no empty-queue sequence, the gates do not read Kotlin
+     * semantics, and the line reads the same either way to a reviewer, so this
+     * test is the only thing that fails if the emptiness guard is removed.
+     *
+     * Deliberately not covered here: repeat ALL with the index past the end, which
+     * a restore can produce from a saved index that outgrew its queue. With repeat
+     * ALL the wrap is the right answer for that state, and an index out of range is
+     * a corrupt session for validation to catch, not something a derived property
+     * should be papering over.
+     */
+    @Test
+    fun anEmptyQueueHasNoNextWhateverTheRepeatMode() {
+        for (repeat in listOf(RepeatMode.OFF, RepeatMode.ALL, RepeatMode.ONE)) {
+            val state = QueueState(
+                queue = emptyList(),
+                index = QueueIndex(0),
+                order = PlaybackOrder(emptyList()),
+                orderPosition = OrderPosition(0),
+                shuffle = false,
+                repeat = repeat,
+                playing = false,
+                loading = false,
+            )
+            assertEquals("empty queue with repeat $repeat reports no next row", false, state.hasNext)
+            assertEquals("empty queue with repeat $repeat has no current row", null, state.current)
+        }
+    }
+
     @Test
     fun aPlaybackOrderCannotRepeatARow() {
         val failure = runCatching { PlaybackOrder(listOf(QueueIndex(0), QueueIndex(0))) }.exceptionOrNull()
