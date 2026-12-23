@@ -13,6 +13,18 @@ language; English is a switch.
   (`js/native.js` is the page-side wrapper). Every method answers: a throw is recorded and
   rejected, never left to close the process.
 
+## Working on this repository
+
+`main` is the owner's branch: only he pushes to it. Every change goes on a branch and
+comes in as a pull request. This is a convention, not an enforced rule - GitHub does not
+enforce branch protection or rulesets on a private repository on a free personal account,
+so nothing here will stop a push to `main`. Treat it as a promise between the people
+working here rather than a gate.
+
+Commits written by an agent are authored and committed as `VENX Build Agent
+<agent@venx.local>`, never as the owner, so the history shows which commits a machine
+wrote.
+
 ## Build
 
 ```
