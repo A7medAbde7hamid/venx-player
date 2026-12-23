@@ -28,6 +28,6 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "com.venx.music.desktop.MainKt"
+        mainClass = "com.venx.player.desktop.MainKt"
     }
 }

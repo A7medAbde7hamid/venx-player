@@ -1,4 +1,4 @@
-package com.venx.music.desktop
+package com.venx.player.desktop
 
 import androidx.compose.material3.Text
 import androidx.compose.ui.window.Window

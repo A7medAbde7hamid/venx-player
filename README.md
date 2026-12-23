@@ -13,6 +13,23 @@ language; English is a switch.
   (`js/native.js` is the page-side wrapper). Every method answers: a throw is recorded and
   rejected, never left to close the process.
 
+## What is in this repository
+
+Two things live here, and they are not the same thing.
+
+- **The legacy application** is the Capacitor app at the root: `index.html`, `js/`, `css/`,
+  `sw.js`, `manifest.webmanifest`, and `android/` with its own Gradle build and wrapper.
+  It is kept as the behaviour reference for the rebuild and as the rollback path. Do not
+  modify it - not to fix a bug, not to port a file, not to change a version. It ships as
+  `com.venx.music`.
+- **The greenfield implementation** is everything under `apps/`, `core/` and `testing/`,
+  with its own root build (`settings.gradle.kts`, `build.gradle.kts`, `gradle/`). It ships
+  as `com.venx.player`, beside the legacy app rather than over it.
+
+`docs/venx2/` holds the P0 and P1 documents. Anything in it that cites a source outside
+this repository is a citation a reader cannot follow; the planning documents belong in
+`docs/venx2/` too when they are landed.
+
 ## Working on this repository
 
 `main` is the owner's branch: only he pushes to it. Every change goes on a branch and
