@@ -2,7 +2,7 @@
 
 **Document 16 · P1-C2 deliverable**
 Captured 23 December 2026 against `venx` main `824e4d8` (383 commits), the old web build, in a headless browser
-Six corpus files, 84 cases, reproducible: two consecutive runs are byte-identical apart from the capture timestamp
+Six corpus files, 99 cases, reproducible: two consecutive runs are byte-identical apart from the capture timestamp
 Closes P1-C2 for the behaviour the old web build can reach. Device behaviour is not in this corpus and cannot be.
 
 ---
@@ -31,6 +31,8 @@ The corpus is data, not a test suite: each case records the input and the observ
 
 **Determinism.** Every case is seeded or fixed. Two runs produced identical files apart from the timestamp. The browser profile is created fresh for each run, because the app persists volume, rate and settings: the first capture inherited `volume 0.35, rate 1.5` from a previous run, which is exactly the kind of drift a corpus must not have.
 
+**One harness defect, found and fixed while extending the corpus.** The first version of the queue runner applied `repeat` only on the unshuffled branch, so every shuffle case ran with repeat off and `q-shuffle-repeat-all` was silently testing something else. It was caught because the case's recorded play order did not match the case's name. The fix applies the mode on both branches, and each step of a shuffle case now gets its own derived seed, because a wrap reshuffles and an unseeded wrap makes the case unrepeatable.
+
 **Two harness steps that are deliberate and must be read as such:**
 1. A simulated end ages the load clock by 5 s first (`player._trackStartAt`). Without it, the "ended within 1.2 s of a load is not an end" guard would decide every ended case. The case that tests that guard asks for `ageMs: 0` explicitly.
 2. Shuffle cases fix the seed and record it. A shuffled order recorded without its seed is not reproducible.
@@ -41,7 +43,7 @@ The corpus is data, not a test suite: each case records the input and the observ
 
 | File | Cases | What a case records |
 |---|---|---|
-| `queue-sequences.json` | 18 | The ordered list of tracks that played and the state after each step: index, current, playing, queue, shuffle order, order position, and both the element's position and the app's own `_pos` |
+| `queue-sequences.json` | 33 | The ordered list of tracks that played and the state after each step: index, current, playing, queue, shuffle order, order position, and both the element's position and the app's own `_pos` |
 | `transport-cases.json` | 1 sequence, 14 steps | Playing, position, duration, volume, mute, rate and current track after each transport operation |
 | `search-queries.json` | 25 | Row count and the first ten row keys for 25 queries against a 20-track library built to exercise Arabic variants, case, multi-token and prefix scoring |
 | `library-cases.json` | 20 | Resulting order and counts for six sort keys in both directions, plus folders, albums, artists, favourites, recently added, recently played and duplicate groups |
@@ -57,7 +59,7 @@ Two captures are worth reading before anything else, because they settle argumen
 
 ## 4. Findings the capture produced
 
-Each of these is observed, not theorised. Each needs a disposition: carried deliberately, or changed with a reason. None of them is in the audit ledger (`REMEDIATION_REPORT.md`), so none of them has a VX id.
+Each of these is observed, not theorised. Each needs a disposition: carried deliberately, or changed with a reason. None of them is in the audit ledger (`REMEDIATION_REPORT.md`), so none of them has a VX id, and none is given one here.
 
 ### CAP-01 — the web build never advances when a track ends
 
@@ -111,6 +113,22 @@ Each of these is observed, not theorised. Each needs a disposition: carried deli
 
 **Effect:** none for correctness, but the new core must use the same collation or the corpus will diverge on every accented or numeric title. This is the case that will catch a naive `String.compareTo`.
 
+### CAP-09 — removing the row that is playing leaves the index one row past it
+
+**Observed:** `q-remove-current`. Queue of eight, playing row 2. Remove row 2: the queue becomes seven rows without that track, the track keeps playing, and `index` is 2, which is now the *next* track. Pressing next plays row 4 and row 3 is skipped. Removing a row **before** the current one (`q-remove-before-current`) adjusts the index correctly.
+
+**Effect:** a user who clears the track they are hearing from the queue loses the next track as well, one press later.
+
+**Recommendation: change.** Either stop the removed track, or keep it playing and hold the index on the row that followed it, so next plays that row.
+
+### CAP-10 — repeat-all with shuffle replays the track that just finished
+
+**Observed:** `q-shuffle-repeat-all`. Order `2,6,1,4,3,5,7,0`. After the eighth row, repeat-all rebuilds the order and plays `t0` again before any other row, because the rebuild puts the current row first and the current row is the one that just ended.
+
+**Effect:** at the end of every shuffled pass, one track plays twice in a row.
+
+**Recommendation: change.** The rebuilt order should not begin with the row that just played.
+
 ---
 
 ## 5. What the corpus cannot cover
@@ -123,10 +141,10 @@ Per `P1_W0_BEHAVIOUR_SPEC.md` §4, and unchanged: native playback, the notificat
 
 | | |
 |---|---|
-| **P1-C2** | Met for the web-reachable behaviour: six corpora, 84 cases, reproducible, harness committed beside them |
+| **P1-C2** | Met for the web-reachable behaviour: six corpora, 99 cases, reproducible, harness committed beside them |
 | **Not met, and not claimed** | The device half. It needs the A23 |
 | **Next** | P1-C3: the comparison runner against the new core, and the contract tests. The eight findings above become the first assertions it makes |
-| **Decision needed** | For each of CAP-01 … CAP-08: carry or change. My recommendation is in the right-hand column of each finding; CAP-01 must be changed, CAP-02 must be changed, CAP-04 should be changed, and the rest should be carried and recorded as carried |
+| **Decided 23 Dec** | CAP-01, CAP-02, CAP-04, CAP-09 and CAP-10 change; CAP-03, CAP-05, CAP-06, CAP-07 and CAP-08 are carried and recorded as carried with the case that shows each. Recorded as A-17 to A-20 in `DECISIONS_LOG.md`, with no VX id invented for any of them |
 
 ---
 
