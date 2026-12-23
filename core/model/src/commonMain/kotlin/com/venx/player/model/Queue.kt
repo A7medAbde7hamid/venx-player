@@ -32,9 +32,9 @@ data class QueueState(
     val repeat: RepeatMode,
     val playing: Boolean,
     /**
-     * The engine is preparing a track for playback. It is not the restore flag:
-     * a restore answers through the queue's return value, as a refusal, and
-     * never through this field.
+     * A track is being prepared for playback. This is not the restore flag: a
+     * restore answers through the queue's return value, as a refusal, and never
+     * through this field.
      */
     val loading: Boolean,
 ) {
