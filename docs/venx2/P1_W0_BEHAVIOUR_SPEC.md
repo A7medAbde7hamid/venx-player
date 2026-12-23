@@ -3,6 +3,8 @@
 **Document 15 · W0 deliverable, in progress**
 Started 23 December 2026, after Ahmed's approval of P1 ("كمل", 16:45)
 Revision 2 (23 Dec, 17:00): feature ids re-keyed against the matrix, tranche 2 added
+Revision 3 (23 Dec, 17:10): tranche 3 added — catalogue sources and the seven catalogue behaviours that have no audited feature
+Revision 4 (23 Dec, 17:20): tranche 4 added — lyrics, settings, diagnostics and platforms. **P1-C1 met for the authorised scope: 35 features + 15 requirement-only behaviours**
 Closes P1-C1 (every in-scope feature has a written behaviour) and feeds P1-C2 (the corpus)
 
 ---
@@ -274,24 +276,197 @@ A feature is not specified until every field is filled. A field that says "obvio
 
 ---
 
-## 7. What the two tranches already show
+## 7. Tranche 3 — catalogue
 
-1. **Four sub-behaviours are blocked on D-09** (F-02 genre/folder, F-03 favourites chip, F-07 folder entry, F-10 entirely). Written as far as the requirements allow, no further.
-2. **F-04 and F-06 depend on one shared function** — the normaliser — and it must be the same code that writes the index. Specified separately they would have produced two normalisers and the "مكتبه" / "مكتبة" failure would have survived.
-3. **F-17 and F-31 pull in opposite directions on purpose**: the generation counter that makes stale callbacks inert (F-17) would also discard the track gapless prepared (F-31) unless the prepared handle is bound to the next generation. The spec now says both, in the same place.
-4. **F-20's shuffle is data, not a dice roll.** The old app stored a permutation in memory (`player._order`) and lost it on restart; the new one persists it, which is what FR-14 and AC-14 actually require.
-5. **F-15 is two behaviours with two owners** — reader in P1, importer in P3 — stated at feature level as well as in the database document.
+The catalogue is the part of the product where "one feature" hides seven behaviours. The audit audited six *sources* and one *download*; the fan-out, the preview, the per-source rows, the health, the add-without-download, the attribution and the keys were never features, they were plumbing. They are specified here under their requirement ids, because that is what they are.
+
+### FR-32 · Search fan-out *(no audited feature; requirement only)*
+**Disposition** Retained in substance, rebuilt · **FR-32** · **AC-31**
+
+**Inputs.** A query of two characters or more; the enabled sources; the keys present.
+**Behaviour.** (1) The query goes to every enabled source in parallel, each with a 6 s timeout. (2) Results appear per source as each answers; a slow source never blocks a fast one. (3) A source with no key is **not queried and does not appear** — it is absent, not failing. (4) A new search supersedes the previous one: late results from the old query are discarded by a search generation counter. (5) Local library results are never blocked by the catalogue. (6) Cancelling the search cancels outstanding requests.
+**Edge cases.** A source that times out is reported as `Failed(retryable)`, never as an empty list. A query that returns nothing from any source shows the empty state plus the list of sources that answered. A query typed while offline marks every source unreachable and leaves the library search working.
+**Persistence.** None for the query; source health as below.
+
+### FR-34a · Per-source rows and de-duplication *(no audited feature; requirement only)*
+**Disposition** Retained · **FR-34a** · **AC-31**
+**Behaviour.** (1) Each row shows title, artist, duration, a source badge and the licence where the source provides one. (2) Rows are grouped by source in a fixed order. (3) Across sources, a light de-duplication keeps one row per (title, artist, duration rounded to 3 s), preferring a full file over a clip and then the earlier source in the order. (4) The surviving row names the source it came from.
+**Edge cases.** Two genuinely different recordings with the same title and length within 3 s collapse to one; the loser's source is listed in the row's detail so nothing is hidden. A clip and a full file of the same track are **not** duplicates — the clip is dropped, the full file kept.
+**Not carried.** The old app's unordered merge, which let a clip shadow a full file depending on which request finished first.
+
+### FR-34b · Source health and honest failure *(no audited feature; requirement only)*
+**Disposition** New in substance · **FR-34b** · **AC-32**
+**Behaviour.** (1) Each source has a state — ok, degraded, failing — with a reason code and a timestamp. (2) A failing source shows a failure row with its reason and a retry action, never an empty result. (3) Three consecutive failures mark a source failing until a manual retry succeeds. (4) Health is stored and survives a restart. (5) The Sources screen shows all eight with their state.
+**Edge cases.** A busy response counts as a failure with `BUSY`, not as success with no rows — the correction the audit made to VX-051. A source disabled by the user shows "disabled", which is not a failure.
+**Persistence.** `catalogue_health`.
+
+### FR-33 · Preview *(no audited feature; requirement only)*
+**Disposition** Retained · **FR-33** · **AC-33**
+**Behaviour.** (1) For a source that declares preview capability, a play control previews the item inline. (2) Previewing pauses library playback, remembers the track and position, and restores them **paused** when the preview stops or ends. (3) A preview never enters the library, the queue or the play history. (4) A source that does not declare previews renders no control at all.
+**Edge cases.** Two previews in a row stop the first. A preview interrupted by a call pauses and does not auto-resume. Leaving the screen stops the preview.
+**Persistence.** None.
+
+### FR-36 · Add without download *(no audited feature; requirement only)*
+**Disposition** Retained · **FR-36** · **AC-35**
+**Behaviour.** (1) A catalogue track can be added to the queue or a playlist without downloading. (2) Playing it streams from the source. (3) Offline, a not-downloaded catalogue track shows "needs a download" and is skipped rather than failing silently. (4) Downloading later replaces the streamed entry in place, keeping its queue position.
+**Edge cases.** A queue of five streamed tracks where the network drops mid-track: the current track fails with a retryable error and the queue pauses; it does not skip to the next without saying so.
+**Persistence.** The queue item and its origin.
+
+### FR-37 · Attribution *(no audited feature; requirement only)*
+**Disposition** Retained · **FR-37** · **AC-36**
+**Behaviour.** (1) Every catalogue row shows its source and, where the source provides one, its licence and author. (2) Track detail for a downloaded catalogue track keeps the attribution. (3) The about screen lists all eight sources with their licences and links.
+**Edge cases.** A source that provides no licence says "licence not stated by the source", not "unknown" and not blank.
+**Persistence.** Attribution is stored with the downloaded track.
+
+### FR-38 · Disable a source, and keys *(no audited feature; requirement only)*
+**Disposition** Retained · **FR-38** · **AC-32**
+**Behaviour.** (1) A source can be disabled; it is not queried, it does not appear in results, and its downloaded tracks remain playable. (2) A keyed source with no key shows "needs key" with an entry field, and is not queried. (3) A key is validated with one test request before it is saved; a rejected key is not stored. (4) Removing a key disables the source.
+**Edge cases.** A key that stops working turns the source to failing with `AUTH`, and the Sources screen asks for it again rather than silently dropping the source.
+**Persistence.** Source enabled flag in `source`; the key wrapped by the platform keystore (A-12).
+
+### F-37 · iTunes catalogue (30-second previews)
+**Disposition** Retained · **FR-32, FR-37** · **AC-31, AC-36**
+**Inputs.** A search; a preview tap.
+**Behaviour.** (1) Rows come from the iTunes search API and are marked `kind: preview`. (2) Each row is labelled **clip** wherever it appears, including in the queue. (3) A clip plays for its own length (typically 30 s) and ends. (4) Clips are **not downloadable and not addable to the library** — preview only.
+**Edge cases.** A clip that reports no length is treated as 30 s. A clip that fails to load is a failure on that row, not on the source.
+**Not carried.** The old app's ambiguity where a clip could be added like a full track; the label and the restriction now make it impossible.
+
+### F-38 · Internet Archive, Great 78, Netlabels, Musopen
+**Disposition** Retained · **FR-32** · **AC-31**
+**Behaviour.** (1) One implementation, parameterised by collection — four sources, one code path. (2) Each has its own control query that must return rows. (3) Rows carry the collection's licence where the metadata provides one. (4) Playing streams the file; downloading is offered (F-42).
+**Edge cases.** A collection that returns metadata with no playable file yields a row marked unplayable rather than a row that fails on tap. `numFound` of zero from a control query is a failing source, not an empty one.
+
+### F-39 · LibriVox
+**Disposition** Improved · **FR-32** · **AC-31**
+**Behaviour.** (1) Queries go to the Archive's `librivoxaudio` collection, not the retired-style endpoint — the VX-052 correction. (2) Each row is a **chapter**, with its book as the album and the author as the artist. (3) Playing and downloading behave as F-38.
+**Edge cases.** A book with 40 chapters yields 40 rows, ordered by chapter number. A chapter with no duration is shown without one rather than as 0:00.
+**Not carried.** The exact-title parameter that made search find only titles already typed in full.
+
+### F-40 · Wikimedia Commons
+**Disposition** Improved · **FR-32, FR-34b** · **AC-31, AC-32**
+**Behaviour.** (1) The search accepts Commons' own results, including OGG reported as `application/ogg` — the VX-051 correction. (2) One retry on a busy response; a second busy is `Failed(BUSY, retryable)`. (3) Rows show the file's licence from the Commons metadata.
+**Edge cases.** A busy response that arrives as HTTP 200 with a `cirrussearch-too-busy-error` body is a failure, not an empty result. A file whose mime is an image despite the query is dropped before it becomes a row.
+**Not carried.** The `/^audio\//` mime gate that dropped 8 of 20 rows on the query "piano".
+
+### F-42 · Download
+**Disposition** Retained · **FR-35** · **AC-34**
+**Inputs.** A download action; a cancel; a retry.
+**Behaviour.** (1) The file downloads to a temporary location with progress and a cancel action. (2) The size cap is enforced during the transfer. (3) On completion the bytes are **sniffed** — the file must parse as a supported container — and only then moved into the library's storage (SR-17). (4) The track becomes a local track with `origin: catalogue`, `local_uri` set and its attribution kept. (5) A failed or cancelled download leaves no file.
+**Edge cases.** An HTML error page labelled `audio/mpeg` is rejected at the sniff and reported as a failed download. Re-downloading a track replaces the file atomically. A download that completes while offline-only mode is on still lands and is playable.
+**Persistence.** `download` rows and the resulting track.
+**Not carried.** Downloading into an arbitrary folder chosen per file; v1 downloads into app storage, with the option of a chosen folder where the platform allows it.
+
+### F-43 · Offline playback of a downloaded track
+**Disposition** Retained · **FR-35** · **AC-34**
+**Behaviour.** (1) A downloaded track plays with the network off, indistinguishably from a local track. (2) If its file is deleted outside the app, it is marked missing like any local track. (3) Its attribution stays visible.
+**Edge cases.** A track downloaded on one device is not expected on another — there is no sync in 2.0.
+**Persistence.** As F-42.
 
 ---
 
-## 8. Status and next tranches
+## 8. Tranche 4 — lyrics, settings, diagnostics, platforms
+
+### F-25 · Lyrics page
+**Disposition** Redesigned · **FR-29, FR-30** · **AC-29**
+**Inputs.** Opening lyrics from the player; tapping a line; scrolling.
+**Behaviour.** (1) Full-screen lyrics over the artwork, with the current line highlighted within 200 ms of the audio reaching it. (2) Each line is laid out with its own direction, so an English title inside an Arabic song does not reorder the line around it. (3) Tapping a line seeks to its timestamp. (4) Manual scrolling pauses auto-follow for 5 s, then resumes. (5) A plain (untimed) lyric shows without highlighting and without a seek target.
+**Edge cases.** A file with timestamps out of order is sorted before display, not rejected. No lyrics shows an empty state naming the two places the app looked.
+**Persistence.** None; the offset (FR-31) is per track.
+
+### F-26 · Lyrics lookup chain
+**Disposition** Replaced (partial) · **FR-29** · **AC-29**
+**Behaviour.** (1) The chain is: embedded tag → sidecar `.lrc` beside the file → nothing. (2) Encodings tried in order: UTF-8, UTF-16 with BOM, Latin-1. (3) Timestamps `[mm:ss.xx]` and `[mm:ss.xxx]` both parse, and a line may carry several timestamps. (4) A malformed line is skipped; the rest of the file still loads. (5) A track with no lyrics is not re-checked on every open within a session.
+**Edge cases.** A sidecar with a different extension (`.LRC`, `.lrc.txt`) is not picked up — the rule is exact. A file with only metadata tags and no timed lines renders as plain.
+**Not carried / deferred.** The network lookup (LRCLIB) and the paste-a-lyric path are **deferred pending D-09**: a network call the privacy promise has to justify, and it must be opt-in if it ever returns.
+
+### F-46 · Language and direction
+**Disposition** Retained · **FR-44** · **AC-26**
+**Inputs.** A language switch.
+**Behaviour.** (1) Arabic and English, switchable at runtime without a restart. (2) The whole interface follows, including the direction of the layout, the seek surfaces and the navigation gestures. (3) Numbers, durations and positions stay left-to-right inside their own fields. (4) The choice persists. (5) Arabic body text uses the taller line height from the tokens.
+**Edge cases.** A Latin artist name inside an Arabic sentence keeps its own direction and does not reorder the sentence. A screen with no Arabic translation falls back to English and is counted in the key-parity check, which must be zero.
+
+### F-47 · Themes
+**Disposition** Redesigned (partial) · **FR-26** · **AC-26**
+**Behaviour.** (1) Three themes ship: Ink, Porcelain, AMOLED. (2) The default follows the system light/dark setting; a manual choice overrides it and persists. (3) Switching applies without a restart. (4) The artwork's dominant tone is an **accent token**, not a theme — it tints controls and never creates a fourth theme.
+**Edge cases.** AMOLED's true-black background still meets contrast for body text. A device in high-contrast mode is not fought: the app keeps its token contrast and does not invert.
+**Pending D-09.** None — D-04 decided three themes. Dune and Tide remain deferred to P8.
+
+### F-44 · Web storage
+**Disposition** Replaced · **FR-49** · **AC-40**
+**Behaviour.** (1) The web client keeps its library in IndexedDB with the same logical tables as the native schema. (2) An upgrade from version 3 to 4 preserves existing data. (3) Quota exhaustion produces a clear error and a way to free space, never a silent partial write. (4) A failed transaction leaves the previous state intact.
+**Edge cases.** Two tabs open: the second tab's writes do not silently overwrite the first's; the app detects a newer version and reloads rather than corrupting.
+**Not carried.** The old per-store ad-hoc migrations; versioned upgrade functions with a test each.
+
+### F-45 · Settings integrity
+**Disposition** Replaced · **FR —** · **AC** covered by integration tests
+**Behaviour.** (1) Settings live in one table with atomic writes. (2) A row that fails validation is ignored and its default used; the app never crashes on a bad setting. (3) An unknown key written by a newer version is preserved, not deleted.
+**Edge cases.** A partially written settings row cannot exist, because writes are transactional — which is why the old checksum-and-backup-copy trick is not rebuilt.
+**Not carried.** The checksum plus shadow copy plus recovery path; atomicity replaces all three.
+
+### F-48 · Web offline shell
+**Disposition** Retained (web only) · **FR-49** · **AC-40**
+**Behaviour.** (1) The web client loads its shell from cache when offline. (2) A new build replaces the cache on the next load and does not serve a stale shell indefinitely. (3) The native apps have no service worker at all.
+**Edge cases.** A half-downloaded new cache keeps serving the old shell until the new one is complete.
+**Not carried.** Nothing; this is the one part of the old web build that was already right.
+
+### F-50 · Diagnostics
+**Disposition** Redesigned · **FR-46** · **AC-39**
+**Inputs.** An export action; a failure occurring.
+**Behaviour.** (1) A bounded ring buffer records structured events: area, code, counts, durations, versions. (2) It never records a file path, a track title, an artist, a device identifier or a catalogue key. (3) Export writes a single small file the user can send. (4) The bundle includes the app version, the build, the Android version and API level, the device class (not its id), the library size and the last N failures.
+**Edge cases.** A failure during a scan records the count of skipped files and the reason codes, not their names. Exporting with an empty buffer produces a valid file that says so.
+**Persistence.** The ring buffer survives a restart and is bounded so it cannot grow without limit.
+
+### FR-45 · Storage view *(no audited feature; requirement only)*
+**Behaviour.** (1) Shows library size, artwork cache size and download size. (2) Offers a clear-cache action for artwork only. (3) Numbers refresh when the screen opens, not on a timer.
+**Edge cases.** A clear-cache action during playback does not disturb the playing track's artwork in memory.
+
+### FR-47 · About *(no audited feature; requirement only)*
+**Behaviour.** (1) Shows the app name (Venx Player), version, build number and application id. (2) Lists the licences of every bundled library. (3) Lists the eight sources with their attribution and links.
+**Edge cases.** The old app's identity is never shown here; this screen describes the new app only.
+
+### FR-48 · Desktop client *(no audited feature; requirement only)*
+**Behaviour.** (1) Opens a folder, indexes it and plays from the shared core. (2) Three-pane layout, lyrics dock, queue and downloads drawer, command palette (UI D1–D4). (3) Audio backend per D-02. (4) A 10,000-track library opens and searches within the NFR thresholds.
+**Edge cases.** A file the OS reports as present but unreadable is marked missing with a reason, as on the phone.
+
+### FR-49 · Web client *(no audited feature; requirement only)*
+**Behaviour.** (1) Plays files the user chooses, keeps its library in IndexedDB, and works at three breakpoints. (2) The queue behaves per F-17…F-20 through its own implementation, validated by `corpus-web`. (3) The offline shell behaves as F-48 (web).
+**Edge cases.** A file whose format the browser cannot decode is marked unplayable with a clear message, not a silent skip.
+
+### FR-50 · Cross-platform import *(no audited feature; requirement only)*
+**Behaviour.** (1) An export from the phone imports on the desktop and on the web with the same reconciliation report and the same four buckets. (2) Artwork and downloads are not carried; metadata and playlists are.
+**Edge cases.** An export that references tracks absent on the new platform reports them as unmatched rather than creating phantom rows.
+
+### FR-51 · Keyboard shortcuts *(no audited feature; requirement only)*
+**Behaviour.** (1) Space toggles play; ←/→ seek ±5 s; ↑/↓ volume; `/` focuses search; `n`/`p` next and previous; `m` mute. (2) Shortcuts work on desktop and in the web client, and are listed in a shortcuts sheet. (3) A shortcut never fires while a text field has focus, except `/` and Escape.
+**Edge cases.** Holding ← seeks repeatedly at the OS key-repeat rate without queueing dozens of seeks.
+
+---
+
+## 9. What the four tranches show
+
+1. **Five sub-behaviours are blocked on D-09** (F-02 genre/folder, F-03 favourites chip, F-07 folder entry, F-10 entirely, and F-26's network lookup). Written as far as the requirements allow, no further.
+2. **F-04 and F-06 depend on one shared function** — the normaliser — and it must be the same code that writes the index. Specified separately they would have produced two normalisers and the "مكتبه" / "مكتبة" failure would have survived.
+3. **F-17 and F-31 pull in opposite directions on purpose**: the generation counter that makes stale callbacks inert would also discard the track gapless prepared, unless the prepared handle is bound to the next generation. The spec says both, in one place.
+4. **F-20's shuffle is data, not a dice roll.** The old app kept a permutation in memory (`player._order`) and lost it on restart; the new one persists it, which is what FR-14 and AC-14 require.
+5. **The catalogue is seven behaviours wearing one name.** Fan-out, preview, rows, health, add-without-download, attribution and keys had no audited feature because the audit audited sources, not plumbing. Three of them carry the audit's own corrections (busy-as-empty, the mime gate, the exact-title parameter).
+6. **De-duplication across sources is now a rule, not an accident** — full file beats clip, then fixed source order, and the losing source stays visible.
+7. **The artwork accent is a token, not a fourth theme.** The old app treated it as a theme variant, which is how five themes became a combinatorial contrast problem.
+8. **The old settings checksum is deliberately not rebuilt.** Transactional writes remove the failure it guarded against; keeping it would be copying a workaround for a bug the new schema cannot have.
+9. **Desktop and web behaviours are specified even though they ship in P6 and P7**, because the specification belongs to the product, not to a phase.
+
+---
+
+## 10. Status
 
 | Tranche | Contents | Status |
 |---|---|---|
-| 1 | **11 features** — F-01, F-02, F-03, F-04, F-06, F-07, F-09, F-13, F-16, F-08a–d, F-15 — **plus two requirement-only behaviours** (FR-06 track detail, FR-10 folder exclusion) | **Written** |
+| 1 | **11 features** — F-01, F-02, F-03, F-04, F-06, F-07, F-09, F-13, F-16, F-08a–d, F-15 — plus FR-06 and FR-10 | **Written** |
 | 2 | **10 features** — F-17, F-18, F-19, F-20, F-23, F-24, F-27, F-28, F-30, F-31 | **Written** |
-| 3 | **6 features** — F-37, F-38, F-39, F-40, F-42, F-43 (catalogue and download) | next |
-| 4 | **10 features** — F-25, F-26 (lyrics), F-44…F-51 (language, storage, diagnostics, about, platforms) | then |
-| Pending D-09 | F-02 (genre/folder), F-03 (favourites chip), F-07 (folder entry), F-10 | not specified until he answers |
+| 3 | **6 features** — F-37, F-38, F-39, F-40, F-42, F-43 — plus FR-32, FR-33, FR-34a, FR-34b, FR-36, FR-37, FR-38 | **Written** |
+| 4 | **8 features** — F-25, F-26, F-44, F-45, F-46, F-47, F-48, F-50 — plus FR-45, FR-47, FR-48, FR-49, FR-50, FR-51 | **Written** |
+| **Total** | **35 features + 15 requirement-only behaviours** | **P1-C1 met for the authorised scope** |
+| Pending D-09 | F-02 (genre/folder), F-03 (favourites chip), F-07 (folder entry), F-10 (all of it), F-26 (network lookup) | not specified until he answers |
 
-When tranches 3 and 4 are written, P1-C1 is met for the 35 features that have a requirement plus the two requirement-only behaviours, and P1-C2's corpus can be captured against this document instead of intuition.
+**What this closes and what it does not.** P1-C1 asked that every in-scope feature have a written behaviour. That is now true for the 35 features with a requirement and the 15 behaviours that have no audited feature behind them. It is **not** true for the five pending sub-behaviours, and the document says so rather than papering over them.
+
+**Next in P1:** P1-C2 — capture the corpus against this document. The harness is specified in §4 and the cases are named per feature above. After that, P1-C3…P1-C5 (contracts, schema, queue machine) are the first code, built against what is written here.
