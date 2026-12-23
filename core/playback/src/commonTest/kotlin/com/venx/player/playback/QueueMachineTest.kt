@@ -89,6 +89,15 @@ class QueueMachineTest {
     }
 
 
+    /** Rows of different lengths, so a length read from the wrong row shows up. */
+    private fun machineOfLengths(lengths: List<DurationMs>, firstRow: Int = 0): QueueMachine {
+        val machine = QueueMachine(appUid, Random(7))
+        val tracks = lengths.mapIndexed { row, length -> track(('a' + row).toString(), length) }
+        machine.set(tracks, QueueIndex(firstRow), QueueOrigin.App)
+        return machine
+    }
+
+
     private fun shuffledMachine(ids: List<String> = listOf("a", "b", "c", "d")): QueueMachine {
         val machine = machineOf(ids)
         assertTrue(ok(machine.setShuffle(appUid, false, true)))
@@ -101,7 +110,7 @@ class QueueMachineTest {
     @Test
     fun case1_1_aSavedSessionRestoresInFull() {
         val saved = PlaybackSession(
-            stateOf(listOf("a", "b", "c", "d"), 2, listOf(2, 0, 3, 1), 0, RepeatMode.ALL, true, true),
+            stateOf(listOf("a", "b", "c", "d").map(::TrackId), 2, listOf(2, 0, 3, 1), 0, RepeatMode.ALL, true, true),
             PositionMs(72_000),
         )
         val machine = QueueMachine(appUid, Random(7))
@@ -119,7 +128,7 @@ class QueueMachineTest {
     @Test
     fun case1_2_nothingPlaysUntilPlayIsPressed() {
         val saved = PlaybackSession(
-            stateOf(listOf("a", "b", "c", "d"), 2, listOf(2, 0, 3, 1), 0, RepeatMode.ALL, true),
+            stateOf(listOf("a", "b", "c", "d").map(::TrackId), 2, listOf(2, 0, 3, 1), 0, RepeatMode.ALL, true),
             PositionMs(72_000),
         )
         val machine = QueueMachine(appUid, Random(7))
@@ -202,6 +211,34 @@ class QueueMachineTest {
         machine.next()
         assertFalse("the transport must show Play, not Pause", machine.state.value.playing)
         assertTrue("the position must not read 0:00", machine.position.value != 0L)
+    }
+
+
+    @Test
+    fun regression_theEndPositionIsTheCurrentRowsLengthNotTheCachedOne() {
+        // Two rows of different lengths: set seeds the length cache from the row it
+        // starts on, so an end that reads the cache instead of the current row
+        // reports 200,000 here and this test fails.
+        val machine = machineOfLengths(listOf(DurationMs(200_000), DurationMs(50_000)), firstRow = 0)
+        machine.jumpTo(QueueIndex(1))
+        machine.play()
+        machine.next()
+        assertEquals(QueueIndex(1), machine.state.value.index)
+        assertEquals("the end of the queue is the current row's length", 50_000L, machine.position.value)
+        assertFalse(machine.state.value.playing)
+    }
+
+
+    @Test
+    fun regression_theEndedAtEndPositionIsTheCurrentRowsLengthNotTheCachedOne() {
+        // The same two lengths down the track-end path, which is a second call site.
+        val machine = machineOfLengths(listOf(DurationMs(200_000), DurationMs(50_000)), firstRow = 0)
+        machine.jumpTo(QueueIndex(1))
+        machine.play()
+        machine.onTrackEnded(machine.generation, TrackId("b"))
+        assertEquals(QueueIndex(1), machine.state.value.index)
+        assertEquals("the ended event ends the row that is current, at its own length", 50_000L, machine.position.value)
+        assertFalse(machine.state.value.playing)
     }
 
 
@@ -401,6 +438,22 @@ class QueueMachineTest {
     }
 
 
+    @Test
+    fun case4_13_theGateOutranksThePolicy() {
+        // A foreign caller while the queue is still gated is IO, not PERMISSION, and
+        // is not counted. Checking permission first fails this test twice over.
+        val machine = QueueMachine(appUid, Random(7))
+        assertEquals(ErrorCode.IO, code(machine.setShuffle(foreignUid, false, true)))
+        assertTrue("the gate is still closed", machine.restoring)
+        assertFalse(machine.shuffle)
+        assertEquals("a gated refusal is not a permission denial", 0, machine.rejections)
+        assertTrue(ok(machine.set(listOf(track("a"), track("b")), QueueIndex(0), QueueOrigin.App)))
+        assertEquals(ErrorCode.PERMISSION, code(machine.setShuffle(foreignUid, false, true)))
+        assertEquals("now it is a permission denial, and it is counted", 1, machine.rejections)
+        assertFalse(machine.shuffle)
+    }
+
+
     // ---- R5: order ownership ----
 
     @Test
@@ -507,7 +560,7 @@ class QueueMachineTest {
     @Test
     fun case7_3_theRepeatModeIsRestored() {
         val saved = PlaybackSession(
-            stateOf(listOf("a", "b", "c"), 1, listOf(0, 1, 2), 1, RepeatMode.ONE),
+            stateOf(listOf("a", "b", "c").map(::TrackId), 1, listOf(0, 1, 2), 1, RepeatMode.ONE),
             PositionMs(0),
         )
         val machine = QueueMachine(appUid, Random(7))
@@ -608,6 +661,24 @@ class QueueMachineTest {
     }
 
 
+    @Test
+    fun regression_aDuplicateEndCannotRestartAPausedRow() {
+        // Repeat One keeps the row and its token across the end, so the duplicate
+        // guard is the only thing standing between a late event and playback
+        // starting again after the user paused.
+        val machine = machineOf(listOf("a", "b", "c"))
+        assertTrue(ok(machine.setRepeat(appUid, false, RepeatMode.ONE)))
+        machine.play()
+        machine.onTrackEnded(machine.generation, TrackId("a"))
+        assertTrue(machine.state.value.playing)
+        machine.pause()
+        assertFalse(machine.state.value.playing)
+        machine.onTrackEnded(machine.generation, TrackId("a"))
+        assertFalse("a duplicate end must not start the row again", machine.state.value.playing)
+        assertEquals(0L, machine.position.value)
+    }
+
+
     // ---- R10: shuffle permutes once ----
 
     @Test
@@ -634,6 +705,25 @@ class QueueMachineTest {
         machine.next()
         machine.next()
         assertEquals(order, machine.rowsInPlayOrder())
+    }
+
+
+    @Test
+    fun regression_shuffleChangesTheOrderSoAFlagOnlyShuffleCannotPass() {
+        // Twenty rows, so a permutation that happens to equal the identity is not a
+        // plausible accident: setting the flag without permuting fails here.
+        val ids = (0 until 20).map { "t" + it }
+        val machine = machineOf(ids)
+        machine.jumpTo(QueueIndex(5))
+        assertTrue(ok(machine.setShuffle(appUid, false, true)))
+        val order = machine.rowsInPlayOrder()
+        assertEquals(20, order.size)
+        assertEquals("every row appears exactly once", 20, order.toSet().size)
+        assertTrue(
+            "shuffle must change the play order, not only the flag",
+            order != (0 until 20).map { QueueIndex(it) },
+        )
+        assertEquals("the row that was current stays current", QueueIndex(5), machine.currentRow())
     }
 
 
@@ -804,7 +894,7 @@ class QueueMachineTest {
     fun case1_5_aSavedSessionOpensTheGate() {
         // The app's launch: load, and apply what came back.
         val session = PlaybackSession(
-            stateOf(listOf("a", "b"), 1, listOf(0, 1), 1),
+            stateOf(listOf("a", "b").map(::TrackId), 1, listOf(0, 1), 1),
             PositionMs(1_000),
         )
         val machine = QueueMachine(appUid, Random(7))
