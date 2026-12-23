@@ -26,9 +26,15 @@ Two things live here, and they are not the same thing.
   with its own root build (`settings.gradle.kts`, `build.gradle.kts`, `gradle/`). It ships
   as `com.venx.player`, beside the legacy app rather than over it.
 
-`docs/venx2/` holds the P0 and P1 documents. Anything in it that cites a source outside
-this repository is a citation a reader cannot follow; the planning documents belong in
-`docs/venx2/` too when they are landed.
+`docs/venx2/` holds the working documents - P0, P1 W0, the corpus capture plan and the
+corpus archive - together with the planning set they cite: `FINAL_ARCHITECTURE.md`,
+`TESTING_STRATEGY.md`, `DECISIONS_LOG.md`, `DEVELOPMENT_ROADMAP.md`, `UI_UX_SPEC.md`,
+`FEATURE_TRACEABILITY_MATRIX.md`, `DATABASE_SPEC.md`, `AGENT_EXECUTION_GUIDE.md`,
+`MASTER_PLAN.md`, `FINAL_SRS.md`, `ACCEPTANCE_CRITERIA.md`, `SECURITY_SPEC.md`,
+`RISK_REGISTER.md`, `P1_EXECUTION_PLAN.md`, `REVISION_REPORT.md`, and `canon.json`, the
+machine-readable source the documents are checked against. A citation in the code, in the
+gate script or in a document should resolve to a file in this directory; when one does
+not, that is a gap to fix rather than a convention to live with.
 
 ## Working on this repository
 

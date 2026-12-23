@@ -1,0 +1,470 @@
+{
+  "$meta": {
+    "name": "VENX 2.0 canonical parameters",
+    "version": "2.0.0-rev1",
+    "date": "2026-12-22",
+    "rule": "Every number, count and identifier that appears in more than one document lives here. A document that states a different value is wrong by definition. Change this file first, then the documents, then run tools/check_consistency.py."
+  },
+  "baseline": {
+    "commit": "824e4d8",
+    "commits": 383,
+    "shipped_version": "0.2.281",
+    "version_code": 290,
+    "package": "com.venx.music",
+    "native_language": "Java",
+    "kotlin_files_in_app": 0,
+    "js_modules": 44,
+    "js_lines": 17930,
+    "java_files": 33,
+    "java_lines": 8255,
+    "css_lines": 3471,
+    "node_tests": 97,
+    "node_tests_provenance": "node --test tools/fixtures/*.test.mjs, run 23 Dec 2026 in this environment: 97 tests, 97 pass, 0 fail",
+    "jvm_tests": 60,
+    "jvm_tests_provenance": {
+      "source": "git ls-tree -r HEAD -- android/app/src/test on main 824e4d8 (383 commits), @Test counted per file",
+      "files": 9,
+      "project_methods": 59,
+      "template_methods": 1,
+      "by_file": {
+        "com/venx/music/TailStoreTest.java": 16,
+        "com/venx/music/playback/NativeQueueTest.java": 14,
+        "com/venx/music/ShadeRowTest.java": 8,
+        "com/venx/music/NativeDiagCollapseTest.java": 6,
+        "com/venx/music/EndedRuleTest.java": 5,
+        "com/venx/music/NativeDiagTest.java": 5,
+        "com/venx/music/ControllerPolicyTest.java": 4,
+        "com/venx/music/PluginRegistrationTest.java": 1,
+        "com/getcapacitor/myapp/ExampleUnitTest.java": 1
+      },
+      "template_note": "ExampleUnitTest.java is the Capacitor template: one method asserting 4 == 2 + 2. It is one of the 60.",
+      "branch_note": "origin/feat/native-playback (18 Dec) is an ancestor of main (21 Dec) and holds only that template file. A count taken there, or taken inside the com/getcapacitor/myapp directory alone, finds 1, which is where the 23 Dec challenge came from.",
+      "status": "counted, not run here: this environment has no JDK, so the suite's green state is the application's own claim"
+    },
+    "bridge_methods": 65,
+    "indexeddb_version": 3,
+    "indexeddb_stores": 8,
+    "i18n_keys": 738,
+    "i18n_unused_keys": 111,
+    "unused_exports": 75,
+    "unnamed_controls": 4,
+    "npm_advisories": {
+      "total": 5,
+      "critical": 1,
+      "high": 1,
+      "moderate": 3
+    }
+  },
+  "audit": {
+    "features_total": 50,
+    "working": 19,
+    "partially_working": 9,
+    "not_working": 1,
+    "missing": 1,
+    "unverified": 20,
+    "new_findings": 8,
+    "new_finding_ids": [
+      "VX-051",
+      "VX-052",
+      "VX-053",
+      "SEC-07",
+      "AX-04",
+      "DOC-01",
+      "DOC-02",
+      "DOC-03"
+    ],
+    "prior_ledger_findings": 55,
+    "unverified_reason": "needs a physical Android device; no device, emulator or Android SDK existed in the audit environment",
+    "corrected_diagnoses": [
+      "VX-051",
+      "VX-052"
+    ],
+    "corrected_section": "01_CURRENT_APPLICATION_AUDIT.md section 4.4"
+  },
+  "catalogue": {
+    "sources_total": 8,
+    "sources": [
+      "Internet Archive (audio_music / etree / opensource_audio)",
+      "Great 78 Project",
+      "Netlabels",
+      "Musopen",
+      "Wikimedia Commons",
+      "LibriVox (via Archive librivoxaudio)",
+      "Jamendo (keyed)",
+      "Pixabay Music (keyed)"
+    ],
+    "inside_internet_archive": 4,
+    "keyed_sources": [
+      "Jamendo",
+      "Pixabay Music"
+    ],
+    "keyed_behaviour": "a keyed source with no key is not queried, cannot fail and never appears as a row (js/catalog.js searchAllSources)",
+    "outside_the_eight": [
+      {
+        "name": "iTunes",
+        "status": "clip-only",
+        "note": "30-second previews, source kind 'preview' in js/catalog.js; wired, outside the eight"
+      },
+      {
+        "name": "YouTube",
+        "status": "browser/WebView only",
+        "note": "the audit's one Not Working feature; inclusion in 2.0 is decision D-05"
+      }
+    ],
+    "dead_rows_after_fix": 0,
+    "redefinition": "The eight are the set Ahmed was told: four Internet Archive collections, Commons, LibriVox, and the two keyed sources Jamendo and Pixabay. A rev-1 list substituted iTunes and YouTube for Jamendo and Pixabay; corrected under A-10, superseded under S-03.",
+    "superseded_claims": [
+      "ten sources (never implemented)",
+      "eight sources listed as seven probed sources plus YouTube (rev-1 error, corrected in A-10)"
+    ]
+  },
+  "product": {
+    "themes_v1": 3,
+    "themes_v1_list": [
+      "Ink",
+      "Porcelain",
+      "AMOLED"
+    ],
+    "themes_deferred": 2,
+    "themes_deferred_list": [
+      "Dune",
+      "Tide"
+    ],
+    "seek_surfaces_v1": 3,
+    "seek_surfaces_v1_list": [
+      "line",
+      "ring",
+      "arc"
+    ],
+    "seek_surfaces_deferred": 5,
+    "languages": 2,
+    "mvp_features": 16,
+    "requirements_functional": 52,
+    "requirements_nonfunctional": 14,
+    "acceptance_criteria": 40
+  },
+  "database": {
+    "tables_v2": 13,
+    "tables": [
+      "track",
+      "artwork",
+      "source",
+      "folder",
+      "playlist",
+      "playlist_track",
+      "queue",
+      "queue_item",
+      "lyric",
+      "play_stat",
+      "setting",
+      "catalogue_health",
+      "download"
+    ],
+    "tables_v1_draft": 11,
+    "added_in_revision": [
+      "queue",
+      "queue_item",
+      "track_fts (virtual)"
+    ],
+    "engine": "SQLDelight over SQLite on Android and Desktop; IndexedDB on Web"
+  },
+  "phases": {
+    "model": "P0..P8, one numbering for every document",
+    "items": [
+      {
+        "id": "P0",
+        "name": "Foundations",
+        "weeks": [
+          1,
+          1
+        ]
+      },
+      {
+        "id": "P1",
+        "name": "New codebase foundations: contracts, behaviour specification, schema, first slice",
+        "weeks": [
+          3,
+          4
+        ],
+        "note": "replaces the Java-to-Kotlin translation (S-05); includes W0, the behaviour specification, at 24-34 h of its own",
+        "hours": [
+          45,
+          65
+        ]
+      },
+      {
+        "id": "P2",
+        "name": "Core built from scratch: data, playback, catalogue, import, lyrics, diagnostics",
+        "weeks": [
+          6,
+          9
+        ]
+      },
+      {
+        "id": "P3",
+        "name": "Data migration: importer for the backup the current app already writes",
+        "weeks": [
+          1,
+          1
+        ]
+      },
+      {
+        "id": "P4",
+        "name": "Compose UI port",
+        "weeks": [
+          9,
+          13
+        ],
+        "hours": [
+          130,
+          194
+        ]
+      },
+      {
+        "id": "P5",
+        "name": "MVP hardening and device release",
+        "weeks": [
+          3,
+          3
+        ],
+        "hours": [
+          42,
+          46
+        ]
+      },
+      {
+        "id": "P6",
+        "name": "Desktop client",
+        "weeks": [
+          4,
+          6
+        ]
+      },
+      {
+        "id": "P7",
+        "name": "Web re-skin",
+        "weeks": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "P8",
+        "name": "Optimisation and scaling",
+        "weeks": [
+          3,
+          4
+        ]
+      }
+    ],
+    "mvp_through": "P5",
+    "mvp_weeks": [
+      23,
+      31
+    ],
+    "all_platforms_weeks": [
+      31,
+      43
+    ],
+    "assumption": "one developer at about 15 hours a week; a full-time developer roughly halves the calendar time, not the effort",
+    "confidence": "P4 is the widest band and the only phase whose uncertainty moves the total by more than two weeks",
+    "previous_estimate": {
+      "mvp_weeks": [
+        18,
+        25
+      ],
+      "all_platforms_weeks": [
+        26,
+        37
+      ],
+      "reason": "the greenfield rebuild removes the translation phase but nothing is inherited, so P2 grows by 2-3 weeks (C-14)"
+    },
+    "p0_status": "done on venx2-p0 (e7741a8): 11 modules, token pipeline, three CI gates, dependency verification (582 components), 60-slot test harness, wrapper 8.14.9, 61 of 61 tests green",
+    "p0_status_note": "The harness's 60 slots are not baseline.jvm_tests and are not the same 60: they are placeholders that assert nothing (P0_FOUNDATIONS.md §8). Green there means the module graph compiles and the harness runs, not that behaviour is verified.",
+    "estimate_revisions": [
+      {
+        "date": "2026-12-22",
+        "mvp_weeks": [
+          18,
+          25
+        ],
+        "all_platforms_weeks": [
+          26,
+          37
+        ],
+        "reason": "first revision"
+      },
+      {
+        "date": "2026-12-23",
+        "mvp_weeks": [
+          20,
+          28
+        ],
+        "all_platforms_weeks": [
+          28,
+          40
+        ],
+        "reason": "greenfield rebuild: no translation phase, nothing inherited, P2 grows (C-14)"
+      },
+      {
+        "date": "2026-12-23",
+        "mvp_weeks": [
+          21,
+          29
+        ],
+        "all_platforms_weeks": [
+          29,
+          41
+        ],
+        "reason": "W0 (the behaviour specification for 50 features) was folded into P1 at 10-14 h; estimated on its own it is 24-34 h, which adds about a week"
+      },
+      {
+        "date": "2026-12-23",
+        "mvp_weeks": [
+          23,
+          31
+        ],
+        "all_platforms_weeks": [
+          31,
+          43
+        ],
+        "reason": "build-side review: the accessibility pass was 6 h for 16 screens x 2 languages x 3 themes (now 14-20 h), and P5 had no hours for the NFR measurements the release gate requires (now 12-16 h); P4 130-194 h, P5 42-46 h"
+      }
+    ],
+    "p1_status": "authorised 2026-12-23T16:45; W0 in progress"
+  },
+  "security": {
+    "controls": 21,
+    "permissions_declared": 13,
+    "exported_components": 6,
+    "permissions_target": 9
+  },
+  "risks": {
+    "total": 32
+  },
+  "decisions": {
+    "open_for_ahmed": [
+      "D-02",
+      "D-03",
+      "D-05",
+      "D-06",
+      "D-09"
+    ],
+    "accepted": [
+      "A-01",
+      "A-02",
+      "A-03",
+      "A-04",
+      "A-05",
+      "A-06",
+      "A-07",
+      "A-08",
+      "A-09",
+      "A-10",
+      "A-11",
+      "A-12",
+      "A-13",
+      "A-14",
+      "A-15"
+    ],
+    "superseded": [
+      "S-01",
+      "S-02",
+      "S-03",
+      "S-04",
+      "S-05",
+      "S-06"
+    ],
+    "decided_by_user": [
+      {
+        "id": "D-01",
+        "decision": "Option C: full native architecture + shared core + Compose UI + desktop",
+        "date": "2026-12-23T12:52",
+        "source": "Ahmed, Telegram 'VENX 2.0 - P0 Execution Authorization'"
+      },
+      {
+        "id": "D-04",
+        "decision": "three themes + three seek surfaces for the initial release",
+        "date": "2026-12-23T12:52",
+        "source": "same message"
+      },
+      {
+        "id": "D-07",
+        "decision": "the AI agent is the primary implementation owner under AGENT_EXECUTION_GUIDE.md, with human review and approval at defined milestones and release gates",
+        "date": "2026-12-23T12:52",
+        "source": "same message"
+      },
+      {
+        "id": "D-08",
+        "decision": "native first: proceed directly with the new native architecture, with no separate repair phase on the existing application",
+        "date": "2026-12-23T12:52",
+        "source": "same message"
+      },
+      {
+        "id": "D-10",
+        "decision": "Venx Player, applicationId com.venx.player - a separate install beside the current app",
+        "date": "2026-12-23T16:37",
+        "source": "Ahmed, Telegram"
+      }
+    ]
+  },
+  "approach": {
+    "direction": "greenfield rebuild",
+    "directive_date": "2026-12-23",
+    "meaning": "VENX 2.0 is a new application: new codebase, new architecture, new Kotlin implementations, new UI, new database layer, new playback engine, new tests. The existing application is a reference for behaviour and requirements only - not modified, copied, translated or depended on at runtime. Product parity, not code parity.",
+    "superseded": [
+      "S-04 migration plan (pack 1 doc 08)",
+      "S-05 P1 as a Java-to-Kotlin translation",
+      "S-06 D-01 as a migration depth"
+    ],
+    "provenance_rule": "no file in the new tree may carry an old package name, a Capacitor import or a copied licence header; enforced by checkProvenance"
+  },
+  "features": {
+    "audited": 50,
+    "in_v1": 36,
+    "out_of_v1": 14,
+    "dispositions": {
+      "Retained": 16,
+      "Redesigned": 8,
+      "Improved": 4,
+      "Replaced": 6,
+      "Deferred": 12,
+      "Removed": 2,
+      "New in 2.0": 2
+    },
+    "needs_decision": 15,
+    "matrix": "FEATURE_TRACEABILITY_MATRIX.md"
+  },
+  "device": {
+    "reference": "Samsung Galaxy A23",
+    "named_by": "Ahmed",
+    "date": "2026-12-23T12:52",
+    "note": "the currently available reference testing device; not the only device the app must support - the broader compatibility requirements still apply"
+  },
+  "identity": {
+    "current_app": {
+      "name": "VENX",
+      "package": "com.venx.music",
+      "note": "the audited application; not modified; stays installed as the rollback path and the behaviour reference until Ahmed deletes it"
+    },
+    "new_app": {
+      "name": "Venx Player",
+      "package": "com.venx.player",
+      "decided_by": "Ahmed",
+      "date": "2026-12-23T16:37",
+      "note": "a separate install that sits beside the current app, distinguishable by display name"
+    }
+  },
+  "approvals": [
+    {
+      "scope": "P1",
+      "date": "2026-12-23T16:45",
+      "words": "كمل",
+      "source": "Ahmed, Telegram, relayed by main",
+      "means": "P1 authorised on the 36 in-v1 features; the 15 features the SRS does not carry stay untouched until D-09 is answered",
+      "open_at_approval": [
+        "D-09"
+      ]
+    }
+  ]
+}
