@@ -13,7 +13,7 @@ Every phase below is built from work items with an hour range, and the hours are
 - **MVP (P0–P5): 352–480 hours = 24–32 weeks.**
 - **All three platforms (P0–P8): 472–660 hours = 32–44 weeks.**
 
-A full-time developer roughly halves the calendar time, not the effort: the same 457–645 hours at 35 hours a week is 13–18 weeks, and that arithmetic is only valid if the developer also has the device, the design and the answers to the open decisions on day one.
+A full-time developer roughly halves the calendar time, not the effort: the same 472–660 hours at 35 hours a week is 14–19 weeks, and that arithmetic is only valid if the developer also has the device, the design and the answers to the open decisions on day one.
 
 **What these estimates do not include:** new features, design changes after P4 starts, an iOS client, a server, and **review time**. Each phase gate costs 2–4 days of calendar for the build-side review and Ahmed's approval, which is roughly 3–4 weeks across nine gates; that is calendar, not effort, and it is not in the hour columns. The Arabic review (R-13) sits on the same critical path and has no fallback reviewer.
 

@@ -123,14 +123,20 @@ interface PlaylistRepository {
 ```kotlin
 interface Queue {
     val state: StateFlow<QueueState>          // read-only to every consumer
-    fun set(tracks: List<Track>, startAt: QueueIndex, origin: QueueOrigin)
-    fun next(): Track?
-    fun previous(): Track?
-    fun jumpTo(index: QueueIndex): Track?
+    fun set(tracks: List<Track>, startAt: QueueIndex, origin: QueueOrigin): VenxResult<Track?>
+    fun next(): VenxResult<Track?>
+    fun previous(): VenxResult<Track?>
+    fun jumpTo(index: QueueIndex): VenxResult<Track?>
     fun onTrackEnded(generation: Long, trackId: TrackId)
     fun restore(saved: PlaybackSession)
     suspend fun snapshot(): PlaybackSession    // what the persister writes
 }
+
+// The four commands return a result, and the result is not decoration. Ok(track) means the
+// command was accepted and that is the track current after it. Ok(null) means it was accepted
+// and there is now no current row. Failed means it was refused. Empty is never returned by these
+// four: a command is not a query, and INV-3's three-way distinction belongs to reads. The rule
+// that decides which of them a given command answers is stated below this block.
 
 // Where the contract's own types live, so nobody has to guess: QueueOrigin,
 // QueueTransition and EngineEvent are declared in core:playback, which is the module
@@ -164,6 +170,19 @@ interface QueueStore {                        // implemented in core:data
 // swaps the order later.
 data class PlaybackSession(val state: QueueState, val position: PositionMs)
 
+// The handle a prepare returns. One member, and it is the one correctness forces: the
+// generation this track was prepared for. It is minted at prepare, carried to the engine
+// with the track, and echoed back on the ended event, so onTrackEnded compares a number
+// taken before the wait against a number taken now. A machine that instead reads its own
+// current counter when the ended event arrives compares the number with itself, and every
+// callback passes, stale or not. The track id alone does not cover it: a queue that plays
+// A, then B, then A again is on the same id at two different generations. EngineEvent's
+// other cases stay the build side's to shape and report; this field is the exception
+// because the rule is inert without it.
+sealed interface Prepared {
+    val generation: Long
+}
+
 interface AudioEngine {
     val events: Flow<EngineEvent>          // prepared, ended, failed, position
     suspend fun prepare(track: Track): VenxResult<Prepared>
@@ -172,12 +191,18 @@ interface AudioEngine {
 }
 ```
 
-**The generation counter is the rule.** Every `onTrackEnded` carries the generation it was dispatched for. A stale generation is ignored. This is what stops the double-advance that the audit traced to two owners and a late callback.
+**A refused command is not a null.** `Ok(null)` is a factual statement about the resulting state: the command was accepted and there is now no current row. It is never a way of saying that nothing happened. If the command was not carried out, the answer is `Failed`, whether or not the state looks the same afterwards. The reverse does not hold: a command that was carried out and happens to leave the state as it found it is still `Ok`, because the test is whether the command achieved what it asked for and not whether anything moved. `jumpTo` the row that is already current is that case, and it answers `Ok(that track)` either way: if the machine restarts the row, the state moved; if it leaves it alone, the postcondition already held. What it must not answer is `Failed`, because the caller asked for a state the queue is in. Worked against the cases that come up: Next or Previous on an empty queue is `Ok(null)`. Next on the last row with repeat off is `Ok(that track)`, because it was carried out, the row is still current, the position is the end and `playing` is false; the index not moving is not the same as the command not happening. `jumpTo` a row that is not in the play order is `Failed`, because the queue keeps its current row and nothing moved, and `Ok(null)` would tell a caller to clear its UI and stop playback. `set` with an empty list or a `startAt` out of range is `Failed`. A command the controller policy denies is `Failed(PERMISSION, ...)`, and denial is not nothing to play. Which commands can be denied is SR-22's to say and not this document's: `next`, `previous` and `seek` are standard transport and are open to any connected controller, so a permission check on them would contradict SR-22; `set` and `jumpTo` are not standard transport and are refused to a caller the policy does not authorise. Which result each remaining case takes is behaviour, and `P1_W0_BEHAVIOUR_SPEC.md` (R1 to R11) owns it.
+
+**A policy denial is `PERMISSION`, and the mapping is part of the contract.** SR-22 refuses a controller command it does not authorise, and the platform answers that caller with `RESULT_ERROR_PERMISSION_DENIED`. Inside the tree the machine answers `Failed(PERMISSION, ...)` and the Android adapter maps that one code to the platform constant, so the refusal is named once and translated once. The mapping table for every member lives in `ErrorCode`'s KDoc in `core:model` and is not restated here, because a table in two places is a table that disagrees with itself within a month. That also gives `PERMISSION` the meaning the enum never wrote down: the caller is not permitted to do what it asked. **Invalid argument is `INVALID_ARGUMENT`, the ninth member of `ErrorCode`.** `set` with an empty list and `jumpTo` on a row outside the play order are caller bugs, not user events: a correct app produces neither, so the code exists to make the bug visible and diagnosable rather than to be handled gracefully in the UI. Adding it was decided on 23 Dec (A-28) and it has three consequences worth knowing before it lands: the Android adapter needs a mapping for it or the refusal arrives as an unmapped code; every exhaustive match on `ErrorCode` stops compiling until it decides what the new member means, which is the point; and no schema change follows, because `download.error_code` is TEXT with no CHECK constraint.
+
+**An empty queue is a state, and emptying it is not an empty `set`.** An empty `set` is refused, because a `set` establishes a queue and there is nothing to establish. An empty queue still exists as a state, and two paths reach it: restoring an empty session, which is what a fresh install does because there is nothing to restore, and removing the last row through a queue edit. So `QueueState` carries an empty queue with no current row and nothing playing, `PlaybackSession` may hold one, and neither type rejects it. If clearing becomes a product need it arrives as `clear()` and not as a list that happens to be empty.
+
+**The generation counter is the rule.** Every `onTrackEnded` carries the generation it was dispatched for. A stale generation is ignored. This is what stops the double-advance that the audit traced to two owners and a late callback. The number comes from `Prepared.generation`: the machine mints it when it prepares a track, the engine hands it back with the ended event, and the machine ignores the event when that number is not the generation it is on. Minting it at the callback instead would make the check compare a number with itself.
 
 **The counter alone does not stop a second writer.** It makes stale callbacks harmless; it does not stop another component from calling `set` or `jumpTo`. So the writer is enforced structurally: `Queue` holds a private `MutableStateFlow` and exposes only `state`; the mutator lives behind `internal interface QueueWriter`, which is not visible outside `core:playback`. Three checks keep it that way:
 
 1. `checkQueueWriters` (CI) fails if any module outside `core:playback` references `QueueWriter`.
-2. A debug-only `writerId` in `QueueState` asserts on every transition that the writer is the one registered at construction.
+2. A debug-only assertion inside the machine: it records the writer instance registered at construction and fails on any transition applied through a different one. It is an assertion, not a field, because `QueueState` is exactly the eight fields listed in §10 and a debug field in it would be a ninth.
 3. A contract test drives 500 random transitions through the public `Queue` and asserts that `state` only ever changes through the returned `QueueState` — a second writer would show up as a state the test did not cause.
 
 **Persistence has an owner too.** `QueuePersister` in `core:playback` subscribes to `state`, debounces 500 ms, and writes through `QueueStore`: on track change, on reorder, on repeat or shuffle change, and as a position checkpoint every 10 seconds. It is a subscriber, never a caller — nothing in the UI writes queue state to the database.
@@ -293,9 +318,9 @@ Each source reports `ok`, `degraded(reason)` or `failing(reason)`. The UI shows 
 One type, `VenxResult`. Rules:
 
 1. **Empty is never an error and an error is never empty.** The distinction is in the type, so a caller cannot forget it.
-2. **Every failure carries a code** from a closed enum (`NETWORK`, `BUSY`, `PARSE`, `PERMISSION`, `NOT_FOUND`, `IO`, `UNSUPPORTED_FORMAT`, `CANCELLED`).
-3. **Retry is explicit**: `retryable = true` is a promise that a second attempt is worth making, and the retry policy is one attempt for network and busy, none for parse or permission.
-4. **User-visible text comes from the code**, in both languages, not from the platform's exception string. The audit found raw exception text reaching the UI in three places.
+2. **Every failure carries a code** from a closed enum (`NETWORK`, `BUSY`, `PARSE`, `PERMISSION`, `NOT_FOUND`, `IO`, `UNSUPPORTED_FORMAT`, `CANCELLED`, `INVALID_ARGUMENT`, the last one appended so no stored ordinal moves).
+3. **Retry is explicit**: `retryable = true` is a promise that a second attempt is worth making, and the retry policy is one attempt for network and busy, none for parse, permission or invalid argument.
+4. **User-visible text comes from the code**, in both languages, not from the platform's exception string. The audit found raw exception text reaching the UI in three places. `INVALID_ARGUMENT` is the one code that carries no translation, because it is a caller bug and never reaches a user: it has a diagnostic string and nothing else, which also keeps INV-6 satisfied, since a key nobody can reach would be an unused key.
 5. **Diagnostics records every non-`Ok`** with the code and a scrubbed detail, so a support question can be answered from the record.
 
 ---
@@ -324,13 +349,15 @@ Rules:
 - The service never owns the queue. It owns the *session* and forwards commands to `Queue`.
 - `QueueState` is persisted to `queue` / `queue_item` by `QueuePersister` (§5.2) on every change that matters (track change, reorder, repeat/shuffle), so a restart resumes where it stopped (FR-15).
 - **The shuffle order is persisted, not just the shuffle flag.** `queue_item.shuffle_position` holds the permutation, so a restart mid-shuffle resumes the same order instead of reshuffling — which is what FR-14 and AC-14 actually require.
-- `QueueState` is exactly: `items` (track id + library position + shuffle position), `cursor`, `positionMs`, `repeatMode`, `shuffleEnabled`, `origin`. A field that is not in that list is not part of the queue, and a field that is not persisted is a defect.
-- **Restore is a gate, not a race.** The queue is in `Restoring` from construction until `QueueStore.load()` returns. In that state every command except `restore` is refused with `VenxResult.Failed(IO, "queue restoring")`, and the engine is not prepared. This is the answer to "restore at startup against `set()` on a tap": the tap cannot arrive before the restore finishes, because the UI is not drawn until the queue leaves `Restoring`. The states are `Restoring → Idle → Playing → Idle`, and a transition that skips a state is a bug.
-- **Gapless is bound to the next generation, not to the current one.** `prepare(next)` returns a handle carrying the generation it was prepared for; `onTrackEnded(generation, trackId)` promotes it only when both the generation and the ended track match. Any user transition (skip, seek into another track, queue edit, shuffle toggle) invalidates the prepared handle. Without that, the generation check that makes stale callbacks inert would also discard the track that gapless had lined up.
-- **Resume reconciliation.** If the cursor's track no longer exists at restore (deleted, missing, or its folder excluded), the queue drops that item, keeps the cursor at the same index (which is now the next track), records a diagnostics event, and starts paused. If the queue becomes empty, it starts `Idle`. UC-3 in the SRS carries this as its alternate path.
+- `QueueState` is exactly: `queue` (the rows, as `TrackId`), `index` (a `QueueIndex`), `order` (a `PlaybackOrder`, the permutation as a list of rows), `orderPosition`, `shuffle`, `repeat`, `playing`, `loading`. A field that is not in that list is not part of the queue, and a field that is not persisted is a defect. The position is **not** one of them: it travels in `PlaybackSession` (§5.2), because the queue is what will play and the position is where the playhead was. `origin` is an argument to `set`, not a field of the state.
+- **Restore is a gate, not a race.** The machine is constructed with a restore pending. While that holds, every command except `restore` and `set` answers `VenxResult.Failed(IO, "queue restoring", retryable = false)`, `onTrackEnded` is ignored, the engine is not prepared, and the UI is not drawn until the gate opens. `restore` opens it, and so does `set`: a `set` replaces the queue outright and cannot race a load into an inconsistent state, so it is a legitimate answer to "restore at startup against `set()` on a tap" rather than a command the gate has to refuse. A restore that arrives after a `set` has already been applied is ignored rather than overwriting, because the user's explicit choice beats a stale snapshot. **The gate is lifecycle, not queue state.** It is not a ninth field in `QueueState` and it is not the `loading` flag: it is a fact about where the machine is in its own construction, held by the machine, and an implementer who finds themselves wanting a field for it has taken the wrong route. Inside the machine the phases are restore, idle and playing, and a transition that skips one is a bug.
+- **Gapless is bound to the next generation, not to the current one.** `prepare(next)` returns a `Prepared` carrying the generation it was prepared for, the engine's ended event echoes that generation back, and `onTrackEnded(generation, trackId)` promotes the prepared track only when both the generation and the ended track match. Any user transition (skip, seek into another track, queue edit, shuffle toggle) mints a new generation and so invalidates the prepared handle: it is the same mechanism as the stale-callback rule, not a second one. Without it, the generation check that makes stale callbacks inert would also discard the track that gapless had lined up.
+- **Resume reconciliation.** If the cursor's track no longer exists at restore (deleted, missing, or its folder excluded), the queue drops that item, keeps the cursor at the same index (which is now the next track), records a diagnostics event, and starts paused. If the queue becomes empty it starts with no current row and nothing playing. **A fresh install has nothing to restore**, so the app restores an empty session rather than skipping the restore: the gate opens on an empty queue, nothing is loaded, and the library is what the user sees. An empty `PlaybackSession` is a legal value and not a special case, which is the other reason `QueueState` must not reject an empty queue. UC-3 in the SRS carries this as its alternate path.
 - Repeat and shuffle are properties of the queue, computed once, not of the engine.
 - Gapless is a **Missing** feature today. It is designed as `AudioEngine.prepare(next)` before `ended` fires, which Media3 supports; it is not implemented and is not claimed (FR-17, and the audit's Missing row).
 - Position is stored and passed in **milliseconds everywhere**, with the unit in the field name (`positionMs`, `durationMs`). The seconds/milliseconds defect cannot recur if the unit is in the name.
+
+**What is landed at `78542ba`, and what this revision amends.** Verified against that tree: the interface, `QueueState`, `PlaybackSession`, the four contract types, `QueueStore` and `AudioEngine` match §5.2 member for member, with two exceptions that this revision decides and the next code commit applies. Three of the four commands returned a bare `Track?` and `set` returned `Unit`, which left a refused command nowhere to report itself, so all four now return `VenxResult<Track?>` and `set` gains a return value it never had. And `Prepared` was an empty sealed interface, so nothing carried the generation a prepared track was prepared for, so it now carries `generation`. `QueueState.loading` means the engine is preparing a track for playback; restore is carried by the return type and is not a state. Still not landed, and unchanged by this revision: the machine, `QueuePersister`, the debug writer assertion and `checkQueueWriters`, all P1-C5.
 
 ---
 
@@ -415,7 +442,7 @@ These hold at every phase boundary. A phase that breaks one does not pass its ga
 
 | # | Invariant |
 |---|---|
-| **INV-1** | One queue owner. `Queue` is the only writer of queue state |
+| **INV-1** | One queue owner. `Queue` is the only path to queue state, and its one mutator `QueueWriter` is `internal` to `core:playback` (INV-14) |
 | **INV-2** | Milliseconds everywhere; the unit is in the field name |
 | **INV-3** | Empty ≠ failed ≠ not-asked. `VenxResult` distinguishes all three |
 | **INV-4** | No module outside `core:data` holds a query |

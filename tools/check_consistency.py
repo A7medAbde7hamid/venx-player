@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Consistency gate for the VENX 2.0 execution package.
+
+Every shared number lives in canon.json. This script fails if a document states
+a value that contradicts canon, or if a document is missing from the package.
+
+Run: python3 tools/check_consistency.py
+Exit code 0 = consistent. Exit code 1 = at least one contradiction.
+"""
+import json, pathlib, re, sys
+
+# The package directory, found rather than assumed, so the same file works from the
+# package itself (tools/ inside it) and from the repository root (tools/ beside
+# docs/venx2/). An explicit path always wins: --package <dir>.
+def _package_root():
+    args = sys.argv[1:]
+    for i, a in enumerate(args):
+        if a == '--package' and i + 1 < len(args):
+            return pathlib.Path(args[i + 1]).resolve()
+        if a.startswith('--package='):
+            return pathlib.Path(a.split('=', 1)[1]).resolve()
+    here = pathlib.Path(__file__).resolve().parent
+    for candidate in (here.parent, here.parent / 'docs' / 'venx2'):
+        if (candidate / 'canon.json').is_file():
+            return candidate
+    sys.exit('check_consistency: no canon.json found next to tools/ or in docs/venx2/; '
+             'pass --package <dir>')
+
+ROOT = _package_root()
+CANON = json.loads((ROOT / 'canon.json').read_text())
+
+DOCS = [
+    'MASTER_PLAN.md', 'FINAL_ARCHITECTURE.md', 'DATABASE_SPEC.md', 'SECURITY_SPEC.md',
+    'FINAL_SRS.md', 'UI_UX_SPEC.md', 'DEVELOPMENT_ROADMAP.md', 'TESTING_STRATEGY.md',
+    'ACCEPTANCE_CRITERIA.md', 'AGENT_EXECUTION_GUIDE.md', 'DECISIONS_LOG.md', 'RISK_REGISTER.md',
+    'P1_EXECUTION_PLAN.md', 'FEATURE_TRACEABILITY_MATRIX.md',
+]
+
+# Phrases that must appear somewhere in the package, with the document that owns them.
+REQUIRED = [
+    ('MASTER_PLAN.md', '50 features'),
+    ('MASTER_PLAN.md', '19 Working'),
+    ('MASTER_PLAN.md', '9 Partially Working'),
+    ('MASTER_PLAN.md', 'eight sources'),
+    ('MASTER_PLAN.md', '23–31'),
+    ('MASTER_PLAN.md', '31–43'),
+    ('FINAL_SRS.md', 'FR-51'),
+    ('FINAL_SRS.md', 'NFR-14'),
+    ('DATABASE_SPEC.md', '13 tables'),
+    ('DATABASE_SPEC.md', 'track_fts'),
+    ('SECURITY_SPEC.md', 'SR-20'),
+    ('SECURITY_SPEC.md', 'SR-21'),
+    ('ACCEPTANCE_CRITERIA.md', 'AC-40'),
+    ('DEVELOPMENT_ROADMAP.md', 'P8'),
+    ('TESTING_STRATEGY.md', 'parity corpus'),
+    ('DECISIONS_LOG.md', 'D-08'),
+    ('RISK_REGISTER.md', 'R-30'),
+    ('UI_UX_SPEC.md', 'three themes'),
+    ('FINAL_ARCHITECTURE.md', 'ADR-09'),
+    ('P1_EXECUTION_PLAN.md', 'greenfield'),
+    ('P1_EXECUTION_PLAN.md', 'P1-C12'),
+    ('FEATURE_TRACEABILITY_MATRIX.md', 'New in 2.0'),
+]
+
+# Phrases that contradict canon and must not appear anywhere in the package.
+FORBIDDEN = [
+    ('ten sources', 'canon: eight sources'),
+    ('seven sources', 'canon: eight sources'),
+    ('five themes', 'canon: three themes in v1'),
+    ('eight seek surfaces', 'canon: three seek surfaces in v1'),
+    ('6–8 weeks', 'canon: MVP is 18–25 weeks'),
+    ('21–32 weeks', 'canon: 26–37 weeks to all platforms'),
+    ('11 tables', 'canon: 13 tables'),
+    ('four independent defects', 'canon: eight new findings'),
+    ('7 partially working', 'canon: 9 partially working'),
+    ('3 not working', 'canon: 1 not working'),
+    ('translate the 33 Java files', 'canon: greenfield rebuild, S-05'),
+    ('Java → Kotlin migration', 'canon: greenfield rebuild, S-04'),
+    ('18–25 weeks', 'canon: MVP is 21–29 weeks'),
+    ('20–28 weeks', 'canon: MVP is 21–29 weeks (W0 estimated on its own)', ('when this was written', 'remaining', 'greenfield revision')),
+    ('26–37 weeks', 'canon: 31–43 weeks to all platforms'),
+    ('21–29 weeks', 'canon: MVP is 23–31 weeks'),
+    ('29–41 weeks', 'canon: 31–43 weeks to all platforms'),
+    ('28–40 weeks', 'canon: 29–41 weeks to all platforms (W0 estimated on its own)', ('when this was written', 'remaining')),
+]
+
+problems = []
+
+missing = [d for d in DOCS if not (ROOT / d).exists()]
+for d in missing:
+    problems.append(f'MISSING DOCUMENT: {d}')
+
+texts = {}
+for d in DOCS:
+    p = ROOT / d
+    if p.exists():
+        texts[d] = p.read_text()
+
+for doc, phrase in REQUIRED:
+    t = texts.get(doc, '')
+    if phrase not in t:
+        problems.append(f'MISSING CLAIM: {doc} does not contain "{phrase}"')
+
+for entry in FORBIDDEN:
+    phrase, why = entry[0], entry[1]
+    markers = entry[2] if len(entry) > 2 else ()
+    for doc, t in texts.items():
+        for line in t.split('\n'):
+            if phrase in line and not any(mk in line for mk in markers):
+                problems.append(f'CONTRADICTION: {doc} contains "{phrase}" ({why})')
+                break
+
+# identifier coverage: every requirement id in the SRS must be referenced by the traceability matrix
+srs = texts.get('FINAL_SRS.md', '')
+frs = set(re.findall(r'FR-\d{2}[ab]?', srs))
+nfrs = set(re.findall(r'NFR-\d{2}', srs))
+print(f'documents present: {len(texts)}/{len(DOCS)}')
+print(f'requirements found: {len(frs)} functional, {len(nfrs)} non-functional (canon: {CANON["product"]["requirements_functional"]}, {CANON["product"]["requirements_nonfunctional"]})')
+if len(frs) != CANON['product']['requirements_functional']:
+    problems.append(f'COUNT: SRS defines {len(frs)} functional requirements, canon says {CANON["product"]["requirements_functional"]}')
+if len(nfrs) != CANON['product']['requirements_nonfunctional']:
+    problems.append(f'COUNT: SRS defines {len(nfrs)} non-functional requirements, canon says {CANON["product"]["requirements_nonfunctional"]}')
+
+acs = set(re.findall(r'AC-\d{2}', texts.get('ACCEPTANCE_CRITERIA.md', '')))
+print(f'acceptance criteria found: {len(acs)} (canon: {CANON["product"]["acceptance_criteria"]})')
+if len(acs) != CANON['product']['acceptance_criteria']:
+    problems.append(f'COUNT: {len(acs)} acceptance criteria, canon says {CANON["product"]["acceptance_criteria"]}')
+
+risks = set(re.findall(r'R-\d{2}', texts.get('RISK_REGISTER.md', '')))
+print(f'risks found: {len(risks)} (canon: {CANON["risks"]["total"]})')
+if len(risks) != CANON['risks']['total']:
+    problems.append(f'COUNT: {len(risks)} risks, canon says {CANON["risks"]["total"]}')
+
+srs_controls = set(re.findall(r'SR-\d{2}', texts.get('SECURITY_SPEC.md', '')))
+print(f'security controls found: {len(srs_controls)} (canon: {CANON["security"]["controls"]})')
+if len(srs_controls) != CANON['security']['controls']:
+    problems.append(f'COUNT: {len(srs_controls)} security controls, canon says {CANON["security"]["controls"]}')
+
+feat_rows = set(re.findall(r'^\| (\d{1,2}) \|', texts.get('FEATURE_TRACEABILITY_MATRIX.md', ''), re.M))
+feat_rows = {int(n) for n in feat_rows if 1 <= int(n) <= 50}
+print(f'features dispositioned: {len(feat_rows)} (canon: {CANON["features"]["audited"]})')
+if len(feat_rows) != CANON['features']['audited']:
+    problems.append(f'COUNT: matrix dispositions {len(feat_rows)} features, canon says {CANON["features"]["audited"]}')
+
+tables = set(re.findall(r'CREATE TABLE (\w+)', texts.get('DATABASE_SPEC.md', '')))
+print(f'tables defined: {len(tables)} (canon: {CANON["database"]["tables_v2"]})')
+if len(tables) != CANON['database']['tables_v2']:
+    problems.append(f'COUNT: {len(tables)} tables, canon says {CANON["database"]["tables_v2"]}')
+
+# Declared-ID-range check. A document that owns a list declares its range
+# ("A-01 ... A-10") and must have a row for every id in it, and no id beyond it.
+OWNERS = {
+    'DECISIONS_LOG.md': ['A', 'D', 'S'],
+    'RISK_REGISTER.md': ['R'],
+    'ACCEPTANCE_CRITERIA.md': ['AC'],
+    'SECURITY_SPEC.md': ['SR'],
+    'FINAL_SRS.md': ['FR', 'NFR'],
+    'FINAL_ARCHITECTURE.md': ['ADR'],
+}
+RANGE_RE = re.compile(r'([A-Z]{1,5})-(\d{2})\s*(?:…|\.\.\.)\s*\1-(\d{2})')
+ROW_RE = re.compile(r'^\|\s*\**\s*([A-Z]{1,5}-\d{2}[a-z]?)\s*\**\s*\|', re.M)
+for doc, prefixes in OWNERS.items():
+    body = texts.get(doc, '')
+    rows = set(ROW_RE.findall(body))
+    for prefix in prefixes:
+        # a row may carry a letter suffix (FR-34a); it satisfies the number 34
+        listed_nums = {int(r.split('-')[1][:2]) for r in rows if r.startswith(prefix + '-')}
+        declared_ranges = [(int(m.group(2)), int(m.group(3))) for m in RANGE_RE.finditer(body) if m.group(1) == prefix]
+        if not declared_ranges:
+            continue
+        lo = min(a for a, b in declared_ranges)
+        hi = max(b for a, b in declared_ranges)
+        gap = [f'{prefix}-{i:02d}' for i in range(lo, hi + 1) if i not in listed_nums]
+        if gap:
+            problems.append(f'RANGE: {doc} declares {prefix}-{lo:02d} to {prefix}-{hi:02d} but has no row for ' + ', '.join(gap))
+        if listed_nums:
+            top, low = max(listed_nums), min(listed_nums)
+            if top > hi:
+                problems.append(f'RANGE: {doc} lists {prefix}-{top:02d} but its declared range stops at {prefix}-{hi:02d}')
+            if low < lo:
+                problems.append(f'RANGE: {doc} lists {prefix}-{low:02d} below its declared range start {prefix}-{lo:02d}')
+
+# Decision registry: canon.json is the package's single source of truth for decisions,
+# and until 23 Dec nothing in this gate read its decisions block. It was wrong for twelve
+# decisions while every run stayed green: the accepted list stopped at A-15, D-09 was still
+# listed as open after it had been decided, and D-10 was missing. A green gate over the wrong
+# thing is worse than no gate, because it is the thing people trust. So the ids are compared
+# in both directions rather than the counts: a renumbering that keeps the count must fail too.
+log_rows = set(ROW_RE.findall(texts.get('DECISIONS_LOG.md', '')))
+dec = CANON['decisions']
+canon_ids = {
+    'A': set(dec.get('accepted', [])),
+    'D': (set(dec.get('open_for_ahmed', []))
+          | {e['id'] for e in dec.get('decided_by_user', [])}
+          | {e['id'] for e in dec.get('decided_by_main', [])}),
+    'S': set(dec.get('superseded', [])),
+}
+for prefix, cids in canon_ids.items():
+    lids = {r for r in log_rows if r.startswith(prefix + '-')}
+    for missing in sorted(cids - lids):
+        problems.append(f'DECISIONS: canon.json lists {missing} but DECISIONS_LOG.md has no row for it')
+    for extra in sorted(lids - cids):
+        problems.append(f'DECISIONS: DECISIONS_LOG.md has a row for {extra} but canon.json does not list it')
+
+# Closed-world id check. Everything above reads ids from table rows, so an id written
+# into a paragraph and never given a row is invisible to it, and that is the failure
+# that actually happened: a decision recorded in prose and never registered. So every
+# id-shaped token anywhere in the package must be registered somewhere. A, D and S live
+# in canon.json; R, AC, SR, FR, NFR, ADR and INV must have a row in the document that
+# owns them. VX ids belong to the audit, which is not part of this package, so they are
+# out of scope here.
+OWNER_DOC = {
+    'R': 'RISK_REGISTER.md', 'AC': 'ACCEPTANCE_CRITERIA.md', 'SR': 'SECURITY_SPEC.md',
+    'FR': 'FINAL_SRS.md', 'NFR': 'FINAL_SRS.md', 'ADR': 'FINAL_ARCHITECTURE.md',
+    'INV': 'FINAL_ARCHITECTURE.md',
+}
+ID_RE = re.compile(r'(?<![A-Za-z0-9-])(A|D|S|R|AC|SR|FR|NFR|ADR|INV)-(\d{2})([a-z]?)(?![0-9])')
+registered = set()
+for ids in canon_ids.values():
+    registered |= ids
+for prefix, doc in OWNER_DOC.items():
+    registered |= {r for r in ROW_RE.findall(texts.get(doc, '')) if r.startswith(prefix + '-')}
+# A row that opens with an id registers it even when the cell continues with prose, which
+# is how a superseded requirement keeps its old id: DECISIONS_LOG's "FR-34 (catalogue)"
+# row is the record that FR-34 existed and was split, and the bare id appears in prose
+# elsewhere as that history rather than as a requirement with no row.
+ROW_ID_RE = re.compile(r'^\|\s*\**\s*([A-Z]{1,5}-\d{2}[a-z]?)\b', re.M)
+for f in sorted(ROOT.glob('*.md')):
+    registered |= set(ROW_ID_RE.findall(f.read_text()))
+unregistered = set()
+for f in sorted(ROOT.glob('*.md')):
+    for m in ID_RE.finditer(f.read_text()):
+        ident = f'{m.group(1)}-{m.group(2)}{m.group(3)}'
+        if ident not in registered:
+            unregistered.add((f.name, ident))
+for name, ident in sorted(unregistered):
+    problems.append(f'UNREGISTERED: {name} mentions {ident}, which no document registers')
+
+# An id in two canon lists is the shape the drift took: D-09 was both open and decided.
+seen = {}
+for name in ('open_for_ahmed', 'decided_by_user', 'decided_by_main', 'superseded'):
+    for entry in dec.get(name, []):
+        ident = entry if isinstance(entry, str) else entry['id']
+        if ident in seen:
+            problems.append(f'DECISIONS: {ident} is in both {seen[ident]} and {name}')
+        seen[ident] = name
+
+print()
+if problems:
+    print(f'{len(problems)} problem(s):')
+    for p in problems:
+        print('  -', p)
+    sys.exit(1)
+print('CONSISTENT: no contradictions found against canon.json')
