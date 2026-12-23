@@ -1,0 +1,228 @@
+-- VENX 2.0 core:data schema, version 1.
+--
+-- Source: docs/venx2/DATABASE_SPEC.md sections 3 and 3.2 (13 tables, indexes) and the
+-- 23 December ruling that track_fts is FTS4 external content rather than FTS5, because
+-- the Android platform SQLite ships FTS3/FTS4 only (AOSP external/sqlite dist/Android.bp
+-- sets SQLITE_ENABLE_FTS3/FTS3_BACKWARDS/FTS4, no FTS5, and SQLITE_OMIT_LOAD_EXTENSION).
+--
+-- Rules this file is written to, from the same review:
+--
+--   * rowid is private FTS plumbing. The application keys on track.id. Nothing outside
+--     the FTS table and its triggers may select or store a rowid. Search joins the
+--     index to track on rowid = id-bearing row: a raw MATCH over track_fts can return
+--     an index entry whose track row is gone, and the join is what filters it out. That
+--     join belongs in the production search query, not only in the tests.
+--   * the three *_norm columns are written by the shared normaliser in core:model
+--     (ArabicNormaliser) on the shared write path, on native and on web alike, and a
+--     search query is normalised by that same function before it reaches MATCH. That
+--     shared normaliser is what makes an Arabic query match a diacritised title; the
+--     tokenizer is plain unicode61 and nothing relies on it. The evidence for that is
+--     JVM-only, on Xerial's SQLite, for those Arabic tokens: it is not a claim about
+--     other scripts and it is not a device result.
+--     The triggers below copy stored values into the index and never compute a value.
+--     setting.norm_version records the normaliser version, so a normaliser change is a
+--     migration that reindexes rather than a silent behaviour change.
+--   * durations and positions are integer milliseconds named *_ms; timestamps are
+--     integer epoch milliseconds named *_at. That naming rule is enforced by typed
+--     callers and by review, not by the database: PRAGMA table_info cannot tell whether
+--     an integer was measured in seconds or milliseconds. INV-D9 checks naming and
+--     declared types only.
+--   * no behaviour the web has to reproduce may depend on SQLite type affinity or on a
+--     SQLite-only collation. Columns carry no COLLATE clause, there are no typeof()
+--     checks, no STRICT tables, no generated columns, no partial indexes.
+--
+-- Not in this file yet: nothing. track_fts is FTS4 here by decision, and INV-D6 is
+-- limited to the token probes the constraint tests actually run.
+
+CREATE TABLE track (
+  id            TEXT PRIMARY KEY NOT NULL,
+  title         TEXT NOT NULL,
+  title_norm    TEXT NOT NULL,
+  artist        TEXT,
+  artist_norm   TEXT,
+  album         TEXT,
+  album_norm    TEXT,
+  album_artist  TEXT,
+  track_no      INTEGER,
+  disc_no       INTEGER,
+  year          INTEGER,
+  duration_ms   INTEGER NOT NULL DEFAULT 0,
+  origin        TEXT NOT NULL CHECK (origin IN ('local','catalogue')),
+  source_id     TEXT REFERENCES source(id) ON DELETE RESTRICT,
+  folder_id     TEXT REFERENCES folder(id) ON DELETE SET NULL,
+  local_uri     TEXT,
+  mime          TEXT,
+  bitrate_kbps  INTEGER,
+  sample_rate   INTEGER,
+  channels      INTEGER,
+  artwork_id    TEXT REFERENCES artwork(id) ON DELETE SET NULL,
+  added_at      INTEGER NOT NULL,
+  modified_at   INTEGER NOT NULL,
+  missing       INTEGER NOT NULL DEFAULT 0 CHECK (missing IN (0,1)),
+  CHECK (
+    (origin = 'local'     AND source_id IS NULL     AND local_uri IS NOT NULL) OR
+    (origin = 'catalogue' AND source_id IS NOT NULL)
+  )
+);
+
+CREATE TABLE artwork (
+  id         TEXT PRIMARY KEY NOT NULL,
+  hash       TEXT NOT NULL UNIQUE,
+  mime       TEXT NOT NULL,
+  width      INTEGER,
+  height     INTEGER,
+  bytes      BLOB,
+  cached_at  INTEGER NOT NULL
+);
+
+CREATE TABLE source (
+  id           TEXT PRIMARY KEY NOT NULL,
+  name         TEXT NOT NULL,
+  kind         TEXT NOT NULL,
+  enabled      INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
+  builtin      INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0,1)),
+  added_at     INTEGER NOT NULL
+);
+
+CREATE TABLE folder (
+  id               TEXT PRIMARY KEY NOT NULL,
+  path             TEXT NOT NULL UNIQUE,
+  tree_uri         TEXT,
+  included         INTEGER NOT NULL DEFAULT 1 CHECK (included IN (0,1)),
+  permission_state TEXT NOT NULL DEFAULT 'granted'
+                     CHECK (permission_state IN ('granted','denied','revoked')),
+  last_scan_at     INTEGER,
+  track_count      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE playlist (
+  id          TEXT PRIMARY KEY NOT NULL,
+  name        TEXT NOT NULL,
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  cover_id    TEXT REFERENCES artwork(id) ON DELETE SET NULL
+);
+
+CREATE TABLE playlist_track (
+  id          TEXT PRIMARY KEY NOT NULL,
+  playlist_id TEXT NOT NULL REFERENCES playlist(id) ON DELETE CASCADE,
+  track_id    TEXT NOT NULL REFERENCES track(id)    ON DELETE CASCADE,
+  position    INTEGER NOT NULL,
+  added_at    INTEGER NOT NULL
+);
+
+CREATE TABLE queue (
+  id          INTEGER PRIMARY KEY CHECK (id = 1),
+  origin      TEXT NOT NULL DEFAULT 'library',
+  cursor      INTEGER NOT NULL DEFAULT 0,
+  repeat_mode TEXT NOT NULL DEFAULT 'off' CHECK (repeat_mode IN ('off','all','one')),
+  shuffle     INTEGER NOT NULL DEFAULT 0 CHECK (shuffle IN (0,1)),
+  position_ms INTEGER NOT NULL DEFAULT 0,
+  updated_at  INTEGER NOT NULL
+);
+
+CREATE TABLE queue_item (
+  id               TEXT PRIMARY KEY NOT NULL,
+  queue_id         INTEGER NOT NULL REFERENCES queue(id) ON DELETE CASCADE,
+  track_id         TEXT NOT NULL REFERENCES track(id) ON DELETE CASCADE,
+  position         INTEGER NOT NULL,
+  shuffle_position INTEGER
+);
+
+CREATE TABLE lyric (
+  track_id   TEXT PRIMARY KEY NOT NULL REFERENCES track(id) ON DELETE CASCADE,
+  format     TEXT NOT NULL DEFAULT 'lrc' CHECK (format IN ('lrc','plain')),
+  body       TEXT NOT NULL,
+  offset_ms  INTEGER NOT NULL DEFAULT 0,
+  source     TEXT,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE play_stat (
+  track_id       TEXT PRIMARY KEY NOT NULL REFERENCES track(id) ON DELETE CASCADE,
+  play_count     INTEGER NOT NULL DEFAULT 0,
+  skip_count     INTEGER NOT NULL DEFAULT 0,
+  last_played_at INTEGER,
+  played_ms      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE setting (
+  key        TEXT PRIMARY KEY NOT NULL,
+  value      TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE catalogue_health (
+  source_id            TEXT PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+  state                TEXT NOT NULL CHECK (state IN ('ok','degraded','failing')),
+  reason_code          TEXT,
+  latency_ms           INTEGER,
+  checked_at           INTEGER NOT NULL,
+  consecutive_failures INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE download (
+  id          TEXT PRIMARY KEY NOT NULL,
+  track_id    TEXT NOT NULL REFERENCES track(id) ON DELETE CASCADE,
+  state       TEXT NOT NULL CHECK (state IN ('queued','running','done','failed','cancelled')),
+  bytes_total INTEGER,
+  bytes_done  INTEGER NOT NULL DEFAULT 0,
+  path        TEXT,
+  error_code  TEXT,
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL
+);
+
+CREATE INDEX idx_track_artist      ON track(artist);
+CREATE INDEX idx_track_album       ON track(album);
+CREATE INDEX idx_track_folder      ON track(folder_id);
+CREATE INDEX idx_track_source      ON track(source_id);
+CREATE INDEX idx_track_added       ON track(added_at);
+CREATE INDEX idx_track_origin      ON track(origin, missing);
+CREATE INDEX idx_playlist_track_p  ON playlist_track(playlist_id, position);
+CREATE INDEX idx_playlist_track_t  ON playlist_track(track_id);
+CREATE INDEX idx_queue_item_q      ON queue_item(queue_id, position);
+CREATE INDEX idx_queue_item_shuf   ON queue_item(queue_id, shuffle_position);
+CREATE INDEX idx_download_state    ON download(state);
+CREATE UNIQUE INDEX idx_folder_path ON folder(path);
+CREATE UNIQUE INDEX idx_artwork_hash ON artwork(hash);
+
+-- Search index. FTS4 external content over the already-normalised columns, so the
+-- tokenizer never sees the display columns.
+--
+-- The shared normaliser is required for this behaviour, not an optimisation. Measured
+-- on two engines (Xerial's SQLite 3.53.4.0 here, and SQLite 3.37.2 independently) with
+-- remove_diacritics unset, 1 and 2: a plain Arabic query matched only the plain row and
+-- a diacritised query matched only the diacritised row at every setting. So the token
+-- option is omitted, the indexed columns and the MATCH term both go through
+-- ArabicNormaliser, and nothing here depends on the tokenizer folding anything. The
+-- evidence covers those Arabic tokens on those engines; it is not a claim about other
+-- scripts and not a device result.
+--
+-- Production MATCH joins this index to track. A raw MATCH can surface an index row whose
+-- track is gone, and the join is what keeps that orphan out of the result while the
+-- index is stale. 'integrity-check' tests the index and does not substitute for the join.
+CREATE VIRTUAL TABLE track_fts USING fts4(
+  title_norm,
+  artist_norm,
+  album_norm,
+  content='track',
+  tokenize=unicode61
+);
+
+-- The triggers copy stored values. They compute nothing: title_norm and friends are
+-- written by the shared normaliser before the row reaches the table.
+CREATE TRIGGER track_ai AFTER INSERT ON track BEGIN
+  INSERT INTO track_fts(docid, title_norm, artist_norm, album_norm)
+  VALUES (new.rowid, new.title_norm, coalesce(new.artist_norm, ''), coalesce(new.album_norm, ''));
+END;
+
+CREATE TRIGGER track_au AFTER UPDATE ON track BEGIN
+  DELETE FROM track_fts WHERE docid = old.rowid;
+  INSERT INTO track_fts(docid, title_norm, artist_norm, album_norm)
+  VALUES (new.rowid, new.title_norm, coalesce(new.artist_norm, ''), coalesce(new.album_norm, ''));
+END;
+
+CREATE TRIGGER track_ad AFTER DELETE ON track BEGIN
+  DELETE FROM track_fts WHERE docid = old.rowid;
+END;
