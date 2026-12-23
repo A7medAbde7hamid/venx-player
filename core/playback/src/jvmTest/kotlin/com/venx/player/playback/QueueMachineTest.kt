@@ -572,17 +572,40 @@ class QueueMachineTest {
     }
 
 
+    /**
+     * Finds QueueMachine.kt without depending on where the runner starts. The
+     * class's own code source is the anchor, so the walk works from a build
+     * directory, the module directory or the repository root. If none of them
+     * reach it the test fails and names every path it tried, because a silent
+     * skip would hide a broken check.
+     */
     private fun machineSource(): String {
         val relative = "core/playback/src/commonMain/kotlin/com/venx/player/playback/QueueMachine.kt"
         val local = "src/commonMain/kotlin/com/venx/player/playback/QueueMachine.kt"
-        var dir = java.io.File(System.getProperty("user.dir")).absoluteFile
-        while (dir != null) {
-            val fromRoot = java.io.File(dir, relative)
-            if (fromRoot.isFile) return fromRoot.readText()
-            val fromModule = java.io.File(dir, local)
-            if (fromModule.isFile) return fromModule.readText()
-            dir = dir.parentFile
+        val anchors = mutableListOf<java.io.File>()
+        System.getProperty("venxRoot")?.let { anchors.add(java.io.File(it)) }
+        runCatching {
+            java.io.File(QueueMachine::class.java.protectionDomain.codeSource.location.toURI())
+        }.getOrNull()?.let { anchors.add(it) }
+        anchors.add(java.io.File(System.getProperty("user.dir")))
+        val tried = mutableListOf<String>()
+        anchors.forEach { anchor ->
+            var dir: java.io.File? = anchor.absoluteFile
+            while (dir != null) {
+                val fromRoot = java.io.File(dir, relative)
+                tried.add(fromRoot.path)
+                if (fromRoot.isFile) return fromRoot.readText()
+                val fromModule = java.io.File(dir, local)
+                tried.add(fromModule.path)
+                if (fromModule.isFile) return fromModule.readText()
+                dir = dir.parentFile
+            }
         }
-        throw AssertionError("QueueMachine.kt not found from " + System.getProperty("user.dir"))
+        throw AssertionError(
+            "case 8.4 could not find QueueMachine.kt. Started from " +
+                anchors.joinToString(", ") { it.path } +
+                ", working directory " + System.getProperty("user.dir") +
+                ", paths tried: " + tried.joinToString(", "),
+        )
     }
 }
