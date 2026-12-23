@@ -2,7 +2,7 @@
 
 **Document 16 · P1-C2 deliverable**
 Captured 23 December 2026 against `venx` main `824e4d8` (383 commits), the old web build, in a headless browser
-Six corpus files, 99 cases, reproducible: two consecutive runs are byte-identical apart from the capture timestamp
+Six corpus files, 101 cases, reproducible: two consecutive runs are byte-identical apart from the capture timestamp
 Closes P1-C2 for the behaviour the old web build can reach. Device behaviour is not in this corpus and cannot be.
 
 ---
@@ -43,7 +43,7 @@ The corpus is data, not a test suite: each case records the input and the observ
 
 | File | Cases | What a case records |
 |---|---|---|
-| `queue-sequences.json` | 33 | The ordered list of tracks that played and the state after each step: index, current, playing, queue, shuffle order, order position, and both the element's position and the app's own `_pos` |
+| `queue-sequences.json` | 35 | The ordered list of tracks that played and the state after each step: index, current, playing, queue, shuffle order, order position, and both the element's position and the app's own `_pos` |
 | `transport-cases.json` | 1 sequence, 14 steps | Playing, position, duration, volume, mute, rate and current track after each transport operation |
 | `search-queries.json` | 25 | Row count and the first ten row keys for 25 queries against a 20-track library built to exercise Arabic variants, case, multi-token and prefix scoring |
 | `library-cases.json` | 20 | Resulting order and counts for six sort keys in both directions, plus folders, albums, artists, favourites, recently added, recently played and duplicate groups |
@@ -129,6 +129,20 @@ Each of these is observed, not theorised. Each needs a disposition: carried deli
 
 **Recommendation: change.** The rebuilt order should not begin with the row that just played.
 
+### CAP-11 — a track shorter than 1.2 seconds cannot advance the queue
+
+**Observed:** `q-short-track-ended`. Row 2 is one second long; it ends 0.8 s after it loaded. The app ignores the end and stays on that row: `played=t2`, nothing follows. The guard at `player.js:1025` discards any end that arrives within 1200 ms of a load, and on the web path nothing else moves the queue.
+
+**Effect:** a one-second sting, a voice note or a broken file stops playback dead on the web. On Android the engine's own item change covers the same moment, so it shows only where the page owns the transition.
+
+**Decided (A-26, rule 9):** the end rule never reads a clock. A real end advances whatever the track's length, and only the same track reporting twice may be suppressed.
+
+### CAP-12 — a row added while shuffled never plays
+
+**Observed:** `q-insert-under-shuffle`. Shuffle on, order `2,6,1,4,3,5,7,0`. A row is inserted after the current one; the queue becomes `…t2,t20,t3…` but the permutation is untouched, so two presses of next play `t5` then `t1` and `t20` is never reached until a new permutation is built.
+
+**Decided (A-26, rule 6):** an inserted row joins the permutation at the position after the current row, so it plays in its turn.
+
 ---
 
 ## 5. What the corpus cannot cover
@@ -141,10 +155,10 @@ Per `P1_W0_BEHAVIOUR_SPEC.md` §4, and unchanged: native playback, the notificat
 
 | | |
 |---|---|
-| **P1-C2** | Met for the web-reachable behaviour: six corpora, 99 cases, reproducible, harness committed beside them |
+| **P1-C2** | Met for the web-reachable behaviour: six corpora, 101 cases, reproducible, harness committed beside them |
 | **Not met, and not claimed** | The device half. It needs the A23 |
 | **Next** | P1-C3: the comparison runner against the new core, and the contract tests. The eight findings above become the first assertions it makes |
-| **Decided 23 Dec** | CAP-01, CAP-02, CAP-04, CAP-09 and CAP-10 change; CAP-03, CAP-05, CAP-06, CAP-07 and CAP-08 are carried and recorded as carried with the case that shows each. Recorded as A-17 to A-20 in `DECISIONS_LOG.md`, with no VX id invented for any of them |
+| **Decided 23 Dec** | CAP-01, CAP-02, CAP-04, CAP-09, CAP-10, CAP-11 and CAP-12 change; CAP-03, CAP-05, CAP-06, CAP-07 and CAP-08 are carried and recorded as carried with the case that shows each. Recorded as A-17 to A-20 and A-26 in `DECISIONS_LOG.md`, with no VX id invented for any of them |
 
 ---
 
