@@ -2,7 +2,7 @@
 
 **Document 5 of 12**
 Version 2.0-rev1 · 22 December 2026
-Owns: requirements FR-01…FR-51, NFR-01…NFR-14, use cases, traceability. Cites `MASTER_PLAN.md` §4 for timing and `DATABASE_SPEC.md` for data.
+Owns: requirements FR-01…FR-52, NFR-01…NFR-14, use cases, traceability. Cites `MASTER_PLAN.md` §4 for timing and `DATABASE_SPEC.md` for data.
 
 ---
 
@@ -156,6 +156,14 @@ Two surfaces sit outside the eight: **iTunes**, clip-only (30-second previews) a
 
 **FR-48…FR-51 were Must in the first pack.** They are Should now: a Must that is not in the MVP is not a Must, and the MVP is the phone (`DECISIONS_LOG.md` §4, C-08).
 
+### 3.10 Favourites (FR-52 … FR-52)
+
+| ID | Requirement | Class | Phase | AC |
+|---|---|---|---|---|
+| FR-52 | A track can be marked and unmarked as a favourite from the player, from a library row and from a queue row; the flag is one column on the track, it survives a restart, it can be filtered on with a live count, and it is carried in the backup file | M | P4 | AC-41 |
+
+Favourites entered v1 on 23 December when D-09 was decided (`DECISIONS_LOG.md` §2.1). One flag, one query, no second store: the old app kept a boolean on the track and nothing else, and the rebuild keeps that shape because a separate favourites list is a second source of truth for the same fact.
+
 ---
 
 ## 4. Non-functional requirements
@@ -278,6 +286,7 @@ Every Must requirement maps to at least one acceptance criterion, and every crit
 | FR-26…FR-28 (appearance) | AC-26…AC-28 | P4 |
 | FR-29…FR-31 (lyrics) | AC-29, AC-30 | P2, P4 |
 | FR-32…FR-38 (catalogue) | AC-31…AC-36 | P2, P4 |
+| FR-52 (favourites) | AC-41 | P4 |
 | FR-39…FR-43 (data) | AC-37, AC-38 | P3 |
 | FR-44…FR-47 (settings, diagnostics) | AC-26, AC-36, AC-39 | P4, P5 |
 | FR-48…FR-51 (platforms) | AC-40 | P6, P7 |

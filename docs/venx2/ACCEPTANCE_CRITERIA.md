@@ -2,7 +2,7 @@
 
 **Document 9 of 12**
 Version 2.0-rev1 · 22 December 2026
-Owns: the 40 criteria (AC-01 … AC-40), their method, their evidence, and the release gate. Requirements are `FINAL_SRS.md`; procedures are `TESTING_STRATEGY.md`.
+Owns: the 41 criteria (AC-01 … AC-41), their method, their evidence, and the release gate. Requirements are `FINAL_SRS.md`; procedures are `TESTING_STRATEGY.md`.
 
 ---
 
@@ -36,6 +36,7 @@ A criterion is met when its **evidence** exists and is attached. Not when the co
 | **AC-08** | A file deleted outside the app is marked missing after rescan, is skipped during playback, and can be cleared in one action | Device | Screenshot + diagnostics | P2 | FR-08 |
 | **AC-09** | Selecting 3 tracks and choosing "add to playlist" adds exactly 3 entries | Manual | Screenshot | P4 | FR-09 |
 | **AC-10** | Excluding a folder stops new files in it being added and keeps its existing tracks | Automated | Count before/after | P4 | FR-10 |
+| **AC-41** | Marking a track as a favourite from the player, from a library row and from a queue row sets one flag; the favourites filter lists it with a live count; unmarking removes it from that list without stopping playback; the flag survives a restart and is present in the exported backup | Automated | Integration test + restart check + backup round trip | P4 | FR-52 |
 
 ### Playback
 
@@ -108,7 +109,7 @@ A criterion is met when its **evidence** exists and is attached. Not when the co
 
 | Group | Criteria | Count |
 |---|---|---|
-| Library | AC-01…AC-10 | 10 |
+| Library | AC-01…AC-10, AC-41 | 11 |
 | Playback | AC-11…AC-21 | 11 |
 | Playlists | AC-22…AC-25 | 4 |
 | Appearance, language, accessibility | AC-26…AC-28 | 3 |
@@ -116,9 +117,9 @@ A criterion is met when its **evidence** exists and is attached. Not when the co
 | Catalogue | AC-31…AC-36 | 6 |
 | Data | AC-37…AC-39 | 3 |
 | Platforms | AC-40 | 1 |
-| **Total** | | **40** |
+| **Total** | | **41** |
 
-51 requirements map onto 40 criteria because several criteria cover a group (AC-26 alone covers three themes, both languages and the contrast requirement). The mapping is in `FINAL_SRS.md` §8.
+52 requirements map onto 41 criteria because several criteria cover a group (AC-26 alone covers three themes, both languages and the contrast requirement). The mapping is in `FINAL_SRS.md` §8.
 
 ---
 

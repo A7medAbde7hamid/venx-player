@@ -10,8 +10,8 @@ Owns: phase contents, entry and exit gates, estimates, dependencies, resources. 
 
 Every phase below is built from work items with an hour range, and the hours are summed. The conversion is **one developer at about 15 hours a week**:
 
-- **MVP (P0–P5): 337–465 hours = 23–31 weeks.**
-- **All three platforms (P0–P8): 457–645 hours = 31–43 weeks.**
+- **MVP (P0–P5): 352–480 hours = 24–32 weeks.**
+- **All three platforms (P0–P8): 472–660 hours = 32–44 weeks.**
 
 A full-time developer roughly halves the calendar time, not the effort: the same 457–645 hours at 35 hours a week is 13–18 weeks, and that arithmetic is only valid if the developer also has the device, the design and the answers to the open decisions on day one.
 
