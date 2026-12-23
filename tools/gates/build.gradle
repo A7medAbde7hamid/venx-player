@@ -137,22 +137,41 @@ def TIME_WORDS = ['position', 'pos', 'seek', 'playhead', 'progress',
 def nameWords = { String name ->
     name.replaceAll(/([a-z0-9])([A-Z])/, '$1 $2').toLowerCase().split(/\s+/).findAll { it }
 }
-def isTimeName = { String name -> nameWords(name).any { TIME_WORDS.contains(it) } }
+// Known gap, recorded rather than papered over: an epoch timestamp named with a
+// trailing *At (playedAt, addedAt, createdAt) is NOT in this vocabulary and is not
+// caught, so `playedAt: Long` passes. The allowlist already accepts the *Ms suffix,
+// and the convention the schema uses is the suffix, so widening for *At would flag
+// every correct use. If this is ever tightened, it is a schema convention first.
+// Plurals count: `times: List<Long>` is as much a time quantity as `time: Long`,
+// and the singular is what the vocabulary lists. The probe caught this the moment
+// the generic-argument scan was added, which is what the probe is for.
+def isTimeName = { String name ->
+    nameWords(name).any { w ->
+        TIME_WORDS.contains(w) || (w.endsWith('s') && TIME_WORDS.contains(w.substring(0, w.length() - 1)))
+    }
+}
 def carriesUnit = { String name -> name.endsWith('Ms') || name.endsWith('Sec') }
 
 def unitViolations = { List files ->
     def found = []
+    // a parameter or a property
     def decl = ~/(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(Long|Int|Float|Double|UInt|ULong)\b/
+    // a return type: fun position(): Long
+    def returns = ~/fun\s+([A-Za-z_][A-Za-z0-9_]*)\s*\([^)]*\)\s*:\s*(Long|Int|Float|Double|UInt|ULong)\b/
+    // a generic argument: val times: List<Long>
+    def generic = ~/(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*:\s*[A-Za-z_][\w.]*\s*<\s*(Long|Int|Float|Double|UInt|ULong)\s*[,>]/
     files.each { f ->
         f.file.readLines().eachWithIndex { line, i ->
             def code = line.replaceAll(/\/\/.*$/, '')
             if (code.contains('value class')) return
-            def m = decl.matcher(code)
-            while (m.find()) {
-                def name = m.group(1)
-                def type = m.group(2)
-                if (!carriesUnit(name) && isTimeName(name)) {
-                    found << [rel: f.rel, line: i + 1, name: name, type: type]
+            [decl, returns, generic].each { pattern ->
+                def m = pattern.matcher(code)
+                while (m.find()) {
+                    def name = m.group(1)
+                    def type = m.group(2)
+                    if (!carriesUnit(name) && isTimeName(name)) {
+                        found << [rel: f.rel, line: i + 1, name: name, type: type]
+                    }
                 }
             }
         }
@@ -206,16 +225,19 @@ tasks.register('verifyCheckUnits') {
                 'val position: Long = 0',
                 'fun seek(to: Long) {}',
                 'class Probe(val duration: Int)',
+                'fun offset(): Long = 0',
+                'val times: List<Long> = emptyList()',
                 'val positionMs: Long = 0',
                 'val positionTyped: PositionMs = PositionMs(0)',
+                'val counts: List<Long> = emptyList()',
             ].join('\n') + '\n'
             def planted = unitViolations([[rel: 'build/unit-probe/Probe.kt', file: probe]])
             def real = unitViolations(sourceFiles([]))
             def caught = planted.size()
-            def controlLines = [5, 6]
+            def controlLines = [7, 8, 9]
             def falsePositives = planted.findAll { controlLines.contains(it.line) }
-            if (caught != 3) {
-                throw new GradleException("verifyCheckUnits FAILED: expected 3 planted violation(s), caught ${caught} " +
+            if (caught != 5) {
+                throw new GradleException("verifyCheckUnits FAILED: expected 5 planted violation(s), caught ${caught} " +
                     "(lines ${planted.collect { it.line }})")
             }
             if (falsePositives) {
@@ -226,7 +248,7 @@ tasks.register('verifyCheckUnits') {
                 throw new GradleException("verifyCheckUnits FAILED: the real tree reports ${real.size()} violation(s), " +
                     "so the planted run proves nothing until they are fixed")
             }
-            println "verifyCheckUnits: 3 planted violation(s) caught, 2 control(s) left alone"
+            println "verifyCheckUnits: 5 planted violation(s) caught, 3 control(s) left alone"
         } finally {
             probe.delete()
             probeDir.delete()

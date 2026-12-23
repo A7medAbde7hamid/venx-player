@@ -19,15 +19,46 @@ sealed interface Json {
 fun Json.obj(): Json.Obj = this as Json.Obj
 fun Json.arr(): Json.Arr = this as Json.Arr
 
-fun Json.Obj.str(key: String): String = (fields[key] as? Json.Str)?.value ?: ""
-fun Json.Obj.strOrNull(key: String): String? = (fields[key] as? Json.Str)?.value
-fun Json.Obj.num(key: String): Double = (fields[key] as? Json.Num)?.value ?: 0.0
-fun Json.Obj.numOrNull(key: String): Double? = (fields[key] as? Json.Num)?.value
+/**
+ * These throw on a missing or mistyped key. The first version of this file
+ * returned "" and 0 for anything absent, which is how an album row silently
+ * became a folder group named "" and the test still passed. A reader that
+ * invents values cannot show that the model holds anything.
+ */
+fun Json.Obj.req(key: String): Json =
+    fields[key] ?: throw AssertionError("expected key '$key' in ${fields.keys}")
+
+fun Json.Obj.str(key: String): String = (req(key) as? Json.Str)?.value
+    ?: throw AssertionError("key '$key' is not a string: ${req(key)}")
+
+fun Json.Obj.strOrNull(key: String): String? = when (val v = fields[key]) {
+    null, Json.Null -> null
+    is Json.Str -> v.value
+    else -> throw AssertionError("key '$key' is not a string: $v")
+}
+
+fun Json.Obj.num(key: String): Double = (req(key) as? Json.Num)?.value
+    ?: throw AssertionError("key '$key' is not a number: ${req(key)}")
+
 fun Json.Obj.long(key: String): Long = num(key).toLong()
 fun Json.Obj.int(key: String): Int = num(key).toInt()
-fun Json.Obj.bool(key: String): Boolean = (fields[key] as? Json.Bool)?.value ?: false
-fun Json.Obj.arr(key: String): List<Json> = (fields[key] as? Json.Arr)?.items ?: emptyList()
-fun Json.Obj.objOrNull(key: String): Json.Obj? = fields[key] as? Json.Obj
+
+fun Json.Obj.bool(key: String): Boolean = (req(key) as? Json.Bool)?.value
+    ?: throw AssertionError("key '$key' is not a boolean: ${req(key)}")
+
+fun Json.Obj.arr(key: String): List<Json> = (req(key) as? Json.Arr)?.items
+    ?: throw AssertionError("key '$key' is not an array: ${req(key)}")
+
+fun Json.Obj.obj(key: String): Json.Obj = req(key) as? Json.Obj
+    ?: throw AssertionError("key '$key' is not an object: ${req(key)}")
+
+fun Json.Obj.objOrNull(key: String): Json.Obj? = when (val v = fields[key]) {
+    null, Json.Null -> null
+    is Json.Obj -> v
+    else -> throw AssertionError("key '$key' is not an object: $v")
+}
+
+fun Json.Obj.has(key: String): Boolean = fields.containsKey(key)
 
 fun parseJson(text: String): Json = JsonParser(text).parseValue().let { it }
 

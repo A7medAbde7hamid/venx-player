@@ -1,0 +1,44 @@
+# P1-C3 — two findings handed to P1-C5
+
+Both came out of `CorpusModelTest` while making it read every recorded field.
+Neither is fixed here: the first is a question for the queue machine and the
+second is a deliberate difference from the old application. They are recorded
+with the case that shows them so the decision is made with the evidence in view.
+
+## 1. A recorded order can outlive the queue it described
+
+Case `q-remove-before-current`, step `remove(0)`: the queue holds **7** rows and
+the recorded `order` still names **8** (`[0,1,2,3,4,5,6,7]`).
+
+Case `q-remove-current`, step `remove(2)`: same shape, queue 7, order 8.
+
+Case `q-clear`, step `clear`: the queue is **empty** and the order is still the
+old 8-row permutation.
+
+So in the old application the playback order was not re-derived when the queue
+shrank. The model can hold this state — `PlaybackOrder` requires unique rows, not
+rows inside the queue — and `CorpusModelTest` therefore does **not** assert
+`order ⊆ queue`. What the new queue machine does about it is P1-C5's decision:
+keep the order and repair lazily, or rebuild it on every mutation. Recording it
+here is what stops that decision being made by accident.
+
+## 2. `q-remove-current` reports the removed track as still current
+
+Step `remove(2)` of `q-remove-current` records:
+
+```
+index   2
+queue   [t0, t1, t3, t4, t5, t6, t7]
+current t2          <- the track that was just removed
+playing true
+```
+
+`QueueState` derives `current` from `queue[index]`, which here is `t3`, so the
+model **cannot** express the recorded state. That is deliberate: the removed
+track is not playing, and a state type that can say it is would let the defect
+back in. `CorpusModelTest` asserts the divergence is exactly this one case, so a
+second divergence appearing anywhere in the corpus fails the test rather than
+passing unnoticed.
+
+The parity rule for the rebuild is product parity, not code parity, so C5 should
+advance to the row that now occupies the index rather than reproduce this.
