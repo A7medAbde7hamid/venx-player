@@ -15,9 +15,10 @@ import com.venx.player.model.TrackId
  * The contract's own types (FINAL_ARCHITECTURE.md 5.2).
  *
  * They live in core:playback rather than core:model because they describe what
- * happened, not what is true. FINAL_ARCHITECTURE names all four and does not
- * specify their cases or fields, so the cases are filled in here, as the comment
- * on the empty declarations said the build side would do.
+ * happened, not what is true. FINAL_ARCHITECTURE 5.2 names all four and fixes one
+ * member of them, Prepared.generation, which the ended event echoes. The cases and
+ * the remaining fields are this implementation's own, supplied here rather than in
+ * the shared model, and they are recorded as such rather than read as contract.
  */
 
 
