@@ -72,4 +72,41 @@ class FtsEvidenceTest {
         val probes = count(t, "SELECT count(*) FROM track_fts WHERE track_fts MATCH 'alpha'")
         println("EVIDENCE integrity-check clean=" + clean + " after-index-desync=" + stale + " probes=" + probes)
     }
+
+    /**
+     * INV-D6 as approved: the integrity check above, plus twenty token probes, each one
+     * a search for a distinctive word that must return its own track and only its own.
+     * Every probe goes through the same query production search uses, which joins the
+     * index to track; a raw MATCH over the index alone is checked below to show why.
+     */
+    @Test fun d6_twentyTokenProbesJoinToTrack() {
+        val t = TestDatabase()
+        t.q.insertFolder("f1", "/music")
+        for (i in 1..20) {
+            val title = "Track number " + i + " token" + i + "xyz"
+            t.q.insertTrack("t" + i, title, ArabicNormaliser.normalise(title), 1000L,
+                "local", null, "f1", "file:///a" + i + ".mp3", null, 1L, 1L)
+        }
+        val misses = mutableListOf<String>()
+        for (i in 1..20) {
+            val hits = t.q.searchTitles("token" + i + "xyz").executeAsList()
+            if (hits != listOf("t" + i)) misses += ("token" + i + "xyz -> " + hits)
+        }
+        println("EVIDENCE d6 probes=" + 20 + " misses=" + misses.size)
+        assertEquals(emptyList<String>(), misses)
+    }
+
+    /**
+     * Why the join is part of the contract: an index row can outlive its track. A raw
+     * MATCH returns the orphan, the joined query does not.
+     */
+    @Test fun rawMatchCanReturnAnOrphanAndTheJoinFiltersIt() {
+        val t = TestDatabase()
+        t.driver.execute(null, "INSERT INTO track_fts(docid, title_norm, artist_norm, album_norm) VALUES (9999, 'orphantoken', '', '')", 0)
+        val raw = count(t, "SELECT count(*) FROM track_fts WHERE track_fts MATCH 'orphantoken'")
+        val joined = t.q.searchTitles("orphantoken").executeAsList()
+        println("EVIDENCE orphan raw=" + raw + " joined=" + joined)
+        assertEquals(1L, raw)
+        assertEquals(emptyList<String>(), joined)
+    }
 }
