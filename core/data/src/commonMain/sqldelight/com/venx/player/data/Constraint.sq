@@ -1,0 +1,80 @@
+-- The only queries in this wave: the inserts and counts the constraint tests need.
+-- Nothing here is a repository: no reads for the UI, no business rules, no search
+-- ranking. Every statement below exists because a test in core/data/src/jvmTest
+-- calls it.
+
+insertFolder:
+INSERT INTO folder(id, path) VALUES (?, ?);
+
+insertSource:
+INSERT INTO source(id, name, kind, added_at) VALUES (?, ?, ?, ?);
+
+insertArtwork:
+INSERT INTO artwork(id, hash, mime, cached_at) VALUES (?, ?, ?, ?);
+
+insertTrack:
+INSERT INTO track(id, title, title_norm, duration_ms, origin, source_id, folder_id,
+                  local_uri, artwork_id, added_at, modified_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertPlaylist:
+INSERT INTO playlist(id, name, created_at, updated_at) VALUES (?, ?, ?, ?);
+
+insertPlaylistTrack:
+INSERT INTO playlist_track(id, playlist_id, track_id, position, added_at)
+VALUES (?, ?, ?, ?, ?);
+
+insertQueue:
+INSERT INTO queue(id, updated_at) VALUES (?, ?);
+
+insertQueueItem:
+INSERT INTO queue_item(id, queue_id, track_id, position) VALUES (?, ?, ?, ?);
+
+insertLyric:
+INSERT INTO lyric(track_id, body, updated_at) VALUES (?, ?, ?);
+
+insertPlayStat:
+INSERT INTO play_stat(track_id) VALUES (?);
+
+insertSetting:
+INSERT INTO setting(key, value, updated_at) VALUES (?, ?, ?);
+
+insertCatalogueHealth:
+INSERT INTO catalogue_health(source_id, state, checked_at) VALUES (?, ?, ?);
+
+insertDownload:
+INSERT INTO download(id, track_id, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?);
+
+countTracks:
+SELECT count(*) FROM track;
+
+countFolders:
+SELECT count(*) FROM folder;
+
+countSources:
+SELECT count(*) FROM source;
+
+countArtworks:
+SELECT count(*) FROM artwork;
+
+countPlaylistTracks:
+SELECT count(*) FROM playlist_track;
+
+countQueueItems:
+SELECT count(*) FROM queue_item;
+
+countLyrics:
+SELECT count(*) FROM lyric;
+
+countPlayStats:
+SELECT count(*) FROM play_stat;
+
+countDownloads:
+SELECT count(*) FROM download;
+
+trackFolder:
+SELECT folder_id FROM track WHERE id = ?;
+
+searchTitles:
+SELECT t.id FROM track_fts f JOIN track t ON t.rowid = f.rowid
+WHERE track_fts MATCH ? ORDER BY t.id;
