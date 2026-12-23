@@ -29,10 +29,10 @@ kotlin {
 }
 
 android {
-    namespace = "com.venx.music.android"
+    namespace = "com.venx.player.android"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.venx.music"
+        applicationId = "com.venx.player"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

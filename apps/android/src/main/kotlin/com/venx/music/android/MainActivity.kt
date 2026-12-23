@@ -1,4 +1,4 @@
-package com.venx.music.android
+package com.venx.player.android
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
