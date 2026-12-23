@@ -31,6 +31,11 @@ data class QueueState(
     val shuffle: Boolean,
     val repeat: RepeatMode,
     val playing: Boolean,
+    /**
+     * The engine is preparing a track for playback. It is not the restore flag:
+     * a restore answers through the queue's return value, as a refusal, and
+     * never through this field.
+     */
     val loading: Boolean,
 ) {
     val current: TrackId? get() = queue.getOrNull(index.value)
