@@ -33,33 +33,53 @@ DOCS = [
     'MASTER_PLAN.md', 'FINAL_ARCHITECTURE.md', 'DATABASE_SPEC.md', 'SECURITY_SPEC.md',
     'FINAL_SRS.md', 'UI_UX_SPEC.md', 'DEVELOPMENT_ROADMAP.md', 'TESTING_STRATEGY.md',
     'ACCEPTANCE_CRITERIA.md', 'AGENT_EXECUTION_GUIDE.md', 'DECISIONS_LOG.md', 'RISK_REGISTER.md',
-    'P1_EXECUTION_PLAN.md', 'FEATURE_TRACEABILITY_MATRIX.md',
+    'P1_EXECUTION_PLAN.md', 'FEATURE_TRACEABILITY_MATRIX.md', 'README.md',
 ]
 
 # Phrases that must appear somewhere in the package, with the document that owns them.
+# (document, phrase it must contain, what the phrase is for). The third field is the
+# message a failure prints: a gate that says "expected 53" invites a guess, and a gate that
+# says "README.md must state the functional requirement count" gets the sentence re-pinned in
+# a minute. Every phrase here has a source of truth in canon.json, so it can only be right or
+# wrong. Nothing is pinned that canon cannot answer.
 REQUIRED = [
-    ('MASTER_PLAN.md', '50 features'),
-    ('MASTER_PLAN.md', '19 Working'),
-    ('MASTER_PLAN.md', '9 Partially Working'),
-    ('MASTER_PLAN.md', 'eight sources'),
-    ('MASTER_PLAN.md', '23–31'),
-    ('MASTER_PLAN.md', '31–43'),
-    ('FINAL_SRS.md', 'FR-51'),
-    ('FINAL_SRS.md', 'NFR-14'),
-    ('DATABASE_SPEC.md', '13 tables'),
-    ('DATABASE_SPEC.md', 'track_fts'),
-    ('SECURITY_SPEC.md', 'SR-20'),
-    ('SECURITY_SPEC.md', 'SR-21'),
-    ('ACCEPTANCE_CRITERIA.md', 'AC-40'),
-    ('DEVELOPMENT_ROADMAP.md', 'P8'),
-    ('TESTING_STRATEGY.md', 'parity corpus'),
-    ('DECISIONS_LOG.md', 'D-08'),
-    ('RISK_REGISTER.md', 'R-30'),
-    ('UI_UX_SPEC.md', 'three themes'),
-    ('FINAL_ARCHITECTURE.md', 'ADR-09'),
-    ('P1_EXECUTION_PLAN.md', 'greenfield'),
-    ('P1_EXECUTION_PLAN.md', 'P1-C12'),
-    ('FEATURE_TRACEABILITY_MATRIX.md', 'New in 2.0'),
+    ('MASTER_PLAN.md', '50 features', 'the audited feature count'),
+    ('MASTER_PLAN.md', '19 Working', 'the Working count'),
+    ('MASTER_PLAN.md', '9 Partially Working', 'the Partially Working count'),
+    ('MASTER_PLAN.md', 'eight sources', 'the catalogue source count, in words'),
+    ('MASTER_PLAN.md', '23–31', 'the pre-D-09 MVP range, kept as history'),
+    ('MASTER_PLAN.md', '31–43', 'the pre-D-09 all-platform range, kept as history'),
+    ('FINAL_SRS.md', 'FR-51', 'the last functional requirement id of the original set'),
+    ('FINAL_SRS.md', 'NFR-14', 'the last non-functional requirement id'),
+    ('DATABASE_SPEC.md', '13 tables', 'the table count'),
+    ('DATABASE_SPEC.md', 'track_fts', 'the full-text search table'),
+    ('SECURITY_SPEC.md', 'SR-20', 'control SR-20'),
+    ('SECURITY_SPEC.md', 'SR-21', 'control SR-21'),
+    ('ACCEPTANCE_CRITERIA.md', 'AC-40', 'criterion AC-40'),
+    ('DEVELOPMENT_ROADMAP.md', 'P8', 'the last phase'),
+    ('TESTING_STRATEGY.md', 'parity corpus', 'the parity corpus'),
+    ('DECISIONS_LOG.md', 'D-08', 'decision D-08'),
+    ('RISK_REGISTER.md', 'R-30', 'risk R-30'),
+    ('UI_UX_SPEC.md', 'three themes', 'the v1 theme count, in words'),
+    ('FINAL_ARCHITECTURE.md', 'ADR-09', 'ADR-09'),
+    ('P1_EXECUTION_PLAN.md', 'greenfield', 'the greenfield direction'),
+    ('P1_EXECUTION_PLAN.md', 'P1-C12', 'the last P1 checkpoint'),
+    ('FEATURE_TRACEABILITY_MATRIX.md', 'New in 2.0', 'the New in 2.0 disposition'),
+    # The README is the first thing anyone reads and it is not one of the fourteen documents,
+    # so nothing read it until it was found stating twelve facts from before D-09. These pin
+    # the ones canon can answer; the D-09 line and the open-decision count are left to the
+    # decisions check, which covers them by id, and the revision count is left alone because
+    # canon does not carry it and a pinned number with no source behind it is a fact that
+    # drifts with a gate that will not notice.
+    ('README.md', '53 FR', 'the functional requirement count'),
+    ('README.md', 'FR-01…FR-52', 'the functional requirement range'),
+    ('README.md', '41 acceptance criteria', 'the acceptance criteria count'),
+    ('README.md', '22 security controls', 'the security control count'),
+    ('README.md', '24–32 weeks', 'the MVP range'),
+    ('README.md', '32–44 weeks', 'the all-platform range'),
+    ('README.md', 'A-01…A-28', 'the accepted decision range'),
+    ('README.md', 'AC-01…AC-41', 'the acceptance criteria range'),
+    ('README.md', 'SR-01…SR-22', 'the security control range'),
 ]
 
 # Phrases that contradict canon and must not appear anywhere in the package.
@@ -96,10 +116,11 @@ for d in DOCS:
     if p.exists():
         texts[d] = p.read_text()
 
-for doc, phrase in REQUIRED:
+for doc, phrase, label in REQUIRED:
     t = texts.get(doc, '')
     if phrase not in t:
-        problems.append(f'MISSING CLAIM: {doc} does not contain "{phrase}"')
+        problems.append(f'MISSING: {doc} must state {label}, and no longer contains "{phrase}". '
+                        f'Restore the phrase, or re-pin it in tools/check_consistency.py if the wording changed.')
 
 for entry in FORBIDDEN:
     phrase, why = entry[0], entry[1]
