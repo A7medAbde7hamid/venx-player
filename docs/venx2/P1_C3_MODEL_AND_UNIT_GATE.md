@@ -99,6 +99,11 @@ data class PlaybackOrder(val rows: List<QueueIndex>) {
         rows.indexOf(row).takeIf { it >= 0 }?.let(::OrderPosition)
 }
 
+/** What a restore brings back: the queue, and where playback had got to.
+ *  The position is not a property of the queue, so it is not a QueueState field;
+ *  the snapshot still has to carry it, because the queue row stores position_ms. */
+data class PlaybackSession(val state: QueueState, val position: PositionMs)
+
 data class QueueState(
     val queue: List<TrackId>,
     val index: QueueIndex,

@@ -61,7 +61,7 @@ The module boundaries, the interfaces between them, the threading rules, the err
 
 | Module | Owns | Must not contain |
 |---|---|---|
-| `core:model` | `Track`, `Album`, `Artist`, `Playlist`, `Source`, `QueueState`, `VenxResult`, ids, time units | Android types, coroutines, IO |
+| `core:model` | `Track`, `QueueState`, `PlaybackSession`, `PlaybackOrder`, `SearchQuery`, `VenxResult`, the group types (`AlbumGroup`, `ArtistGroup`, `FolderGroup`, `DuplicateGroup`), playlist and import types, lyric types, ids and unit types. The `Album`/`Artist`/`Source` aggregates arrive with the library module in P2; the groups above are what the corpus and the library list need today | Android types, coroutines, IO |
 | `core:data` | Repositories, SQLDelight queries, migrations, transactions, backup/export | Business rules, playback, UI |
 | `core:playback` | `Queue`, transport state, repeat/shuffle, session handoff, position mapping | Platform audio APIs (they sit behind `AudioEngine`) |
 | `core:catalogue` | The eight sources, the *policy* for per-source health, timeouts, result mapping | Network client choice, SQL, credentials or key storage. Health **state** is persisted through `core:data` (`CatalogueHealthRepository`); this module decides *when* a source is ok, degraded or failing, and never touches a query (INV-4) |
@@ -123,14 +123,27 @@ interface PlaylistRepository {
 ```kotlin
 interface Queue {
     val state: StateFlow<QueueState>          // read-only to every consumer
-    fun set(tracks: List<Track>, startAt: Int, origin: QueueOrigin)
+    fun set(tracks: List<Track>, startAt: QueueIndex, origin: QueueOrigin)
     fun next(): Track?
     fun previous(): Track?
-    fun jumpTo(index: Int): Track?
+    fun jumpTo(index: QueueIndex): Track?
     fun onTrackEnded(generation: Long, trackId: TrackId)
-    fun restore(saved: QueueState)
-    suspend fun snapshot(): QueueState         // what the persister writes
+    fun restore(saved: PlaybackSession)
+    suspend fun snapshot(): PlaybackSession    // what the persister writes
 }
+
+// Where the contract's own types live, so nobody has to guess: QueueOrigin,
+// QueueTransition and EngineEvent are declared in core:playback, which is the module
+// that produces them; Prepared is core:playback too. None of them belongs in
+// core:model, which holds what is true rather than what happened. A row index is a
+// QueueIndex everywhere, never an Int: the same rule that keeps a position in
+// PositionMs keeps a row out of a bare number.
+
+// The controller policy (SR-22) is decided here too, in core:playback: the platform
+// adapter reports the caller's uid and whether the platform says it is the app's own
+// media notification, and the machine answers allow or refuse. The caller's identity
+// is an input to that decision, not a field of QueueState, and the rejection count is a
+// property of what the machine refused.
 
 // Implemented once, in core:playback. No other module can obtain it.
 internal interface QueueWriter {
@@ -138,15 +151,23 @@ internal interface QueueWriter {
 }
 
 interface QueueStore {                        // implemented in core:data
-    suspend fun save(state: QueueState)
-    suspend fun load(): QueueState?
+    suspend fun save(session: PlaybackSession)
+    suspend fun load(): PlaybackSession?
     suspend fun clear()
 }
+
+// What a restore brings back: the queue and where playback had got to. The
+// position is not a property of the queue, so it is not a field of QueueState —
+// but the snapshot has to carry it, because the `queue` row stores `position_ms`
+// and a snapshot without it cannot be written or read back whole. Two values in
+// one named type, so nobody passes the pair around as an anonymous tuple and
+// swaps the order later.
+data class PlaybackSession(val state: QueueState, val position: PositionMs)
 
 interface AudioEngine {
     val events: Flow<EngineEvent>          // prepared, ended, failed, position
     suspend fun prepare(track: Track): VenxResult<Prepared>
-    suspend fun play(); suspend fun pause(); suspend fun seekTo(ms: Long)
+    suspend fun play(); suspend fun pause(); suspend fun seekTo(position: PositionMs)
     fun release()
 }
 ```

@@ -35,7 +35,7 @@ This strategy is built around that lesson:
 | Import | matching rules, duplicate handling, unmatched reporting | ~20 |
 | Data | repository contracts (shared with the web implementation) | ~25 |
 
-The **60 existing JVM tests are read as a specification**, not ported: their assertions describe behaviour the old app had, and each one is re-expressed as a new test against new code. Nothing from the old test files is copied (INV-13). The P0 harness keeps the slots; the porting premise is gone.
+**Not all 60 are evidence.** Twelve of them test `NativeQueue`, a pure-Java class that the built app never calls: its decision table was superseded by the media stack's own repeat modes, and the tests describe an intention rather than shipped behaviour. Those twelve are read as a *proposal*, not a specification, and each rule they contain is checked against the corpus before it is carried. The other 47 describe behaviour the app had. The **60 existing JVM tests are read as a specification**, not ported: their assertions describe behaviour the old app had, and each one is re-expressed as a new test against new code. Nothing from the old test files is copied (INV-13). The P0 harness keeps the slots; the porting premise is gone.
 
 **Two different sixties.** The 60 above are the old application's `@Test` methods. P0's harness also has 60 slots in `testing/jvm`, and those assert nothing yet (P0_FOUNDATIONS.md §8): their green state proves the harness runs. Neither number is evidence about the other, and a gate that says "60 tests green" has to say which 60 it means.
 

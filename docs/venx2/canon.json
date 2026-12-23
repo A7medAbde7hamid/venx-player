@@ -139,9 +139,9 @@
     "seek_surfaces_deferred": 5,
     "languages": 2,
     "mvp_features": 16,
-    "requirements_functional": 52,
+    "requirements_functional": 53,
     "requirements_nonfunctional": 14,
-    "acceptance_criteria": 40
+    "acceptance_criteria": 41
   },
   "database": {
     "tables_v2": 13,
@@ -183,8 +183,8 @@
         "id": "P1",
         "name": "New codebase foundations: contracts, behaviour specification, schema, first slice",
         "weeks": [
-          3,
-          4
+          4,
+          5
         ],
         "note": "replaces the Java-to-Kotlin translation (S-05); includes W0, the behaviour specification, at 24-34 h of its own",
         "hours": [
@@ -259,28 +259,28 @@
     ],
     "mvp_through": "P5",
     "mvp_weeks": [
-      23,
-      31
+      24,
+      32
     ],
     "all_platforms_weeks": [
-      31,
-      43
+      32,
+      44
     ],
     "assumption": "one developer at about 15 hours a week; a full-time developer roughly halves the calendar time, not the effort",
     "confidence": "P4 is the widest band and the only phase whose uncertainty moves the total by more than two weeks",
     "previous_estimate": {
       "mvp_weeks": [
-        18,
-        25
+        23,
+        31
       ],
       "all_platforms_weeks": [
-        26,
-        37
+        31,
+        43
       ],
-      "reason": "the greenfield rebuild removes the translation phase but nothing is inherited, so P2 grows by 2-3 weeks (C-14)"
+      "reason": "Favourites into v1 (D-09 decided 23 Dec): F-10 as a feature, the F-03 chip and the F-07 folder entry"
     },
     "p0_status": "done on venx2-p0 (e7741a8): 11 modules, token pipeline, three CI gates, dependency verification (582 components), 60-slot test harness, wrapper 8.14.9, 61 of 61 tests green",
-    "p0_status_note": "The harness's 60 slots are not baseline.jvm_tests and are not the same 60: they are placeholders that assert nothing (P0_FOUNDATIONS.md §8). Green there means the module graph compiles and the harness runs, not that behaviour is verified.",
+    "p0_status_note": "The harness's 60 slots are not baseline.jvm_tests and are not the same 60: they are placeholders that assert nothing (P0_FOUNDATIONS.md \u00a78). Green there means the module graph compiles and the harness runs, not that behaviour is verified.",
     "estimate_revisions": [
       {
         "date": "2026-12-22",
@@ -329,12 +329,24 @@
           43
         ],
         "reason": "build-side review: the accessibility pass was 6 h for 16 screens x 2 languages x 3 themes (now 14-20 h), and P5 had no hours for the NFR measurements the release gate requires (now 12-16 h); P4 130-194 h, P5 42-46 h"
+      },
+      {
+        "date": "2026-12-23",
+        "mvp_weeks": [
+          24,
+          32
+        ],
+        "all_platforms_weeks": [
+          32,
+          44
+        ],
+        "reason": "D-09 decided: Favourites enters v1 (F-10, FR-52, AC-41, the F-03 chip, the F-07 folder entry); about one week"
       }
     ],
     "p1_status": "authorised 2026-12-23T16:45; W0 in progress"
   },
   "security": {
-    "controls": 21,
+    "controls": 22,
     "permissions_declared": 13,
     "exported_components": 6,
     "permissions_target": 9
@@ -432,8 +444,9 @@
       "Removed": 2,
       "New in 2.0": 2
     },
-    "needs_decision": 15,
-    "matrix": "FEATURE_TRACEABILITY_MATRIX.md"
+    "needs_decision": 0,
+    "matrix": "FEATURE_TRACEABILITY_MATRIX.md",
+    "d09_resolution": "Decided 23 Dec by main on Ahmed's instruction (\u201c\u0638\u0628\u0637 \u0627\u0644\u062f\u0646\u064a\u0627 \u0627\u0646\u062a\u064a \u0628\u0642\u0627\u201d): Favourites enters v1 as a full feature (F-10, FR-52, AC-41), with the F-03 favourites chip and the F-07 folder entry point, and F-02's genre and folder groupings are specified as the matrix describes. The 13 others stay out (11 deferred, 2 removed). Cost: about one week, carried in the estimate."
   },
   "device": {
     "reference": "Samsung Galaxy A23",
@@ -459,7 +472,7 @@
     {
       "scope": "P1",
       "date": "2026-12-23T16:45",
-      "words": "كمل",
+      "words": "\u0643\u0645\u0644",
       "source": "Ahmed, Telegram, relayed by main",
       "means": "P1 authorised on the 36 in-v1 features; the 15 features the SRS does not carry stay untouched until D-09 is answered",
       "open_at_approval": [
