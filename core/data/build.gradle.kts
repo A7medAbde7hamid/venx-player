@@ -30,10 +30,11 @@ sqldelight {
     databases {
         create("VenxDatabase") {
             packageName.set("com.venx.player.data.db")
-            // generateCommonMainVenxDatabaseSchema writes <version>.db here; 1.db is
-            // checked in so verifyCommonMainVenxDatabaseMigration has a previous-version
-            // fixture to migrate from once a 1.sqm exists. There is no 1.sqm and no
-            // version 2 in this wave.
+            // generateCommonMainVenxDatabaseSchema writes <version>.db here. 1.db is
+            // checked in and was generated from this schema by that task, so
+            // verifyCommonMainVenxDatabaseMigration has a previous-version fixture to
+            // migrate from once a 1.sqm exists. There is no 1.sqm and no version 2 in
+            // this wave, so that check currently proves the task runs and nothing more.
             schemaOutputDirectory.set(file("src/commonMain/sqldelight/databases"))
         }
     }
