@@ -132,7 +132,10 @@ def UNIT_TYPES = ['Long', 'Int', 'Float', 'Double', 'UInt', 'ULong']
 def TIME_WORDS = ['position', 'pos', 'seek', 'playhead', 'progress',
                   'duration', 'length', 'elapsed', 'remaining',
                   'time', 'timestamp', 'offset', 'delay', 'latency', 'interval', 'timeout',
-                  'start', 'end', 'from', 'to']
+                  'start', 'end', 'from', 'to',
+                  // the units themselves: `seconds: Long` is the exact declaration this
+                  // gate exists to stop, and it was missing from the first vocabulary
+                  'second', 'sec', 'milli', 'micro', 'nano', 'minute', 'min', 'hour']
 
 def nameWords = { String name ->
     name.replaceAll(/([a-z0-9])([A-Z])/, '$1 $2').toLowerCase().split(/\s+/).findAll { it }
@@ -152,25 +155,44 @@ def isTimeName = { String name ->
 }
 def carriesUnit = { String name -> name.endsWith('Ms') || name.endsWith('Sec') }
 
+def BARE_NUMERIC = ~/(?<![A-Za-z0-9_])(Long|Int|Float|Double|UInt|ULong)(?![A-Za-z0-9_])/
+
 def unitViolations = { List files ->
     def found = []
-    // a parameter or a property
-    def decl = ~/(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(Long|Int|Float|Double|UInt|ULong)\b/
-    // a return type: fun position(): Long
-    def returns = ~/fun\s+([A-Za-z_][A-Za-z0-9_]*)\s*\([^)]*\)\s*:\s*(Long|Int|Float|Double|UInt|ULong)\b/
-    // a generic argument: val times: List<Long>
-    def generic = ~/(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*:\s*[A-Za-z_][\w.]*\s*<\s*(Long|Int|Float|Double|UInt|ULong)\s*[,>]/
+    // One rule, not three: take the whole declared type expression after `name:` or
+    // after `fun name(...):`, then look for a bare numeric token inside it. That covers
+    // List<Long>, Map<String, Long>, nested generics, nullability and qualified names,
+    // where three separate patterns each missed a shape.
+    def property = ~/(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([^=\n]+)/
+    def returns = ~/fun\s+([A-Za-z_][A-Za-z0-9_]*)\s*\([^)]*\)\s*:\s*([^=\n]+)/
+    // A typealias to a bare numeric is the escape hatch a unit gate must not have.
+    def aliases = ~/\btypealias\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(Long|Int|Float|Double|UInt|ULong)\b/
     files.each { f ->
+        // Two documented exemptions, both narrow:
+        //  - core:design holds sizes (touchMin is a minimum touch target in dp, not a
+        //    minute) and has its own gate, checkTokens.
+        //  - CorpusSeconds.kt is the named boundary where seconds are allowed to exist;
+        //    that is the whole point of it being one named function.
+        if (f.rel.startsWith('core/design/') || f.rel.endsWith('CorpusSeconds.kt')) return
         f.file.readLines().eachWithIndex { line, i ->
             def code = line.replaceAll(/\/\/.*$/, '')
             if (code.contains('value class')) return
-            [decl, returns, generic].each { pattern ->
+            // core:model is where the unit types live, so an alias there is the module's
+            // own business; everywhere else it would be the escape hatch this gate closes.
+            if (!f.rel.startsWith('core/model/')) {
+                def alias = aliases.matcher(code)
+                while (alias.find()) {
+                    found << [rel: f.rel, line: i + 1, name: alias.group(1), type: alias.group(2), kind: 'typealias']
+                }
+            }
+            [property, returns].each { pattern ->
                 def m = pattern.matcher(code)
                 while (m.find()) {
                     def name = m.group(1)
-                    def type = m.group(2)
-                    if (!carriesUnit(name) && isTimeName(name)) {
-                        found << [rel: f.rel, line: i + 1, name: name, type: type]
+                    def typeExpr = m.group(2)
+                    def numeric = BARE_NUMERIC.matcher(typeExpr)
+                    if (!carriesUnit(name) && isTimeName(name) && numeric.find()) {
+                        found << [rel: f.rel, line: i + 1, name: name, type: numeric.group(1), kind: 'declaration']
                     }
                 }
             }
@@ -227,6 +249,10 @@ tasks.register('verifyCheckUnits') {
                 'class Probe(val duration: Int)',
                 'fun offset(): Long = 0',
                 'val times: List<Long> = emptyList()',
+                'val seconds: Long = 0',
+                'val millis: Long = 0',
+                'typealias Millis = Long',
+                'val durations: Map<String, Long> = emptyMap()',
                 'val positionMs: Long = 0',
                 'val positionTyped: PositionMs = PositionMs(0)',
                 'val counts: List<Long> = emptyList()',
@@ -234,10 +260,10 @@ tasks.register('verifyCheckUnits') {
             def planted = unitViolations([[rel: 'build/unit-probe/Probe.kt', file: probe]])
             def real = unitViolations(sourceFiles([]))
             def caught = planted.size()
-            def controlLines = [7, 8, 9]
+            def controlLines = [11, 12, 13]
             def falsePositives = planted.findAll { controlLines.contains(it.line) }
-            if (caught != 5) {
-                throw new GradleException("verifyCheckUnits FAILED: expected 5 planted violation(s), caught ${caught} " +
+            if (caught != 9) {
+                throw new GradleException("verifyCheckUnits FAILED: expected 9 planted violation(s), caught ${caught} " +
                     "(lines ${planted.collect { it.line }})")
             }
             if (falsePositives) {
@@ -248,7 +274,7 @@ tasks.register('verifyCheckUnits') {
                 throw new GradleException("verifyCheckUnits FAILED: the real tree reports ${real.size()} violation(s), " +
                     "so the planted run proves nothing until they are fixed")
             }
-            println "verifyCheckUnits: 5 planted violation(s) caught, 3 control(s) left alone"
+            println "verifyCheckUnits: 9 planted violation(s) caught, 3 control(s) left alone"
         } finally {
             probe.delete()
             probeDir.delete()

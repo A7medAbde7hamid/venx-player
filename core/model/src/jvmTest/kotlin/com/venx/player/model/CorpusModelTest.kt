@@ -75,6 +75,8 @@ class CorpusModelTest {
 
         // ---- transport-cases: 1 case ----
         for (c in load("transport-cases.json").arr("cases")) {
+            val playingStates = mutableSetOf<Boolean>()
+            val mutedStates = mutableSetOf<Boolean>()
             for (s in c.obj().arr("states")) {
                 val st = s.obj()
                 val position: PositionMs = CorpusSeconds.toMs(st.num("position"))
@@ -87,10 +89,14 @@ class CorpusModelTest {
                 assertTrue(duration.value >= 0)
                 assertTrue(volume.value in 0f..1f)
                 assertTrue(rate.value > 0f)
-                assertEquals(st.str("current"), st.str("current"))
-                assertTrue("muted is a Boolean, read it", muted || !muted)
-                assertTrue("playing is a Boolean, read it", playing || !playing)
+                // read, not asserted-against-itself: bool() throws if the capture holds
+                // something other than a Boolean, and the sequence has to actually move
+                playingStates.add(playing)
+                mutedStates.add(muted)
+                assertTrue("a transport case needs a track", st.str("current").isNotEmpty())
             }
+            assertTrue("the recorded sequence must change transport state", playingStates.size >= 2)
+            assertTrue("muted was read for every state", mutedStates.isNotEmpty())
             cases += 1
         }
 

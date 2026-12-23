@@ -36,7 +36,19 @@ consequences, all of them known:
    type error the gate cannot see. What prevents it is that `core:model` has no
    second time unit at all, so there is nothing to pass by mistake.
 
-`verifyCheckUnits` proves the gate fires on the shapes it claims: a bare `Long`
-property, a bare `Long` parameter, a bare `Int` constructor property, a bare
-`Long` return type and a `List<Long>` generic argument — five planted
-violations, two controls it must leave alone, deleted in a `finally`.
+4. **A declaration split across two lines is not caught.** The scan is
+   line-based; a type on the next line is invisible to it.
+5. **A value inferred from a numeric literal is not caught.** `val position =
+   5000L` declares no type, so there is nothing to read.
+6. **Two files are exempt by name**, both deliberately: `core/design/` holds
+   sizes (`touchMin` is a minimum touch target in dp, not a minute) and has its
+   own gate; and `CorpusSeconds.kt` is the named boundary where seconds are
+   allowed to exist. The exemption is per file, not per declaration.
+
+`verifyCheckUnits` proves the gate fires on the shapes it claims — nine planted
+violations: a bare `Long` property, a bare `Long` parameter, a bare `Int`
+constructor property, a bare `Long` return type, a `List<Long>`, a `Long` named
+`seconds`, a `Long` named `millis`, a `typealias` to `Long`, and a
+`Map<String, Long>` — and three controls it must leave alone (`positionMs`,
+a `PositionMs`-typed value, and `counts: List<Long>`, a plural of a word that is
+not in the vocabulary). The probe file is deleted in a `finally`.

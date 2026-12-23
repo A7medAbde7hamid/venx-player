@@ -42,3 +42,12 @@ passing unnoticed.
 
 The parity rule for the rebuild is product parity, not code parity, so C5 should
 advance to the row that now occupies the index rather than reproduce this.
+
+## 3. Word-level lyrics timing is not exercised
+
+The corpus records one timestamp per line and no per-word times: the `words`
+block carries a time, a `sung` index and the words of the line, so
+`LyricWord.at` is proved to hold a line time and nothing more. Per-word timing
+is real behaviour in the old app and is P4 work; until then `LyricWord` is
+touched by the corpus rather than proved by it, and this note is what says so
+instead of a test that looks like coverage.
