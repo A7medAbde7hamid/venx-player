@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
  * [QueueWriter], which is `internal`, so no module outside this one can reach it.
  *
  * `state.loading` means the engine is preparing a track for playback. It is not
- * the restore flag: a restore in flight answers through the mutators' return
+ * the restore flag: a restore in flight answers through the commands' return
  * value, as a refusal, and never through `loading`.
  *
  * The four commands answer with [VenxResult] rather than a bare `Track?`, so that
