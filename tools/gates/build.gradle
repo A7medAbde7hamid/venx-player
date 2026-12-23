@@ -122,37 +122,124 @@ tasks.register('checkTokens') {
     }
 }
 
+// ---- P1-C3: the unit gate -------------------------------------------------
+// A time quantity must be held in a type, not a bare number. The only signal a
+// source scan has is the name, so the name is the rule: camelCase is split into
+// words and any word from the vocabulary below makes the declaration a time
+// quantity. The allowlist is the unit suffix, which is the documented escape
+// hatch and is deliberately ugly.
+def UNIT_TYPES = ['Long', 'Int', 'Float', 'Double', 'UInt', 'ULong']
+def TIME_WORDS = ['position', 'pos', 'seek', 'playhead', 'progress',
+                  'duration', 'length', 'elapsed', 'remaining',
+                  'time', 'timestamp', 'offset', 'delay', 'latency', 'interval', 'timeout',
+                  'start', 'end', 'from', 'to']
+
+def nameWords = { String name ->
+    name.replaceAll(/([a-z0-9])([A-Z])/, '$1 $2').toLowerCase().split(/\s+/).findAll { it }
+}
+def isTimeName = { String name -> nameWords(name).any { TIME_WORDS.contains(it) } }
+def carriesUnit = { String name -> name.endsWith('Ms') || name.endsWith('Sec') }
+
+def unitViolations = { List files ->
+    def found = []
+    def decl = ~/(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(Long|Int|Float|Double|UInt|ULong)\b/
+    files.each { f ->
+        f.file.readLines().eachWithIndex { line, i ->
+            def code = line.replaceAll(/\/\/.*$/, '')
+            if (code.contains('value class')) return
+            def m = decl.matcher(code)
+            while (m.find()) {
+                def name = m.group(1)
+                def type = m.group(2)
+                if (!carriesUnit(name) && isTimeName(name)) {
+                    found << [rel: f.rel, line: i + 1, name: name, type: type]
+                }
+            }
+        }
+    }
+    found
+}
+
+def unitModelFile = {
+    new File(venxRoot, 'core/model/src/commonMain/kotlin/com/venx/player/model/Time.kt')
+}
+
 tasks.register('checkUnits') {
     group = 'verification'
-    description = 'Fails when a time or position value is a bare Long/Int instead of an Ms/Sec type.'
+    description = 'Fails when a time quantity is held in a bare number instead of a unit type (P1-C3 §5).'
     doLast {
         def problems = []
-        def names = /(position|duration|seek|offset|elapsed|resume|startAt|endAt|progress|currentTime|totalTime)/
-        def decl = ~/(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(Long|Int)\b/
-        def model = new File(venxRoot, 'core/model/src/commonMain/kotlin/com/venx/player/model/Time.kt')
+        def model = unitModelFile()
         if (!model.isFile()) {
-            problems << 'core/model/.../Time.kt is missing: the Ms and Sec types the gate requires do not exist'
+            problems << 'core/model/.../Time.kt is missing: the unit types the gate requires do not exist'
         } else {
-            ['Ms', 'Sec'].each { t ->
+            ['PositionMs', 'DurationMs'].each { t ->
                 if (!(model.text =~ /value class ${t}\b/)) problems << "core/model/.../Time.kt does not declare value class ${t}"
             }
         }
         def files = sourceFiles([])
-        files.each { f ->
-            f.file.readLines().eachWithIndex { line, i ->
-                def code = line.replaceAll(/\/\/.*$/, '')
-                if (code.contains('value class')) return
-                def m = decl.matcher(code)
-                while (m.find()) {
-                    def name = m.group(1)
-                    def type = m.group(2)
-                    def carriesUnit = name.endsWith('Ms') || name.endsWith('Sec')
-                    def suspicious = (name ==~ names) && !carriesUnit
-                    if (suspicious) problems << "${f.rel}:${i + 1}: '${name}: ${type}' has no Ms/Sec unit in its name (INV-2)"
-                }
-            }
+        def violations = unitViolations(files)
+        violations.each { v ->
+            problems << "${v.rel}:${v.line}: ${v.name}: ${v.type} \u2014 a time quantity needs a unit type (see P1-C3 \u00a75)"
         }
-        if (problems) throw new GradleException("checkUnits FAILED (${problems.size()}):\n  - " + problems.join('\n  - '))
-        println "checkUnits PASSED: ${files.size()} Kotlin files scanned, no bare position or duration type found"
+        if (problems) {
+            if (violations) println "checkUnits: ${violations.size()} violation(s)"
+            throw new GradleException("checkUnits FAILED:\n  - " + problems.join('\n  - '))
+        }
+        println "checkUnits PASSED: ${files.size()} Kotlin files scanned, no bare time quantity found"
     }
+}
+
+// The gate has to be seen to fail, or nobody can trust it. This plants three
+// violations and two controls in a scratch source set, runs the same scan, and
+// insists on exactly three catches and no false positives.
+tasks.register('verifyCheckUnits') {
+    group = 'verification'
+    description = 'Proves checkUnits catches a bare Long and leaves a correctly typed value alone.'
+    doLast {
+        def probeDir = new File(venxRoot, 'build/unit-probe')
+        def probe = new File(probeDir, 'Probe.kt')
+        try {
+            probeDir.mkdirs()
+            probe.text = [
+                '// planted by verifyCheckUnits; this file is deleted in a finally',
+                'val position: Long = 0',
+                'fun seek(to: Long) {}',
+                'class Probe(val duration: Int)',
+                'val positionMs: Long = 0',
+                'val positionTyped: PositionMs = PositionMs(0)',
+            ].join('\n') + '\n'
+            def planted = unitViolations([[rel: 'build/unit-probe/Probe.kt', file: probe]])
+            def real = unitViolations(sourceFiles([]))
+            def caught = planted.size()
+            def controlLines = [5, 6]
+            def falsePositives = planted.findAll { controlLines.contains(it.line) }
+            if (caught != 3) {
+                throw new GradleException("verifyCheckUnits FAILED: expected 3 planted violation(s), caught ${caught} " +
+                    "(lines ${planted.collect { it.line }})")
+            }
+            if (falsePositives) {
+                throw new GradleException("verifyCheckUnits FAILED: flagged correctly typed code at line(s) " +
+                    "${falsePositives.collect { it.line }}")
+            }
+            if (real) {
+                throw new GradleException("verifyCheckUnits FAILED: the real tree reports ${real.size()} violation(s), " +
+                    "so the planted run proves nothing until they are fixed")
+            }
+            println "verifyCheckUnits: 3 planted violation(s) caught, 2 control(s) left alone"
+        } finally {
+            probe.delete()
+            probeDir.delete()
+        }
+    }
+}
+
+// `check` runs the gates, so a build that skips them has to say so out loud.
+if (tasks.findByName('check') == null) {
+    tasks.register('check') {
+        group = 'verification'
+        dependsOn 'checkModules', 'checkTokens', 'checkUnits', 'verifyCheckUnits'
+    }
+} else {
+    tasks.named('check') { dependsOn 'checkModules', 'checkTokens', 'checkUnits', 'verifyCheckUnits' }
 }

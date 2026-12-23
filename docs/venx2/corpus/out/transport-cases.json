@@ -1,0 +1,187 @@
+{
+ "corpus": "transport-cases",
+ "build": {
+  "app": "venx",
+  "commit": "824e4d8",
+  "surface": "web",
+  "media": "stubbed element, no audio"
+ },
+ "captured_at": "2026-12-23T14:57:18.649Z",
+ "note": "Transport state after each operation on a stubbed element whose duration is 200s.",
+ "cases": [
+  {
+   "id": "tr-sequence",
+   "states": [
+    {
+     "step": "load",
+     "playing": true,
+     "position": 0,
+     "duration": 180,
+     "volume": 1,
+     "muted": false,
+     "rate": 1,
+     "elVolume": 1,
+     "elRate": 1,
+     "elPaused": false,
+     "current": "t0"
+    },
+    {
+     "step": "timeupdate 30",
+     "playing": true,
+     "position": 30,
+     "duration": 200,
+     "volume": 1,
+     "muted": false,
+     "rate": 1,
+     "elVolume": 1,
+     "elRate": 1,
+     "elPaused": false,
+     "current": "t0"
+    },
+    {
+     "step": "pause",
+     "playing": false,
+     "position": 30,
+     "duration": 200,
+     "volume": 1,
+     "muted": false,
+     "rate": 1,
+     "elVolume": 1,
+     "elRate": 1,
+     "elPaused": true,
+     "current": "t0"
+    },
+    {
+     "step": "play",
+     "playing": true,
+     "position": 30,
+     "duration": 200,
+     "volume": 1,
+     "muted": false,
+     "rate": 1,
+     "elVolume": 1,
+     "elRate": 1,
+     "elPaused": false,
+     "current": "t0"
+    },
+    {
+     "step": "seekTo 120",
+     "playing": true,
+     "position": 120,
+     "duration": 200,
+     "volume": 1,
+     "muted": false,
+     "rate": 1,
+     "elVolume": 1,
+     "elRate": 1,
+     "elPaused": false,
+     "current": "t0"
+    },
+    {
+     "step": "seekFraction 0.5",
+     "playing": true,
+     "position": 100,
+     "duration": 200,
+     "volume": 1,
+     "muted": false,
+     "rate": 1,
+     "elVolume": 1,
+     "elRate": 1,
+     "elPaused": false,
+     "current": "t0"
+    },
+    {
+     "step": "seekBy +15",
+     "playing": true,
+     "position": 115,
+     "duration": 200,
+     "volume": 1,
+     "muted": false,
+     "rate": 1,
+     "elVolume": 1,
+     "elRate": 1,
+     "elPaused": false,
+     "current": "t0"
+    },
+    {
+     "step": "seekBy -500",
+     "playing": true,
+     "position": 0,
+     "duration": 200,
+     "volume": 1,
+     "muted": false,
+     "rate": 1,
+     "elVolume": 1,
+     "elRate": 1,
+     "elPaused": false,
+     "current": "t0"
+    },
+    {
+     "step": "setVolume 0.35",
+     "playing": true,
+     "position": 0,
+     "duration": 200,
+     "volume": 0.35,
+     "muted": false,
+     "rate": 1,
+     "elVolume": 0.35,
+     "elRate": 1,
+     "elPaused": false,
+     "current": "t0"
+    },
+    {
+     "step": "mute",
+     "playing": true,
+     "position": 0,
+     "duration": 200,
+     "volume": 0,
+     "muted": true,
+     "rate": 1,
+     "elVolume": 0,
+     "elRate": 1,
+     "elPaused": false,
+     "current": "t0"
+    },
+    {
+     "step": "unmute",
+     "playing": true,
+     "position": 0,
+     "duration": 200,
+     "volume": 0.35,
+     "muted": false,
+     "rate": 1,
+     "elVolume": 0.35,
+     "elRate": 1,
+     "elPaused": false,
+     "current": "t0"
+    },
+    {
+     "step": "rate 1.5",
+     "playing": true,
+     "position": 0,
+     "duration": 200,
+     "volume": 0.35,
+     "muted": false,
+     "rate": 1.5,
+     "elVolume": 0.35,
+     "elRate": 1.5,
+     "elPaused": false,
+     "current": "t0"
+    },
+    {
+     "step": "next while paused",
+     "playing": true,
+     "position": 0,
+     "duration": 200,
+     "volume": 0.35,
+     "muted": false,
+     "rate": 1.5,
+     "elVolume": 0.35,
+     "elRate": 1.5,
+     "elPaused": false,
+     "current": "t1"
+    }
+   ]
+  }
+ ]
+}

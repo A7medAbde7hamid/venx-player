@@ -14,3 +14,9 @@ kotlin {
         }
     }
 }
+
+// CorpusModelTest reads the recorded parity corpus from docs/venx2/corpus/out/,
+// so the test needs the repository root whatever the working directory is.
+tasks.withType<Test>().configureEach {
+    systemProperty("venxRoot", rootProject.projectDir.absolutePath)
+}

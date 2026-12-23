@@ -1,0 +1,798 @@
+{
+ "corpus": "lyrics-timing",
+ "build": {
+  "app": "venx",
+  "commit": "824e4d8",
+  "surface": "web",
+  "media": "stubbed element, no audio"
+ },
+ "captured_at": "2026-12-23T14:57:18.667Z",
+ "note": "The highlighted line is the last line whose time is at or before the position plus 0.15s; the record offset is subtracted from the position first. Word-level lines carry a time per word.",
+ "parsed": {
+  "ly-basic": {
+   "lines": 5,
+   "wordLevel": false,
+   "times": [
+    0,
+    12,
+    24.5,
+    31,
+    40
+   ],
+   "texts": [
+    "First line",
+    "Second line",
+    "Third line",
+    "Fourth line",
+    "Fifth line"
+   ]
+  },
+  "ly-multi-stamp": {
+   "lines": 3,
+   "wordLevel": false,
+   "times": [
+    10,
+    20,
+    30
+   ],
+   "texts": [
+    "Same words twice",
+    "Same words twice",
+    "After"
+   ]
+  },
+  "ly-unsorted": {
+   "lines": 3,
+   "wordLevel": false,
+   "times": [
+    10,
+    20,
+    30
+   ],
+   "texts": [
+    "First",
+    "Second",
+    "Third"
+   ]
+  },
+  "ly-duplicate-stamp": {
+   "lines": 2,
+   "wordLevel": false,
+   "times": [
+    10,
+    10.2
+   ],
+   "texts": [
+    "One",
+    "Three"
+   ]
+  },
+  "ly-word-level": {
+   "lines": 2,
+   "wordLevel": true,
+   "times": [
+    12,
+    20
+   ],
+   "texts": [
+    "Night bus to Cairo",
+    "Plain line"
+   ]
+  },
+  "ly-malformed": {
+   "lines": 1,
+   "wordLevel": false,
+   "times": [
+    7
+   ],
+   "texts": [
+    "Real line"
+   ]
+  },
+  "ly-fraction-forms": {
+   "lines": 3,
+   "wordLevel": false,
+   "times": [
+    12.5,
+    13.5,
+    14.5
+   ],
+   "texts": [
+    "Half",
+    "Hundredths",
+    "Thousandths"
+   ]
+  },
+  "ly-hours-format": {
+   "lines": 2,
+   "wordLevel": false,
+   "times": [
+    10,
+    62.03
+   ],
+   "texts": [
+    "Normal",
+    "Hour format"
+   ]
+  },
+  "ly-empty": null,
+  "ly-no-lyrics-tag": {
+   "lines": 1,
+   "wordLevel": false,
+   "times": [
+    5
+   ],
+   "texts": [
+    "Only line"
+   ]
+  }
+ },
+ "timing": {
+  "ly-basic": {
+   "samples": [
+    0,
+    0.9,
+    1.8,
+    2.7,
+    3.6,
+    4.5,
+    5.4,
+    6.3,
+    7.2,
+    8.1,
+    9,
+    9.9,
+    10.8,
+    11.7,
+    12.6,
+    13.5,
+    14.4,
+    15.3,
+    16.2,
+    17.1,
+    18,
+    18.9,
+    19.8,
+    20.7,
+    21.6,
+    22.5,
+    23.4,
+    24.3,
+    25.2,
+    26.1,
+    27,
+    27.9,
+    28.8,
+    29.7,
+    30.6,
+    31.5,
+    32.4,
+    33.3,
+    34.2,
+    35.1,
+    36,
+    36.9,
+    37.8,
+    38.7,
+    39.6,
+    40.5,
+    41.4,
+    42.3,
+    43.2,
+    44.1,
+    45
+   ],
+   "index": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  "ly-multi-stamp": {
+   "samples": [
+    0,
+    0.9,
+    1.8,
+    2.7,
+    3.6,
+    4.5,
+    5.4,
+    6.3,
+    7.2,
+    8.1,
+    9,
+    9.9,
+    10.8,
+    11.7,
+    12.6,
+    13.5,
+    14.4,
+    15.3,
+    16.2,
+    17.1,
+    18,
+    18.9,
+    19.8,
+    20.7,
+    21.6,
+    22.5,
+    23.4,
+    24.3,
+    25.2,
+    26.1,
+    27,
+    27.9,
+    28.8,
+    29.7,
+    30.6,
+    31.5,
+    32.4,
+    33.3,
+    34.2,
+    35.1,
+    36,
+    36.9,
+    37.8,
+    38.7,
+    39.6,
+    40.5,
+    41.4,
+    42.3,
+    43.2,
+    44.1,
+    45
+   ],
+   "index": [
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  "ly-word-level": {
+   "samples": [
+    0,
+    0.9,
+    1.8,
+    2.7,
+    3.6,
+    4.5,
+    5.4,
+    6.3,
+    7.2,
+    8.1,
+    9,
+    9.9,
+    10.8,
+    11.7,
+    12.6,
+    13.5,
+    14.4,
+    15.3,
+    16.2,
+    17.1,
+    18,
+    18.9,
+    19.8,
+    20.7,
+    21.6,
+    22.5,
+    23.4,
+    24.3,
+    25.2,
+    26.1,
+    27,
+    27.9,
+    28.8,
+    29.7,
+    30.6,
+    31.5,
+    32.4,
+    33.3,
+    34.2,
+    35.1,
+    36,
+    36.9,
+    37.8,
+    38.7,
+    39.6,
+    40.5,
+    41.4,
+    42.3,
+    43.2,
+    44.1,
+    45
+   ],
+   "index": [
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "ly-fraction-forms": {
+   "samples": [
+    0,
+    0.9,
+    1.8,
+    2.7,
+    3.6,
+    4.5,
+    5.4,
+    6.3,
+    7.2,
+    8.1,
+    9,
+    9.9,
+    10.8,
+    11.7,
+    12.6,
+    13.5,
+    14.4,
+    15.3,
+    16.2,
+    17.1,
+    18,
+    18.9,
+    19.8,
+    20.7,
+    21.6,
+    22.5,
+    23.4,
+    24.3,
+    25.2,
+    26.1,
+    27,
+    27.9,
+    28.8,
+    29.7,
+    30.6,
+    31.5,
+    32.4,
+    33.3,
+    34.2,
+    35.1,
+    36,
+    36.9,
+    37.8,
+    38.7,
+    39.6,
+    40.5,
+    41.4,
+    42.3,
+    43.2,
+    44.1,
+    45
+   ],
+   "index": [
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    0,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  }
+ },
+ "offset": {
+  "offset": 5,
+  "timing": {
+   "samples": [
+    0,
+    4.9,
+    5,
+    6,
+    10,
+    12,
+    17
+   ],
+   "index": [
+    -1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "words": [
+  {
+   "t": 12,
+   "sung": 1,
+   "words": [
+    "Night ",
+    "bus ",
+    "to ",
+    "Cairo"
+   ]
+  },
+  {
+   "t": 12.5,
+   "sung": 1,
+   "words": [
+    "Night ",
+    "bus ",
+    "to ",
+    "Cairo"
+   ]
+  },
+  {
+   "t": 12.95,
+   "sung": 2,
+   "words": [
+    "Night ",
+    "bus ",
+    "to ",
+    "Cairo"
+   ]
+  },
+  {
+   "t": 13.6,
+   "sung": 3,
+   "words": [
+    "Night ",
+    "bus ",
+    "to ",
+    "Cairo"
+   ]
+  },
+  {
+   "t": 14.5,
+   "sung": 4,
+   "words": [
+    "Night ",
+    "bus ",
+    "to ",
+    "Cairo"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "ly-basic",
+   "input": "[00:00.00]First line\n[00:12.00]Second line\n[00:24.50]Third line\n[00:31.00]Fourth line\n[00:40.00]Fifth line\n",
+   "parsed": {
+    "lines": 5,
+    "wordLevel": false,
+    "times": [
+     0,
+     12,
+     24.5,
+     31,
+     40
+    ],
+    "texts": [
+     "First line",
+     "Second line",
+     "Third line",
+     "Fourth line",
+     "Fifth line"
+    ]
+   }
+  },
+  {
+   "id": "ly-multi-stamp",
+   "input": "[00:10.00][00:20.00]Same words twice\n[00:30.00]After\n",
+   "parsed": {
+    "lines": 3,
+    "wordLevel": false,
+    "times": [
+     10,
+     20,
+     30
+    ],
+    "texts": [
+     "Same words twice",
+     "Same words twice",
+     "After"
+    ]
+   }
+  },
+  {
+   "id": "ly-unsorted",
+   "input": "[00:30.00]Third\n[00:10.00]First\n[00:20.00]Second\n",
+   "parsed": {
+    "lines": 3,
+    "wordLevel": false,
+    "times": [
+     10,
+     20,
+     30
+    ],
+    "texts": [
+     "First",
+     "Second",
+     "Third"
+    ]
+   }
+  },
+  {
+   "id": "ly-duplicate-stamp",
+   "input": "[00:10.00]One\n[00:10.00]Two\n[00:10.20]Three\n",
+   "parsed": {
+    "lines": 2,
+    "wordLevel": false,
+    "times": [
+     10,
+     10.2
+    ],
+    "texts": [
+     "One",
+     "Three"
+    ]
+   }
+  },
+  {
+   "id": "ly-word-level",
+   "input": "[00:12.00]<00:12.00>Night <00:12.90>bus <00:13.50>to <00:14.00>Cairo\n[00:20.00]Plain line\n",
+   "parsed": {
+    "lines": 2,
+    "wordLevel": true,
+    "times": [
+     12,
+     20
+    ],
+    "texts": [
+     "Night bus to Cairo",
+     "Plain line"
+    ]
+   }
+  },
+  {
+   "id": "ly-malformed",
+   "input": "no stamps here\n[00:05.00]\n[]\n[bad]text\n[00:07.00]Real line\n",
+   "parsed": {
+    "lines": 1,
+    "wordLevel": false,
+    "times": [
+     7
+    ],
+    "texts": [
+     "Real line"
+    ]
+   }
+  },
+  {
+   "id": "ly-fraction-forms",
+   "input": "[00:12.5]Half\n[00:13.50]Hundredths\n[00:14.500]Thousandths\n",
+   "parsed": {
+    "lines": 3,
+    "wordLevel": false,
+    "times": [
+     12.5,
+     13.5,
+     14.5
+    ],
+    "texts": [
+     "Half",
+     "Hundredths",
+     "Thousandths"
+    ]
+   }
+  },
+  {
+   "id": "ly-hours-format",
+   "input": "[1:02:03]Hour format\n[00:10.00]Normal\n",
+   "parsed": {
+    "lines": 2,
+    "wordLevel": false,
+    "times": [
+     10,
+     62.03
+    ],
+    "texts": [
+     "Normal",
+     "Hour format"
+    ]
+   }
+  },
+  {
+   "id": "ly-empty",
+   "input": "",
+   "parsed": null
+  },
+  {
+   "id": "ly-no-lyrics-tag",
+   "input": "[ar:Something]\n[ti:Title]\n[00:05.00]Only line\n",
+   "parsed": {
+    "lines": 1,
+    "wordLevel": false,
+    "times": [
+     5
+    ],
+    "texts": [
+     "Only line"
+    ]
+   }
+  }
+ ]
+}

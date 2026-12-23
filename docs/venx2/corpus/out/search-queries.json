@@ -1,0 +1,413 @@
+{
+ "corpus": "search-queries",
+ "build": {
+  "app": "venx",
+  "commit": "824e4d8",
+  "surface": "web",
+  "media": "stubbed element, no audio"
+ },
+ "captured_at": "2026-12-23T14:57:18.651Z",
+ "library": [
+  {
+   "id": "s1",
+   "title": "Come Together",
+   "artist": "The Beatles",
+   "album": "Abbey Road",
+   "playCount": 0
+  },
+  {
+   "id": "s2",
+   "title": "Something",
+   "artist": "The Beatles",
+   "album": "Abbey Road",
+   "playCount": 0
+  },
+  {
+   "id": "s3",
+   "title": "Hello, Goodbye",
+   "artist": "The Beatles",
+   "album": "Magical Mystery Tour",
+   "playCount": 0
+  },
+  {
+   "id": "s4",
+   "title": "Hello",
+   "artist": "Adele",
+   "album": "25",
+   "playCount": 12
+  },
+  {
+   "id": "s5",
+   "title": "أحمد يا حبيبي",
+   "artist": "محمد عبد الوهاب",
+   "album": "أغاني",
+   "playCount": 0
+  },
+  {
+   "id": "s6",
+   "title": "احمد يا حبيبي",
+   "artist": "محمد عبد الوهاب",
+   "album": "اغاني",
+   "playCount": 0
+  },
+  {
+   "id": "s7",
+   "title": "ليلة",
+   "artist": "فيروز",
+   "album": "بيروت",
+   "playCount": 0
+  },
+  {
+   "id": "s8",
+   "title": "ليله",
+   "artist": "فيروز",
+   "album": "بيروت",
+   "playCount": 0
+  },
+  {
+   "id": "s9",
+   "title": "مُحَمَّد",
+   "artist": "أم كلثوم",
+   "album": "حفلات",
+   "playCount": 0
+  },
+  {
+   "id": "s10",
+   "title": "محـــمد",
+   "artist": "أم كلثوم",
+   "album": "حفلات",
+   "playCount": 0
+  },
+  {
+   "id": "s11",
+   "title": "Beirut Nights",
+   "artist": "Fairuz",
+   "album": "Live",
+   "playCount": 0
+  },
+  {
+   "id": "s12",
+   "title": "بيروت",
+   "artist": "فيروز",
+   "album": "حفلات",
+   "playCount": 0
+  },
+  {
+   "id": "s13",
+   "title": "Track Without Album",
+   "artist": "Unknown",
+   "album": "",
+   "playCount": 0
+  },
+  {
+   "id": "s14",
+   "title": "Bridge Over Troubled Water",
+   "artist": "Simon & Garfunkel",
+   "album": "Bridge",
+   "playCount": 0
+  },
+  {
+   "id": "s15",
+   "title": "The Boxer",
+   "artist": "Simon & Garfunkel",
+   "album": "Bridge",
+   "playCount": 0
+  },
+  {
+   "id": "s16",
+   "title": "Hello Again",
+   "artist": "Neil Diamond",
+   "album": "The Jazz Singer",
+   "playCount": 4
+  },
+  {
+   "id": "s17",
+   "title": "Yellow Submarine",
+   "artist": "The Beatles",
+   "album": "Yellow Submarine",
+   "playCount": 0
+  },
+  {
+   "id": "s18",
+   "title": "Submarine Song",
+   "artist": "Other",
+   "album": "Yellow Submarine",
+   "playCount": 0
+  },
+  {
+   "id": "s19",
+   "title": "Aaa",
+   "artist": "Zed",
+   "album": "Zed",
+   "playCount": 0
+  },
+  {
+   "id": "s20",
+   "title": "Ab",
+   "artist": "Zed",
+   "album": "Zed",
+   "playCount": 0
+  }
+ ],
+ "note": "Scoring is the app's own: each token found in the normalised haystack scores 2 (6 at the start), a title prefix adds 8, an artist prefix 4, and plays add up to 3. Order is score only, so ties fall back to library order.",
+ "cases": [
+  {
+   "id": "sq-01",
+   "query": "beatles",
+   "limit": 60,
+   "count": 4,
+   "first10": [
+    "s1",
+    "s2",
+    "s3",
+    "s17"
+   ]
+  },
+  {
+   "id": "sq-02",
+   "query": "The Beatles",
+   "limit": 60,
+   "count": 4,
+   "first10": [
+    "s1",
+    "s2",
+    "s3",
+    "s17"
+   ]
+  },
+  {
+   "id": "sq-03",
+   "query": "beatles abbey",
+   "limit": 60,
+   "count": 2,
+   "first10": [
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "id": "sq-04",
+   "query": "hello",
+   "limit": 60,
+   "count": 3,
+   "first10": [
+    "s4",
+    "s16",
+    "s3"
+   ]
+  },
+  {
+   "id": "sq-05",
+   "query": "HELLO",
+   "limit": 60,
+   "count": 3,
+   "first10": [
+    "s4",
+    "s16",
+    "s3"
+   ]
+  },
+  {
+   "id": "sq-06",
+   "query": "Hello",
+   "limit": 60,
+   "count": 3,
+   "first10": [
+    "s4",
+    "s16",
+    "s3"
+   ]
+  },
+  {
+   "id": "sq-07",
+   "query": "احمد",
+   "limit": 60,
+   "count": 2,
+   "first10": [
+    "s5",
+    "s6"
+   ]
+  },
+  {
+   "id": "sq-08",
+   "query": "أحمد",
+   "limit": 60,
+   "count": 2,
+   "first10": [
+    "s5",
+    "s6"
+   ]
+  },
+  {
+   "id": "sq-09",
+   "query": "محمد",
+   "limit": 60,
+   "count": 4,
+   "first10": [
+    "s9",
+    "s10",
+    "s5",
+    "s6"
+   ]
+  },
+  {
+   "id": "sq-10",
+   "query": "ليله",
+   "limit": 60,
+   "count": 2,
+   "first10": [
+    "s7",
+    "s8"
+   ]
+  },
+  {
+   "id": "sq-11",
+   "query": "ليلة",
+   "limit": 60,
+   "count": 2,
+   "first10": [
+    "s7",
+    "s8"
+   ]
+  },
+  {
+   "id": "sq-12",
+   "query": "بيروت",
+   "limit": 60,
+   "count": 3,
+   "first10": [
+    "s12",
+    "s7",
+    "s8"
+   ]
+  },
+  {
+   "id": "sq-13",
+   "query": "beirut",
+   "limit": 60,
+   "count": 1,
+   "first10": [
+    "s11"
+   ]
+  },
+  {
+   "id": "sq-14",
+   "query": "submarine",
+   "limit": 60,
+   "count": 2,
+   "first10": [
+    "s18",
+    "s17"
+   ]
+  },
+  {
+   "id": "sq-15",
+   "query": "yellow submarine",
+   "limit": 60,
+   "count": 2,
+   "first10": [
+    "s17",
+    "s18"
+   ]
+  },
+  {
+   "id": "sq-16",
+   "query": "zzz",
+   "limit": 60,
+   "count": 0,
+   "first10": []
+  },
+  {
+   "id": "sq-17",
+   "query": "",
+   "limit": 60,
+   "count": 0,
+   "first10": []
+  },
+  {
+   "id": "sq-18",
+   "query": " ",
+   "limit": 60,
+   "count": 0,
+   "first10": []
+  },
+  {
+   "id": "sq-19",
+   "query": "a",
+   "limit": 60,
+   "count": 13,
+   "first10": [
+    "s19",
+    "s20",
+    "s4",
+    "s16",
+    "s1",
+    "s2",
+    "s3",
+    "s11",
+    "s13",
+    "s14"
+   ]
+  },
+  {
+   "id": "sq-20",
+   "query": "the",
+   "limit": 60,
+   "count": 7,
+   "first10": [
+    "s15",
+    "s1",
+    "s2",
+    "s3",
+    "s17",
+    "s16",
+    "s18"
+   ]
+  },
+  {
+   "id": "sq-21",
+   "query": "Come Together",
+   "limit": 60,
+   "count": 1,
+   "first10": [
+    "s1"
+   ]
+  },
+  {
+   "id": "sq-22",
+   "query": "come together",
+   "limit": 60,
+   "count": 1,
+   "first10": [
+    "s1"
+   ]
+  },
+  {
+   "id": "sq-23",
+   "query": "Troubled",
+   "limit": 60,
+   "count": 1,
+   "first10": [
+    "s14"
+   ]
+  },
+  {
+   "id": "sq-24",
+   "query": "boxer water",
+   "limit": 60,
+   "count": 0,
+   "first10": []
+  },
+  {
+   "id": "sq-limit-3",
+   "query": "the",
+   "limit": 3,
+   "count": 3,
+   "first10": [
+    "s15",
+    "s1",
+    "s2"
+   ]
+  }
+ ]
+}

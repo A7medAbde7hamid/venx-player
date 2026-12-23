@@ -1,0 +1,242 @@
+{
+ "corpus": "playlist-ops",
+ "build": {
+  "app": "venx",
+  "commit": "824e4d8",
+  "surface": "web",
+  "media": "stubbed element, no audio"
+ },
+ "captured_at": "2026-12-23T14:57:18.666Z",
+ "note": "Storage steps run against the real IndexedDB in the page. Import matching is scored: a path hit wins, an exact score of 0.92 or more is \"exact\", 0.72 or more is \"fuzzy\", and anything below is \"missing\" - the case records which.",
+ "cases": [
+  {
+   "id": "pl-storage-sequence",
+   "steps": [
+    {
+     "step": "add t0,t1,t2",
+     "ids": [
+      "t0",
+      "t1",
+      "t2"
+     ]
+    },
+    {
+     "step": "add t1 again",
+     "ids": [
+      "t0",
+      "t1",
+      "t2"
+     ]
+    },
+    {
+     "step": "add t0,t3",
+     "ids": [
+      "t0",
+      "t1",
+      "t2",
+      "t3"
+     ]
+    },
+    {
+     "step": "reorder t3,t0,t1,t2",
+     "ids": [
+      "t3",
+      "t0",
+      "t1",
+      "t2"
+     ]
+    },
+    {
+     "step": "remove t0",
+     "ids": [
+      "t3",
+      "t1",
+      "t2"
+     ]
+    },
+    {
+     "step": "delete",
+     "ids": null
+    }
+   ]
+  },
+  {
+   "id": "pl-m3u-paths",
+   "filename": "mix.m3u",
+   "text": "#EXTM3U\nMusic/Abbey Road/01 Come Together.mp3\nMusic/25/01 Hello.mp3\n",
+   "total": 2,
+   "matched": 2,
+   "exact": 2,
+   "fuzzy": 0,
+   "unmatched": 0,
+   "items": [
+    {
+     "label": "01 Come Together",
+     "track": "i1",
+     "how": "path"
+    },
+    {
+     "label": "01 Hello",
+     "track": "i4",
+     "how": "path"
+    }
+   ]
+  },
+  {
+   "id": "pl-m3u-pasted-labels",
+   "filename": "mix.m3u8",
+   "text": "The Beatles - Come Together\nAdele - Hello\n",
+   "total": 2,
+   "matched": 2,
+   "exact": 2,
+   "fuzzy": 0,
+   "unmatched": 0,
+   "items": [
+    {
+     "label": "The Beatles - Come Together",
+     "track": "i1",
+     "how": "exact"
+    },
+    {
+     "label": "Adele - Hello",
+     "track": "i4",
+     "how": "exact"
+    }
+   ]
+  },
+  {
+   "id": "pl-pls",
+   "filename": "mix.pls",
+   "text": "[playlist]\nFile1=Music/Abbey Road/02 Something.mp3\nFile2=Music/25/01 Hello.mp3\nNumberOfEntries=2\n",
+   "total": 2,
+   "matched": 2,
+   "exact": 2,
+   "fuzzy": 0,
+   "unmatched": 0,
+   "items": [
+    {
+     "label": "02 Something",
+     "track": "i2",
+     "how": "path"
+    },
+    {
+     "label": "01 Hello",
+     "track": "i4",
+     "how": "path"
+    }
+   ]
+  },
+  {
+   "id": "pl-xspf",
+   "filename": "mix.xspf",
+   "text": "<?xml version=\"1.0\"?><playlist version=\"1\"><trackList><track><location>Music/25/01%20Hello.mp3</location></track></trackList></playlist>",
+   "total": 1,
+   "matched": 1,
+   "exact": 1,
+   "fuzzy": 0,
+   "unmatched": 0,
+   "items": [
+    {
+     "label": "01 Hello",
+     "track": "i4",
+     "how": "path"
+    }
+   ]
+  },
+  {
+   "id": "pl-fuzzy",
+   "filename": "typos.m3u",
+   "text": "Beatles - Come Togehter\nAdele - Helloo\n",
+   "total": 2,
+   "matched": 1,
+   "exact": 0,
+   "fuzzy": 1,
+   "unmatched": 1,
+   "items": [
+    {
+     "label": "Beatles - Come Togehter",
+     "track": null,
+     "how": "missing"
+    },
+    {
+     "label": "Adele - Helloo",
+     "track": "i4",
+     "how": "fuzzy 86%"
+    }
+   ]
+  },
+  {
+   "id": "pl-missing",
+   "filename": "empty.m3u",
+   "text": "Nobody - Nothing At All\n",
+   "total": 1,
+   "matched": 0,
+   "exact": 0,
+   "fuzzy": 0,
+   "unmatched": 1,
+   "items": [
+    {
+     "label": "Nobody - Nothing At All",
+     "track": null,
+     "how": "missing"
+    }
+   ]
+  },
+  {
+   "id": "pl-arabic-variant",
+   "filename": "ar.m3u",
+   "text": "فيروز - ليله\n",
+   "total": 1,
+   "matched": 1,
+   "exact": 1,
+   "fuzzy": 0,
+   "unmatched": 0,
+   "items": [
+    {
+     "label": "فيروز - ليله",
+     "track": "i3",
+     "how": "exact"
+    }
+   ]
+  },
+  {
+   "id": "pl-duplicate-entries",
+   "filename": "dup.m3u",
+   "text": "Music/25/01 Hello.mp3\nMusic/25/01 Hello.mp3\n",
+   "total": 2,
+   "matched": 2,
+   "exact": 2,
+   "fuzzy": 0,
+   "unmatched": 0,
+   "items": [
+    {
+     "label": "01 Hello",
+     "track": "i4",
+     "how": "path"
+    },
+    {
+     "label": "01 Hello",
+     "track": "i4",
+     "how": "path"
+    }
+   ]
+  },
+  {
+   "id": "pl-unmarked-notes",
+   "filename": "notes.m3u",
+   "text": "# a comment\n\nMusic/25/01 Hello.mp3\n",
+   "total": 1,
+   "matched": 1,
+   "exact": 1,
+   "fuzzy": 0,
+   "unmatched": 0,
+   "items": [
+    {
+     "label": "01 Hello",
+     "track": "i4",
+     "how": "path"
+    }
+   ]
+  }
+ ]
+}

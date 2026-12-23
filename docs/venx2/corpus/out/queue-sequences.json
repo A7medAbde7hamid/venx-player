@@ -1,0 +1,4347 @@
+{
+ "corpus": "queue-sequences",
+ "build": {
+  "app": "venx",
+  "commit": "824e4d8",
+  "surface": "web",
+  "media": "stubbed element, no audio"
+ },
+ "captured_at": "2026-12-23T14:57:11.246Z",
+ "note": "Each case is one operation sequence against a queue of eight synthetic tracks. A real end is simulated by the element reporting timeupdate at its duration and then ended; the load clock is aged 5s first so the \"ended just after a load\" guard is not what decides the case.",
+ "cases": [
+  {
+   "id": "q-next-through",
+   "harness": {
+    "queue": "eight rows",
+    "start": 0,
+    "seed": null
+   },
+   "ops": [
+    "next",
+    "next",
+    "next"
+   ],
+   "played": [
+    "t0",
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    },
+    {
+     "step": "next",
+     "index": 1,
+     "current": "t1",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 1,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 181
+    },
+    {
+     "step": "next",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "next",
+     "index": 3,
+     "current": "t3",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 3,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 183
+    }
+   ]
+  },
+  {
+   "id": "q-to-end-stop",
+   "harness": {
+    "queue": "eight rows",
+    "start": 6,
+    "seed": null
+   },
+   "ops": [
+    "next",
+    "next",
+    "next"
+   ],
+   "played": [
+    "t6",
+    "t7"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 6,
+     "current": "t6",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 6,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 186
+    },
+    {
+     "step": "next",
+     "index": 7,
+     "current": "t7",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 7,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 187
+    },
+    {
+     "step": "next",
+     "index": 7,
+     "current": "t7",
+     "playing": false,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 7,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 187
+    },
+    {
+     "step": "next",
+     "index": 7,
+     "current": "t7",
+     "playing": false,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 7,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 187
+    }
+   ]
+  },
+  {
+   "id": "q-repeat-all-wrap",
+   "harness": {
+    "queue": "eight rows",
+    "start": 6,
+    "seed": null
+   },
+   "ops": [
+    "next",
+    "next",
+    "next"
+   ],
+   "played": [
+    "t6",
+    "t7",
+    "t0",
+    "t1"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 6,
+     "current": "t6",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 6,
+     "shuffle": false,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 186
+    },
+    {
+     "step": "next",
+     "index": 7,
+     "current": "t7",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 7,
+     "shuffle": false,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 187
+    },
+    {
+     "step": "next",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    },
+    {
+     "step": "next",
+     "index": 1,
+     "current": "t1",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 1,
+     "shuffle": false,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 181
+    }
+   ]
+  },
+  {
+   "id": "q-repeat-one-ended",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    "ended",
+    "ended"
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "one",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "ended(5000)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "one",
+     "position": 182,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "ended(5000)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "one",
+     "position": 182,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-ended-mid-queue",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    "ended"
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "ended(5000)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 182,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-ended-just-started",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "ended",
+     "ageMs": 0
+    }
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "ended(0)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 182,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-ended-twice",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    "ended",
+    "ended"
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "ended(5000)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 182,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "ended(5000)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 182,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-ended-last-no-duration",
+   "harness": {
+    "queue": "eight rows, last one with no duration",
+    "start": 7,
+    "seed": null
+   },
+   "ops": [
+    "ended"
+   ],
+   "played": [
+    "t7"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 7,
+     "current": "t7",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 7,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 0
+    },
+    {
+     "step": "ended(5000)",
+     "index": 7,
+     "current": "t7",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 7,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 0
+    }
+   ]
+  },
+  {
+   "id": "q-prev-restart",
+   "harness": {
+    "queue": "eight rows",
+    "start": 3,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "seek",
+     "sec": 10
+    },
+    "prev"
+   ],
+   "played": [
+    "t3"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 3,
+     "current": "t3",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 3,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 183
+    },
+    {
+     "step": "seek",
+     "index": 3,
+     "current": "t3",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 3,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 10,
+     "appPosition": 0,
+     "appDuration": 183
+    },
+    {
+     "step": "prev",
+     "index": 3,
+     "current": "t3",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 3,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 183
+    }
+   ]
+  },
+  {
+   "id": "q-prev-early",
+   "harness": {
+    "queue": "eight rows",
+    "start": 3,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "seek",
+     "sec": 1
+    },
+    "prev"
+   ],
+   "played": [
+    "t3",
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 3,
+     "current": "t3",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 3,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 183
+    },
+    {
+     "step": "seek",
+     "index": 3,
+     "current": "t3",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 3,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 1,
+     "appPosition": 0,
+     "appDuration": 183
+    },
+    {
+     "step": "prev",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-prev-at-first",
+   "harness": {
+    "queue": "eight rows",
+    "start": 0,
+    "seed": null
+   },
+   "ops": [
+    "prev"
+   ],
+   "played": [
+    "t0"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    },
+    {
+     "step": "prev",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    }
+   ]
+  },
+  {
+   "id": "q-jump",
+   "harness": {
+    "queue": "eight rows",
+    "start": 0,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "jump",
+     "i": 4
+    },
+    {
+     "op": "jump",
+     "i": 7
+    }
+   ],
+   "played": [
+    "t0",
+    "t4",
+    "t7"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    },
+    {
+     "step": "jump(4)",
+     "index": 4,
+     "current": "t4",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 4,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 184
+    },
+    {
+     "step": "jump(7)",
+     "index": 7,
+     "current": "t7",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 7,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 187
+    }
+   ]
+  },
+  {
+   "id": "q-jump-out-of-range",
+   "harness": {
+    "queue": "eight rows",
+    "start": 0,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "jump",
+     "i": 99
+    },
+    {
+     "op": "jump",
+     "i": -1
+    }
+   ],
+   "played": [
+    "t0"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    },
+    {
+     "step": "jump(99)",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    },
+    {
+     "step": "jump(-1)",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    }
+   ]
+  },
+  {
+   "id": "q-shuffle-order",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": 7
+   },
+   "ops": [],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-shuffle-next",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": 7
+   },
+   "ops": [
+    "next",
+    "next",
+    "next"
+   ],
+   "played": [
+    "t2",
+    "t6",
+    "t1",
+    "t4"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "next",
+     "index": 6,
+     "current": "t6",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 1,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 186
+    },
+    {
+     "step": "next",
+     "index": 1,
+     "current": "t1",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 2,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 181
+    },
+    {
+     "step": "next",
+     "index": 4,
+     "current": "t4",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 3,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 184
+    }
+   ]
+  },
+  {
+   "id": "q-shuffle-to-end",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": 7
+   },
+   "ops": [
+    "next",
+    "next",
+    "next",
+    "next",
+    "next",
+    "next",
+    "next"
+   ],
+   "played": [
+    "t2",
+    "t6",
+    "t1",
+    "t4",
+    "t3",
+    "t5",
+    "t7",
+    "t0"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "next",
+     "index": 6,
+     "current": "t6",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 1,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 186
+    },
+    {
+     "step": "next",
+     "index": 1,
+     "current": "t1",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 2,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 181
+    },
+    {
+     "step": "next",
+     "index": 4,
+     "current": "t4",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 3,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 184
+    },
+    {
+     "step": "next",
+     "index": 3,
+     "current": "t3",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 4,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 183
+    },
+    {
+     "step": "next",
+     "index": 5,
+     "current": "t5",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 5,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 185
+    },
+    {
+     "step": "next",
+     "index": 7,
+     "current": "t7",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 6,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 187
+    },
+    {
+     "step": "next",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 7,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    }
+   ]
+  },
+  {
+   "id": "q-single-row-stays-single",
+   "harness": {
+    "queue": "one row",
+    "start": 0,
+    "seed": null
+   },
+   "ops": [
+    "next",
+    "prev"
+   ],
+   "played": [
+    "t0"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0"
+     ],
+     "order": [
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    },
+    {
+     "step": "next",
+     "index": 0,
+     "current": "t0",
+     "playing": false,
+     "loading": false,
+     "queue": [
+      "t0"
+     ],
+     "order": [
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    },
+    {
+     "step": "prev",
+     "index": 0,
+     "current": "t0",
+     "playing": false,
+     "loading": false,
+     "queue": [
+      "t0"
+     ],
+     "order": [
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    }
+   ]
+  },
+  {
+   "id": "q-repeat-cycle",
+   "harness": {
+    "queue": "eight rows",
+    "start": 1,
+    "seed": null
+   },
+   "ops": [
+    "repeat",
+    "repeat",
+    "repeat"
+   ],
+   "played": [
+    "t1"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 1,
+     "current": "t1",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 1,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 181
+    },
+    {
+     "step": "repeat",
+     "index": 1,
+     "current": "t1",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 1,
+     "shuffle": false,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 181
+    },
+    {
+     "step": "repeat",
+     "index": 1,
+     "current": "t1",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 1,
+     "shuffle": false,
+     "repeat": "one",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 181
+    },
+    {
+     "step": "repeat",
+     "index": 1,
+     "current": "t1",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 1,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 181
+    }
+   ]
+  },
+  {
+   "id": "q-shuffle-repeat-all",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": 7
+   },
+   "ops": [
+    "next",
+    "next",
+    "next",
+    "next",
+    "next",
+    "next",
+    "next",
+    "next"
+   ],
+   "played": [
+    "t2",
+    "t6",
+    "t1",
+    "t4",
+    "t3",
+    "t5",
+    "t7",
+    "t0",
+    "t0"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": true,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "next",
+     "index": 6,
+     "current": "t6",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 1,
+     "shuffle": true,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 186
+    },
+    {
+     "step": "next",
+     "index": 1,
+     "current": "t1",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 2,
+     "shuffle": true,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 181
+    },
+    {
+     "step": "next",
+     "index": 4,
+     "current": "t4",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 3,
+     "shuffle": true,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 184
+    },
+    {
+     "step": "next",
+     "index": 3,
+     "current": "t3",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 4,
+     "shuffle": true,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 183
+    },
+    {
+     "step": "next",
+     "index": 5,
+     "current": "t5",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 5,
+     "shuffle": true,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 185
+    },
+    {
+     "step": "next",
+     "index": 7,
+     "current": "t7",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 6,
+     "shuffle": true,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 187
+    },
+    {
+     "step": "next",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 7,
+     "shuffle": true,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    },
+    {
+     "step": "next",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      3,
+      5,
+      6,
+      4,
+      2,
+      7
+     ],
+     "orderPos": 0,
+     "shuffle": true,
+     "repeat": "all",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    }
+   ]
+  },
+  {
+   "id": "q-shuffle-jump",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": 7
+   },
+   "ops": [
+    {
+     "op": "jump",
+     "i": 5
+    },
+    "next"
+   ],
+   "played": [
+    "t2",
+    "t5",
+    "t7"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "jump(5)",
+     "index": 5,
+     "current": "t5",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 5,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 185
+    },
+    {
+     "step": "next",
+     "index": 7,
+     "current": "t7",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 6,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 187
+    }
+   ]
+  },
+  {
+   "id": "q-shuffle-then-off",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": 7
+   },
+   "ops": [
+    "shuffle",
+    "next"
+   ],
+   "played": [
+    "t2",
+    "t3"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "shuffle",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "next",
+     "index": 3,
+     "current": "t3",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 3,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 183
+    }
+   ]
+  },
+  {
+   "id": "q-repeat-one-manual-next",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    "next",
+    "next"
+   ],
+   "played": [
+    "t2",
+    "t3",
+    "t4"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "one",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "next",
+     "index": 3,
+     "current": "t3",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 3,
+     "shuffle": false,
+     "repeat": "one",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 183
+    },
+    {
+     "step": "next",
+     "index": 4,
+     "current": "t4",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 4,
+     "shuffle": false,
+     "repeat": "one",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 184
+    }
+   ]
+  },
+  {
+   "id": "q-insert-next",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "insertNext",
+     "tracks": [
+      {
+       "id": "t20",
+       "title": "Track U",
+       "artist": "Artist 2",
+       "album": "Album 0",
+       "albumArtist": "Artist 2",
+       "folder": "Music/Album",
+       "relPath": "Music/20.mp3",
+       "duration": 200,
+       "trackNo": 21,
+       "discNo": 1,
+       "added": 1020,
+       "playCount": 0,
+       "playedAt": 0,
+       "uri": "file:///music/20.mp3",
+       "nativeId": "1020",
+       "artId": null
+      },
+      {
+       "id": "t21",
+       "title": "Track V",
+       "artist": "Artist 0",
+       "album": "Album 1",
+       "albumArtist": "Artist 0",
+       "folder": "Music/Album",
+       "relPath": "Music/21.mp3",
+       "duration": 201,
+       "trackNo": 22,
+       "discNo": 1,
+       "added": 1021,
+       "playCount": 0,
+       "playedAt": 0,
+       "uri": "file:///music/21.mp3",
+       "nativeId": "1021",
+       "artId": null
+      }
+     ]
+    },
+    "next",
+    "next"
+   ],
+   "played": [
+    "t2",
+    "t20",
+    "t21"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "insertNext(t20,t21)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t20",
+      "t21",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "next",
+     "index": 3,
+     "current": "t20",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t20",
+      "t21",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 3,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 200
+    },
+    {
+     "step": "next",
+     "index": 4,
+     "current": "t21",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t20",
+      "t21",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 4,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 201
+    }
+   ]
+  },
+  {
+   "id": "q-insert-next-empty",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "insertNext",
+     "tracks": []
+    }
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "insertNext()",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-add-to-queue",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "addToQueue",
+     "tracks": [
+      {
+       "id": "t20",
+       "title": "Track U",
+       "artist": "Artist 2",
+       "album": "Album 0",
+       "albumArtist": "Artist 2",
+       "folder": "Music/Album",
+       "relPath": "Music/20.mp3",
+       "duration": 200,
+       "trackNo": 21,
+       "discNo": 1,
+       "added": 1020,
+       "playCount": 0,
+       "playedAt": 0,
+       "uri": "file:///music/20.mp3",
+       "nativeId": "1020",
+       "artId": null
+      }
+     ]
+    },
+    {
+     "op": "jump",
+     "i": 8
+    }
+   ],
+   "played": [
+    "t2",
+    "t20"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "addToQueue(t20)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7",
+      "t20"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "jump(8)",
+     "index": 8,
+     "current": "t20",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7",
+      "t20"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 200
+    }
+   ]
+  },
+  {
+   "id": "q-reorder-down",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "reorder",
+     "from": 0,
+     "to": 3
+    }
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "reorder(0,3)",
+     "index": 1,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t1",
+      "t2",
+      "t3",
+      "t0",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-reorder-current",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "reorder",
+     "from": 2,
+     "to": 5
+    }
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "reorder(2,5)",
+     "index": 5,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t3",
+      "t4",
+      "t5",
+      "t2",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-reorder-invalid",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "reorder",
+     "from": 0,
+     "to": 0
+    },
+    {
+     "op": "reorder",
+     "from": 5,
+     "to": 99
+    }
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "reorder(0,0)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "reorder(5,99)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-remove-before-current",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "remove",
+     "i": 0
+    }
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "remove(0)",
+     "index": 1,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-remove-current",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "remove",
+     "i": 2
+    }
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "remove(2)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-remove-last-row",
+   "harness": {
+    "queue": "one row",
+    "start": 0,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "remove",
+     "i": 0
+    }
+   ],
+   "played": [
+    "t0"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 0,
+     "current": "t0",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0"
+     ],
+     "order": [
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 180
+    },
+    {
+     "step": "remove(0)",
+     "index": 0,
+     "current": null,
+     "playing": false,
+     "loading": false,
+     "queue": [],
+     "order": [
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 0
+    }
+   ]
+  },
+  {
+   "id": "q-remove-out-of-range",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "remove",
+     "i": 99
+    },
+    {
+     "op": "remove",
+     "i": -1
+    }
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "remove(99)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "remove(-1)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    }
+   ]
+  },
+  {
+   "id": "q-clear",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    "clear",
+    "next"
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "clear",
+     "index": 0,
+     "current": null,
+     "playing": false,
+     "loading": false,
+     "queue": [],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 0
+    },
+    {
+     "step": "next",
+     "index": 0,
+     "current": null,
+     "playing": false,
+     "loading": false,
+     "queue": [],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 0
+    }
+   ]
+  },
+  {
+   "id": "q-short-track-ended",
+   "harness": {
+    "queue": "eight rows, row 2 is one second long",
+    "start": 2,
+    "seed": null
+   },
+   "ops": [
+    {
+     "op": "ended",
+     "ageMs": 800
+    }
+   ],
+   "played": [
+    "t2"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 1
+    },
+    {
+     "step": "ended(800)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "orderPos": 2,
+     "shuffle": false,
+     "repeat": "off",
+     "position": 1,
+     "appPosition": 0,
+     "appDuration": 1
+    }
+   ]
+  },
+  {
+   "id": "q-insert-under-shuffle",
+   "harness": {
+    "queue": "eight rows",
+    "start": 2,
+    "seed": 7
+   },
+   "ops": [
+    {
+     "op": "insertNext",
+     "tracks": [
+      {
+       "id": "t20",
+       "title": "Track U",
+       "artist": "Artist 2",
+       "album": "Album 0",
+       "albumArtist": "Artist 2",
+       "folder": "Music/Album",
+       "relPath": "Music/20.mp3",
+       "duration": 200,
+       "trackNo": 21,
+       "discNo": 1,
+       "added": 1020,
+       "playCount": 0,
+       "playedAt": 0,
+       "uri": "file:///music/20.mp3",
+       "nativeId": "1020",
+       "artId": null
+      }
+     ]
+    },
+    "next",
+    "next"
+   ],
+   "played": [
+    "t2",
+    "t5",
+    "t1"
+   ],
+   "states": [
+    {
+     "step": "start",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "insertNext(t20)",
+     "index": 2,
+     "current": "t2",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t20",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 0,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 182
+    },
+    {
+     "step": "next",
+     "index": 6,
+     "current": "t5",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t20",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 1,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 185
+    },
+    {
+     "step": "next",
+     "index": 1,
+     "current": "t1",
+     "playing": true,
+     "loading": false,
+     "queue": [
+      "t0",
+      "t1",
+      "t2",
+      "t20",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7"
+     ],
+     "order": [
+      2,
+      6,
+      1,
+      4,
+      3,
+      5,
+      7,
+      0
+     ],
+     "orderPos": 2,
+     "shuffle": true,
+     "repeat": "off",
+     "position": 0,
+     "appPosition": 0,
+     "appDuration": 181
+    }
+   ]
+  }
+ ]
+}

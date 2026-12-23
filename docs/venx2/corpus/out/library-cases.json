@@ -1,0 +1,545 @@
+{
+ "corpus": "library-cases",
+ "build": {
+  "app": "venx",
+  "commit": "824e4d8",
+  "surface": "web",
+  "media": "stubbed element, no audio"
+ },
+ "captured_at": "2026-12-23T14:57:18.652Z",
+ "library": [
+  {
+   "id": "b1",
+   "title": "Zebra",
+   "artist": "Alpha",
+   "album": "First",
+   "folder": "Music/First",
+   "duration": 200,
+   "trackNo": 10,
+   "added": 900,
+   "playCount": 3,
+   "playedAt": 700,
+   "fav": true
+  },
+  {
+   "id": "b2",
+   "title": "apple",
+   "artist": "Beta",
+   "album": "First",
+   "folder": "Music/First",
+   "duration": 100,
+   "trackNo": 20,
+   "added": 300,
+   "playCount": 0,
+   "playedAt": 0,
+   "fav": false
+  },
+  {
+   "id": "b3",
+   "title": "Beta Song",
+   "artist": "alpha",
+   "album": "Second",
+   "folder": "Music/Second",
+   "duration": 300,
+   "trackNo": 30,
+   "added": 800,
+   "playCount": 1,
+   "playedAt": 100,
+   "fav": false
+  },
+  {
+   "id": "b4",
+   "title": "Same Title",
+   "artist": "Gamma",
+   "album": "Second",
+   "folder": "Music/Second",
+   "duration": 150,
+   "trackNo": 40,
+   "added": 100,
+   "playCount": 0,
+   "playedAt": 0,
+   "fav": false
+  },
+  {
+   "id": "b5",
+   "title": "Same Title",
+   "artist": "Gamma",
+   "album": "Third",
+   "folder": "Music/Deep/Second",
+   "duration": 150,
+   "trackNo": 50,
+   "added": 200,
+   "playCount": 5,
+   "playedAt": 900,
+   "fav": true
+  },
+  {
+   "id": "b6",
+   "title": "1",
+   "artist": "Delta",
+   "album": "",
+   "folder": "Music/Untitled",
+   "duration": 90,
+   "trackNo": 60,
+   "added": 400,
+   "playCount": 0,
+   "playedAt": 0,
+   "fav": false
+  },
+  {
+   "id": "b7",
+   "title": "2",
+   "artist": "Delta",
+   "album": "",
+   "folder": "Music/Untitled",
+   "duration": 90,
+   "trackNo": 70,
+   "added": 400,
+   "playCount": 0,
+   "playedAt": 0,
+   "fav": false
+  },
+  {
+   "id": "b8",
+   "title": "Écoute",
+   "artist": "Émile",
+   "album": "Third",
+   "folder": "Music/Third",
+   "duration": 210,
+   "trackNo": 80,
+   "added": 500,
+   "playCount": 2,
+   "playedAt": 50,
+   "fav": false
+  },
+  {
+   "id": "b9",
+   "title": "zebra",
+   "artist": "Alpha",
+   "album": "First",
+   "folder": "Music/First",
+   "duration": 200,
+   "trackNo": 90,
+   "added": 600,
+   "playCount": 0,
+   "playedAt": 0,
+   "fav": false
+  }
+ ],
+ "note": "Ordering is the app's own: an Intl.Collator with sensitivity base and numeric, so case and accents do not decide the order and \"2\" sorts before \"10\".",
+ "cases": [
+  {
+   "id": "lb-sort-title-asc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "title",
+    "dir": "asc"
+   },
+   "order": [
+    "b6",
+    "b7",
+    "b2",
+    "b3",
+    "b8",
+    "b4",
+    "b5",
+    "b1",
+    "b9"
+   ]
+  },
+  {
+   "id": "lb-sort-title-desc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "title",
+    "dir": "desc"
+   },
+   "order": [
+    "b1",
+    "b9",
+    "b4",
+    "b5",
+    "b8",
+    "b3",
+    "b2",
+    "b7",
+    "b6"
+   ]
+  },
+  {
+   "id": "lb-sort-artist-asc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "artist",
+    "dir": "asc"
+   },
+   "order": [
+    "b1",
+    "b9",
+    "b3",
+    "b2",
+    "b6",
+    "b7",
+    "b8",
+    "b4",
+    "b5"
+   ]
+  },
+  {
+   "id": "lb-sort-artist-desc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "artist",
+    "dir": "desc"
+   },
+   "order": [
+    "b5",
+    "b4",
+    "b8",
+    "b6",
+    "b7",
+    "b2",
+    "b3",
+    "b1",
+    "b9"
+   ]
+  },
+  {
+   "id": "lb-sort-album-asc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "album",
+    "dir": "asc"
+   },
+   "order": [
+    "b6",
+    "b7",
+    "b1",
+    "b2",
+    "b9",
+    "b3",
+    "b4",
+    "b5",
+    "b8"
+   ]
+  },
+  {
+   "id": "lb-sort-album-desc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "album",
+    "dir": "desc"
+   },
+   "order": [
+    "b8",
+    "b5",
+    "b4",
+    "b3",
+    "b9",
+    "b2",
+    "b1",
+    "b7",
+    "b6"
+   ]
+  },
+  {
+   "id": "lb-sort-added-asc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "added",
+    "dir": "asc"
+   },
+   "order": [
+    "b4",
+    "b5",
+    "b2",
+    "b6",
+    "b7",
+    "b8",
+    "b9",
+    "b3",
+    "b1"
+   ]
+  },
+  {
+   "id": "lb-sort-added-desc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "added",
+    "dir": "desc"
+   },
+   "order": [
+    "b1",
+    "b3",
+    "b9",
+    "b8",
+    "b6",
+    "b7",
+    "b2",
+    "b5",
+    "b4"
+   ]
+  },
+  {
+   "id": "lb-sort-duration-asc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "duration",
+    "dir": "asc"
+   },
+   "order": [
+    "b6",
+    "b7",
+    "b2",
+    "b4",
+    "b5",
+    "b1",
+    "b9",
+    "b8",
+    "b3"
+   ]
+  },
+  {
+   "id": "lb-sort-duration-desc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "duration",
+    "dir": "desc"
+   },
+   "order": [
+    "b3",
+    "b8",
+    "b1",
+    "b9",
+    "b4",
+    "b5",
+    "b2",
+    "b6",
+    "b7"
+   ]
+  },
+  {
+   "id": "lb-sort-played-asc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "played",
+    "dir": "asc"
+   },
+   "order": [
+    "b2",
+    "b4",
+    "b6",
+    "b7",
+    "b9",
+    "b8",
+    "b3",
+    "b1",
+    "b5"
+   ]
+  },
+  {
+   "id": "lb-sort-played-desc",
+   "op": "sortedTracks",
+   "args": {
+    "sort": "played",
+    "dir": "desc"
+   },
+   "order": [
+    "b5",
+    "b1",
+    "b3",
+    "b8",
+    "b2",
+    "b4",
+    "b6",
+    "b7",
+    "b9"
+   ]
+  },
+  {
+   "id": "lb-folders",
+   "op": "folders",
+   "rows": [
+    {
+     "name": "First",
+     "parent": "",
+     "folder": "Music/First",
+     "count": 3
+    },
+    {
+     "name": "Second",
+     "parent": "Deep",
+     "folder": "Music/Deep/Second",
+     "count": 1
+    },
+    {
+     "name": "Second",
+     "parent": "Music",
+     "folder": "Music/Second",
+     "count": 2
+    },
+    {
+     "name": "Third",
+     "parent": "",
+     "folder": "Music/Third",
+     "count": 1
+    },
+    {
+     "name": "Untitled",
+     "parent": "",
+     "folder": "Music/Untitled",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "id": "lb-albums",
+   "op": "albums",
+   "rows": [
+    {
+     "key": "alpha||first",
+     "album": "First",
+     "artist": "Alpha",
+     "tracks": [
+      "b1",
+      "b9"
+     ],
+     "duration": 400
+    },
+    {
+     "key": "beta||first",
+     "album": "First",
+     "artist": "Beta",
+     "tracks": [
+      "b2"
+     ],
+     "duration": 100
+    },
+    {
+     "key": "alpha||second",
+     "album": "Second",
+     "artist": "alpha",
+     "tracks": [
+      "b3"
+     ],
+     "duration": 300
+    },
+    {
+     "key": "gamma||second",
+     "album": "Second",
+     "artist": "Gamma",
+     "tracks": [
+      "b4"
+     ],
+     "duration": 150
+    },
+    {
+     "key": "gamma||third",
+     "album": "Third",
+     "artist": "Gamma",
+     "tracks": [
+      "b5"
+     ],
+     "duration": 150
+    },
+    {
+     "key": "émile||third",
+     "album": "Third",
+     "artist": "Émile",
+     "tracks": [
+      "b8"
+     ],
+     "duration": 210
+    },
+    {
+     "key": "dir||untitled",
+     "album": "Untitled",
+     "artist": "Delta",
+     "tracks": [
+      "b6",
+      "b7"
+     ],
+     "duration": 180
+    }
+   ]
+  },
+  {
+   "id": "lb-artists",
+   "op": "artists",
+   "rows": [
+    {
+     "artist": "Alpha",
+     "count": 3,
+     "albumCount": 1
+    },
+    {
+     "artist": "Beta",
+     "count": 1,
+     "albumCount": 1
+    },
+    {
+     "artist": "Delta",
+     "count": 2,
+     "albumCount": 1
+    },
+    {
+     "artist": "Émile",
+     "count": 1,
+     "albumCount": 1
+    },
+    {
+     "artist": "Gamma",
+     "count": 2,
+     "albumCount": 1
+    }
+   ]
+  },
+  {
+   "id": "lb-favourites",
+   "op": "favourites",
+   "order": [
+    "b1",
+    "b5"
+   ]
+  },
+  {
+   "id": "lb-recently-added-3",
+   "op": "recentlyAdded",
+   "args": 3,
+   "order": [
+    "b1",
+    "b3",
+    "b9"
+   ]
+  },
+  {
+   "id": "lb-recently-played-3",
+   "op": "recentlyPlayed",
+   "args": 3,
+   "order": [
+    "b5",
+    "b1",
+    "b3"
+   ]
+  },
+  {
+   "id": "lb-duplicates",
+   "op": "duplicateGroups",
+   "groups": [
+    [
+     "b1",
+     "b9"
+    ],
+    [
+     "b4",
+     "b5"
+    ]
+   ]
+  },
+  {
+   "id": "lb-hidden-folders",
+   "op": "hiddenFoldersOf",
+   "rows": []
+  }
+ ]
+}

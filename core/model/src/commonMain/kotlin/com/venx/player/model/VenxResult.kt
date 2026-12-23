@@ -11,12 +11,3 @@ sealed interface VenxResult<out T> {
 enum class ErrorCode {
     NETWORK, BUSY, PARSE, PERMISSION, NOT_FOUND, IO, UNSUPPORTED_FORMAT, CANCELLED
 }
-
-@JvmInline
-value class TrackId(val value: String)
-
-@JvmInline
-value class PlaylistId(val value: String)
-
-@JvmInline
-value class SourceId(val value: String)
