@@ -58,6 +58,19 @@ cd android && ./gradlew assembleRelease
 The build copies the web assets itself (`syncWebAssets`), so a stale `www/` cannot ship.
 See `BUILD_AND_RELEASE.md` for signing, the version rule and the checks that must pass.
 
+### Building the greenfield modules
+
+Two facts that cost time if you find them the hard way:
+
+- The manifest the Android build reads is `apps/android/src/androidMain/AndroidManifest.xml`.
+  The Kotlin Multiplatform Android target takes it from the `androidMain` source set, so a
+  manifest placed at `apps/android/src/main/` is not read at all. The one that used to sit
+  there has been deleted for exactly that reason.
+- `:apps:desktop:jvmJar` produces a library jar with no `Main-Class` attribute, so setting
+  `mainClass` under `compose.desktop.application` does not by itself give a runnable
+  desktop artifact. Packaging the desktop app is a P1 question, not a P0 defect; it is
+  written down here rather than fixed.
+
 ## Test
 
 ```
