@@ -56,7 +56,7 @@ Taken from the recorded files in `VENX_2.0_CORPUS.zip` (`queue-sequences.json`, 
 All ids and unit types are `@JvmInline value class` over a primitive. Value classes give compile-time separation with no allocation, and they make the old defect a build error rather than a runtime surprise.
 
 ```kotlin
-package com.venx.player.core.model
+package com.venx.player.model          // module core:model; the package does not repeat "core"
 
 @JvmInline value class TrackId(val raw: String) {
     init { require(raw.isNotBlank()) { "TrackId must not be blank" } }
@@ -259,11 +259,11 @@ From a clean clone of `venx-player`, with the Android SDK and JDK the toolchain 
 
 | # | Command | Passes when |
 |---|---|---|
-| 1 | `./gradlew :core:model:compileKotlin` | `BUILD SUCCESSFUL`, no warnings about unchecked casts |
+| 1 | `./gradlew :core:model:compileKotlinJvm` | `BUILD SUCCESSFUL`, no warnings about unchecked casts. In a KMP module the compile task is per target |
 | 2 | `./gradlew checkModules` | green — `core:model` still depends on nothing |
 | 3 | `./gradlew checkUnits` | green on the real tree, and **its own failure is proven by #4** |
 | 4 | `./gradlew verifyCheckUnits` | prints `3 planted violation(s) caught, 2 control(s) left alone`, exit 0 |
-| 5 | `./gradlew :core:model:test` | green, including the three test classes below |
+| 5 | `./gradlew :core:model:jvmTest` | green, including the three test classes below. A KMP module has no `test` task; `jvmTest` is the one that runs them |
 | 6 | `./gradlew checkProvenance` | green — no old package name, no Capacitor import |
 
 **The tests that must exist and pass in `core:model`:**
