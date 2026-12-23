@@ -119,10 +119,10 @@ A feature is not specified until every field is filled. A field that says "obvio
 **Disposition** Improved · **FR-05** · **AC-05** · **Corpus** `search-queries` SRCH-01…SRCH-20
 
 **Inputs.** Typed text, debounced 250 ms; a clear action.
-**Behaviour.** (1) The query is normalised by the same function that produced the stored columns: harakat stripped, alef forms folded to ا, teh marbuta folded to ه, yeh folded to ي. (2) Matching runs over `track_fts` across title, artist and album, ranked title first, then artist, then album. (3) Results list with the matched field visible. (4) An empty query returns to the library. (5) One-character queries do not search.
+**Behaviour.** (1) The query is normalised by the same function that produced the stored columns: harakat stripped, alef forms folded to ا, teh marbuta folded to ه, yeh folded to ي. (2) Matching runs over `track_fts` across title, artist and album. **The rank is a preference over which field matched**: a row whose title matched comes before a row whose artist matched, which comes before a row whose album matched. It is not an ordering over row values, and `ORDER BY title, artist, album` is not an implementation of it — that would sort by the title string, not prefer a title match, and a track whose album matched but whose title sorts early would come first. The repository computes the rank per row from the column the match came from. (3) Results list with the matched field visible. (4) An empty query returns to the library. (5) One-character queries do not search.
 **Edge cases.** "مكتبه" finds "مكتبة"; "احمد" finds "أحمد"; "مَكْتَبَة" finds "مكتبة". A query of only harakat returns nothing and does not error. Latin text matches Latin text; the Arabic-to-Latin name forms the old app used are for **catalogue** queries (F-32), not the library.
 **Persistence.** None.
-**Not carried.** `LIKE` over three columns; ranking comes from the index.
+**Not carried.** `LIKE` over three columns. The index supplies the matching; the field rank is computed by the repository and no engine score is used, because FTS4 has none.
 **Captured?** Yes — including the four spelling-variation pairs above, which decide whether this feature is real.
 
 ### FR-06 · Track detail *(no audited feature; requirement only)*
@@ -462,7 +462,7 @@ The catalogue is the part of the product where "one feature" hides seven behavio
 4. **F-20's shuffle is data, not a dice roll.** The old app kept a permutation in memory (`player._order`) and lost it on restart; the new one persists it, which is what FR-14 and AC-14 require.
 5. **The catalogue is seven behaviours wearing one name.** Fan-out, preview, rows, health, add-without-download, attribution and keys had no audited feature because the audit audited sources, not plumbing. Three of them carry the audit's own corrections (busy-as-empty, the mime gate, the exact-title parameter).
 6. **De-duplication across sources is now a rule, not an accident** — full file beats clip, then fixed source order, and the losing source stays visible.
-7. **The artwork accent is a token, not a fourth theme.** The old app treated it as a theme variant, which is how five themes became a combinatorial contrast problem.
+7. **The artwork accent is a token, not a fourth theme.** The old app treated it as a theme variant, which is how its five variants became a combinatorial contrast problem.
 8. **The old settings checksum is deliberately not rebuilt.** Transactional writes remove the failure it guarded against; keeping it would be copying a workaround for a bug the new schema cannot have.
 9. **Desktop and web behaviours are specified even though they ship in P6 and P7**, because the specification belongs to the product, not to a phase.
 

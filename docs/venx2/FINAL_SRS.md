@@ -25,7 +25,7 @@ VENX 2.0 is the same product as VENX 0.2.281 — a local-first music player for 
 | # | Assumption | If wrong |
 |---|---|---|
 | A1 | The user has audio files on the device or an SD card | The library is empty and only the catalogue is usable |
-| A2 | The reference device runs a current Android with a media-capable SQLite build | FTS5 fallback: `LIKE` search, slower (NFR-03 at risk) |
+| A2 | The reference device runs a current Android with a media-capable SQLite build | FTS5 is not in the framework SQLite, so the schema uses FTS4, which it does ship (settled 23 Dec). The old fallback, a `LIKE` search, is no longer the alternative |
 | A3 | The six keyless sources stay public, and the two keyed ones (Jamendo, Pixabay) keep accepting a free key the user registers himself | A source that starts charging, or drops key access, removes one of the eight |
 | A4 | One developer at about 15 hours a week | Timing in `MASTER_PLAN.md` §4 changes, not the design |
 | A5 | Arabic and English are the only languages in 2.0 | Each new language is a full key set and an RTL/LTR check |

@@ -47,9 +47,9 @@ Run against a real SQLite file, not a mock:
 
 - Every constraint in `DATABASE_SPEC.md` §4 has a test that attempts the invalid state and expects a refusal (INV-D2, INV-D5, INV-D6, INV-D7, INV-D8).
 - Position density (INV-D3) is property-tested over 1,000 random reorder sequences, asserting a dense 0…n−1 result after each.
-- Migrations run against a checked-in database file from the previous version.
+- Migrations run against a checked-in database file from the previous version. **There is no version 2 yet, so this check currently proves that the task runs and nothing more.** The first real proof of migration arrives with the first `.sqm`, and until then nothing may be reported as migration coverage.
 - The import runs as one transaction: a kill at five different points leaves the database unchanged (NFR-11).
-- `track_fts` row count equals `track` row count after every fixture load.
+- `track_fts` agrees with `track` in content, not in count (INV-D6): the index's integrity check accepts a clean index and refuses one desynced behind the triggers' back, and the refusal is the engine's corruption error rather than any exception; twenty invented tokens each resolve to their own track and only their own through the production query; and two real Arabic phrases sharing a word return both tracks while a word that appears nowhere returns nothing. A row count is deliberately not the check, because two rows can swap content and the count stays right, and the integrity check already catches the desync a count would. The production query joins the index to `track`, so a stale index row is hidden from the user rather than surfaced.
 
 ---
 
@@ -113,7 +113,7 @@ The harness, concretely, because "captured from the old app" was not a method: t
 | Source control queries | `./gradlew sourceControlTest` | Any source fails its own control query. The two keyed sources run with a key from the environment; with no key they are excluded and the exclusion is printed, never counted as a pass |
 | Web queue parity | `npm run corpus-web` | The web's `queue.js` diverges from the corpus or the property test at any step |
 | Queue single writer | `checkQueueWriters` | A module outside `core:playback` references the queue mutator (INV-14) |
-| Search index integrity | `./gradlew ftsIntegrityTest` | FTS5 `integrity-check` fails, or any of the 20 token probes returns the wrong row (INV-D6) |
+| Search index integrity | `./gradlew ftsIntegrityTest` | the index's integrity check fails, or any of the 20 token probes returns the wrong row, or the real-text probe returns the wrong set (INV-D6). The index is FTS4: AOSP's framework SQLite does not ship FTS5 and extension loading is disabled |
 | Node tests | `npm test` | Any of the 97 fails (web phases) |
 | Advisories | `npm audit --audit-level=high` | A high or critical advisory exists |
 
@@ -151,7 +151,7 @@ Each measurement has a procedure, because a number without one is an opinion.
 | `hostile-media` | Oversized declared tag size, truncated container, malformed UTF-16 in ID3, a 200 MB "MP3", an LRC with 10,000 timestamp lines, an HTML file named `.mp3` | SR-21, SR-17 |
 | `export-old` | 3 exports from the current app, one malformed | P3 |
 | `lyrics-set` | 10 LRC files, 2 with broken timestamps | FR-29…FR-31 |
-| `db-previous` | A database file from the prior schema version | Migrations |
+| `db-previous` | A database file from the prior schema version. **Does not exist yet**: version 1 is the initial schema, so there is no prior version to check in. It arrives with the first `.sqm` | Migrations |
 
 Fixtures contain no real user files. The user's own library is used only for the one P3 acceptance run, on his device, with his consent.
 

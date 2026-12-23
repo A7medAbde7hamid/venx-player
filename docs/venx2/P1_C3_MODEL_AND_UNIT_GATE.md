@@ -115,7 +115,7 @@ data class QueueState(
     val loading: Boolean,
 ) {
     val current: TrackId? get() = queue.getOrNull(index.value)
-    val hasNext: Boolean get() = queue.isNotEmpty() && (index.value < queue.lastIndex || repeat == RepeatMode.ALL)
+    val hasNext: Boolean get() = index.value < queue.lastIndex || repeat == RepeatMode.ALL
 }
 ```
 

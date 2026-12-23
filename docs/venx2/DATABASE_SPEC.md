@@ -30,7 +30,7 @@ Five defects, all corrected below. Each one is a real failure of the draft schem
 | **DB-2** | `track.source_id` was nullable, while the validation rules required a source for catalogue tracks | Invalid states were representable; the importer could write a catalogue track with no source | `origin` column plus a `CHECK` that ties nullability to it |
 | **DB-3** | `source` deletion cascaded into `track` | Removing a source would have deleted the user's library | `ON DELETE RESTRICT`; a source is disabled, never deleted while it has tracks |
 | **DB-4** | No table for the queue, though FR-15 requires the queue to survive a restart | The queue could only live in memory; a restart lost it | `queue` (one row) and `queue_item` |
-| **DB-5** | No full-text search; search was a `LIKE` over three columns | Slow at scale, no ranking, no prefix behaviour | `track_fts` (FTS5), kept in sync by triggers |
+| **DB-5** | No full-text search; search was a `LIKE` over three columns | Slow at scale and no ranking | `track_fts` (FTS4 over the normalised columns), kept in sync by triggers. FTS5 is not available: AOSP's framework SQLite ships FTS3 and FTS4 with extension loading disabled, so a schema written in FTS5 would pass every JVM test and fail on the phone |
 
 Two further corrections that came from the audit rather than the draft: `artwork` is deduplicated by content hash (the same album cover was stored once per track), and `catalogue_health` exists so a failing source is a stored fact rather than a transient message.
 
@@ -188,16 +188,24 @@ That is the **13 tables**: `track`, `artwork`, `source`, `folder`, `playlist`, `
 ### 3.1 Full-text search
 
 ```sql
-CREATE VIRTUAL TABLE track_fts USING fts5(
+CREATE VIRTUAL TABLE track_fts USING fts4(
   title_norm, artist_norm, album_norm,
-  content='track', content_rowid='rowid',
-  tokenize='unicode61 remove_diacritics 2'
+  content='track',
+  tokenize=unicode61
 );
 ```
 
-`remove_diacritics 2` handles harakat: it makes "مكتبة" match "مَكْتَبَة" without the user typing the marks. **It does not fold the alef forms (أ إ آ ا), teh marbuta (ة/ه) or yeh (ي/ى)** — so the index is built over the normalised columns, not the display columns. `core:data` computes `title_norm`/`artist_norm`/`album_norm` with a pure function in `core:model` (shared with the web client) on every insert and update; the triggers only copy the stored values into the index. `setting.norm_version` records the normaliser version, and a version bump ships a migration that reindexes every row.
+**The tokenizer is asked to do nothing about Arabic, because it cannot.** Measured on 23 December on two independent SQLite builds, the build side's and mine: a plain query does not match diacritised text at `remove_diacritics` 2, at 1, or unset, on FTS4 or on FTS5. Harakat are not folded by the tokenizer at any setting, so the setting is not in the schema at all. What makes "مكتبة" match "مَكْتَبَة", and "احمد" match "أحمد", is that the index is built over the normalised columns and the query is normalised by the same function. **The normaliser is not an optimisation and not a duplicate of work the tokenizer already does: it is the mechanism.** Removing it as redundant breaks Arabic search, and nothing else in the schema will notice.
+
+The normaliser folds the harakat and also **the alef forms (أ إ آ ا), teh marbuta (ة/ه) and yeh (ي/ى)**, which is why it covers more than diacritics. `core:data` computes `title_norm`/`artist_norm`/`album_norm` with a pure function in `core:model` (shared with the web client) on every insert and update; the triggers only copy the stored values into the index. `setting.norm_version` records the normaliser version, and a version bump ships a migration that reindexes every row.
 
 Three triggers (`AFTER INSERT`, `AFTER UPDATE`, `AFTER DELETE` on `track`) keep the index in sync, and the index is verified by content, not by counting rows (§4, INV-D6).
+
+**The search query joins back to `track`.** A raw `MATCH` can return an index row whose track is no longer in the table: the index and the table are two stores kept in step by triggers, and a trigger can be missed or the index can be left behind by a migration. So the production query joins the index to `track` and drops rows that do not join. Without that join the UI can surface a track that does not exist, which is why the join is part of the query contract and not only part of the integrity test: the integrity test proves the index, the join keeps the product safe while the index is wrong.
+
+**The field rank is the repository's, and this section does not set it.** F-06 asks for title matches before artist before album. That is a rank over **which field matched**, not an `ORDER BY` over row values: sorting by the three columns would order results by the title string, so a track whose album matched but whose title sorts early would come first, and `ORDER BY title, artist, album` is therefore **not** an implementation of F-06. The rank is a value the repository computes per row from the column the match came from, and results are grouped by it with a stable tiebreak inside each group. FTS4's `MATCH` does not report which column matched, so the repository either scopes the match per column or reads the offsets; which of the two it does is the repository wave's choice, and the requirement is the behaviour either way.
+
+The schema carries no ranking, and the only search statement in the tree is `searchTitles` in `Constraint.sq`, which is test support and says so in its own header: it orders by `t.id` so that an assertion is deterministic, and that is not the field rank. Until the repository query lands, nothing in the tree produces F-06's order, which is a gap in the code rather than in the schema.
 
 ### 3.2 Indexes
 
@@ -230,7 +238,7 @@ No unique index on `position`. Reordering a playlist or a queue is a transaction
 | **INV-D3** | **Positions** in `playlist_track` and `queue_item` are unique and dense from 0 within their parent — the same **track** may appear more than once in a queue or playlist, which is intended (the queue is a play order, not a set). **Not enforceable by a schema constraint** (a unique index would need a temporary negative range during a reorder) | Repository transaction, one per reorder | Property test over 1,000 random reorder sequences, **each followed by a density query** (`count(*) = max−min+1` and `min = 0`), plus a test that queues the same track twice and expects two entries with distinct positions |
 | **INV-D4** | Exactly one row in `queue` | `CHECK (id = 1)` | Schema test |
 | **INV-D5** | A source with tracks cannot be deleted | `ON DELETE RESTRICT` | Test expects a foreign-key error, then asserts the library count is unchanged |
-| **INV-D6** | The search index matches the table **in content**, not merely in row count | Triggers keep it in sync | Two checks after every fixture load: FTS5 `integrity-check` against the external content table, and a token probe — 20 known tracks searched by a distinctive word must each return their own row. A row count alone proves nothing and is not used |
+| **INV-D6** | The search index agrees with the table in **three measurable ways and no more**: the engine's own integrity check accepts a clean index and refuses one desynced behind the triggers' back; twenty indexed tokens each resolve to their own track and only their own, through the production query; and real Arabic text behaves, a phrase shared by two tracks returning both and a phrase present in none returning nothing. **A row count is not one of them**, because two rows can swap content and the count stays right. **What this does not cover**: content indexed under the wrong rowid (there is no case, and the invariant must not claim it; the orphan test covers the opposite case, an index row whose track is gone, which is what proves the join filters), and a token matching one track's title and another's album, which is where F-06's field rank bites and belongs to the repository's own tests | Triggers keep the index in sync; the production query joins the index to `track` | Three checks, three things covered. The integrity check is **asserted**, not printed: it must accept a clean index and refuse a desynced one, and the refusal must be the engine's corruption error rather than any exception, since an unrelated throw would satisfy a laxer assertion. The twenty probes use invented tokens over synthetic titles and go through the production query, which is why a stale orphan cannot pass one; the orphan case exists separately to prove the join filters it. The real-text probe uses two Arabic phrases sharing a word plus one word that appears nowhere, which is the shared-text and absent-text case the synthetic tokens cannot reach. A test that only prints its result is a note to self rather than a check |
 | **INV-D7** | Deleting a playlist deletes its entries, not its tracks | `ON DELETE CASCADE` on `playlist_track` only | Test |
 | **INV-D8** | Deleting a track deletes its queue entries, lyric, stats and downloads | Cascades | Test |
 | **INV-D9** | `_ms` columns are durations or positions; `_at` columns are epoch-millisecond timestamps; no column holds seconds | Naming rule + a schema lint over the generated schema | `checkUnits` in CI |
@@ -315,7 +323,8 @@ If any of these misses its NFR at P6, the plan is an index change or a projectio
 
 | Question | Why it is open | Settles at |
 |---|---|---|
-| Does the reference device's SQLite build support FTS5? | Android 8.0+ ships SQLite with FTS5 enabled, but this has not been checked on the actual device | P0, on device |
+| ~~Does the reference device's SQLite build support FTS5?~~ **Answered at P0 on 23 Dec: no.** AOSP's framework SQLite ships FTS3 and FTS4, not FTS5, and extension loading is disabled, so the schema uses FTS4 and R-05 closes. The question was written down rather than assumed, which is why the answer cost one commit instead of a failure on the only device that matters | The answer changes the schema's index engine and nothing else: normalisation at write time, the columns it covers and the invariant that the index matches the table are all unaffected | answered |
+| ~~Does the FTS4 tokenizer honour `remove_diacritics=2`?~~ **Answered 23 Dec: it does not fold Arabic harakat at 2, 1 or unset, on FTS4 or FTS5**, measured independently by the build side and by me. The setting is therefore not in the schema, and the normaliser is the only mechanism (§3.1) | The question was worth asking: the schema had asserted for a day that `remove_diacritics 2` made "مكتبة" match "مَكْتَبَة", and no test would have caught it because the normaliser makes it true anyway | answered |
 | Should `play_stat` survive a library clear? | Product question, not technical | Ahmed, at review |
 | Is a 500-entry queue the right cap? | Performance guard vs. user expectation | P5 measurement |
 

@@ -34,8 +34,11 @@ Ahmed read the first pack and found seven conflicts in it. This package settles 
 | 12 | `RISK_REGISTER.md` | R-01…R-32 with triggers, owners and phases |
 | 13 | `P1_EXECUTION_PLAN.md` | **The greenfield P1, submitted for approval**: architecture, modules, sequence, database, playback, UI, testing, risks, revised estimates, P1 acceptance criteria |
 | 14 | `FEATURE_TRACEABILITY_MATRIX.md` | All 50 audited features with a disposition each, and the 15 that need a decision |
+| 15 | `P1_W0_BEHAVIOUR_SPEC.md` | The behaviour each P1 feature is built from: F-01…F-50 and FR-01…FR-52 as behaviour, with the corpus query each is tested with |
+| 16 | `P1_C2_CORPUS_CAPTURE.md` | The parity corpus, captured from the old web build: six files, 101 cases, reproducible |
+| 17 | `P1_C3_MODEL_AND_UNIT_GATE.md` | The `core:model` assignment and the unit gate, written for the toolchain agent and governed by the plan and the behaviour spec |
 
-Plus `REVISION_REPORT.md` (the seven answers) and `canon.json` (every shared number, in one place).
+Plus `REVISION_REPORT.md` (the seven answers) and `canon.json` (every shared number, in one place). `tools/check_consistency.py` reads every file listed above.
 
 **Direction (23 December):** VENX 2.0 is a greenfield rebuild — new codebase, new architecture, product parity only. The migration plan, the old P1 and D-01's migration reading are superseded as S-04…S-06. Nothing is built before this plan is approved.
 

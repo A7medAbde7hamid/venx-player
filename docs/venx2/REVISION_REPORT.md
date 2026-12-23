@@ -1,13 +1,13 @@
 # VENX 2.0 — REVISION REPORT
 
 **The seven answers Ahmed asked for.**
-22 December 2026, revised 23 December · companion to the fourteen documents in this folder
+22 December 2026, revised 23 December · companion to the documents in this folder
 
 ---
 
 ## 1. Changes made
 
-**The package.** Fourteen documents, one canonical number file (`canon.json`) and one gate (`tools/check_consistency.py`) that fails if any document contradicts another. The gate passes: 52 requirements, 14 non-functional requirements, 40 acceptance criteria, 21 security controls, 32 risks, 13 tables, 50 features dispositioned, all matching canon.
+**The package.** The documents in this folder, one canonical number file (`canon.json`) and one gate (`tools/check_consistency.py`) that fails if any document contradicts another. The gate passes: 52 requirements, 14 non-functional requirements, 40 acceptance criteria, 21 security controls, 32 risks, 13 tables, 50 features dispositioned, all matching canon.
 
 **What is new, not restated:**
 
@@ -21,6 +21,12 @@
 **What changed on 23 December.** Ahmed's directive made 2.0 a greenfield rebuild. Three things the package was built on were withdrawn and recorded rather than edited away: the Kotlin migration plan (**S-04**), P1 as a translation of 33 Java files (**S-05**), and D-01 as a migration depth (**S-06**). P1 is rewritten in `P1_EXECUTION_PLAN.md`; all 50 audited features now carry a disposition in `FEATURE_TRACEABILITY_MATRIX.md`; the MVP moves from 18–25 to **23–31 weeks**, in four recorded steps: the greenfield direction, W0 estimated on its own, then the accessibility pass and the NFR measurement hours that the release gate requires and no phase contained — each with its reason stated phase by phase.
 
 **What was corrected in the delivered pack.** The five documents that carried the wrong figures (`00_MASTER_DOCUMENT`, `11_MVP_DEFINITION`, `12_DEVELOPMENT_ROADMAP`, `14_FINAL_TECHNICAL_RECOMMENDATION`, `15_FINAL_HANDOVER_REPORT`) now open with a superseded notice stating the current numbers. Nothing was deleted from them: they remain the record of what was delivered on 21 December. The 93-page PDF and the zip of the first pack are the earlier snapshot and do not include those notices.
+
+**Claims withdrawn after review, and why.** Three claims were made in this package and are not true of the tree. Each is recorded here rather than quietly removed, because a reader who can see that a claim was considered can trust the ones that remain.
+
+- **A row count as the search-index check.** `TESTING_STRATEGY.md` said the `track_fts` row count equals the `track` row count after every fixture load, and `DATABASE_SPEC.md` briefly repeated it while INV-D6 was being rewritten. No test does this. It was not added: a count cannot catch two rows swapping content, and the integrity check already catches the desync a count would catch, so the assertion would buy nothing and cost a claim to maintain. Both documents now say a row count is deliberately not the check, and why.
+- **Two JVM tests that printed instead of asserting.** `tokenizerProbe` printed a tokenizer measurement and asserted nothing; it is deleted, because asserting it would freeze a measurement about SQLite into a specification about this product, and a future SQLite that folded harakat would then fail a test that no product behaviour depends on. The measurement itself lives in `DATABASE_SPEC.md` §3.1 as a finding. `integrityCheckProbe` printed and asserted nothing; it now asserts three things, including that a desynced index is refused with the engine's corruption error rather than any exception, since an unrelated throw would satisfy a laxer assertion.
+- **A migration check that proves the task runs.** The migration task has no version 2 to migrate to, so it proves the task runs and nothing more. `TESTING_STRATEGY.md` says so in those words, and nothing in this package may report it as migration coverage until the first `.sqm` exists.
 
 ---
 

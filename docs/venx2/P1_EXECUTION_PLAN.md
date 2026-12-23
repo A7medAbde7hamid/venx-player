@@ -107,7 +107,7 @@ The matrix in `FEATURE_TRACEABILITY_MATRIX.md` gives every one of the 50 audited
 
 - **New schema, designed for 2.0**: 13 tables (`DATABASE_SPEC.md`), not a translation of the old 8 IndexedDB stores. The old schema's shape (a document store with seven track indexes) does not survive contact with a relational engine, and should not.
 - **SQLDelight** on Android and Desktop; **IndexedDB v4** on web behind the same repository contracts.
-- **Migrations from the first commit**: version 1 is the initial schema; every later change ships a `.sqm`, tested against a checked-in database file of the previous version.
+- **Migrations from the first commit**: version 1 is the initial schema; every later change ships a `.sqm`, tested against a checked-in database file of the previous version. Until the first `.sqm` exists there is nothing to migrate and nothing to test, so the migration check proves that the task runs and not that migration works. That distinction stays in the plan rather than in a build-file comment.
 - **No import of the old database file.** The old app already writes a versioned backup (`app:'venx'`, `version:1`, tracks keyed by `key`, settings enums, playlists as `trackKeys`). The new app **reads that file**, which means the old application is not modified, not depended on at runtime, and still the user's rollback.
 - **Constraints are tested by attempting the invalid state**, not by hoping. `INV-D1…INV-D9` each have a failing-insert test.
 

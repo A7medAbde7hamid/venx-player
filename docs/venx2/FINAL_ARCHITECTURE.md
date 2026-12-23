@@ -99,6 +99,8 @@ These are the contracts the phases are built against. Signatures are Kotlin; the
 interface TrackRepository {
     suspend fun byId(id: TrackId): Track?
     fun observeAll(sort: TrackSort): Flow<List<Track>>
+    // ordered by which field matched (title, then artist, then album), then a stable
+    // tiebreak. Not an ORDER BY over title/artist/album, which would sort by value.
     fun search(query: String, limit: Int): Flow<List<Track>>
     suspend fun upsertAll(tracks: List<Track>): ImportReport
     suspend fun countByFolder(folderId: FolderId): Int
@@ -116,7 +118,7 @@ interface PlaylistRepository {
 
 `removeTrack` takes the **entry** id. That single line is the schema correction from C-05 made visible in the interface: the first draft keyed playlists on `(playlist_id, track_id)` and could not represent the same song twice.
 
-**Search is normalised at write time, not at query time.** SQLite's `remove_diacritics 2` strips harakat; it does **not** fold the alef forms (أ إ آ ا), teh marbuta (ة/ه) or yeh (ي/ى). Searching a normalised query against unnormalised text therefore misses, which is the failure the Arabic requirement cannot afford. So `core:data` writes three normalised columns (`title_norm`, `artist_norm`, `album_norm`) through a pure function in `core:model` — the same function the web client uses — and FTS5 indexes those columns. `setting.norm_version` records the normaliser version; a version change forces a reindex migration rather than a silent mix of two normalisations.
+**Search is normalised at write time, not at query time.** SQLite's tokenizer does not fold Arabic harakat at any `remove_diacritics` setting, measured on 23 Dec on two independent builds and on both FTS4 and FTS5, and it does not fold the alef forms (أ إ آ ا), teh marbuta (ة/ه) or yeh (ي/ى) at all. Searching a plain query against unnormalised text therefore misses, which is the failure the Arabic requirement cannot afford. **The normaliser is not an optimisation and not a duplicate of work the tokenizer already does: it is the only thing making Arabic search work, and removing it as redundant breaks it while leaving every other check green.** So `core:data` writes three normalised columns (`title_norm`, `artist_norm`, `album_norm`) through a pure function in `core:model` — the same function the web client uses — and the index covers those columns. The engine is FTS4 rather than FTS5, because AOSP's framework SQLite ships FTS3 and FTS4 and disables extension loading, so an FTS5 schema would pass every JVM test and fail on the phone. `setting.norm_version` records the normaliser version; a version change forces a reindex migration rather than a silent mix of two normalisations. The search query joins the index back to `track` for the reason `DATABASE_SPEC.md` §3.1 gives: a raw match can return an index row whose track no longer exists, and the join is what stops the UI surfacing it.
 
 ### 5.2 Playback
 

@@ -34,6 +34,8 @@ DOCS = [
     'FINAL_SRS.md', 'UI_UX_SPEC.md', 'DEVELOPMENT_ROADMAP.md', 'TESTING_STRATEGY.md',
     'ACCEPTANCE_CRITERIA.md', 'AGENT_EXECUTION_GUIDE.md', 'DECISIONS_LOG.md', 'RISK_REGISTER.md',
     'P1_EXECUTION_PLAN.md', 'FEATURE_TRACEABILITY_MATRIX.md', 'README.md',
+    'P1_W0_BEHAVIOUR_SPEC.md', 'P1_C2_CORPUS_CAPTURE.md', 'P1_C3_MODEL_AND_UNIT_GATE.md',
+    'REVISION_REPORT.md',
 ]
 
 # Phrases that must appear somewhere in the package, with the document that owns them.
@@ -65,7 +67,7 @@ REQUIRED = [
     ('P1_EXECUTION_PLAN.md', 'greenfield', 'the greenfield direction'),
     ('P1_EXECUTION_PLAN.md', 'P1-C12', 'the last P1 checkpoint'),
     ('FEATURE_TRACEABILITY_MATRIX.md', 'New in 2.0', 'the New in 2.0 disposition'),
-    # The README is the first thing anyone reads and it is not one of the fourteen documents,
+    # The README is the first thing anyone reads and it is not one of the numbered documents,
     # so nothing read it until it was found stating twelve facts from before D-09. These pin
     # the ones canon can answer; the D-09 line and the open-decision count are left to the
     # decisions check, which covers them by id, and the revision count is left alone because
