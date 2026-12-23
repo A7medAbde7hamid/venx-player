@@ -129,7 +129,7 @@ tasks.register('checkUnits') {
         def problems = []
         def names = /(position|duration|seek|offset|elapsed|resume|startAt|endAt|progress|currentTime|totalTime)/
         def decl = ~/(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(Long|Int)\b/
-        def model = new File(venxRoot, 'core/model/src/commonMain/kotlin/com/venx/music/model/Time.kt')
+        def model = new File(venxRoot, 'core/model/src/commonMain/kotlin/com/venx/player/model/Time.kt')
         if (!model.isFile()) {
             problems << 'core/model/.../Time.kt is missing: the Ms and Sec types the gate requires do not exist'
         } else {

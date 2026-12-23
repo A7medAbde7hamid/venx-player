@@ -1,6 +1,6 @@
-package com.venx.music.playback
+package com.venx.player.playback
 
-import com.venx.music.model.TrackId
+import com.venx.player.model.TrackId
 import kotlinx.coroutines.flow.StateFlow
 
 /**

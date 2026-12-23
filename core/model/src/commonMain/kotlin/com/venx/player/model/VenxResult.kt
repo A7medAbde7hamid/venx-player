@@ -1,4 +1,4 @@
-package com.venx.music.model
+package com.venx.player.model
 
 /** INV-3: empty is not failed, and failed is not empty. */
 sealed interface VenxResult<out T> {

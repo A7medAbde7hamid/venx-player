@@ -1,6 +1,6 @@
-package com.venx.music.data
+package com.venx.player.data
 
-import com.venx.music.model.TrackId
+import com.venx.player.model.TrackId
 import kotlinx.coroutines.flow.Flow
 
 /** Contract only at P0 (FINAL_ARCHITECTURE.md 5.1). Implementation is P2. */

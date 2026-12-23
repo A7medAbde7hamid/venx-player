@@ -1,4 +1,4 @@
-package com.venx.music.design
+package com.venx.player.design
 
 /**
  * The three themes v1 ships (D-04). All three resolve to a generated Palette.

@@ -1,4 +1,4 @@
-package com.venx.music.testing
+package com.venx.player.testing
 
 import org.junit.Assert.assertTrue
 import org.junit.Test

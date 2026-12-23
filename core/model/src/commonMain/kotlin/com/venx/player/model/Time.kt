@@ -1,4 +1,4 @@
-package com.venx.music.model
+package com.venx.player.model
 
 /**
  * INV-2: milliseconds everywhere, with the unit in the type name. A bare Long
