@@ -22,7 +22,7 @@ enum class QueueOrigin { APP, MEDIA_NOTIFICATION, CONTROLLER, RESTORE }
 
 /** What the engine hands back. FINAL_ARCHITECTURE.md 5.2: prepared, ended, failed, position. */
 sealed interface EngineEvent {
-    data class Prepared(val prepared: Prepared) : EngineEvent
+    data class Prepared(val prepared: com.venx.player.playback.Prepared) : EngineEvent
     data class Ended(val generation: Long, val trackId: TrackId) : EngineEvent
     data class Failed(val trackId: TrackId, val code: String) : EngineEvent
     data class Position(val position: PositionMs) : EngineEvent
