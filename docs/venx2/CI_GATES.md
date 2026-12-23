@@ -1,8 +1,8 @@
 # VENX 2.0 — running the P0 gates
 
 ```bash
-# from the repository root, any machine with a JDK 17 and Gradle 8.x
-gradle -p tools/gates checkModules checkTokens checkUnits
+# from the repository root, any machine with a JDK 17: the build carries its own wrapper
+./gradlew -p tools/gates checkModules checkTokens checkUnits
 ```
 
 Expected on a clean tree:

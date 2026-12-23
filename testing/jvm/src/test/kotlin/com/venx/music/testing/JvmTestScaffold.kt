@@ -93,7 +93,13 @@ class JvmTestScaffold {
 
     @Test
     fun scaffold_declares_sixty_slots() {
-        val methods = JvmTestScaffold::class.java.declaredMethods.count { it.isAnnotationPresent(Test::class.java) }
-        assertTrue("expected 60 scaffold slots, found $methods", methods == EXPECTED_SLOTS)
+        // Count only the port slots (p01_...), never this method: a self-count
+        // that includes itself can never equal 60.
+        // containsMatchIn, not matches: matches() would demand the whole name be
+        // "pNN_", which no slot name is.
+        val slot = Regex("^p\\d{2}_")
+        val methods = JvmTestScaffold::class.java.declaredMethods
+            .filter { it.isAnnotationPresent(Test::class.java) && slot.containsMatchIn(it.name) }
+        assertTrue("expected 60 port slots, found ${methods.size}", methods.size == EXPECTED_SLOTS)
     }
 }

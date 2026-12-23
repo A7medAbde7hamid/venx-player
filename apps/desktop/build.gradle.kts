@@ -19,6 +19,8 @@ kotlin {
                 implementation(project(":core:diag"))
                 implementation(project(":core:design"))
                 implementation(compose.desktop.currentOs)
+                // Main.kt uses material3 Text; currentOs does not bring material3 with it.
+                implementation(compose.material3)
             }
         }
     }

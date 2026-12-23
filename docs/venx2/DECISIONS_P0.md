@@ -12,8 +12,17 @@ inside the phase; D-xx is a question for Ahmed.
 | **A-13** | The new build is a second, additive Gradle build at the repository root; the Capacitor app keeps `android/` | Hard rule: do not modify the existing application. The old app stays the rollback path and the parity reference | Merging the new modules into `android/settings.gradle`: rewrites a shipped build |
 | **A-14** | `apps:android` is always included in the root build, even where no SDK exists | A conditional module hides breakage. The cost is that the JVM modules cannot be compiled in an SDK-less environment, which is a machine limitation, not a design choice | Making the module optional via a property |
 
+## Closed as data (D-xx)
+
+| ID | Question | How it closed |
+|---|---|---|
+| **D-09** | Where are the AMOLED theme's token values? | The palette did not exist in the design pack either. It was derived from Ink, anchored at true black, with the surface ramp solved to keep Ink's contrast ratios (worst error 0.0054), and arrived as tokens 2.1.0 with its derivation script and contrast audit. The generator emits all three themes; no colour was invented in this repository |
+
 ## Open for Ahmed (D-xx)
 
 | ID | Question | Why it blocks | Cost of each option |
 |---|---|---|---|
-| **D-09** | Where are the AMOLED theme's token values? `UI_UX_SPEC.md` §2.1 defines AMOLED as a true-black variant of Ink but places its values in `VENX_NEW_VERSION_PLANNING/design/tokens.json`, which is not in the execution package | The token pipeline cannot emit the third v1 theme without them, and inventing colours would make the contrast audit (AC-26) meaningless | Supplying the design pack's `tokens.json`: minutes. Deriving AMOLED from Ink and re-auditing contrast: a small design task inside P4 |
+| **D-10** | Does tertiary text (`text-faint`) carry caption copy at the 3:1 tier, or move to 4.5:1? | Measured at caption size (13 px), `text-faint` fails 4.5:1: 3.49 ink, 4.03 amoled, 4.10 porcelain on `bg`; 2.78 / 3.21 / 3.96 on `surface-3`. If it carries copy, three themes ship a failing pair that AC-26 will record | Keeping the 3:1 tier: no colour changes, but `text-faint` may never carry meaning alone and the rule must be enforced in components. Raising it to 4.5:1 (`#8D8471` is the audit's 4:1 candidate): the gap to `text-muted` compresses and Ink changes, which is frozen by the 2.1.0 decision |
+| **D-11** | Is `line-strong` a divider or a boundary? | As a control boundary it fails 3:1 in all three themes: 1.50 ink, 1.48 amoled, 1.47 porcelain on `bg`; 1.60 / 1.70 / 1.46 on `surface-3`. Either the UI stops using it to bound controls, or it stops being quiet | Keep it quiet as a divider and forbid border-only controls (no colour change; a component rule). Raise the alpha to 0.37, composite `#5A5855`, which reaches 3:1 (every hairline gets visually heavier and Ink changes). Add an eleventh key `line-control` at 3:1 (one more token, a rule about which key is a boundary, and Ink gains a key) |
+
+Both options are the audit's, with its numbers; nothing here was re-derived.

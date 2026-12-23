@@ -1,11 +1,37 @@
+# Version set, with the constraint that forced each pin. Measured, not reasoned:
+# this set built :apps:android:assembleDebug and :testing:jvm:test green on
+# 23 December 2026, and generated the committed verification metadata.
+#
+#   Gradle 8.14.9      AGP 8.13.2 needs Gradle 8.13 or newer. The only wrapper
+#                      that existed in the tree was android/'s 8.2.1, which is
+#                      too old; this build now carries its own wrapper at 8.14.9.
+#   AGP 8.13.2         newest 8.x, and the ceiling for compileSdk 36. AGP 9.x is
+#                      excluded: it no longer exposes the BaseExtension the KMP
+#                      androidTarget() integration needs.
+#   Kotlin 2.5.0       the Compose Multiplatform release below is built against it.
+#   Compose MP 1.11.1  newest release tested to accept compileSdk 36 with AGP
+#                      8.13.2. 1.12.2 and 1.13.0 both demand compileSdk 37 with
+#                      AGP 9.1.0, which this build cannot use. The boundary
+#                      between 1.11.1 and 1.12.2 was NOT bisected: 1.11.1 is a
+#                      tested floor, not a proven maximum.
+#   compileSdk 36      the platform the build machine had installed; targetSdk 36,
+#                      minSdk 26.
+#   activity-compose 1.10.1  the ComponentActivity + setContent pair the Android
+#                      entry point needs.
+#   coroutines 1.10.2  stable release; required by core:data (Flow) and
+#                      core:playback (StateFlow), which do not compile without it.
+#   junit 4.13.2       the 60 tests being ported are JUnit 4 (android/app/src/test).
+
 [versions]
-kotlin = "2.5.0"
-compose = "1.13.0"
+activity = "1.10.1"
 agp = "8.13.2"
+compose = "1.11.1"
 coroutines = "1.10.2"
 junit = "4.13.2"
+kotlin = "2.5.0"
 
 [libraries]
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 junit = { module = "junit:junit", version.ref = "junit" }
