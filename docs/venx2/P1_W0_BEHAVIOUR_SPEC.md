@@ -21,7 +21,7 @@ Revision 2 fixes the ids against the matrix. **Two conventions are now explicit:
 
 W0 writes down what the product does, in terms a test can fail against. It is the input to the corpus, the tests and the UI port, and it is the phase's first deliverable because **in a rebuild, behaviour that is not written down is behaviour that gets invented**.
 
-**Scope rule, from the approval.** P1 is authorised on the **36 features the matrix puts in v1**. Four of those have a part that needs D-09 (F-02 genre and folder groupings, F-03 the favourites chip, F-07 the folder entry point, and F-10 Favourites, which has no requirement at all). Those parts are marked **pending D-09** and are **not specified as if they were decided**.
+**Scope rule.** P1 is authorised on the **36 features the matrix puts in v1**. Four of them had a part waiting on D-09: F-02's genre and folder groupings, F-03's favourites chip, F-07's folder entry point and F-10 Favourites. **D-09 was decided on 23 December** (main, on Ahmed's instruction — `DECISIONS_LOG.md` §2.1) and all four are now specified below, with FR-52 and AC-41 added for Favourites. Nothing in this document is pending a decision.
 
 **What W0 is not:** a design document (`UI_UX_SPEC.md`), a schema (`DATABASE_SPEC.md`), or a test plan (`TESTING_STRATEGY.md`). It states observable behaviour and the edge cases that decide pass or fail.
 
@@ -94,7 +94,10 @@ A feature is not specified until every field is filled. A field that says "obvio
 **Edge cases.** An empty library shows the empty state on every tab, not a spinner. A grouping with one item still renders as a list.
 **Persistence.** The last tab is remembered.
 **Not carried.** Per-tab rendering code paths; one parameterised query serves all five.
-**Pending D-09.** The **genre** and **folder** groupings have no requirement. They are specified as destinations only.
+**Decided 23 Dec (D-09).** Both groupings are in v1 and both are projections of the same data, not separate screens built twice.
+**Genre.** The key is the track's genre tag, trimmed and otherwise unmodified; a track with no genre sits in one bucket shown last, labelled in the user's language. Two spellings of one genre are two groups: the old app did not normalise genre names, and nothing in the corpus licenses inventing a merge rule. The genre screen lists its tracks sorted by artist.
+**Folder.** The key is the track's folder path; the screen shows the folder's own name, and when two folders share that name the parent component is shown beside it. A full path never appears on screen. The folder screen lists its tracks sorted by title.
+**Captured.** `library-cases` `lb-folders` records both, including the two folders named "Second" disambiguated by their parents.
 
 ### F-03 · Filter chips
 **Disposition** Redesigned · **FR-04** · **AC-04**
@@ -102,7 +105,7 @@ A feature is not specified until every field is filled. A field that says "obvio
 **Behaviour.** (1) Each chip shows a live count. (2) Selecting a chip filters the current tab. (3) Counts come from the same query as the list. (4) "Untagged" and "no cover" combine; "favourites" does not combine with them in v1.
 **Edge cases.** Zero-count chips are shown and disabled, never hidden — a user who expects a chip and cannot find it assumes the feature is broken.
 **Persistence.** Session only.
-**Pending D-09.** The **favourites** chip needs F-10.
+**Decided 23 Dec (D-09).** The favourites chip filters the surface it sits on to tracks whose favourite flag is set, and its count is the number of flagged tracks **in that surface's own scope**, not in the library. With nothing marked it shows 0 and stays in place rather than disappearing, so the row of chips does not move between sessions.
 
 ### F-04 · Sort
 **Disposition** Improved · **FR-04** · **AC-04** · **Corpus** `library-cases` LIB-07…LIB-09
@@ -133,7 +136,7 @@ A feature is not specified until every field is filled. A field that says "obvio
 **Disposition** Redesigned · **FR-04** · **AC-04**
 **Behaviour.** (1) An album, artist or genre opens a list of its tracks with a header (artwork, name, count). (2) Playing from a header sets the queue to that group from the tapped track. (3) Back returns to the previous tab with its scroll intact.
 **Edge cases.** A two-disc album orders by disc then track. An artist with one track still renders a header.
-**Pending D-09.** The **folder** entry point has no requirement; the genre grouping rule is the same open question as F-02.
+**Decided 23 Dec (D-09).** The folder entry point opens the folder grouping: folders sorted by name, each row showing its name, its parent when the name is ambiguous, and its track count; tapping one opens its tracks sorted by title. The genre entry point opens the genre grouping with the same shape, sorted by name, tracks sorted by artist. Both are the same detail screen driven by the grouping kind — one implementation, as the matrix requires.
 
 ### F-16 · Missing files
 **Disposition** Retained · **FR-08** · **AC-08** · **Corpus** `library-cases` LIB-10…LIB-12
@@ -150,6 +153,15 @@ A feature is not specified until every field is filled. A field that says "obvio
 **Edge cases.** A relative path resolving outside the music folders is still imported if the file exists. `#EXTINF` metadata is used for matching when present. A duplicate line creates a second entry.
 **Persistence.** The playlist and its entries.
 **Not carried.** PLS, XSPF and pasted lists — deferred parsers, each with its own tests.
+
+### F-10 · Favourites
+**Disposition** Retained · **FR-52** · **AC-41** · **Corpus** `library-cases` `lb-favourites`
+**Inputs.** The favourite control on the player, on a library row and on a queue row; the favourites chip.
+**Behaviour.** (1) The control toggles one boolean on one track. (2) The flag is a column on the track, not a second store, and there is no favourites playlist behind it. (3) The favourites list is the flagged tracks in library order — not most-recently-marked first, because there is no marked-at column and none is being added. (4) The chip's count is the number of flagged tracks in the surface it filters. (5) The flag survives a restart and is carried in the backup file.
+**Edge cases.** Marking from the queue marks the track, not the row: one track in two rows is one favourite. Unmarking from the favourites list removes the row from that list and does not stop playback if it is the row that is playing. A track removed from the library takes its flag with it, and restoring it from the backup restores the flag.
+**Persistence.** The track's favourite column; exported in the backup and reconciled on import.
+**Not carried.** A favourites playlist (the old app had none either) and a "recently favourited" sort, which would need a timestamp the schema does not carry.
+**Captured?** `lb-favourites` records the list order for a fixture with two flagged tracks.
 
 ### F-13 · Multi-select
 **Disposition** Retained · **FR-09** · **AC-09**
@@ -444,7 +456,7 @@ The catalogue is the part of the product where "one feature" hides seven behavio
 
 ## 9. What the four tranches show
 
-1. **Five sub-behaviours are blocked on D-09** (F-02 genre/folder, F-03 favourites chip, F-07 folder entry, F-10 entirely, and F-26's network lookup). Written as far as the requirements allow, no further.
+1. **D-09 was decided on 23 December** and its four sub-behaviours are written; the LRCLIB lookup in F-26 stays out of v1 by that decision.
 2. **F-04 and F-06 depend on one shared function** — the normaliser — and it must be the same code that writes the index. Specified separately they would have produced two normalisers and the "مكتبه" / "مكتبة" failure would have survived.
 3. **F-17 and F-31 pull in opposite directions on purpose**: the generation counter that makes stale callbacks inert would also discard the track gapless prepared, unless the prepared handle is bound to the next generation. The spec says both, in one place.
 4. **F-20's shuffle is data, not a dice roll.** The old app kept a permutation in memory (`player._order`) and lost it on restart; the new one persists it, which is what FR-14 and AC-14 require.
@@ -464,9 +476,32 @@ The catalogue is the part of the product where "one feature" hides seven behavio
 | 2 | **10 features** — F-17, F-18, F-19, F-20, F-23, F-24, F-27, F-28, F-30, F-31 | **Written** |
 | 3 | **6 features** — F-37, F-38, F-39, F-40, F-42, F-43 — plus FR-32, FR-33, FR-34a, FR-34b, FR-36, FR-37, FR-38 | **Written** |
 | 4 | **8 features** — F-25, F-26, F-44, F-45, F-46, F-47, F-48, F-50 — plus FR-45, FR-47, FR-48, FR-49, FR-50, FR-51 | **Written** |
-| **Total** | **35 features + 15 requirement-only behaviours** | **P1-C1 met for the authorised scope** |
-| Pending D-09 | F-02 (genre/folder), F-03 (favourites chip), F-07 (folder entry), F-10 (all of it), F-26 (network lookup) | not specified until he answers |
+| 5 | **1 feature** — F-10 Favourites — plus the F-02 groupings, the F-03 favourites chip and the F-07 folder entry | **Written after D-09 was decided, 23 Dec** |
+| **Total** | **36 features + 15 requirement-only behaviours** | **P1-C1 met in full** |
+| Still deferred by decision | F-26's network lookup (LRCLIB) | out of v1 by D-09; opt-in if it returns |
 
-**What this closes and what it does not.** P1-C1 asked that every in-scope feature have a written behaviour. That is now true for the 35 features with a requirement and the 15 behaviours that have no audited feature behind them. It is **not** true for the five pending sub-behaviours, and the document says so rather than papering over them.
+**What this closes.** P1-C1 asked that every in-scope feature have a written behaviour. With D-09 decided, that is true for all **36 features** and the 15 behaviours that have no audited feature behind them. The only behaviour still outside v1 is the LRCLIB lookup in F-26, and that is a decision, not a gap.
+
+---
+
+## 11. Queue and playback decisions taken on 23 December
+
+These come from the build side's queue and playback review (70 behaviours, each labelled by source) and are recorded as A-21 to A-26. Each is one sentence a tester can fail.
+
+| # | Rule | Source |
+|---|---|---|
+| 1 | **A launch restores the session**: the queue, the current row, its position, the shuffle order and the repeat mode come back as they were, and playback stays paused until asked | A-21 |
+| 2 | **Next on the last row with repeat off pauses the track at its end.** No rewind: the position stays where the track ended, and play starts that track again from 0:00 | A-22 |
+| 3 | **Previous above 3 s restarts the current row; at 3 s or less it plays the previous row; on the first row it restarts and never wraps; shuffled, it walks the permutation backwards** | A-23 |
+| 4 | **Play, pause, next, previous and seek accept any connected controller. Shuffle, speed and repeat accept only the app itself and its own notification**, identified by uid or by the platform's notification-controller flag, never by package name; a refusal is a permission error, counted | A-24, A-27, SR-22 |
+| 5 | **The app decides the order, the engine plays it.** The engine receives the queue already in play order and its own shuffle is off | A-25 |
+| 6 | **A track added while shuffle is on joins the permutation** at the position after the current row, so it plays in its turn | A-26 |
+| 7 | **The repeat control has three states in every surface**, including the widget and the notification | A-26 |
+| 8 | **The queue is topped up when five or fewer rows are ahead.** One number, in one place | A-26 |
+| 9 | **The end rule never reads a clock.** A real end advances whatever the track's length; only the track's identity decides whether an end has already been acted on | A-26, and the 1.2 s guard that stalls anything shorter |
+| 10 | **One permutation per selection.** Shuffling permutes once; the queue is not permuted again on the way in | A-26 |
+| 11 | **The queue sheet lists the play order** with the current row marked, not the array order | A-26 |
+
+**Captured, and now contradicted by a decision.** Two corpus cases record the legacy behaviour that rules 6 and 9 change: `q-insert-next` (an inserted row that plays) and the short-track stall that the corpus does not yet carry. The corpus is evidence of what the old app did, not a target: where a decision above differs, the decision wins and the case is marked as a recorded difference.
 
 **Next in P1:** P1-C2 — capture the corpus against this document. The harness is specified in §4 and the cases are named per feature above. After that, P1-C3…P1-C5 (contracts, schema, queue machine) are the first code, built against what is written here.

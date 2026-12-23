@@ -2,7 +2,7 @@
 
 **Document 4 of 12**
 Version 2.0-rev1 · 22 December 2026
-Owns: threat model, permissions, exposure, controls SR-01…SR-21. Cited by `FINAL_ARCHITECTURE.md` §13 and `ACCEPTANCE_CRITERIA.md`.
+Owns: threat model, permissions, exposure, controls SR-01…SR-22. Cited by `FINAL_ARCHITECTURE.md` §13 and `ACCEPTANCE_CRITERIA.md`.
 
 ---
 
@@ -79,7 +79,8 @@ Twenty controls. Status is honest: **exists** means it is in the current applica
 | **SR-17** | Download integrity | T1, T9 | Download to a temp file, enforce the size cap, then **sniff the bytes**: the file must parse as one of the supported containers (an MP4/OGG/FLAC/MP3/WAV signature the extractor recognises), and only then is it moved into place. A server's `Content-Type` is a claim, not evidence; an HTML error page labelled `audio/mpeg` is rejected here | planned (P4) | Tests with a truncated file, a wrong mime, and an HTML body labelled `audio/mpeg` — the last must be rejected |
 | **SR-18** | Web client hardening | T3 | No third-party scripts; CSP meta tag limiting script sources to the app's own; IndexedDB stays origin-scoped; no `eval` | planned (P7) | CSP review + a scan for `eval` |
 | **SR-19** | Build integrity | T7 | Release APK signed with a key held offline; no dynamic code loading; no self-update outside the store | exists | Signing config review |
-| **SR-20** | Security verification gate | all | Each control above has a named test in `TESTING_STRATEGY.md`; the release gate in `ACCEPTANCE_CRITERIA.md` requires SR-01…SR-19 and SR-21 to have a passing test or a documented exception | planned (P5) | The gate itself |
+| **SR-20** | Security verification gate | all | Each control above has a named test in `TESTING_STRATEGY.md`; the release gate in `ACCEPTANCE_CRITERIA.md` requires SR-01…SR-19, SR-21 and SR-22 to have a passing test or a documented exception | planned (P5) | The gate itself |
+| **SR-22** | Media-controller authorisation | T4 | Standard transport (play, pause, next, previous, seek) is open to any connected controller. The app's own commands, **shuffle, speed and repeat**, are allowed only when the caller's uid is the app's own or the platform identifies it as the app's media-notification controller; everything else is refused with `RESULT_ERROR_PERMISSION_DENIED` and counted. Identity is taken from the platform, never from a package name. The connect-time command set is **not** narrowed: the refusal happens where the command executes, because a narrowed set is rejected by the media stack | planned (P1) | `ControllerPolicyTest`-equivalent in the new tree: own uid allowed, notification controller allowed, another app refused, a privileged uid alone refused, and a caller presenting the app's package name with a different uid refused |
 | **SR-21** | Bounded media parsing | T1 | One parser per format family, and it is Media3's own extractors — no hand-written ID3, Vorbis-comment, FLAC-block or LRC parser in the new tree. Every parse runs under a byte cap, a declared-tag-size cap and a time limit; a parse failure marks **one file skipped** and never fails the scan; the file is not opened over the network; and the hostile fixture set (§T1) runs in CI | planned (P2) | `hostile-media` fixtures: oversized declared tag, truncated container, malformed UTF-16 in ID3, a 200 MB "MP3", an LRC with 10,000 timestamp lines — each must produce a skipped file and a live scan |
 
 **The count is deliberate:** 20 controls, of which 3 exist and verified, 6 are partial, and 11 are planned. A document that claimed all 20 were in place would be lying about a product that has not been rebuilt.
