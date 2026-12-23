@@ -3,7 +3,7 @@
 Four layers, each proving something different. A green run in one is never evidence for
 another.
 
-## 1. Page-side tests (`node --test tools/fixtures/*.test.mjs`, 58 tests)
+## 1. Page-side tests (`node --test tools/fixtures/*.test.mjs`, 58 tests at 0.2.270, 97 at `824e4d8`)
 
 Plain node, no browser. They cover the decisions that can be taken out of the page:
 the continuation and the tail hand-off (`continuation.test.mjs`, `handoff.test.mjs`), the
@@ -15,7 +15,7 @@ snapshots and the portable export.
 exist at 0.2.263, so it cannot run against the old code. What it proves is the rule, not
 that the old rule failed.
 
-## 2. JVM tests (`./gradlew testReleaseUnitTest`, 42 tests)
+## 2. JVM tests (`./gradlew testReleaseUnitTest`, 42 tests at 0.2.270, 60 at `824e4d8`)
 
 The pure-Java decisions, run for real on a JVM: `NativeQueue` (which rows survive, where
 playback starts, what happens at the last row), `TailStore` (generations, ownership,
