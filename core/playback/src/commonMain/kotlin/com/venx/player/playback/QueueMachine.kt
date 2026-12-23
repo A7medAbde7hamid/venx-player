@@ -9,40 +9,89 @@ import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.QueueState
 import com.venx.player.model.RepeatMode
+import com.venx.player.model.Track
 import com.venx.player.model.TrackId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.random.Random
 
 
+/** Who asked for a queue change. FINAL_ARCHITECTURE.md 5.2 passes this with set and jumpTo. */
+enum class QueueOrigin { APP, MEDIA_NOTIFICATION, CONTROLLER, RESTORE }
+
+
+/** What the engine hands back. FINAL_ARCHITECTURE.md 5.2: prepared, ended, failed, position. */
+sealed interface EngineEvent {
+    data class Prepared(val prepared: Prepared) : EngineEvent
+    data class Ended(val generation: Long, val trackId: TrackId) : EngineEvent
+    data class Failed(val trackId: TrackId, val code: String) : EngineEvent
+    data class Position(val position: PositionMs) : EngineEvent
+}
+
+
+/** The engine's answer to prepare(). It carries the length, which R2 needs. */
+data class Prepared(val track: TrackId, val duration: DurationMs)
+
+
+/** Why a transition happened. Named so a test can say which rule moved the queue. */
+enum class QueueTransitionReason { SET, PLAY, PAUSE, SEEK, NEXT, PREVIOUS, JUMP, ENDED, SHUFFLE, REPEAT, SPEED, INSERT }
+
+
+/** One decided change to the queue: the state after it, and the playhead with it. */
+data class QueueTransition(
+    val reason: QueueTransitionReason,
+    val state: QueueState,
+    val position: PositionMs,
+)
+
+
+/**
+ * The single writer. FINAL_ARCHITECTURE.md 5.2 keeps it internal to
+ * core:playback so no other module can obtain a second writer.
+ */
+internal interface QueueWriter {
+    fun apply(transition: QueueTransition): QueueState
+}
+
+
 /**
  * The queue state machine (P1-C5).
  *
  * It owns play order and every transition: next, previous, track end, wrapping
- * and restore. The engine is handed a queue that is already in play order and
+ * and insert. The engine is handed a queue that is already in play order and
  * its own shuffle stays off, so there is one owner of the order and not two.
  *
  * The rules and the numbered cases are docs/venx2/P1_QUEUE_STATE_MACHINE.md;
  * the case numbers in the comments below are that document's cases.
  */
 class QueueMachine(
-    saved: QueueState? = null,
-    savedPosition: PositionMs = PositionMs(0),
     private val appUid: Int = 0,
     private val random: Random = Random.Default,
 ) : Queue {
 
 
-    private var stateValue: QueueState =
-        if (saved == null) emptyState() else saved.copy(playing = false)
-    private var positionValue: PositionMs = if (saved == null) PositionMs(0) else savedPosition
+    private var stateValue: QueueState = emptyState()
+    private var positionValue: PositionMs = PositionMs(0)
     private var durationValue: DurationMs = DurationMs(0)
     private var generationValue: Long = 0
     private var endedGeneration: Long = -1
     private var endedTrack: TrackId? = null
     private var rejectionValue: Int = 0
     private var speedValue: PlaybackRate = PlaybackRate(1f)
-    private val currentFlow = MutableStateFlow(stateValue.current)
+    private var reasonValue: QueueTransitionReason? = null
+    private val currentFlow = MutableStateFlow<TrackId?>(null)
+
+
+    /**
+     * R1 restore is deliberately not implemented yet.
+     *
+     * Restoring needs the shared type PlaybackSession(state: QueueState,
+     * position: PositionMs), which is landing in core:model and is not in
+     * aa216d4. Until it is, there is no restore entry point here: a local
+     * (QueueState, PositionMs) pair would be a copy of a shared type, which is
+     * exactly what the model exists to prevent. Cases 1.1, 1.2, 1.3 and 2.3 are
+     * therefore not covered by QueueMachineTest yet.
+     */
 
 
     /** INV-1: the single queue owner reports its current row. */
@@ -74,48 +123,79 @@ class QueueMachine(
     val shuffle: Boolean get() = stateValue.shuffle
 
 
-    /**
-     * The engine has loaded a row: the machine learns its length (R2 needs the
-     * end of the track) and starts a new playback instance (R9).
-     */
-    fun onTrackLoaded(duration: DurationMs) {
-        durationValue = duration
-        generationValue += 1
-        endedTrack = null
+    /** The last transition the machine decided, for tests and diagnostics. */
+    val lastReason: QueueTransitionReason? get() = reasonValue
+
+
+    /** R1's snapshot, once restore can be built: what the persister writes. */
+    suspend fun snapshot(): QueueState = stateValue
+
+
+    /** FINAL_ARCHITECTURE.md 5.2: load a queue and start at a row. */
+    fun set(tracks: List<Track>, startAt: QueueIndex, origin: QueueOrigin): Track? {
+        if (tracks.isEmpty() || startAt.value !in tracks.indices) return null
+        val rows = tracks.indices.map { QueueIndex(it) }
+        val state = QueueState(
+            queue = tracks.map { it.id },
+            index = startAt,
+            order = PlaybackOrder(rows),
+            orderPosition = OrderPosition(startAt.value),
+            shuffle = false,
+            repeat = stateValue.repeat,
+            playing = false,
+            loading = false,
+        )
+        durationValue = tracks[startAt.value].duration
+        writer.apply(QueueTransition(QueueTransitionReason.SET, state, PositionMs(0)))
+        return state.current
     }
 
 
-    /** The engine reporting progress. */
-    fun onPositionChanged(position: PositionMs) {
-        positionValue = clampToTrack(position)
+    /** FINAL_ARCHITECTURE.md 5.2: move to a row of the queue. */
+    fun jumpTo(row: QueueIndex, origin: QueueOrigin): Track? {
+        val slot = stateValue.order.positionOf(row) ?: return null
+        moveTo(slot.value, QueueTransitionReason.JUMP)
+        return stateValue.current
+    }
+
+
+    /** What the engine reports: prepared, ended, failed, position. */
+    fun onEngineEvent(event: EngineEvent) {
+        when (event) {
+            is EngineEvent.Prepared -> {
+                durationValue = event.prepared.duration
+                generationValue += 1
+                endedTrack = null
+            }
+            is EngineEvent.Ended -> onTrackEnded(event.generation, event.trackId)
+            is EngineEvent.Failed -> Unit
+            is EngineEvent.Position -> positionValue = clampToTrack(event.position)
+        }
     }
 
 
     /**
-     * R1 and 1.2: playback starts here and nowhere else. A restored machine is
-     * paused, so nothing plays until this is called.
+     * R1 and 1.2: playback starts here and nowhere else.
      *
      * R4: any connected controller may play.
      */
     fun play(uid: Int = -1, isMediaNotification: Boolean = false) {
         if (stateValue.queue.isEmpty()) return
         if (isAtEnd()) positionValue = PositionMs(0)
-        stateValue = stateValue.copy(playing = true)
-        currentFlow.value = stateValue.current
+        writer.apply(QueueTransition(QueueTransitionReason.PLAY, stateValue.copy(playing = true), positionValue))
     }
 
 
     /** R4: any connected controller may pause. */
     fun pause(uid: Int = -1, isMediaNotification: Boolean = false) {
-        stateValue = stateValue.copy(playing = false)
-        currentFlow.value = stateValue.current
+        writer.apply(QueueTransition(QueueTransitionReason.PAUSE, stateValue.copy(playing = false), positionValue))
     }
 
 
-    /** R4: any connected controller may seek. */
-    fun seek(to: PositionMs, uid: Int = -1, isMediaNotification: Boolean = false) {
+    /** R4: any connected controller may seek. Typed, never a bare number. */
+    fun seekTo(at: PositionMs, uid: Int = -1, isMediaNotification: Boolean = false) {
         if (stateValue.queue.isEmpty()) return
-        positionValue = clampToTrack(to)
+        writer.apply(QueueTransition(QueueTransitionReason.SEEK, stateValue, clampToTrack(at)))
     }
 
 
@@ -126,19 +206,24 @@ class QueueMachine(
      *
      * R5: with any other repeat mode the machine decides the wrapping.
      */
-    fun next(uid: Int = -1, isMediaNotification: Boolean = false) {
-        if (stateValue.queue.isEmpty()) return
+    fun next(origin: QueueOrigin = QueueOrigin.APP): Track? {
+        if (stateValue.queue.isEmpty()) return null
         if (atEndOfOrder()) {
             if (stateValue.repeat == RepeatMode.OFF) {
-                positionValue = durationValue
-                stateValue = stateValue.copy(playing = false)
-                currentFlow.value = stateValue.current
-                return
+                writer.apply(
+                    QueueTransition(
+                        QueueTransitionReason.NEXT,
+                        stateValue.copy(playing = false),
+                        durationValue,
+                    ),
+                )
+                return stateValue.current
             }
-            moveTo(0)
-            return
+            moveTo(0, QueueTransitionReason.NEXT)
+            return stateValue.current
         }
-        moveTo(stateValue.orderPosition.value + 1)
+        moveTo(stateValue.orderPosition.value + 1, QueueTransitionReason.NEXT)
+        return stateValue.current
     }
 
 
@@ -148,14 +233,15 @@ class QueueMachine(
      * restarts that row and never wraps, whatever the repeat mode. With shuffle
      * on it walks the shuffle order backwards.
      */
-    fun previous(uid: Int = -1, isMediaNotification: Boolean = false) {
-        if (stateValue.queue.isEmpty()) return
+    fun previous(origin: QueueOrigin = QueueOrigin.APP): Track? {
+        if (stateValue.queue.isEmpty()) return null
         val atFirstRow = stateValue.orderPosition.value == 0
         if (atFirstRow || positionValue.value > PREVIOUS_RESTART_THRESHOLD.value) {
-            positionValue = PositionMs(0)
-            return
+            writer.apply(QueueTransition(QueueTransitionReason.PREVIOUS, stateValue, PositionMs(0)))
+            return stateValue.current
         }
-        moveTo(stateValue.orderPosition.value - 1)
+        moveTo(stateValue.orderPosition.value - 1, QueueTransitionReason.PREVIOUS)
+        return stateValue.current
     }
 
 
@@ -169,22 +255,30 @@ class QueueMachine(
         endedTrack = trackId
         if (stateValue.queue.isEmpty()) return
         if (stateValue.repeat == RepeatMode.ONE) {
-            positionValue = PositionMs(0)
-            stateValue = stateValue.copy(playing = true)
-            currentFlow.value = stateValue.current
+            writer.apply(
+                QueueTransition(
+                    QueueTransitionReason.ENDED,
+                    stateValue.copy(playing = true),
+                    PositionMs(0),
+                ),
+            )
             return
         }
         if (atEndOfOrder()) {
             if (stateValue.repeat == RepeatMode.ALL) {
-                moveTo(0)
+                moveTo(0, QueueTransitionReason.ENDED)
             } else {
-                positionValue = durationValue
-                stateValue = stateValue.copy(playing = false)
-                currentFlow.value = stateValue.current
+                writer.apply(
+                    QueueTransition(
+                        QueueTransitionReason.ENDED,
+                        stateValue.copy(playing = false),
+                        durationValue,
+                    ),
+                )
             }
             return
         }
-        moveTo(stateValue.orderPosition.value + 1)
+        moveTo(stateValue.orderPosition.value + 1, QueueTransitionReason.ENDED)
     }
 
 
@@ -203,8 +297,13 @@ class QueueMachine(
             PlaybackOrder(identityRows())
         }
         val slot = order.positionOf(stateValue.index) ?: OrderPosition(0)
-        stateValue = stateValue.copy(order = order, orderPosition = slot, shuffle = on)
-        currentFlow.value = stateValue.current
+        writer.apply(
+            QueueTransition(
+                QueueTransitionReason.SHUFFLE,
+                stateValue.copy(order = order, orderPosition = slot, shuffle = on),
+                positionValue,
+            ),
+        )
         return true
     }
 
@@ -212,7 +311,7 @@ class QueueMachine(
     /** R7 with 4.9: repeat has three states everywhere and is app-only. */
     fun setRepeat(uid: Int, isMediaNotification: Boolean, mode: RepeatMode): Boolean {
         if (!maySetAppOnlyCommand(uid, isMediaNotification)) return false
-        stateValue = stateValue.copy(repeat = mode)
+        writer.apply(QueueTransition(QueueTransitionReason.REPEAT, stateValue.copy(repeat = mode), positionValue))
         return true
     }
 
@@ -221,6 +320,7 @@ class QueueMachine(
     fun setSpeed(uid: Int, isMediaNotification: Boolean, rate: PlaybackRate): Boolean {
         if (!maySetAppOnlyCommand(uid, isMediaNotification)) return false
         speedValue = rate
+        writer.apply(QueueTransition(QueueTransitionReason.SPEED, stateValue, positionValue))
         return true
     }
 
@@ -246,8 +346,13 @@ class QueueMachine(
         } else {
             PlaybackOrder(stateValue.order.rows + row)
         }
-        stateValue = stateValue.copy(queue = stateValue.queue + track, order = order)
-        currentFlow.value = stateValue.current
+        writer.apply(
+            QueueTransition(
+                QueueTransitionReason.INSERT,
+                stateValue.copy(queue = stateValue.queue + track, order = order),
+                positionValue,
+            ),
+        )
     }
 
 
@@ -275,11 +380,30 @@ class QueueMachine(
     fun engineQueue(): List<TrackId> = tracksInPlayOrder()
 
 
-    private fun moveTo(slot: Int) {
-        val row = stateValue.order.rowAt(OrderPosition(slot)) ?: return
-        positionValue = PositionMs(0)
-        stateValue = stateValue.copy(index = row, orderPosition = OrderPosition(slot))
+    /** The single point where queue state changes, so there is one writer. */
+    private val writer: QueueWriter = object : QueueWriter {
+        override fun apply(transition: QueueTransition): QueueState = commit(transition)
+    }
+
+
+    private fun commit(transition: QueueTransition): QueueState {
+        stateValue = transition.state
+        positionValue = transition.position
+        reasonValue = transition.reason
         currentFlow.value = stateValue.current
+        return stateValue
+    }
+
+
+    private fun moveTo(slot: Int, reason: QueueTransitionReason) {
+        val row = stateValue.order.rowAt(OrderPosition(slot)) ?: return
+        writer.apply(
+            QueueTransition(
+                reason,
+                stateValue.copy(index = row, orderPosition = OrderPosition(slot)),
+                PositionMs(0),
+            ),
+        )
     }
 
 
