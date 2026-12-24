@@ -1,4 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="Venx Player" />
+
+    <!-- Android 13 and up: audio only. Below 13: the storage permission that still
+         covers MediaStore audio reads, capped so it is not requested on 13+. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <application android:label="Venx Player">
+        <activity
+            android:name="com.venx.player.android.MainActivity"
+            android:exported="true"
+            android:label="Venx Player">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

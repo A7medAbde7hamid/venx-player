@@ -1,0 +1,56 @@
+package com.venx.player.android
+
+import android.content.Context
+import com.venx.player.model.QueueState
+import com.venx.player.model.Track
+import com.venx.player.model.TrackId
+import com.venx.player.playback.PlaybackController
+import com.venx.player.playback.QueueMachine
+import com.venx.player.playback.QueueStore
+import com.venx.player.playback.SessionPersister
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The app's one of each: the queue machine, the engine behind it, the controller that
+ * joins them, and the store that survives the process (P1-C13, P1-C7).
+ *
+ * [start] is the launch order and it matters: the controller subscribes to the engine
+ * before anything is prepared, the saved session is applied through the machine's own
+ * gate, and only then does the persister begin writing. Restoring after a command would
+ * overwrite what the user asked for; persisting before the restore would overwrite the
+ * session with the empty queue a launch starts from.
+ */
+class AppGraph(context: Context, private val scope: CoroutineScope) {
+
+    private val machine = QueueMachine()
+    private val engine = Media3AudioEngine(context, scope)
+    private val tracks = ConcurrentHashMap<TrackId, Track>()
+
+    // The interface core:data's SQLDelight store also satisfies; see FileQueueStore for
+    // why this slice persists to a file instead.
+    val store: QueueStore = FileQueueStore(context)
+    val controller = PlaybackController(machine, engine, { id -> tracks[id] }, scope)
+    val persister = SessionPersister(machine, store, scope)
+
+    /** What the screen renders. */
+    val state: StateFlow<QueueState> get() = machine.state
+
+    /** Rows resolved by [remember] so the controller can prepare what the list shows. */
+    fun remember(list: List<Track>) {
+        list.forEach { tracks[it.id] = it }
+    }
+
+    suspend fun start() {
+        controller.start()
+        controller.restore(store.load() ?: QueueMachine.emptySession())
+        persister.start()
+    }
+
+    fun stop() {
+        persister.stop()
+        controller.stop()
+        engine.release()
+    }
+}
