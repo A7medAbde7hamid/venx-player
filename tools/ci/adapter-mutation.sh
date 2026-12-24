@@ -9,21 +9,26 @@
 # The mutation zeroes the generation the adapter stores at prepare. Two tests in the
 # contract suite assert on that generation, so the rule this job scores by is: the run
 # failed, and every test that failed is one of them. The set is named here, in the
-# script, so the rule can be read and argued with instead of being inferred from a
-# sentence in a log nobody can open.
+# script, so the rule can be read and argued with.
+#
+# The verdict is read from the JUnit XML AGP writes, never from Gradle's console text.
+# The console text is for humans and it changes shape - the same job printed the test
+# name and FAILED on one line in one run and on two lines in the next, and a console
+# parser threw away a real catch for that reason twice. The capture is still printed
+# below, because it is what a person reads when the verdict is surprising.
 #
 # Exit codes, because they are the result this job reports:
 #   3  the break was never applied - the run measured the unmutated adapter, so nothing
 #   1  the break was applied and the suite still passed - the mutation survived
-#   2  the run died before reaching a test result, or failed something that is not
-#      generation-dependent - a build, emulator or infrastructure failure, or a test
-#      failing for a reason this mutation does not explain
+#   2  no test result to score: the run died before writing results, or it failed
+#      something that is not generation-dependent
 #   0  the break was applied and every failing test is one that asserts on the generation
 set -u
 
 ADAPTER="apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt"
 ORIGINAL="this.generation = generation"
 MUTANT="this.generation = 0L"
+RESULTS_DIR="apps/android/build/outputs/androidTest-results"
 
 # Every test in the shared contract suite that asserts on the generation. Adding a test
 # that checks the generation means adding it here; a failure that is not in this list is
@@ -44,8 +49,8 @@ status=$?
 
 # The failure text goes to stdout as well as to the log. Sealing the one piece of
 # evidence that settles "was that a catch" inside an artifact nobody can open is what
-# made the last two rounds of this question cost a conversation each.
-echo "----- captured failure output (full log in mutation.log) -----"
+# made earlier rounds of this question cost a conversation each.
+echo "----- captured console output (full log in mutation.log) -----"
 grep -E -A 12 "FAILED|AssertionError" mutation.log | head -80
 echo "-------------------------------------------------------------"
 
@@ -55,14 +60,26 @@ if [ "${status}" -eq 0 ]; then
   exit 1
 fi
 
-# Which tests actually failed, by name, from Gradle's own per-test lines.
-failed=$(grep -E "^[^ ]+ > [A-Za-z0-9_]+.* FAILED$" mutation.log \
-  | sed -E 's/^[^>]*> ([A-Za-z0-9_]+).*/\1/' | sort -u | tr '\n' ' ')
+# The verdict comes from the JUnit XML, not from the text above.
+parsed=$(python3 tools/ci/failing-tests.py "${RESULTS_DIR}")
+parse_status=$?
+echo "----- failing tests, from the JUnit XML -----"
+printf '%s\n' "${parsed}"
+echo "---------------------------------------------"
+
+if [ "${parse_status}" -ne 0 ]; then
+  echo "NO TEST RESULT: no readable JUnit XML under ${RESULTS_DIR}."
+  echo "The run failed before it produced a result to score - build, emulator or infrastructure."
+  exit 2
+fi
+
+# awk, not cut: an empty parse leaves one empty line behind, and " " is not "empty" to
+# the test below - which scored a catch on a run where nothing failed.
+failed=$(printf '%s\n' "${parsed}" | awk -F'\t' 'NF && $1 != "" {print $1}' | sort -u | tr '\n' ' ')
 
 if [ -z "${failed}" ]; then
-  echo "RUN DID NOT REACH A TEST RESULT: non-zero exit, but no test is reported as failed."
-  echo "This is a build, emulator or infrastructure failure, not a caught mutation."
-  grep -E "FAILED|error:|Exception|What went wrong" mutation.log | head -30
+  echo "NO TEST RESULT: the XML is there and no test in it failed, yet the run failed."
+  echo "That is a build, emulator or infrastructure failure, not a caught mutation."
   exit 2
 fi
 

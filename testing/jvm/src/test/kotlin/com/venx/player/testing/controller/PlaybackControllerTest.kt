@@ -16,7 +16,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -33,6 +32,7 @@ import kotlin.random.Random
 class PlaybackControllerTest {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val SETTLE_MS = 150L
     private val tracks = listOf(track("a"), track("b"), track("c"))
 
     @After fun tearDown() = scope.cancel()
@@ -49,7 +49,9 @@ class PlaybackControllerTest {
         val controller = controller(machine, engine)
         controller.start()
         assertTrue("the gate starts closed", machine.restoring)
-        delay(100)
+        // Negative check: nothing prepared before the gate opens. A settle window is the
+        // only way to look for something that must not happen.
+        delay(SETTLE_MS)
         assertEquals("nothing is prepared before the gate opens", emptyList<Any>(), engine.prepares)
         controller.stop()
     }
@@ -61,7 +63,7 @@ class PlaybackControllerTest {
         val controller = controller(machine, engine)
         controller.start()
         controller.set(tracks, QueueIndex(1), QueueOrigin.App)
-        delay(100)
+        awaitPrepares(engine, 1)
         assertEquals("one prepare, for the row the queue started on", listOf(TrackId("b") to machine.generation), engine.prepares)
         controller.stop()
     }
@@ -73,13 +75,15 @@ class PlaybackControllerTest {
         val controller = controller(machine, engine)
         controller.start()
         controller.set(tracks, QueueIndex(0), QueueOrigin.App)
-        delay(100)
+        awaitPrepares(engine, 1)
         val first = engine.prepares.toList()
 
         // the engine reports the end of the row it was prepared for
         engine.emitEnded()
-        withTimeout(5_000) { while (engine.prepares.size < 2) delay(10) }
-        delay(100)
+        awaitPrepares(engine, 2)
+        // The "and no more" half is a negative check and needs a settle window: a repeat
+        // that never comes cannot be waited for. This can only pass early, never fail late.
+        delay(SETTLE_MS)
 
         assertEquals("a second prepare, and no more", 2, engine.prepares.size)
         assertEquals("the row that ended", TrackId("a"), first.single().first)
@@ -96,10 +100,21 @@ class PlaybackControllerTest {
         controller.start()
         val session = PlaybackSession(machine.state.value.copy(), PositionMs(0))
         controller.restore(session)
-        delay(100)
+        delay(SETTLE_MS)
         assertTrue("a restore opens the gate", !machine.restoring)
         assertTrue("a restored session with no current row prepares nothing", engine.prepares.isEmpty())
         controller.stop()
+    }
+
+    /**
+     * Waits until the engine has been asked to prepare [count] times, or the timeout
+     * expires - then the assertion that follows says what did not happen. A fixed sleep
+     * here is what made this suite go red on a loaded runner while the same commit was
+     * green on an idle one: 100 ms is a claim about the machine, not about the code.
+     */
+    private suspend fun awaitPrepares(engine: FakeAudioEngine, count: Int, timeoutMs: Long = 10_000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (engine.prepares.size < count && System.currentTimeMillis() < deadline) delay(5)
     }
 
     private fun track(id: String) = Track(
