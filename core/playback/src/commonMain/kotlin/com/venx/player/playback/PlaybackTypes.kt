@@ -48,6 +48,8 @@ sealed interface QueueTransition {
     data class Repeat(val mode: RepeatMode, val uid: Int, val isMediaNotification: Boolean) : QueueTransition
     data class Speed(val rate: PlaybackRate, val uid: Int, val isMediaNotification: Boolean) : QueueTransition
     data class Insert(val track: Track, val origin: QueueOrigin) : QueueTransition
+    data class Remove(val index: QueueIndex, val origin: QueueOrigin) : QueueTransition
+    data class Clear(val origin: QueueOrigin) : QueueTransition
 }
 
 

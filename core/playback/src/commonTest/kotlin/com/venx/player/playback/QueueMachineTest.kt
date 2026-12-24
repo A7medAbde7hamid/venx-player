@@ -984,4 +984,102 @@ class QueueMachineTest {
                 ", paths tried: " + tried.joinToString(", "),
         )
     }
+
+    // ---- R12: removing a row, and the two C3 findings it closes ----
+
+    @Test
+    fun r12_removingARowBeforeTheCurrentOneKeepsTheSameTrackCurrent() {
+        val machine = machineOf(listOf("a", "b", "c", "d"), firstRow = 2)
+        assertTrue(ok(machine.remove(QueueIndex(0), QueueOrigin.App)))
+        assertEquals(listOf("b", "c", "d").map(::TrackId), machine.state.value.queue)
+        assertEquals("the row that was current is still current", TrackId("c"), machine.state.value.current)
+        assertEquals("its row index moved down with it", 1, machine.state.value.index.value)
+    }
+
+    @Test
+    fun r12_thePlayOrderNeverNamesARowThatIsGone() {
+        // C3 finding 1: a recorded order outlived the queue it described. The order here
+        // is rebuilt from the one in force, so it always covers exactly the rows that exist.
+        val machine = machineOf(listOf("a", "b", "c", "d"))
+        machine.setShuffle(appUid, false, true)
+        val before = machine.state.value.order.rows.map { it.value }
+        assertTrue(ok(machine.remove(QueueIndex(2), QueueOrigin.App)))
+
+        val order = machine.state.value.order.rows.map { it.value }
+        assertEquals("the order is a permutation of the rows that remain", machine.state.value.queue.indices.toList(), order.sorted())
+        assertEquals("the removed row is not in the order", before.size - 1, order.size)
+        assertTrue("no order row points outside the queue", order.all { it in machine.state.value.queue.indices })
+    }
+
+    @Test
+    fun r12_removingTheCurrentRowMakesTheRowThatTakesItsPlaceCurrent() {
+        // C3 finding 2 and D-13: the removed row is never left current, and playback
+        // continues into the row that takes its place.
+        val machine = machineOf(listOf("a", "b", "c", "d"), firstRow = 2)
+        machine.play()
+        val generationBefore = machine.generation
+        assertTrue(ok(machine.remove(QueueIndex(2), QueueOrigin.App)))
+
+        assertEquals(TrackId("d"), machine.state.value.current)
+        assertEquals("the row that took its place is current", 2, machine.state.value.index.value)
+        assertTrue("a fresh generation is minted so the new row is prepared", machine.generation > generationBefore)
+        assertTrue("playback continues", machine.state.value.playing)
+        assertEquals("the playhead starts the new row", PositionMs(0), machine.position)
+    }
+
+    @Test
+    fun r12_removingTheLastRowOfTheQueueEmptiesItAndStopsPlayback() {
+        val machine = machineOf(listOf("a"))
+        machine.play()
+        val result = machine.remove(QueueIndex(0), QueueOrigin.App)
+        assertTrue("removing the only row is carried out", ok(result))
+        assertEquals(null, (result as VenxResult.Ok).value)
+        assertTrue(machine.state.value.queue.isEmpty())
+        assertTrue("nothing is playing", !machine.state.value.playing)
+        assertEquals(PositionMs(0), machine.position)
+    }
+
+    @Test
+    fun r12_removingARowAfterTheCurrentOneChangesNothingAboutTheCurrentRow() {
+        val machine = machineOf(listOf("a", "b", "c"), firstRow = 0)
+        val generationBefore = machine.generation
+        assertTrue(ok(machine.remove(QueueIndex(2), QueueOrigin.App)))
+        assertEquals(TrackId("a"), machine.state.value.current)
+        assertEquals("no new generation: the current row did not change", generationBefore, machine.generation)
+    }
+
+    @Test
+    fun r12_removeRefusesARowOutsideTheQueueAndWhileRestoring() {
+        val machine = machineOf(listOf("a", "b"))
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(machine.remove(QueueIndex(9), QueueOrigin.App)))
+        assertEquals(2, machine.state.value.queue.size)
+
+        val restoring = QueueMachine(appUid, Random(7))
+        assertEquals(ErrorCode.IO, code(restoring.remove(QueueIndex(0), QueueOrigin.App)))
+    }
+
+    // ---- R13: clearing the queue ----
+
+    @Test
+    fun r13_clearEmptiesTheQueueAndKeepsShuffleAndRepeat() {
+        val machine = machineOf(listOf("a", "b", "c"), firstRow = 1)
+        machine.play()
+        assertTrue(ok(machine.setRepeat(appUid, false, RepeatMode.ALL)))
+        assertTrue(ok(machine.setShuffle(appUid, false, true)))
+
+        assertTrue(ok(machine.clear(QueueOrigin.App)))
+
+        assertTrue("the queue is empty", machine.state.value.queue.isEmpty())
+        assertTrue("the order is empty too", machine.state.value.order.rows.isEmpty())
+        assertTrue("nothing is playing", !machine.state.value.playing)
+        assertEquals(PositionMs(0), machine.position)
+        assertEquals("repeat is a mode, not queue contents", RepeatMode.ALL, machine.state.value.repeat)
+        assertTrue("shuffle is a mode, not queue contents", machine.state.value.shuffle)
+    }
+
+    @Test
+    fun r13_clearRefusesWhileRestoring() {
+        val restoring = QueueMachine(appUid, Random(7))
+        assertEquals(ErrorCode.IO, code(restoring.clear(QueueOrigin.App)))
+    }
 }

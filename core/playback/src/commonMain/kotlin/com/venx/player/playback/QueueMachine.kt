@@ -241,6 +241,25 @@ class QueueMachine(
     }
 
 
+    override fun remove(index: QueueIndex): VenxResult<Track?> = remove(index, QueueOrigin.App)
+
+    fun remove(index: QueueIndex, origin: QueueOrigin): VenxResult<Track?> {
+        if (!gateOpenValue) return refused(ErrorCode.IO, "queue restoring")
+        if (index.value !in stateValue.queue.indices) {
+            return refused(ErrorCode.INVALID_ARGUMENT, "remove: row outside the queue")
+        }
+        writer.apply(QueueTransition.Remove(index, origin))
+        return VenxResult.Ok(trackAt(stateValue.index))
+    }
+
+    override fun clear(): VenxResult<Unit> = clear(QueueOrigin.App)
+
+    fun clear(origin: QueueOrigin): VenxResult<Unit> {
+        if (!gateOpenValue) return refused(ErrorCode.IO, "queue restoring")
+        writer.apply(QueueTransition.Clear(origin))
+        return VenxResult.Ok(Unit)
+    }
+
     /** What the engine reports: prepared, ended, failed, position. */
     fun onEngineEvent(event: EngineEvent) {
         when (event) {
@@ -387,6 +406,23 @@ class QueueMachine(
             }
             is QueueTransition.Repeat -> commit(stateValue.copy(repeat = transition.mode), positionValue)
             is QueueTransition.Speed -> speedValue = transition.rate
+            is QueueTransition.Remove -> reduceRemove(transition)
+            is QueueTransition.Clear -> {
+                rowTracks = emptyList()
+                durationValue = DurationMs(0)
+                // R13: repeat and shuffle are modes and survive; the queue does not.
+                commit(
+                    stateValue.copy(
+                        queue = emptyList(),
+                        index = QueueIndex(0),
+                        order = PlaybackOrder(emptyList()),
+                        orderPosition = OrderPosition(0),
+                        playing = false,
+                        loading = false,
+                    ),
+                    PositionMs(0),
+                )
+            }
             is QueueTransition.Insert -> {
                 val row = QueueIndex(stateValue.queue.size)
                 val order = if (stateValue.shuffle) {
@@ -403,6 +439,55 @@ class QueueMachine(
         return stateValue
     }
 
+
+    /**
+     * R12 and the two C3 findings, in one place.
+     *
+     * The play order is rebuilt from the order in force - the removed row dropped and the
+     * gap it left closed in every row after it - so the order can never name a row that is
+     * gone (finding 1). The removed row is never left current: if it was the current row,
+     * the row that takes its place becomes current and a fresh generation is minted so the
+     * controller prepares it (finding 2, D-13). Removing the only row empties the queue and
+     * stops playback; nothing else about the state is touched.
+     */
+    private fun reduceRemove(transition: QueueTransition.Remove): QueueState {
+        val at = transition.index.value
+        if (at !in stateValue.queue.indices) return stateValue
+        val oldQueue = stateValue.queue
+        val oldCurrent = stateValue.index.value
+        val newQueue = oldQueue.filterIndexed { i, _ -> i != at }
+        rowTracks = rowTracks.filterIndexed { i, _ -> i != at }
+        val newOrder = stateValue.order.rows
+            .filter { it.value != at }
+            .map { if (it.value > at) QueueIndex(it.value - 1) else it }
+        val newCurrent = when {
+            newQueue.isEmpty() -> 0
+            oldCurrent == at -> at.coerceAtMost(newQueue.lastIndex)
+            oldCurrent > at -> oldCurrent - 1
+            else -> oldCurrent
+        }
+        // The row that is current changed identity when the removed row was the current
+        // one, even though the index number may be the same: the track behind it is not.
+        val rowChanged = newQueue.isNotEmpty() && (oldCurrent == at || newCurrent != oldCurrent)
+        if (rowChanged) mint()
+        val order = PlaybackOrder(newOrder)
+        commit(
+            stateValue.copy(
+                queue = newQueue,
+                index = QueueIndex(newCurrent),
+                order = order,
+                orderPosition = order.positionOf(QueueIndex(newCurrent)) ?: OrderPosition(0),
+                playing = if (newQueue.isEmpty()) false else stateValue.playing,
+                loading = false,
+            ),
+            when {
+                newQueue.isEmpty() -> PositionMs(0)
+                rowChanged -> PositionMs(0)
+                else -> positionValue
+            },
+        )
+        return stateValue
+    }
 
     private fun moveTo(slot: Int) {
         val row = stateValue.order.rowAt(OrderPosition(slot)) ?: return

@@ -89,6 +89,21 @@ interface Queue {
      */
     fun jumpTo(index: QueueIndex): VenxResult<Track?>
 
+    /**
+     * R12: takes one row out of the queue. The row that takes its place becomes current
+     * if the removed row was the current one (D-13: playback continues into it), and the
+     * play order is rebuilt from the order in force rather than left describing rows that
+     * are gone. `Ok(track)` carries the row current afterwards, or `Ok(null)` when the
+     * queue is now empty.
+     */
+    fun remove(index: QueueIndex): VenxResult<Track?>
+
+    /**
+     * R13: empties the queue. Shuffle and repeat are modes, not queue contents, so they
+     * survive a clear; the playhead and the playing flag do not.
+     */
+    fun clear(): VenxResult<Unit>
+
     fun onTrackEnded(generation: Long, trackId: TrackId)
     fun restore(saved: PlaybackSession)
     suspend fun snapshot(): PlaybackSession
