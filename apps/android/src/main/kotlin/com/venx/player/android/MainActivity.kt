@@ -93,19 +93,25 @@ private fun LibraryScreen(graph: AppGraph) {
     var granted by remember { mutableStateOf(hasAudioPermission(context)) }
     var askedOnce by remember { mutableStateOf(false) }
     var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    // Three states, because "empty" and "still scanning" are not the same screen: a
+    // 10,000-file library takes a moment and a blank list looks like a failure.
+    var scanning by remember { mutableStateOf(false) }
     var scanned by remember { mutableStateOf(false) }
+    var scanToken by remember { mutableStateOf(0) }
 
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         granted = ok
         askedOnce = true
     }
 
-    LaunchedEffect(granted) {
+    LaunchedEffect(granted, scanToken) {
         if (granted) {
+            scanning = true
             val found = MediaStoreLibrary.scan(context)
             tracks = found
             graph.remember(found)
             scanned = true
+            scanning = false
         }
     }
 
@@ -130,9 +136,19 @@ private fun LibraryScreen(graph: AppGraph) {
                 }) { Text("Open app settings") }
             }
 
-            tracks.isEmpty() && scanned -> Text("No music found on this device yet.")
+            scanning -> Text("Reading your library…")
+
+            tracks.isEmpty() && scanned -> {
+                Text("No music found on this device yet.")
+                Button(onClick = { scanToken++ }) { Text("Scan again") }
+            }
 
             else -> {
+                Text(
+                    if (tracks.size == 1) "1 track" else tracks.size.toString() + " tracks",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Button(onClick = { scanToken++ }) { Text("Rescan") }
                 Text(state.current?.raw ?: "Nothing playing")
                 Text("${position.value / 1000}s")
                 Button(onClick = {
