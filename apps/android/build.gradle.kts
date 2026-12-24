@@ -72,6 +72,16 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+        getByName("debug") {
+            // A phone has to be able to say which build it is running. The version name carries
+            // the commit the APK was built from, read from git at configuration time, so a debug
+            // install can be matched to a commit without trusting anyone's memory.
+            val commit = providers.exec {
+                commandLine("git", "rev-parse", "--short=7", "HEAD")
+                workingDir = rootProject.projectDir
+            }.standardOutput.asText.get().trim()
+            versionNameSuffix = "-$commit-debug"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
