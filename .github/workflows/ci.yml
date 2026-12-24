@@ -64,23 +64,21 @@ jobs:
             # Everything that runs with the audio permission held. The denied case is a
             # separate invocation below, because revoking a runtime permission kills the
             # process it is revoked from and instrumentation runs inside the app's process.
-            ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest
+            # One line, deliberately: the runner does not honour a trailing backslash here, and
+            # a continuation reaches gradle as a literal "\" task name (run 14, BUILD FAILED).
+            ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest
             # Keep this run's names before the second invocation overwrites the output
             # directory, and fail if there is nothing to keep rather than losing it quietly.
             mkdir -p ci-test-results/1
-            ls apps/android/build/outputs/androidTest-results/connected/debug/*.xml >/dev/null 2>&1 \
-              || { echo "no instrumented XML after the first run"; exit 1; }
+            ls apps/android/build/outputs/androidTest-results/connected/debug/*.xml >/dev/null 2>&1 || { echo "no instrumented XML after the first run"; exit 1; }
             cp apps/android/build/outputs/androidTest-results/connected/debug/*.xml ci-test-results/1/
             # Take the permission away before the app process starts, then run the one case
             # that needs it absent. `pm revoke` on a running process would kill it, which is
             # exactly what happened when the test tried to revoke from inside itself.
             adb shell pm revoke com.venx.player android.permission.READ_MEDIA_AUDIO
-            ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.LibraryScanDeniedTest
+            ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.LibraryScanDeniedTest
             mkdir -p ci-test-results/2
-            ls apps/android/build/outputs/androidTest-results/connected/debug/*.xml >/dev/null 2>&1 \
-              || { echo "no instrumented XML after the denied run"; exit 1; }
+            ls apps/android/build/outputs/androidTest-results/connected/debug/*.xml >/dev/null 2>&1 || { echo "no instrumented XML after the denied run"; exit 1; }
             cp apps/android/build/outputs/androidTest-results/connected/debug/*.xml ci-test-results/2/
       # "Starting 7 tests / Finished 7 tests" is all the emulator log says, so a green run
       # can prove a count and never a name. This prints one line per test from the JUnit XML
