@@ -2,8 +2,14 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # main, and the checkpoint branches while they are in flight. A push to a
+    # branch that is not listed here runs nothing at all, which is how a workflow
+    # can look present and never have executed.
+    branches:
+      - main
+      - 'p1-*'
   pull_request:
+  workflow_dispatch:
 
 jobs:
   # The JVM half: everything that runs without a device, including the engine
@@ -21,12 +27,10 @@ jobs:
       - name: Dependency verification is on and the metadata is complete
         run: ./gradlew --no-daemon :apps:android:assembleDebug
 
-  # The runtime half (P1-C13). This runner has the cores and KVM this build box
+  # The runtime half (P1-C13). This runner has the cores and KVM the build box
   # does not, which is the whole reason the adapter's proof lives here.
   android-instrumented:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -58,7 +62,9 @@ jobs:
             apps/android/build/outputs/androidTest-results/
 
   # A suite that only proves the fake can fail proves nothing about the adapter.
-  # This job breaks the adapter deliberately and fails if the suite stays green.
+  # This job breaks the adapter deliberately and fails if the suite stays green -
+  # and fails differently, and loudly, if the break was never applied or the run
+  # died before any test executed.
   adapter-mutation:
     runs-on: ubuntu-latest
     steps:
@@ -82,17 +88,38 @@ jobs:
           disable-animations: true
           script: |
             set +e
-            sed -i 's/this.generation = generation/this.generation = 0L/' \
-              apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt
-            grep -n "this.generation = 0L" apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt
+            ENGINE=apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt
+            sed -i 's/this.generation = generation/this.generation = 0L/' "$ENGINE"
+
+            # The break has to be in the file, or the rest of this job measures nothing.
+            if ! grep -q 'this.generation = 0L' "$ENGINE"; then
+              echo "MUTATION NOT APPLIED: the substitution did not take, so this job proved nothing"
+              exit 3
+            fi
+            echo "applied: $(grep -n 'this.generation = 0L' "$ENGINE")"
+
             ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest > mutation.log 2>&1
             status=$?
-            grep -E "FAILED|ContractTest" mutation.log | head -20
+
             if [ "$status" -eq 0 ]; then
               echo "MUTATION SURVIVED: the contract suite passed against an adapter that drops the generation"
               exit 1
             fi
-            echo "MUTATION CAUGHT: the contract suite failed against the broken adapter"
+
+            # A non-zero exit is not a catch. It is a catch only if the run failed the
+            # specific test with the specific assertion this mutation must break.
+            if grep -q "Media3AudioEngineContractTest" mutation.log \
+               && grep -q "prepareEchoesTheGenerationItWasGiven" mutation.log \
+               && grep -q "the generation carried in is the generation handed back" mutation.log; then
+              echo "MUTATION CAUGHT: prepareEchoesTheGenerationItWasGiven failed on the generation assertion"
+              grep -E "prepareEchoesTheGenerationItWasGiven|generation carried in" mutation.log | head -10
+              exit 0
+            fi
+
+            echo "RUN DID NOT REACH A TEST RESULT: non-zero exit, but not the expected test failure."
+            echo "This is a build, emulator or infrastructure failure, not a caught mutation."
+            grep -E "FAILED|error:|Exception|What went wrong" mutation.log | head -30
+            exit 2
       - name: Keep the mutation log
         if: always()
         uses: actions/upload-artifact@v4
