@@ -8,7 +8,9 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
-    <application android:label="Venx Player">
+    <application
+        android:name="com.venx.player.android.VenxApplication"
+        android:label="Venx Player">
         <activity
             android:name="com.venx.player.android.MainActivity"
             android:exported="true"

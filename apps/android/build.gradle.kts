@@ -38,6 +38,9 @@ kotlin {
                 implementation(project(":testing:jvm"))
                 implementation(libs.androidx.test.runner)
                 implementation(libs.androidx.test.junit)
+                // Drives the real screens by their text in the screenshot test, so a tap is
+                // named rather than a coordinate.
+                implementation(libs.androidx.compose.ui.test.junit4)
             }
         }
     }

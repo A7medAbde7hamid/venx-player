@@ -29,10 +29,6 @@ import com.venx.player.ui.screens.PermissionScreen
 import com.venx.player.ui.screens.PlayerScreen
 import com.venx.player.ui.state.PermissionUiState
 import com.venx.player.ui.theme.VenxTheme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 
 /**
  * The app: Abdelfattah's screens, the real player behind them.
@@ -45,14 +41,16 @@ import kotlinx.coroutines.cancel
  */
 class MainActivity : ComponentActivity() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private lateinit var graph: AppGraph
     private lateinit var session: PlayerSession
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        graph = AppGraph(applicationContext, scope)
-        session = PlayerSession(graph, scope)
+        // The graph is the process's, not this screen's: a media session service can be created
+        // in a process that has never had an Activity, so the first thing that needs the player
+        // creates it and everything after that shares it. See VenxApplication.
+        val app = application as VenxApplication
+        val graph = app.graph
+        session = PlayerSession(graph, app.scope)
 
         val displayFont = FontFamily(Font(R.font.instrument_serif_regular))
         val bodyFont = FontFamily(
@@ -66,8 +64,6 @@ class MainActivity : ComponentActivity() {
                 displayFont = displayFont,
                 bodyFont = bodyFont,
             ) {
-                // The launch order lives in AppGraph.start(): subscribe, restore, persist.
-                LaunchedEffect(Unit) { graph.start() }
                 VenxApp(session)
             }
         }
@@ -75,8 +71,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        graph.stop()
-        scope.cancel()
+        // Nothing is stopped here. The graph belongs to the process: the activity going away is
+        // not the player going away, and when the process dies the engine dies with it.
     }
 }
 

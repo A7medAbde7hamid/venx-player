@@ -48,22 +48,32 @@ fun CoreTrack.toUiTrack(): UiTrack = UiTrack(
     lastPlayedAt = playedAtMs,
 )
 
-fun CoreQueueState.toUiQueueState(): UiQueueState = UiQueueState(
-    queue = queue.map { UiTrackId(it.raw) },
-    // His model uses -1 for "no row"; ours cannot hold a negative index, so an empty queue is
-    // the only case that produces one.
-    index = if (queue.isEmpty()) UiQueueIndex(-1) else UiQueueIndex(index.value),
-    order = order.rows.map { UiQueueIndex(it.value) },
-    shuffle = shuffle,
-    repeat = when (repeat) {
-        CoreRepeat.OFF -> UiRepeat.OFF
-        CoreRepeat.ALL -> UiRepeat.ALL
-        CoreRepeat.ONE -> UiRepeat.ONE
-    },
-    playing = playing,
-    loading = loading,
-    current = current?.let { UiTrackId(it.raw) },
-)
+fun CoreQueueState.toUiQueueState(): UiQueueState {
+    // The screens show the queue in the order it will play, not in the order it was built.
+    // His model has one list and one index; ours keeps the queue and the playback order apart,
+    // so the permutation is applied here: the list becomes the order, and the index becomes the
+    // position in that order. Without this the queue indicator under shuffle shows the row
+    // number and the "3 of 12" a person reads is wrong.
+    val orderedRows = order.rows.mapNotNull { queue.getOrNull(it.value) }.ifEmpty { queue }
+    val uiQueue = orderedRows.map { UiTrackId(it.raw) }
+    val uiIndex = if (uiQueue.isEmpty()) -1 else orderPosition.value.coerceIn(0, uiQueue.lastIndex)
+    return UiQueueState(
+        queue = uiQueue,
+        // His model uses -1 for "no row"; ours cannot hold a negative index, so an empty queue
+        // is the only case that produces one.
+        index = UiQueueIndex(uiIndex),
+        order = uiQueue.indices.map { UiQueueIndex(it) },
+        shuffle = shuffle,
+        repeat = when (repeat) {
+            CoreRepeat.OFF -> UiRepeat.OFF
+            CoreRepeat.ALL -> UiRepeat.ALL
+            CoreRepeat.ONE -> UiRepeat.ONE
+        },
+        playing = playing,
+        loading = loading,
+        current = uiQueue.getOrNull(uiIndex),
+    )
+}
 
 fun CoreErrorCode.toUiErrorCode(): UiErrorCode = when (this) {
     CoreErrorCode.NETWORK -> UiErrorCode.NETWORK
