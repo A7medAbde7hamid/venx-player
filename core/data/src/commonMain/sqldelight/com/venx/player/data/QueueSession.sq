@@ -1,0 +1,37 @@
+-- The saved session: one queue row plus its items, written and read as a unit
+-- (P1_QUEUE_STATE_MACHINE R1, FINAL_ARCHITECTURE 5.2).
+--
+-- queue_item.position is the row's place in the queue array, which is the identity order.
+-- queue_item.shuffle_position is the row's slot in the play order and is written only
+-- while shuffle is on. A restore rebuilds the play order from shuffle_position when
+-- shuffle is on and from position when it is off, so the order that comes back is the
+-- order the state machine owned and handed to the engine - the engine is never asked to
+-- reproduce it (R1 with R5).
+--
+-- The writes are a delete followed by an insert rather than an upsert: UPSERT needs
+-- SQLite 3.24 and minSdk 26 ships 3.18, and INSERT OR REPLACE would fire the
+-- ON DELETE CASCADE from queue_item against the rows being written.
+--
+-- The query names carry a Session suffix because Constraint.sq already owns
+-- insertQueue and insertQueueItem, and SQLDelight generates one method per name per
+-- database.
+
+selectQueueHead:
+SELECT cursor, repeat_mode, shuffle, position_ms FROM queue WHERE id = 1;
+
+selectQueueRows:
+SELECT track_id, position, shuffle_position FROM queue_item WHERE queue_id = 1 ORDER BY position;
+
+deleteQueueRows:
+DELETE FROM queue_item WHERE queue_id = 1;
+
+deleteQueueHead:
+DELETE FROM queue WHERE id = 1;
+
+insertQueueHead:
+INSERT INTO queue(id, cursor, repeat_mode, shuffle, position_ms, updated_at)
+VALUES (1, ?, ?, ?, ?, ?);
+
+insertQueueRow:
+INSERT INTO queue_item(id, queue_id, track_id, position, shuffle_position)
+VALUES (?, 1, ?, ?, ?);

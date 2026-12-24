@@ -478,6 +478,14 @@ class QueueMachine(
         val PREVIOUS_RESTART_THRESHOLD: PositionMs = PositionMs(3000)
 
 
+        /**
+         * R1 case 1.3: the session a launch with nothing saved restores. It is built
+         * from the same [emptyState] the machine starts with, so "nothing saved" has one
+         * definition rather than one in the machine and one at the call site.
+         */
+        fun emptySession(): PlaybackSession = PlaybackSession(emptyState(), PositionMs(0))
+
+
         /** R1: with no saved session the library opens with nothing loaded. */
         private fun emptyState(): QueueState = QueueState(
             queue = emptyList(),
