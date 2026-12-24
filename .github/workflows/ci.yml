@@ -88,15 +88,19 @@ jobs:
           disable-animations: true
           script: |
             set +e
-            ENGINE=apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt
-            sed -i 's/this.generation = generation/this.generation = 0L/' "$ENGINE"
+            # The runner executes each line of this script in its own sh -c, so the path
+            # is inline here: a variable set on one line is empty on the next, which is
+            # how the first version ran sed against an empty filename.
+            sed -i 's/this.generation = generation/this.generation = 0L/' \
+              apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt
 
             # The break has to be in the file, or the rest of this job measures nothing.
-            if ! grep -q 'this.generation = 0L' "$ENGINE"; then
+            if ! grep -q 'this.generation = 0L' \
+               apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt; then
               echo "MUTATION NOT APPLIED: the substitution did not take, so this job proved nothing"
               exit 3
             fi
-            echo "applied: $(grep -n 'this.generation = 0L' "$ENGINE")"
+            grep -n 'this.generation = 0L' apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt
 
             ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest > mutation.log 2>&1
             status=$?
