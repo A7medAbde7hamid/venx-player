@@ -22,10 +22,18 @@ class Media3AudioEngineContractTest : AudioEngineContract() {
 
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    /**
+     * The test APK's own context, not the app's. The tone ships with the instrumentation
+     * (src/androidTest/assets), so it is in the test APK's assets; the app under test has
+     * never carried it, and reading targetContext.assets here is what threw
+     * FileNotFoundException even once the tone was packaged.
+     */
+    private val testContext: Context get() = InstrumentationRegistry.getInstrumentation().context
+
     private fun assetTrack(): Track {
         val out = File(context.cacheDir, "contract-tone.wav")
         if (!out.exists() || out.length() == 0L) {
-            context.assets.open("contract-tone.wav").use { input ->
+            testContext.assets.open("contract-tone.wav").use { input ->
                 out.outputStream().use { output -> input.copyTo(output) }
             }
         }
