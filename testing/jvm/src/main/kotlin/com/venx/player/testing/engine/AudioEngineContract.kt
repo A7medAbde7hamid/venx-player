@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -57,9 +58,13 @@ abstract class AudioEngineContract {
     private fun freshScope(): CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scope = it }
 
-    private fun collect(engine: AudioEngine, scope: CoroutineScope): Channel<EngineEvent> {
+    private suspend fun collect(engine: AudioEngine, scope: CoroutineScope): Channel<EngineEvent> {
         val channel = Channel<EngineEvent>(Channel.UNLIMITED)
         scope.launch { engine.events.collect { channel.send(it) } }
+        // The flow has no replay: an event emitted before the collector subscribes is
+        // dropped, so the test waits for the subscription instead of racing it. The
+        // same rule binds production code - subscribe before the first command.
+        delay(50)
         return channel
     }
 
