@@ -1,0 +1,567 @@
+package com.venx.player.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.venx.player.ui.model.Track
+import com.venx.player.ui.formatTime
+import com.venx.player.ui.theme.Venx
+import com.venx.player.ui.theme.VenxArtwork
+import com.venx.player.ui.theme.VenxRadius
+import com.venx.player.ui.theme.VenxSize
+import kotlin.math.abs
+
+/** One hairline. Dividers are a token, not a component style. */
+@Composable
+fun Hairline(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(Venx.colors.line))
+}
+
+/** Placeholder cover art: a deterministic gradient plus a note. Real artwork replaces it. */
+@Composable
+fun Artwork(seed: Int, size: Dp, corner: Dp = VenxRadius.art) {
+    val pair = VenxArtwork.gradients[abs(seed) % VenxArtwork.gradients.size]
+    Box(
+        Modifier
+            .size(size)
+            .clip(RoundedCornerShape(corner))
+            .background(Brush.linearGradient(listOf(pair.first, pair.second))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Rounded.MusicNote,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.32f),
+            modifier = Modifier.size(size * 0.42f),
+        )
+    }
+}
+
+@Composable
+fun ScreenHeader(
+    title: String,
+    subtitle: String? = null,
+    trailing: @Composable (RowScope.() -> Unit)? = null,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 12.dp, top = 28.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Venx.type.displayM, color = Venx.colors.text)
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = Venx.type.caption,
+                    color = Venx.colors.textMuted,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        trailing?.invoke(this)
+    }
+}
+
+@Composable
+fun VenxPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.fillMaxWidth().height(VenxSize.controlLg),
+        shape = RoundedCornerShape(VenxRadius.pill),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Venx.colors.accent,
+            contentColor = Venx.colors.onAccent,
+            disabledContainerColor = Venx.colors.surface3,
+            disabledContentColor = Venx.colors.textFaint,
+        ),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 0.dp),
+        elevation = null,
+    ) {
+        Text(text, style = Venx.type.bodyStrong.copy(fontSize = 16.sp))
+    }
+}
+
+@Composable
+fun VenxSecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().height(VenxSize.controlLg),
+        shape = RoundedCornerShape(VenxRadius.pill),
+    ) {
+        Text(text, style = Venx.type.bodyStrong, color = Venx.colors.textMuted)
+    }
+}
+
+/** TrackRow: default, current, playing. Title, artist, duration; the current row carries the accent. */
+@Composable
+fun TrackRow(
+    track: Track,
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
+    onClick: () -> Unit = {},
+) {
+    val c = Venx.colors
+    val t = Venx.type
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(VenxSize.rowHeight)
+                .background(if (isCurrent) c.surface2 else Color.Transparent)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Artwork(seed = track.title.hashCode(), size = 44.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    track.title,
+                    style = t.title.copy(fontSize = 16.sp, lineHeight = 21.sp),
+                    color = if (isCurrent) c.accent else c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    track.artist ?: "Unknown artist",
+                    style = t.caption,
+                    color = c.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (isCurrent && isPlaying) {
+                Icon(
+                    Icons.Rounded.GraphicEq,
+                    contentDescription = "Playing",
+                    tint = c.accent,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(formatTime(track.duration), style = t.caption, color = c.textFaint)
+        }
+        Hairline()
+    }
+}
+
+/** PlayerBar: collapsed on every screen that carries it. */
+@Composable
+fun PlayerBar(
+    track: Track,
+    playing: Boolean,
+    progress: Float,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onOpen: () -> Unit = {},
+) {
+    val c = Venx.colors
+    val t = Venx.type
+    Column(Modifier.fillMaxWidth().background(c.surface)) {
+        Hairline()
+        Box(Modifier.fillMaxWidth().height(2.dp).background(c.surface3)) {
+            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(c.accent))
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .clickable(onClick = onOpen)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Artwork(seed = track.title.hashCode(), size = 44.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    track.title,
+                    style = t.bodyStrong,
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    track.artist ?: "Unknown artist",
+                    style = t.caption,
+                    color = c.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onPlayPause, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (playing) "Pause" else "Play",
+                    tint = c.text,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Rounded.SkipNext, "Next", tint = c.text, modifier = Modifier.size(26.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/**
+ * The one seek surface the player uses. A Ring or an Arc is added as another [SeekStyle] and
+ * another branch here; no screen changes and the transport does not move.
+ */
+enum class SeekStyle { Line }
+
+@Composable
+fun PlayerSeekSurface(
+    style: SeekStyle = SeekStyle.Line,
+    progress: Float,
+    elapsed: String,
+    total: String,
+    enabled: Boolean = true,
+    onSeek: (Float) -> Unit = {},
+) {
+    when (style) {
+        SeekStyle.Line -> SeekLine(progress, elapsed, total, enabled, onSeek)
+    }
+}
+
+/** SeekLine: tap to seek, drag to scrub. The elapsed and total times sit under it. */
+@Composable
+fun SeekLine(
+    progress: Float,
+    elapsed: String,
+    total: String,
+    enabled: Boolean = true,
+    onSeek: (Float) -> Unit = {},
+) {
+    val c = Venx.colors
+    val fraction = progress.coerceIn(0f, 1f)
+    val fill = if (enabled) c.accent else c.textFaint
+    var widthPx by remember { mutableStateOf(1f) }
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(24.dp)
+                .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
+                .pointerInput(enabled, widthPx) {
+                    if (enabled) {
+                        detectTapGestures { offset ->
+                            onSeek((offset.x / widthPx).coerceIn(0f, 1f))
+                        }
+                    }
+                }
+                .pointerInput(enabled, widthPx) {
+                    if (enabled) {
+                        detectHorizontalDragGestures { change, _ ->
+                            onSeek((change.position.x / widthPx).coerceIn(0f, 1f))
+                        }
+                    }
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(VenxRadius.pill))
+                    .background(c.lineStrong),
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth(fraction)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(VenxRadius.pill))
+                    .background(fill),
+            )
+            Box(Modifier.fillMaxWidth(fraction).height(24.dp), contentAlignment = Alignment.CenterEnd) {
+                Box(Modifier.size(13.dp).clip(CircleShape).background(fill))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            Text(elapsed, style = Venx.type.caption, color = c.textMuted)
+            Spacer(Modifier.weight(1f))
+            Text(total, style = Venx.type.caption, color = c.textMuted)
+        }
+    }
+}
+
+@Composable
+fun TransportControls(
+    playing: Boolean,
+    enabled: Boolean = true,
+    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    val c = Venx.colors
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
+            Icon(Icons.Rounded.SkipPrevious, "Previous", tint = c.text, modifier = Modifier.size(30.dp))
+        }
+        Spacer(Modifier.width(16.dp))
+        Box(
+            Modifier
+                .size(VenxSize.play)
+                .clip(CircleShape)
+                .background(if (enabled) c.accent else c.surface3)
+                .clickable(enabled = enabled, onClick = onPlayPause),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = if (playing) "Pause" else "Play",
+                tint = if (enabled) c.onAccent else c.textFaint,
+                modifier = Modifier.size(34.dp),
+            )
+        }
+        Spacer(Modifier.width(16.dp))
+        IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
+            Icon(Icons.Rounded.SkipNext, "Next", tint = c.text, modifier = Modifier.size(30.dp))
+        }
+    }
+}
+
+/** EmptyState: icon, one sentence, one action. Never a blank screen. */
+@Composable
+fun EmptyState(
+    icon: ImageVector,
+    headline: String,
+    sentence: String,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
+) {
+    val c = Venx.colors
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(72.dp)
+                .clip(RoundedCornerShape(VenxRadius.lg))
+                .background(c.surface2)
+                .border(1.dp, c.line, RoundedCornerShape(VenxRadius.lg)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(30.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(headline, style = Venx.type.title, color = c.text, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            sentence,
+            style = Venx.type.body,
+            color = c.textMuted,
+            textAlign = TextAlign.Center,
+        )
+        if (actionLabel != null) {
+            Spacer(Modifier.height(20.dp))
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(VenxRadius.pill))
+                    .border(1.dp, c.lineStrong, RoundedCornerShape(VenxRadius.pill))
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
+            ) {
+                Text(actionLabel, style = Venx.type.bodyStrong, color = c.text)
+            }
+        }
+    }
+}
+
+/** ErrorState: code in micro, sentence in body, one action. Retry only when retryable. */
+@Composable
+fun ErrorState(
+    code: String,
+    sentence: String,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
+) {
+    val c = Venx.colors
+    val shape = RoundedCornerShape(VenxRadius.md)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.line, shape)
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.ErrorOutline, null, tint = c.danger, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(code, style = Venx.type.micro, color = c.danger)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(sentence, style = Venx.type.body, color = c.text)
+        if (actionLabel != null) {
+            Spacer(Modifier.height(10.dp))
+            TextButton(
+                onClick = onAction,
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                modifier = Modifier.height(40.dp),
+            ) {
+                Text(actionLabel, style = Venx.type.bodyStrong, color = c.accent)
+            }
+        }
+    }
+}
+
+/** ScanProgress: counts, not a spinner. */
+@Composable
+fun ScanProgress(found: Int) {
+    val c = Venx.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Scanning your device", style = Venx.type.bodyStrong, color = c.text)
+            Spacer(Modifier.weight(1f))
+            Text("$found found", style = Venx.type.caption, color = c.textMuted)
+        }
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(VenxRadius.pill))
+                .background(c.surface3),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(0.42f)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(VenxRadius.pill))
+                    .background(c.accent),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("This can take a moment on a large library.", style = Venx.type.caption, color = c.textFaint)
+    }
+}
+
+@Composable
+fun SkeletonRow(widthFraction: Float) {
+    val c = Venx.colors
+    Row(
+        Modifier.fillMaxWidth().height(VenxSize.rowHeight).padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(VenxRadius.art)).background(c.surface2))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Box(
+                Modifier
+                    .fillMaxWidth(widthFraction)
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(VenxRadius.pill))
+                    .background(c.surface2),
+            )
+            Spacer(Modifier.height(8.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth(widthFraction * 0.55f)
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(VenxRadius.pill))
+                    .background(c.surface3),
+            )
+        }
+    }
+}
+
+/** SearchField: idle, focused, with query. Debounce belongs to the ViewModel that lands later. */
+@Composable
+fun SearchField(placeholder: String = "Search your library") {
+    val c = Venx.colors
+    val shape = RoundedCornerShape(VenxRadius.pill)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .height(44.dp)
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.line, shape)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Search, null, tint = c.textFaint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(placeholder, style = Venx.type.body, color = c.textFaint)
+    }
+}
+
+/** A labelled fact row, used on the permission screens to say what access is and is not used for. */
+@Composable
+fun FactRow(icon: ImageVector, label: String, value: String) {
+    val c = Venx.colors
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
+        Icon(icon, null, tint = c.textMuted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(label, style = Venx.type.micro, color = c.textFaint)
+            Spacer(Modifier.height(3.dp))
+            Text(value, style = Venx.type.body, color = c.text)
+        }
+    }
+}

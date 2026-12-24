@@ -1,0 +1,300 @@
+package com.venx.player.ui.theme
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+
+/**
+ * Design tokens from UI_UX_SPEC.md §2. Raw colour, size and radius live in this file only
+ * (INV-5): screens and components read them through [Venx].
+ */
+
+@Immutable
+data class VenxPalette(
+    val isDark: Boolean,
+    val bg: Color,
+    val bgDeep: Color,
+    val surface: Color,
+    val surface2: Color,
+    val surface3: Color,
+    val line: Color,
+    val lineStrong: Color,
+    val text: Color,
+    val textMuted: Color,
+    val textFaint: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val ok: Color,
+    val warn: Color,
+    val danger: Color,
+    val info: Color,
+)
+
+/** Ink: the dark theme. */
+val InkPalette = VenxPalette(
+    isDark = true,
+    bg = Color(0xFF0E0E12),
+    bgDeep = Color(0xFF08080B),
+    surface = Color(0xFF15151B),
+    surface2 = Color(0xFF1C1C24),
+    surface3 = Color(0xFF24242E),
+    line = Color(0x17F2EEE5),
+    lineStrong = Color(0x29F2EEE5),
+    text = Color(0xFFF2EEE5),
+    textMuted = Color(0xFFA9A396),
+    textFaint = Color(0xFF6F6859),
+    accent = Color(0xFFC9A227),
+    onAccent = Color(0xFF0E0E12),
+    ok = Color(0xFF6FBF73),
+    warn = Color(0xFFE0A33A),
+    danger = Color(0xFFD8624B),
+    info = Color(0xFF6E9BD1),
+)
+
+/** Porcelain: the light theme. */
+val PorcelainPalette = VenxPalette(
+    isDark = false,
+    bg = Color(0xFFF2EEE5),
+    bgDeep = Color(0xFFE8E2D4),
+    surface = Color(0xFFFFFFFF),
+    surface2 = Color(0xFFF8F5EE),
+    surface3 = Color(0xFFEFEAE0),
+    line = Color(0x1A14120E),
+    lineStrong = Color(0x2E14120E),
+    text = Color(0xFF14120E),
+    textMuted = Color(0xFF5E574A),
+    textFaint = Color(0xFF7A7264),
+    accent = Color(0xFF7E6311),
+    onAccent = Color(0xFF0E0E12),
+    ok = Color(0xFF2F7A36),
+    warn = Color(0xFF8A5A0B),
+    danger = Color(0xFFD8624B),
+    info = Color(0xFF2F6396),
+)
+
+/**
+ * AMOLED: tokens.json v2.1.0 §color.amoled. Derived from Ink rather than hand-picked - pure
+ * black base, each surface lifted to keep Ink's contrast step, accent and the four state colours
+ * shared with Ink. Transcribed from the token file, not generated from it.
+ */
+val AmoledPalette = VenxPalette(
+    isDark = true,
+    bg = Color(0xFF000000),
+    bgDeep = Color(0xFF000000),
+    surface = Color(0xFF0A0A0C),
+    surface2 = Color(0xFF131319),
+    surface3 = Color(0xFF1D1D25),
+    line = Color(0x1CF2EEE5),
+    lineStrong = Color(0x2EF2EEE5),
+    text = Color(0xFFF2EEE5),
+    textMuted = Color(0xFFA9A396),
+    textFaint = Color(0xFF736C5C),
+    accent = Color(0xFFC9A227),
+    onAccent = Color(0xFF0E0E12),
+    ok = Color(0xFF6FBF73),
+    warn = Color(0xFFE0A33A),
+    danger = Color(0xFFD8624B),
+    info = Color(0xFF6E9BD1),
+)
+
+@Immutable
+data class VenxTypography(
+    val displayXl: TextStyle,
+    val displayL: TextStyle,
+    val displayM: TextStyle,
+    val title: TextStyle,
+    val body: TextStyle,
+    val bodyStrong: TextStyle,
+    val caption: TextStyle,
+    val micro: TextStyle,
+)
+
+fun venxTypography(display: FontFamily, body: FontFamily): VenxTypography {
+    fun d(size: Float, lineHeight: Float, tracking: Float) = TextStyle(
+        fontFamily = display,
+        fontSize = size.sp,
+        lineHeight = (size * lineHeight).sp,
+        letterSpacing = tracking.em,
+        fontWeight = FontWeight.Normal,
+    )
+
+    fun s(size: Float, lineHeight: Float, tracking: Float, weight: FontWeight) = TextStyle(
+        fontFamily = body,
+        fontSize = size.sp,
+        lineHeight = (size * lineHeight).sp,
+        letterSpacing = tracking.em,
+        fontWeight = weight,
+    )
+
+    return VenxTypography(
+        displayXl = d(44f, 1.04f, -0.02f),
+        displayL = d(34f, 1.08f, -0.02f),
+        displayM = d(26f, 1.15f, -0.01f),
+        title = s(18f, 1.3f, 0f, FontWeight.SemiBold),
+        body = s(15f, 1.45f, 0f, FontWeight.Normal),
+        bodyStrong = s(15f, 1.45f, 0f, FontWeight.SemiBold),
+        caption = s(13f, 1.35f, 0f, FontWeight.Normal),
+        micro = s(11f, 1.2f, 0.06f, FontWeight.SemiBold),
+    )
+}
+
+/** Placeholder cover art gradients. Real artwork replaces these when the repository lands. */
+object VenxArtwork {
+    val gradients: List<Pair<Color, Color>> = listOf(
+        Color(0xFF2B2340) to Color(0xFF6C4E7A),
+        Color(0xFF20303A) to Color(0xFF3E6B72),
+        Color(0xFF3A2A22) to Color(0xFF7A5A3C),
+        Color(0xFF1F2A33) to Color(0xFF4A5C6B),
+        Color(0xFF33222B) to Color(0xFF6E4552),
+        Color(0xFF26261E) to Color(0xFF5C5A3A),
+    )
+}
+
+object VenxSpace {
+    val x1 = 4.dp
+    val x2 = 8.dp
+    val x3 = 12.dp
+    val x4 = 16.dp
+    val x5 = 20.dp
+    val x6 = 24.dp
+    val x8 = 32.dp
+    val x10 = 40.dp
+    val x12 = 48.dp
+}
+
+/** tokens.json v2.1.0 §size. */
+object VenxSize {
+    val touchMin = 44.dp
+    val controlSm = 32.dp
+    val controlMd = 40.dp
+    val controlLg = 52.dp
+    val play = 64.dp
+    val cover = 280.dp
+    val rowHeight = 64.dp
+}
+
+/** tokens.json v2.1.0 §motion. All of it collapses to [reduced] when reduce-motion is on. */
+object VenxMotion {
+    const val instant = 90
+    const val fast = 160
+    const val standard = 220
+    const val screen = 320
+    const val spring = 420
+    const val reduced = 0
+}
+
+object VenxRadius {
+    val sm = 8.dp
+    val md = 12.dp
+    val lg = 18.dp
+    val xl = 26.dp
+    val art = 10.dp
+    val pill = 999.dp
+}
+
+val LocalVenxPalette = staticCompositionLocalOf { InkPalette }
+val LocalVenxTypography = staticCompositionLocalOf { venxTypography(FontFamily.Serif, FontFamily.SansSerif) }
+
+object Venx {
+    val colors: VenxPalette
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalVenxPalette.current
+
+    val type: VenxTypography
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalVenxTypography.current
+
+    val minTarget = VenxSize.touchMin
+}
+
+/**
+ * The theme takes a whole palette, not a dark/light flag, so a third palette can be added
+ * without touching a single screen or component: pass its [VenxPalette] here.
+ *
+ * AMOLED is that third palette and is deliberately absent: its approved token values have not
+ * arrived. It is a variant of Ink (same typography, foreground colours and accent, pure black
+ * background, no tinted surfaces), so it will be one more `VenxPalette` value plus a case in
+ * [venxPaletteFor]. No values are guessed here.
+ */
+@Composable
+fun VenxTheme(
+    palette: VenxPalette,
+    displayFont: FontFamily = FontFamily.Serif,
+    bodyFont: FontFamily = FontFamily.SansSerif,
+    content: @Composable () -> Unit,
+) {
+    val typography = remember(displayFont, bodyFont) { venxTypography(displayFont, bodyFont) }
+    CompositionLocalProvider(
+        LocalVenxPalette provides palette,
+        LocalVenxTypography provides typography,
+    ) {
+        MaterialTheme(
+            colorScheme = if (palette.isDark) {
+                darkColorScheme(
+                    primary = palette.accent,
+                    onPrimary = palette.onAccent,
+                    background = palette.bg,
+                    onBackground = palette.text,
+                    surface = palette.surface,
+                    onSurface = palette.text,
+                    error = palette.danger,
+                    onError = palette.onAccent,
+                )
+            } else {
+                lightColorScheme(
+                    primary = palette.accent,
+                    onPrimary = palette.onAccent,
+                    background = palette.bg,
+                    onBackground = palette.text,
+                    surface = palette.surface,
+                    onSurface = palette.text,
+                    error = palette.danger,
+                    onError = palette.onAccent,
+                )
+            },
+            content = content,
+        )
+    }
+}
+
+/**
+ * The palette a theme mode resolves to. Adding AMOLED is one case here, once its values are
+ * approved; until then the enum stays as it is and nothing can select a palette that does not
+ * exist.
+ */
+enum class VenxThemeMode { Ink, Porcelain, Amoled }
+
+fun venxPaletteFor(mode: VenxThemeMode): VenxPalette = when (mode) {
+    VenxThemeMode.Ink -> InkPalette
+    VenxThemeMode.Porcelain -> PorcelainPalette
+    VenxThemeMode.Amoled -> AmoledPalette
+}
+
+/** Convenience for the two shipped palettes; screens never see this. */
+@Composable
+fun VenxTheme(
+    darkTheme: Boolean,
+    displayFont: FontFamily = FontFamily.Serif,
+    bodyFont: FontFamily = FontFamily.SansSerif,
+    content: @Composable () -> Unit,
+) = VenxTheme(
+    palette = venxPaletteFor(if (darkTheme) VenxThemeMode.Ink else VenxThemeMode.Porcelain),
+    displayFont = displayFont,
+    bodyFont = bodyFont,
+    content = content,
+)

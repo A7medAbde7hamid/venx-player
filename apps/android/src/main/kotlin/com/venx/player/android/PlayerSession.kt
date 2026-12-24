@@ -1,0 +1,148 @@
+package com.venx.player.android
+
+import com.venx.player.model.QueueIndex
+import com.venx.player.model.Track
+import com.venx.player.playback.EngineEvent
+import com.venx.player.playback.QueueOrigin
+import com.venx.player.ui.model.Track as UiTrack
+import com.venx.player.ui.model.TrackId as UiTrackId
+import com.venx.player.ui.state.LibraryUiState
+import com.venx.player.ui.state.PlaybackError
+import com.venx.player.ui.state.PlayerBarState
+import com.venx.player.ui.state.PlayerScreenState
+import com.venx.player.ui.state.libraryUiState
+import com.venx.player.ui.state.playerBarState
+import com.venx.player.ui.state.playerScreenState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/**
+ * What the screens read, and the only place the screens' actions reach the real controller.
+ *
+ * This replaces the standalone module's `PlayerViewModel` and its `FakePlaybackController`.
+ * There is no fake behind it: `graph` is the app's own queue machine, Media3 engine and session
+ * store, and every action below goes through the same controller the rest of the app uses, so a
+ * screen cannot show a state the player is not in.
+ *
+ * The screen state is derived, not stored: the library, the player bar and the player screen are
+ * pure functions of the queue state, the position, the scanned rows and the last failure. That is
+ * his design, and it is why there is nothing here to keep in sync by hand.
+ */
+class PlayerSession(
+    private val graph: AppGraph,
+    private val scope: CoroutineScope,
+) {
+
+    private val rows = MutableStateFlow<List<Track>>(emptyList())
+    private val scanning = MutableStateFlow(false)
+    private val lastError = MutableStateFlow<PlaybackError?>(null)
+
+    private val uiTracks = MutableStateFlow<List<UiTrack>>(emptyList())
+    private val uiTracksById = MutableStateFlow<Map<UiTrackId, UiTrack>>(emptyMap())
+
+    init {
+        scope.launch {
+            rows.collect { list ->
+                val projected = list.map { it.toUiTrack() }
+                uiTracks.value = projected
+                uiTracksById.value = projected.associateBy { it.id }
+            }
+        }
+    }
+
+    /** The rows the library screen lists, in scan order. */
+    val tracks: List<UiTrack> get() = uiTracks.value
+
+    val library: StateFlow<LibraryUiState> = combine(
+        uiTracks, graph.state, scanning,
+    ) { list, state, isScanning ->
+        libraryUiState(
+            tracks = list,
+            state = state.toUiQueueState(),
+            scanning = isScanning,
+            found = list.size,
+        )
+    }.stateIn(scope, SharingStarted.Eagerly, LibraryUiState.Empty)
+
+    val playerBar: StateFlow<PlayerBarState?> = combine(
+        graph.state, graph.controller.position, uiTracksById,
+    ) { state, position, byId ->
+        playerBarState(
+            state = state.toUiQueueState(),
+            position = com.venx.player.ui.model.PositionMs(position.value),
+            tracks = byId,
+        )
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    val playerScreen: StateFlow<PlayerScreenState?> = combine(
+        graph.state, graph.controller.position, uiTracksById, lastError,
+    ) { state, position, byId, error ->
+        playerScreenState(
+            state = state.toUiQueueState(),
+            position = com.venx.player.ui.model.PositionMs(position.value),
+            tracks = byId,
+            error = error,
+        )
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    init {
+        // A failure from the engine becomes the player screen's error card. The screen offers one
+        // action for it (skip), and dismissing it clears the card without touching the queue.
+        scope.launch {
+            graph.controller.failures.collect { failure ->
+                lastError.value = PlaybackError(
+                    code = failure.code.toUiErrorCode(),
+                    detail = failure.trackId.raw,
+                    retryable = false,
+                )
+            }
+        }
+    }
+
+    fun onScanStarted() {
+        scanning.value = true
+    }
+
+    fun onLibraryScanned(found: List<Track>) {
+        rows.value = found
+        graph.remember(found)
+        scanning.value = false
+    }
+
+    fun play(track: UiTrack) {
+        val index = rows.value.indexOfFirst { it.id.raw == track.id.value }
+        if (index < 0) return
+        val queue = rows.value
+        scope.launch {
+            graph.controller.set(queue, QueueIndex(index), QueueOrigin.App)
+            graph.controller.play()
+        }
+    }
+
+    fun togglePlay() {
+        scope.launch {
+            if (graph.state.value.playing) graph.controller.pause() else graph.controller.play()
+        }
+    }
+
+    fun next() {
+        scope.launch { graph.controller.next() }
+    }
+
+    fun previous() {
+        scope.launch { graph.controller.previous() }
+    }
+
+    fun seekTo(positionMs: Long) {
+        scope.launch { graph.controller.seekTo(com.venx.player.model.PositionMs(positionMs)) }
+    }
+
+    fun dismissError() {
+        lastError.value = null
+    }
+}

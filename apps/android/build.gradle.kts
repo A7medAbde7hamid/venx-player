@@ -26,6 +26,9 @@ kotlin {
                 implementation(compose.material3)
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.media3.exoplayer)
+                // The screens use the rounded Material icon set, which is not in the core icon
+                // artifact Compose ships by default.
+                implementation(compose.materialIconsExtended)
             }
         }
         val androidInstrumentedTest by getting {
