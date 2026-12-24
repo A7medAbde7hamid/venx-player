@@ -57,6 +57,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: instrumented-results
+          if-no-files-found: ignore
           path: |
             apps/android/build/reports/androidTests/
             apps/android/build/outputs/androidTest-results/
@@ -86,47 +87,11 @@ jobs:
           arch: x86_64
           target: default
           disable-animations: true
-          script: |
-            set +e
-            # The runner executes each line of this script in its own sh -c, so the path
-            # is inline here: a variable set on one line is empty on the next, which is
-            # how the first version ran sed against an empty filename.
-            sed -i 's/this.generation = generation/this.generation = 0L/' \
-              apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt
-
-            # The break has to be in the file, or the rest of this job measures nothing.
-            if ! grep -q 'this.generation = 0L' \
-               apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt; then
-              echo "MUTATION NOT APPLIED: the substitution did not take, so this job proved nothing"
-              exit 3
-            fi
-            grep -n 'this.generation = 0L' apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt
-
-            ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest > mutation.log 2>&1
-            status=$?
-
-            if [ "$status" -eq 0 ]; then
-              echo "MUTATION SURVIVED: the contract suite passed against an adapter that drops the generation"
-              exit 1
-            fi
-
-            # A non-zero exit is not a catch. It is a catch only if the run failed the
-            # specific test with the specific assertion this mutation must break.
-            if grep -q "Media3AudioEngineContractTest" mutation.log \
-               && grep -q "prepareEchoesTheGenerationItWasGiven" mutation.log \
-               && grep -q "the generation carried in is the generation handed back" mutation.log; then
-              echo "MUTATION CAUGHT: prepareEchoesTheGenerationItWasGiven failed on the generation assertion"
-              grep -E "prepareEchoesTheGenerationItWasGiven|generation carried in" mutation.log | head -10
-              exit 0
-            fi
-
-            echo "RUN DID NOT REACH A TEST RESULT: non-zero exit, but not the expected test failure."
-            echo "This is a build, emulator or infrastructure failure, not a caught mutation."
-            grep -E "FAILED|error:|Exception|What went wrong" mutation.log | head -30
-            exit 2
+          script: bash tools/ci/adapter-mutation.sh
       - name: Keep the mutation log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: adapter-mutation-log
+          if-no-files-found: ignore
           path: mutation.log
