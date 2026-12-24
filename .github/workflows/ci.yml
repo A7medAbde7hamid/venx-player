@@ -85,8 +85,10 @@ jobs:
             # the pull finds nothing - a green screenshot test with no images is the same
             # silent pass the XML guard above exists to prevent.
             mkdir -p ci-screenshots
-            adb pull /sdcard/Android/data/com.venx.player/files/Pictures/screenshots ci-screenshots || { echo "no screenshots pulled from the device"; exit 1; }
-            ls -l ci-screenshots
+            adb pull /sdcard/Android/data/com.venx.player/files/Pictures/screenshots ci-screenshots || true
+            adb exec-out run-as com.venx.player tar cf - files/screenshots 2>/dev/null | tar xf - -C ci-screenshots || true
+            find ci-screenshots -name '*.png' -print
+            find ci-screenshots -name '*.png' | grep -q . || { echo "no screenshots pulled from the device"; echo "--- external files tree ---"; adb shell ls -R /sdcard/Android/data/com.venx.player/files 2>&1 | head -80; echo "--- internal files/screenshots ---"; adb shell run-as com.venx.player ls -lR files/screenshots 2>&1 | head -40; exit 1; }
       # "Starting 7 tests / Finished 7 tests" is all the emulator log says, so a green run
       # can prove a count and never a name. This prints one line per test from the JUnit XML
       # the run already writes - and fails when there is no XML, because a gate that prints
@@ -155,9 +157,16 @@ jobs:
         run: ./gradlew --no-daemon :apps:android:assembleDebug
       - name: Name it after the commit, and hash it
         run: |
+          apk=$(find apps/android/build/outputs/apk -name '*.apk' -type f | head -1)
+          if [ -z "$apk" ]; then
+            echo "assembleDebug produced no APK under apps/android/build/outputs/apk"
+            find apps/android/build/outputs -maxdepth 4 -type f | head -40
+            exit 1
+          fi
           name="venx-debug-$(git rev-parse --short=7 HEAD).apk"
-          cp apps/android/build/outputs/apk/debug/app-debug.apk "$name"
+          cp "$apk" "$name"
           sha256sum "$name" > "$name.sha256"
+          echo "copied $apk -> $name"
           ls -l "$name" "$name.sha256"
       - name: Keep the APK
         if: always()
