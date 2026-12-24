@@ -29,6 +29,13 @@ jobs:
         run: ./gradlew --no-daemon jvmTest test
       - name: Dependency verification is on and the metadata is complete
         run: ./gradlew --no-daemon :apps:android:assembleDebug
+      # The published privacy policy says the app has no internet permission and makes no
+      # network requests. A page cannot enforce that; this can. It runs after assembleDebug
+      # on purpose: it reads the *merged* manifest, so a permission that arrives from a
+      # dependency is caught too, and it fails loudly when there is no merged manifest to
+      # read rather than passing on nothing.
+      - name: The published privacy policy is still true
+        run: python3 tools/ci/product_constraints.py
 
   # The runtime half (P1-C13). This runner has the cores and KVM the build box
   # does not, which is the whole reason the adapter's proof lives here.
