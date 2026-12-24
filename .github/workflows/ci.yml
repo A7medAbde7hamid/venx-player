@@ -62,6 +62,13 @@ jobs:
           disable-animations: true
           script: |
             ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest
+      # "Starting 7 tests / Finished 7 tests" is all the emulator log says, so a green run
+      # can prove a count and never a name. This prints one line per test from the JUnit XML
+      # the run already writes - and fails when there is no XML, because a gate that prints
+      # nothing and exits zero is how a gate stops working without anyone noticing.
+      - name: Every instrumented test, by name
+        if: always()
+        run: python3 tools/ci/test-names.py
       - name: Keep the test reports
         if: always()
         uses: actions/upload-artifact@v4
