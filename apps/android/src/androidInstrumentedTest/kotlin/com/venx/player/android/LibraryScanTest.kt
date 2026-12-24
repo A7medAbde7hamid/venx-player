@@ -27,9 +27,15 @@ import org.junit.Test
  * takes. The bytes are the tone the contract suite already carries.
  *
  * What this proves: rows in the media database become tracks in the list, a non-ASCII title
- * survives the query and the mapping, a file that is deleted stops being listed, and a scan
- * without the permission is an empty list rather than a crash. What it does not prove: a
- * vendor's media database (this is AOSP on API 34), the real permission dialog, or playback.
+ * survives the query and the mapping, a file that is deleted stops being listed, and a track's
+ * address is the one the engine opens. What it does not prove: a vendor's media database (this
+ * is AOSP on API 34), the real permission dialog, or playback.
+ *
+ * The denied case is not here. Revoking a runtime permission kills the process it is revoked
+ * from, and instrumentation runs inside the app's process, so asking for a revoke from inside a
+ * test kills the test run - it did, on the first CI run of this class, and the log said only
+ * "Process crashed". It lives in [LibraryScanDeniedTest], which the workflow runs in its own
+ * invocation after `adb shell pm revoke`, so the permission is gone before the app starts.
  */
 class LibraryScanTest {
 
@@ -84,20 +90,6 @@ class LibraryScanTest {
     }
 
     @Test
-    fun withoutThePermissionTheScanIsEmptyAndDoesNotThrow() = runBlocking {
-        insertFixture("venx-scan-denied.wav")
-        assertTrue("the fixture is listed while the permission is held",
-            MediaStoreLibrary.scan(context).isNotEmpty())
-
-        revoke()
-        val denied = MediaStoreLibrary.scan(context)
-        assertTrue("a scan without the permission is an empty list, not an exception: $denied",
-            denied.isEmpty())
-
-        grant()
-    }
-
-    @Test
     fun aTrackCarriesTheAddressTheEngineOpens() = runBlocking {
         insertFixture("venx-scan-address.wav")
         val track: Track = MediaStoreLibrary.scan(context)
@@ -128,9 +120,6 @@ class LibraryScanTest {
 
     private fun grant() = instrumentation.uiAutomation
         .grantRuntimePermission(context.packageName, Manifest.permission.READ_MEDIA_AUDIO)
-
-    private fun revoke() = instrumentation.uiAutomation
-        .revokeRuntimePermission(context.packageName, Manifest.permission.READ_MEDIA_AUDIO)
 
     /** Inserts a playable file into the media database and returns its row. */
     private fun insertFixture(displayName: String): Uri {

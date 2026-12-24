@@ -22,6 +22,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DIRS = (
+    # The workflow copies each invocation's XML here before the next invocation overwrites
+    # the build directory, so both runs are reported and neither can hide the other.
+    ROOT / 'ci-test-results',
     ROOT / 'apps' / 'android' / 'build' / 'outputs' / 'androidTest-results',
     ROOT / 'apps' / 'android' / 'build' / 'reports' / 'androidTests',
 )
