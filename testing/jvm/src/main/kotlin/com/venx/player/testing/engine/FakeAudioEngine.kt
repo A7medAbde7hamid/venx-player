@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 class FakeAudioEngine(
     private val scope: CoroutineScope,
     private val tickMillis: Long = 20L,
+    /** Time spent inside prepare. A stress test uses it to widen the contended region. */
+    private val prepareDelayMillis: Long = 0L,
     /** Tracks the fake can open. Anything else is refused the way a missing file is. */
     private val openable: (Track) -> Boolean = { true },
     /**
@@ -64,6 +66,7 @@ class FakeAudioEngine(
             _events.emit(EngineEvent.Failed(track.id, ErrorCode.NOT_FOUND))
             return VenxResult.Failed(ErrorCode.NOT_FOUND, "cannot open " + track.id.raw, retryable = false)
         }
+        if (prepareDelayMillis > 0L) delay(prepareDelayMillis)
         this.track = track
         this.generation = generation
         prepares += (track.id to generation)

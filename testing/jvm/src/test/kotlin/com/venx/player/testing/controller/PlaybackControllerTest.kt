@@ -15,6 +15,8 @@ import com.venx.player.playback.EngineEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -42,6 +44,7 @@ class PlaybackControllerTest {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val SETTLE_MS = 150L
+    private val STRESS_ITERATIONS = 300
     private val tracks = listOf(track("a"), track("b"), track("c"))
 
     @After fun tearDown() = scope.cancel()
@@ -199,6 +202,49 @@ class PlaybackControllerTest {
         assertEquals("the failure names the row", TrackId("a"), failure.trackId)
         assertEquals("the failure carries the engine's code", ErrorCode.UNSUPPORTED_FORMAT, failure.code)
         collector.cancel()
+        controller.stop()
+    }
+
+    /**
+     * The ended-row path, hundreds of times, with the three threads that touch the machine
+     * actually contending on every iteration: the caller's command, the engine's event
+     * collector and the state collector. One green run of the single-shot test above
+     * cannot tell a fix from luck; this one exercises the interleaving many times per run.
+     *
+     * The window is widened deterministically rather than by sleeping: the fake spends a
+     * fixed moment inside prepare, which is inside the controller's critical section, and
+     * each contender yields once before it acts. Same shape every iteration, no randomness.
+     */
+    @Test
+    fun theEndedRowPathHoldsItsInvariantUnderContention() = runBlocking {
+        val machine = machine()
+        val engine = FakeAudioEngine(scope, tickMillis = 5L, prepareDelayMillis = 1L)
+        val controller = controller(machine, engine)
+        controller.start()
+
+        repeat(STRESS_ITERATIONS) { round ->
+            controller.set(tracks, QueueIndex(0), QueueOrigin.App)
+            coroutineScope {
+                launch(Dispatchers.Default) { yield(); engine.emitEnded() }
+                launch(Dispatchers.Default) { yield(); controller.next() }
+            }
+            delay(2)
+
+            val prepares = engine.prepares.toList()
+            assertEquals(
+                "round " + round + ": a row was prepared twice at the same generation: " + prepares,
+                prepares.distinct(),
+                prepares,
+            )
+            assertTrue(
+                "round " + round + ": a prepare named a generation the machine never minted",
+                prepares.all { it.second <= machine.generation },
+            )
+            assertTrue(
+                "round " + round + ": nothing was prepared for the queue it started",
+                prepares.isNotEmpty(),
+            )
+        }
         controller.stop()
     }
 
