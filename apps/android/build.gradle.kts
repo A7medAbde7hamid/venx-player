@@ -23,6 +23,16 @@ kotlin {
                 implementation(compose.foundation)
                 implementation(compose.material3)
                 implementation(libs.androidx.activity.compose)
+                implementation(libs.androidx.media3.exoplayer)
+            }
+        }
+        val androidInstrumentedTest by getting {
+            dependencies {
+                // The contract suite and the fake live in testing:jvm's main source set
+                // so the same assertions run against the adapter (P1-C13, decision A).
+                implementation(project(":testing:jvm"))
+                implementation(libs.androidx.test.runner)
+                implementation(libs.androidx.test.junit)
             }
         }
     }
@@ -33,6 +43,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.venx.player"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

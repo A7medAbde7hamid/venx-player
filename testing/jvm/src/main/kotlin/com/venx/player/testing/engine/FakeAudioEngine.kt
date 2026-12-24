@@ -1,0 +1,102 @@
+package com.venx.player.testing.engine
+
+import com.venx.player.model.DurationMs
+import com.venx.player.model.ErrorCode
+import com.venx.player.model.PositionMs
+import com.venx.player.model.Track
+import com.venx.player.model.VenxResult
+import com.venx.player.playback.AudioEngine
+import com.venx.player.playback.EngineEvent
+import com.venx.player.playback.Prepared
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
+
+/**
+ * A deterministic engine for the contract suite: no platform, no decoder, no audio.
+ *
+ * It exists so the suite that the Media3 adapter must pass can be written and run
+ * somewhere. Everything it does is what the interface promises: it accepts a prepare
+ * with a generation and gives the generation back, it reports positions while playing,
+ * it reports an ended event when the row runs out, and it refuses a track it cannot
+ * open. Anything the fake does that the adapter cannot is a bug in the fake.
+ */
+class FakeAudioEngine(
+    private val scope: CoroutineScope,
+    private val tickMillis: Long = 20L,
+    /** Tracks the fake can open. Anything else is refused the way a missing file is. */
+    private val openable: (Track) -> Boolean = { true },
+) : AudioEngine {
+
+    private val _events = MutableSharedFlow<EngineEvent>(extraBufferCapacity = 64)
+    override val events: Flow<EngineEvent> = _events
+
+    private var generation: Long = 0
+    private var track: Track? = null
+    private var position: Long = 0
+    private var length: Long = 0
+    private var playing = false
+    private var released = false
+    private var ticker: Job? = null
+
+    override suspend fun prepare(track: Track, generation: Long): VenxResult<Prepared> {
+        if (released) return VenxResult.Failed(ErrorCode.IO, "engine released", retryable = false)
+        if (!openable(track)) {
+            _events.emit(EngineEvent.Failed(track.id, ErrorCode.NOT_FOUND))
+            return VenxResult.Failed(ErrorCode.NOT_FOUND, "cannot open " + track.id.raw, retryable = false)
+        }
+        this.track = track
+        this.generation = generation
+        this.position = 0
+        this.length = track.duration.value
+        val ready = Prepared.Ready(generation, track.id, DurationMs(length))
+        _events.emit(EngineEvent.Prepared(ready))
+        return VenxResult.Ok(ready)
+    }
+
+    override suspend fun play() {
+        if (released || track == null) return
+        playing = true
+        startTicker()
+    }
+
+    override suspend fun pause() {
+        playing = false
+        ticker?.cancel()
+        ticker = null
+    }
+
+    override suspend fun seekTo(position: PositionMs) {
+        if (released || track == null) return
+        this.position = position.value.coerceIn(0, length)
+        _events.emit(EngineEvent.Position(PositionMs(this.position)))
+    }
+
+    override fun release() {
+        released = true
+        playing = false
+        ticker?.cancel()
+        ticker = null
+        track = null
+    }
+
+    private fun startTicker() {
+        ticker?.cancel()
+        ticker = scope.launch {
+            while (playing && !released) {
+                delay(tickMillis)
+                position = (position + tickMillis).coerceAtMost(length)
+                _events.emit(EngineEvent.Position(PositionMs(position)))
+                if (position >= length) {
+                    playing = false
+                    val id = track?.id ?: return@launch
+                    _events.emit(EngineEvent.Ended(generation, id))
+                    return@launch
+                }
+            }
+        }
+    }
+}

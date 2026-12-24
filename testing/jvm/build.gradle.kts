@@ -7,15 +7,18 @@ kotlin {
 }
 
 dependencies {
-    testImplementation(project(":core:model"))
-    testImplementation(project(":core:data"))
-    testImplementation(project(":core:playback"))
-    testImplementation(project(":core:catalogue"))
-    testImplementation(project(":core:import"))
-    testImplementation(project(":core:lyrics"))
-    testImplementation(project(":core:diag"))
-    testImplementation(project(":core:design"))
-    testImplementation(libs.junit)
+    // main carries the engine contract suite and the fake, so the app's instrumented
+    // tests can run the same assertions against the real adapter.
+    api(project(":core:model"))
+    implementation(project(":core:data"))
+    implementation(project(":core:playback"))
+    implementation(project(":core:catalogue"))
+    implementation(project(":core:import"))
+    implementation(project(":core:lyrics"))
+    implementation(project(":core:diag"))
+    implementation(project(":core:design"))
+    api(libs.junit)
+    implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.kotlinx.coroutines.test)
 }
 

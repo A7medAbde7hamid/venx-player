@@ -13,7 +13,13 @@ import kotlinx.coroutines.flow.Flow
 interface AudioEngine {
     /** prepared, ended, failed, position */
     val events: Flow<EngineEvent>
-    suspend fun prepare(track: Track): VenxResult<Prepared>
+    /**
+     * Prepares [track] for playback under [generation], the token the queue minted
+     * for this prepare. The generation is carried in and echoed back on the ended
+     * event, which is how the machine tells a late ended for a row it has left from
+     * the ended of the row it is on.
+     */
+    suspend fun prepare(track: Track, generation: Long): VenxResult<Prepared>
     suspend fun play()
     suspend fun pause()
     suspend fun seekTo(position: PositionMs)
