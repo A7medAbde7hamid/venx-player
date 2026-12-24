@@ -98,6 +98,15 @@ class FakeAudioEngine(
         _events.emit(EngineEvent.Position(PositionMs(this.position)))
     }
 
+    /** Whether the fake believes it is playing, for tests about the transport. */
+    val isPlaying: Boolean get() = playing
+
+    /** Test hook: report a failure the way a decoder does, through the event stream. */
+    fun emitFailure(code: ErrorCode) {
+        val id = track?.id ?: return
+        _events.tryEmit(EngineEvent.Failed(id, code))
+    }
+
     /** Test hook: report the end of the row the engine holds, the way a real end arrives. */
     fun emitEnded() {
         val id = track?.id ?: return

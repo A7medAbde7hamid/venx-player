@@ -1,6 +1,7 @@
 package com.venx.player.playback
 
 import com.venx.player.model.PlaybackSession
+import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
@@ -8,7 +9,13 @@ import com.venx.player.model.VenxResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The glue between the machine and whatever engine is behind [AudioEngine] (P1-C13).
@@ -37,6 +44,29 @@ class PlaybackController(
     private var stateJob: Job? = null
 
     /**
+     * One door for the machine. It has no lock of its own, and this class touches it from
+     * three places: a caller's thread, the engine's event collector and the state
+     * collector. Serialising here is what makes "callers may call from any thread" true
+     * for the controller as well as for the engine, and it is what stops two paths from
+     * deciding to prepare the same row at the same moment.
+     */
+    private val door = Mutex()
+
+    private val _position = MutableStateFlow(PositionMs(0))
+
+    /** The playhead, observable: what a progress bar reads. */
+    val position: StateFlow<PositionMs> = _position
+
+    private val _failures = MutableSharedFlow<EngineEvent.Failed>(extraBufferCapacity = 16)
+
+    /**
+     * Engine failures, for a caller that has something to say about them. The machine
+     * drops `EngineEvent.Failed` - it has no state for it - so without this the fact that
+     * a row could not be played would reach nobody.
+     */
+    val failures: SharedFlow<EngineEvent.Failed> = _failures
+
+    /**
      * Starts listening. Idempotent: a second call does not double-subscribe.
      *
      * The event collector is launched UNDISPATCHED, so it is subscribed to the engine
@@ -53,7 +83,13 @@ class PlaybackController(
     fun start() {
         if (eventsJob != null) return
         eventsJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            engine.events.collect { machine.onEngineEvent(it) }
+            engine.events.collect { event ->
+                if (event is EngineEvent.Failed) _failures.tryEmit(event)
+                door.withLock {
+                    machine.onEngineEvent(event)
+                    _position.value = machine.position
+                }
+            }
         }
         stateJob = scope.launch { machine.state.collect { sync() } }
     }
@@ -68,34 +104,55 @@ class PlaybackController(
      * restored to. The gate is the machine's: this does not open it early, it is the
      * call that opens it.
      */
-    suspend fun restore(session: PlaybackSession) {
+    suspend fun restore(session: PlaybackSession) = door.withLock {
         machine.restore(session)
-        sync()
+        syncLocked()
     }
 
     /** Sets a queue and prepares the row it starts on. */
-    suspend fun set(tracks: List<Track>, startAt: QueueIndex, origin: QueueOrigin): VenxResult<Track?> {
-        val result = machine.set(tracks, startAt, origin)
-        sync()
-        return result
-    }
+    suspend fun set(tracks: List<Track>, startAt: QueueIndex, origin: QueueOrigin = QueueOrigin.App): VenxResult<Track?> =
+        door.withLock {
+            val result = machine.set(tracks, startAt, origin)
+            syncLocked()
+            result
+        }
 
-    suspend fun next(origin: QueueOrigin = QueueOrigin.App): VenxResult<Track?> {
+    suspend fun next(origin: QueueOrigin = QueueOrigin.App): VenxResult<Track?> = door.withLock {
         val result = machine.next(origin)
-        sync()
-        return result
+        syncLocked()
+        result
     }
 
-    suspend fun previous(origin: QueueOrigin = QueueOrigin.App): VenxResult<Track?> {
+    suspend fun previous(origin: QueueOrigin = QueueOrigin.App): VenxResult<Track?> = door.withLock {
         val result = machine.previous(origin)
-        sync()
-        return result
+        syncLocked()
+        result
     }
 
-    suspend fun jumpTo(index: QueueIndex, origin: QueueOrigin = QueueOrigin.App): VenxResult<Track?> {
-        val result = machine.jumpTo(index, origin)
-        sync()
-        return result
+    suspend fun jumpTo(index: QueueIndex, origin: QueueOrigin = QueueOrigin.App): VenxResult<Track?> =
+        door.withLock {
+            val result = machine.jumpTo(index, origin)
+            syncLocked()
+            result
+        }
+
+    /** Play, and start the engine only if the machine says it is playing. */
+    suspend fun play(origin: QueueOrigin = QueueOrigin.App) = door.withLock {
+        machine.play(origin)
+        syncLocked()
+    }
+
+    suspend fun pause(origin: QueueOrigin = QueueOrigin.App) = door.withLock {
+        machine.pause(origin)
+        syncLocked()
+    }
+
+    /** Seek, in the machine's clamped position, and hand the engine the same value. */
+    suspend fun seekTo(at: PositionMs) = door.withLock {
+        machine.seekTo(at)
+        val clamped = machine.position
+        _position.value = clamped
+        engine.seekTo(clamped)
     }
 
     /**
@@ -105,13 +162,21 @@ class PlaybackController(
      * when the engine already holds this row at this generation. Everything else asks
      * the engine to prepare the current row under the machine's current generation.
      */
-    private suspend fun sync() {
+    private suspend fun sync() = door.withLock { syncLocked() }
+
+    /** The same decision, with the door already held. */
+    private suspend fun syncLocked() {
         if (machine.restoring) return
-        val current = machine.state.value.current ?: return
+        val state = machine.state.value
+        val current = state.current ?: return
         val generation = machine.generation
-        if (prepared == (current to generation)) return
-        val track = trackFor(current) ?: return
-        prepared = current to generation
-        engine.prepare(track, generation)
+        if (prepared != (current to generation)) {
+            val track = trackFor(current) ?: return
+            prepared = current to generation
+            engine.prepare(track, generation)
+        }
+        // The transport follows the machine, and only after a prepare: an engine with
+        // nothing prepared has nothing to play.
+        if (state.playing) engine.play() else engine.pause()
     }
 }

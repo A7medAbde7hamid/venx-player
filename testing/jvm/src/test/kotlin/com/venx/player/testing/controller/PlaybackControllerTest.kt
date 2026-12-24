@@ -10,16 +10,23 @@ import com.venx.player.playback.PlaybackController
 import com.venx.player.playback.QueueMachine
 import com.venx.player.playback.QueueOrigin
 import com.venx.player.testing.engine.FakeAudioEngine
+import com.venx.player.model.ErrorCode
+import com.venx.player.playback.EngineEvent
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -137,6 +144,62 @@ class PlaybackControllerTest {
     private suspend fun awaitPrepares(engine: FakeAudioEngine, count: Int, timeoutMs: Long = 10_000) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (engine.prepares.size < count && System.currentTimeMillis() < deadline) delay(5)
+    }
+
+    @Test
+    fun playDrivesTheEngineAndPauseStopsIt() = runBlocking {
+        val machine = machine()
+        val engine = FakeAudioEngine(scope)
+        val controller = controller(machine, engine)
+        controller.start()
+        controller.set(tracks, QueueIndex(0), QueueOrigin.App)
+        awaitPrepares(engine, 1)
+
+        controller.play()
+        assertTrue("the engine is playing after play()", engine.isPlaying)
+        controller.pause()
+        assertFalse("the engine is paused after pause()", engine.isPlaying)
+        controller.stop()
+    }
+
+    @Test
+    fun seekMovesThePositionTheControllerReports() = runBlocking {
+        val machine = machine()
+        val engine = FakeAudioEngine(scope)
+        val controller = controller(machine, engine)
+        controller.start()
+        controller.set(tracks, QueueIndex(0), QueueOrigin.App)
+        awaitPrepares(engine, 1)
+
+        controller.seekTo(PositionMs(1_500L))
+        val deadline = System.currentTimeMillis() + 5_000
+        while (controller.position.value.value < 1_500L && System.currentTimeMillis() < deadline) delay(5)
+        assertEquals("the playhead the controller reports is the one seeked to", PositionMs(1_500L), controller.position.value)
+        controller.stop()
+    }
+
+    @Test
+    fun anEngineFailureReachesTheCaller() = runBlocking {
+        val machine = machine()
+        val engine = FakeAudioEngine(scope)
+        val controller = controller(machine, engine)
+        controller.start()
+        controller.set(tracks, QueueIndex(0), QueueOrigin.App)
+        awaitPrepares(engine, 1)
+
+        val seen = CompletableDeferred<EngineEvent.Failed>()
+        // UNDISPATCHED for the same reason the controller uses it: a flow with no replay
+        // drops what is emitted before anyone is subscribed.
+        val collector = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            controller.failures.collect { seen.complete(it) }
+        }
+        engine.emitFailure(ErrorCode.UNSUPPORTED_FORMAT)
+
+        val failure = withTimeout(5_000) { seen.await() }
+        assertEquals("the failure names the row", TrackId("a"), failure.trackId)
+        assertEquals("the failure carries the engine's code", ErrorCode.UNSUPPORTED_FORMAT, failure.code)
+        collector.cancel()
+        controller.stop()
     }
 
     private fun track(id: String) = Track(
