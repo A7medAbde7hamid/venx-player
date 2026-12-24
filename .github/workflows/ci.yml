@@ -22,8 +22,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # Every module's JVM tests, not a list of three. The explicit list is how the
+      # scan's row rules went in with 18 passing tests that CI never ran: the module
+      # was not in the line. A new module now gets its tests run by existing.
       - name: JVM tests
-        run: ./gradlew --no-daemon :core:playback:jvmTest :core:model:jvmTest :testing:jvm:test
+        run: ./gradlew --no-daemon jvmTest test
       - name: Dependency verification is on and the metadata is complete
         run: ./gradlew --no-daemon :apps:android:assembleDebug
 

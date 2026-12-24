@@ -3,9 +3,9 @@ package com.venx.player.android
 import android.content.ContentUris
 import android.content.Context
 import android.provider.MediaStore
-import com.venx.player.model.DurationMs
+import com.venx.player.import.AudioRow
+import com.venx.player.import.toTrack
 import com.venx.player.model.Track
-import com.venx.player.model.TrackId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -13,9 +13,14 @@ import kotlinx.coroutines.withContext
  * The library the list shows: what Android's own media database says is audio on this
  * device (P1-C7's scan step).
  *
- * Nothing is copied and nothing is written: the track's [Track.relPath] is the content
- * URI MediaStore already holds, which is what the engine opens. A device with no audio,
- * or a scan without the permission, is an empty list - not an error.
+ * This file is the platform half only - the query and the columns. What a row becomes is
+ * `core:import`'s rule ([toTrack]), so the decisions that can be wrong silently (a missing
+ * title, `"<unknown>"`, a multi-disc track number) are tested on the JVM instead of only on
+ * a phone.
+ *
+ * Nothing is copied and nothing is written: the track's `relPath` is the content URI
+ * MediaStore already holds, which is what the engine opens. A device with no audio, or a scan
+ * without the permission, is an empty list - not an error.
  */
 object MediaStoreLibrary {
 
@@ -28,9 +33,9 @@ object MediaStoreLibrary {
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.RELATIVE_PATH,
             MediaStore.Audio.Media.TRACK,
-            MediaStore.Audio.Media.YEAR,
+            MediaStore.Audio.Media.DATE_ADDED,
         )
-        val out = ArrayList<Track>()
+        val rows = ArrayList<AudioRow>()
         try {
             context.contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -46,25 +51,21 @@ object MediaStoreLibrary {
                 val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 val pathCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH)
                 val trackCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
+                val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idCol)
-                    val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
-                    val trackNo = cursor.getInt(trackCol).takeIf { it > 0 }
-                    out += Track(
-                        id = TrackId("media:$id"),
-                        title = cursor.getString(titleCol) ?: "Untitled",
-                        artist = cursor.getString(artistCol)?.takeIf { it.isNotBlank() && it != "<unknown>" },
-                        album = cursor.getString(albumCol)?.takeIf { it.isNotBlank() },
-                        albumArtist = null,
+                    rows += AudioRow(
+                        mediaId = id,
+                        contentUri = ContentUris
+                            .withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                            .toString(),
+                        title = cursor.getString(titleCol),
+                        artist = cursor.getString(artistCol),
+                        album = cursor.getString(albumCol),
+                        durationMs = cursor.getLong(durationCol),
                         folder = cursor.getString(pathCol),
-                        relPath = uri.toString(),
-                        duration = DurationMs(cursor.getLong(durationCol).coerceAtLeast(0L)),
-                        trackNo = trackNo?.let { if (it >= 1000) it / 1000 else it },
-                        discNo = trackNo?.takeIf { it >= 1000 }?.let { it / 1000 },
-                        addedAtMs = 0L,
-                        playCount = 0,
-                        playedAtMs = null,
-                        favourite = false,
+                        trackNumber = cursor.getInt(trackCol),
+                        addedAtSeconds = cursor.getLong(addedCol),
                     )
                 }
             }
@@ -72,6 +73,6 @@ object MediaStoreLibrary {
             // No permission, no library. The screen asks for the grant; this is not a crash.
             return@withContext emptyList()
         }
-        out
+        rows.map { it.toTrack() }
     }
 }
