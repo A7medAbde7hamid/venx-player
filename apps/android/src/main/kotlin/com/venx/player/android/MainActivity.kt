@@ -149,8 +149,17 @@ private fun LibraryScreen(graph: AppGraph) {
                     style = MaterialTheme.typography.labelMedium,
                 )
                 Button(onClick = { scanToken++ }) { Text("Rescan") }
-                Text(state.current?.raw ?: "Nothing playing")
-                Text("${position.value / 1000}s")
+                // The machine holds an id; the library holds the name. A raw id on screen is
+                // the difference between an app and a debug slice, so the row is resolved
+                // through the graph and nothing at all is shown until something is current.
+                val current = state.current?.let { graph.track(it) }
+                Text(
+                    current?.let { listOfNotNull(it.title, it.artist).joinToString(" · ") }
+                        ?: "Nothing playing",
+                )
+                if (current != null) {
+                    Text("${position.value / 1000}s")
+                }
                 Button(onClick = {
                     scope.launch { if (state.playing) graph.controller.pause() else graph.controller.play() }
                 }) { Text(if (state.playing) "Pause" else "Play") }

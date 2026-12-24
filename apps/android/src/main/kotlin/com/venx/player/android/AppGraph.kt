@@ -42,6 +42,14 @@ class AppGraph(context: Context, private val scope: CoroutineScope) {
         list.forEach { tracks[it.id] = it }
     }
 
+    /**
+     * The row behind a queue entry. The machine knows a track by id; only the library knows
+     * what to call it, so anything that renders a current track asks here rather than printing
+     * the id. A missing row is null, not an exception: the queue can outlive a rescan that
+     * dropped the file.
+     */
+    fun track(id: TrackId): Track? = tracks[id]
+
     suspend fun start() {
         controller.start()
         controller.restore(store.load() ?: QueueMachine.emptySession())
