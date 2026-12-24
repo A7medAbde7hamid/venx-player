@@ -17,7 +17,11 @@ def allowedEdges = [
     'core:diag'     : ['core:model'],
     'core:design'   : ['core:model'],
     'apps:android'  : ['core:model', 'core:data', 'core:playback', 'core:catalogue',
-                       'core:import', 'core:lyrics', 'core:diag', 'core:design'],
+                       'core:import', 'core:lyrics', 'core:diag', 'core:design',
+                       // ADR-10: the shared engine contract suite lives in testing:jvm's main
+                       // source set and apps:android consumes it as androidTestImplementation.
+                       // The only test-only edge in the graph; nothing in core:* may use it.
+                       'testing:jvm'],
     'apps:desktop'  : ['core:model', 'core:data', 'core:playback', 'core:catalogue',
                        'core:import', 'core:lyrics', 'core:diag', 'core:design'],
     'testing:jvm'   : ['core:model', 'core:data', 'core:playback', 'core:catalogue',
