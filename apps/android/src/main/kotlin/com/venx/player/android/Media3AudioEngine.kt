@@ -180,6 +180,12 @@ class Media3AudioEngine(
         false
     }
 
+    /**
+     * Whether the calling thread is this engine's own looper. The contract suite uses it
+     * to prove it never drives the engine from the engine's thread (A-30).
+     */
+    internal fun isOnEngineLooper(): Boolean = Looper.myLooper() === looperThread.looper
+
     private fun startPolling() {
         if (poller != null) return
         poller = scope.launch {

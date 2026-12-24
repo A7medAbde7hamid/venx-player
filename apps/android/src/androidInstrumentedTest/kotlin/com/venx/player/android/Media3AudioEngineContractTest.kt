@@ -8,6 +8,7 @@ import com.venx.player.model.TrackId
 import com.venx.player.playback.AudioEngine
 import com.venx.player.testing.engine.AudioEngineContract
 import kotlinx.coroutines.CoroutineScope
+import org.junit.Assert.assertFalse
 import java.io.File
 
 /**
@@ -40,12 +41,41 @@ class Media3AudioEngineContractTest : AudioEngineContract() {
         return track("tone", out.absolutePath, 3_000L)
     }
 
-    override fun newEngine(scope: CoroutineScope): AudioEngine = Media3AudioEngine(context, scope)
+    private var lastEngine: Media3AudioEngine? = null
+
+    override fun newEngine(scope: CoroutineScope): AudioEngine =
+        Media3AudioEngine(context, scope).also { lastEngine = it }
+
+    /**
+     * A-30, proved rather than assumed. The suite issues every command from its own
+     * thread; this fails the run if that thread is ever the engine's looper, which is
+     * what a refactor would do quietly if nothing asserted it.
+     */
+    override fun assertCallerIsNotOnTheEnginesThread() {
+        val engine = lastEngine ?: return
+        assertFalse(
+            "the contract must not drive the engine from the engine's own looper",
+            engine.isOnEngineLooper(),
+        )
+    }
 
     override fun playableTrack(): Track = assetTrack()
 
     override fun unplayableTrack(): Track =
         track("gone", File(context.cacheDir, "not-here.mp3").absolutePath, 3_000L)
+
+    /**
+     * A file that exists and is readable, with a .wav name and bytes that are not audio
+     * (A-31, second half). The engine opens it, prepare answers Ok, and the failure
+     * arrives on the event stream - never as a refusal from prepare.
+     */
+    override fun undecodableTrack(): Track {
+        val out = File(context.cacheDir, "not-audio.wav")
+        if (!out.exists() || out.length() == 0L) {
+            out.writeBytes(ByteArray(2_048) { i -> ((i * 37) and 0xFF).toByte() })
+        }
+        return track("garbage", out.absolutePath, 3_000L)
+    }
 
     private fun track(id: String, path: String, lengthMs: Long) = Track(
         id = TrackId(id),

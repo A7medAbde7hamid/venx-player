@@ -30,6 +30,11 @@ class FakeAudioEngine(
     private val tickMillis: Long = 20L,
     /** Tracks the fake can open. Anything else is refused the way a missing file is. */
     private val openable: (Track) -> Boolean = { true },
+    /**
+     * Tracks whose bytes it can decode. A track that opens and cannot be decoded fails
+     * through events, asynchronously, the way a real decoder reports one (A-31).
+     */
+    private val decodable: (Track) -> Boolean = { true },
 ) : AudioEngine {
 
     private val _events = MutableSharedFlow<EngineEvent>(extraBufferCapacity = 64)
@@ -58,6 +63,12 @@ class FakeAudioEngine(
         this.position = 0
         this.length = track.duration.value
         val ready = Prepared.Ready(generation, track.id, DurationMs(length))
+        if (!decodable(track)) {
+            // Opens, then fails the way a decoder does: after prepare has answered, on
+            // the event stream. Never as a refusal - that is A-31's second half.
+            _events.emit(EngineEvent.Failed(track.id, ErrorCode.UNSUPPORTED_FORMAT))
+            return VenxResult.Ok(ready)
+        }
         _events.emit(EngineEvent.Prepared(ready))
         return VenxResult.Ok(ready)
     }
