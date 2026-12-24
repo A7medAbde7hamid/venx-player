@@ -58,35 +58,49 @@ def main(argv: list[str]) -> int:
               'That is a failure, not a quiet pass.')
         return 2
 
-    passed = failed = skipped = 0
-    failures: list[str] = []
+    # The same testcase can be in two of the files above: the workflow copies each
+    # invocation's XML into ci-test-results/ and the build directory it came from is
+    # also searched, so the second invocation is found twice. Deduplicate by
+    # classname#name rather than by dropping a directory - a directory can be skipped
+    # by accident, a duplicate cannot be counted twice once it is keyed.
+    unique: dict[str, ET.Element] = {}
+    duplicates = 0
     for f in files:
         for case in testcases(f):
             cls = case.get('classname') or ''
             name = case.get('name') or ''
-            seconds = case.get('time') or '?'
             label = f'{cls}#{name}' if cls else name
-            # Not `find('failure') or find('error')`: an ElementTree Element is falsy when
-            # it has no *child* elements, so a <failure> holding only text - which is what
-            # every JUnit failure looks like - reads as absent and the test prints as PASS.
-            problem = case.find('failure')
-            if problem is None:
-                problem = case.find('error')
-            if problem is not None:
-                failed += 1
-                message = (problem.get('message') or problem.text or '').strip().split('\n')[0]
-                print(f'FAIL {label} {seconds}s :: {message[:300]}')
-                failures.append(label)
-            elif case.find('skipped') is not None:
-                skipped += 1
-                print(f'SKIP {label} {seconds}s')
-            else:
-                passed += 1
-                print(f'PASS {label} {seconds}s')
+            if label in unique:
+                duplicates += 1
+                continue
+            unique[label] = case
+
+    passed = failed = skipped = 0
+    failures: list[str] = []
+    for label, case in unique.items():
+        seconds = case.get('time') or '?'
+        # Not `find('failure') or find('error')`: an ElementTree Element is falsy when
+        # it has no *child* elements, so a <failure> holding only text - which is what
+        # every JUnit failure looks like - reads as absent and the test prints as PASS.
+        problem = case.find('failure')
+        if problem is None:
+            problem = case.find('error')
+        if problem is not None:
+            failed += 1
+            message = (problem.get('message') or problem.text or '').strip().split('\n')[0]
+            print(f'FAIL {label} {seconds}s :: {message[:300]}')
+            failures.append(label)
+        elif case.find('skipped') is not None:
+            skipped += 1
+            print(f'SKIP {label} {seconds}s')
+        else:
+            passed += 1
+            print(f'PASS {label} {seconds}s')
 
     total = passed + failed + skipped
+    deduped = f', {duplicates} duplicate row(s) ignored' if duplicates else ''
     print(f'\n{total} test(s) from {len(files)} file(s): {passed} passed, '
-          f'{failed} failed, {skipped} skipped')
+          f'{failed} failed, {skipped} skipped{deduped}')
     if failed:
         print('Failed: ' + ', '.join(failures))
         return 1
