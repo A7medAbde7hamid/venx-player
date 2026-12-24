@@ -91,7 +91,18 @@ def main():
         g = colors[group]
         w(f'    object {group[:1].upper() + group[1:]} {{')
         for k in sorted(g):
-            w(f'        const val {camel(k)}: String = "{g[k]}"')
+            v = g[k]
+            if isinstance(v, dict):
+                # A theme override is a group of roles, not one value: 2.2.0 carries
+                # state.porcelain.ok/warn/info. Emitting it as a string constant would
+                # hand the UI a Python repr where it needs three colours.
+                name = camel(k)
+                w(f'        object {name[:1].upper() + name[1:]} {{')
+                for rk in sorted(v):
+                    w(f'            const val {camel(rk)}: String = "{v[rk]}"')
+                w('        }')
+            else:
+                w(f'        const val {camel(k)}: String = "{v}"')
         w('    }')
         w('')
     w('    object Type {')
