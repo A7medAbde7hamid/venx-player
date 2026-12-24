@@ -16,6 +16,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -66,6 +68,26 @@ class PlaybackControllerTest {
         awaitPrepares(engine, 1)
         assertEquals("one prepare, for the row the queue started on", listOf(TrackId("b") to machine.generation), engine.prepares)
         controller.stop()
+    }
+
+    /**
+     * The defect this test was written for: the controller launched its event collector
+     * and returned, so a caller that issued a command straight afterwards could have its
+     * engine event dropped by a flow with no replay - which is how an ended row failed to
+     * prepare the next one about one run in four. The dispatcher here never runs anything,
+     * so only a subscription made before start() returns can be counted: launched-but-not-
+     * running is zero, subscribed is one, and no sleep is involved either way.
+     */
+    @Test
+    fun startSubscribesToTheEngineBeforeItReturns() = runTest {
+        val paused = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val machine = machine()
+        val engine = FakeAudioEngine(paused)
+        val controller = PlaybackController(machine, engine, { id -> tracks.firstOrNull { it.id == id } }, paused)
+        controller.start()
+        assertEquals("start() must be subscribed before it returns", 1, engine.subscriberCount)
+        controller.stop()
+        paused.cancel()
     }
 
     @Test

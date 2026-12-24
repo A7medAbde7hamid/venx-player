@@ -6,6 +6,7 @@ import com.venx.player.model.Track
 import com.venx.player.model.TrackId
 import com.venx.player.model.VenxResult
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -35,10 +36,25 @@ class PlaybackController(
     private var eventsJob: Job? = null
     private var stateJob: Job? = null
 
-    /** Starts listening. Idempotent: a second call does not double-subscribe. */
+    /**
+     * Starts listening. Idempotent: a second call does not double-subscribe.
+     *
+     * The event collector is launched UNDISPATCHED, so it is subscribed to the engine
+     * before this returns. That matters because [AudioEngine.events] has no replay: a
+     * launched-but-not-yet-running collector drops whatever the engine emits in the
+     * meantime, and the engine's first ended event is exactly the one a caller produces
+     * right after starting. "Call start() before the first command" is only a promise if
+     * start() has actually subscribed when it returns.
+     *
+     * The state collector stays dispatched: its flow replays the current state, so a
+     * late subscription loses nothing, and running it here would put a prepare on the
+     * caller's thread.
+     */
     fun start() {
         if (eventsJob != null) return
-        eventsJob = scope.launch { engine.events.collect { machine.onEngineEvent(it) } }
+        eventsJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            engine.events.collect { machine.onEngineEvent(it) }
+        }
         stateJob = scope.launch { machine.state.collect { sync() } }
     }
 

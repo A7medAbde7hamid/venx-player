@@ -48,6 +48,13 @@ class FakeAudioEngine(
     private var released = false
     private var ticker: Job? = null
 
+    /**
+     * How many collectors are subscribed to [events] right now. The flow has no replay,
+     * so a controller that has not subscribed yet will drop what the engine emits; a
+     * test can assert the subscription is live instead of sleeping and hoping.
+     */
+    val subscriberCount: Int get() = _events.subscriptionCount.value
+
     /** Every prepare this engine was asked for, in order, for tests about the controller. */
     val prepares: MutableList<Pair<TrackId, Long>> = mutableListOf()
 
