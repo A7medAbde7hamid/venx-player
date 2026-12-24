@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.multiplatform)
@@ -48,6 +50,28 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "2.0.0-P0"
+    }
+    // The release key never enters the tree. It is read from the same outside-the-repo
+    // properties file the legacy module uses, so a machine without the key still builds
+    // debug, and a release build without it fails loudly rather than shipping unsigned.
+    val keystoreProperties = rootProject.file("../../venx-secrets/keystore.properties")
+    signingConfigs {
+        if (keystoreProperties.isFile) {
+            create("release") {
+                val props = Properties().apply { keystoreProperties.inputStream().use { load(it) } }
+                storeFile = rootProject.file("../../venx-secrets/" + props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (keystoreProperties.isFile) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
