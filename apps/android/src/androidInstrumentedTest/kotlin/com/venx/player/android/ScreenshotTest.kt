@@ -58,24 +58,18 @@ class ScreenshotTest {
         private const val ARABIC = "يا مسافر وحدك"
         private const val ACCENTED_FIXTURE = "Dernière danse (Radio Edit)"
 
-        /** A real track from the assets: the accented one, so the accent is in real metadata. */
+        /** The accented real track: present only when CI fetched the fixtures branch. */
         private const val REAL_TRACK = "Dernière danse"
+        private const val REAL_TRACK_ASSET = "real-05-derniere-danse.mp3"
 
         private const val FOLDER = "Music/VenxScreenshots"
 
-        private val ASSETS = listOf(
-            "real-01-cinderellas-dead.mp3",
-            "real-02-abcdefu.mp3",
-            "real-03-walls-could-talk.mp3",
-            "real-04-as-it-was.mp3",
-            "real-05-derniere-danse.mp3",
-            "real-06-im-yours-sped-up.mp3",
-            "real-07-like-i-do.mp3",
-            "real-08-maybe-my-soulmate-died.mp3",
-            "venx-arabic-title.mp3",
-            "venx-accented-title.mp3",
-            "venx-long-name_with-comma.mp3",
-        )
+        /**
+         * What the tests click and wait for. The real accented track when it is on the device,
+         * the accented fixture when it is not - so this class runs with or without the real
+         * audio, and says which it used in the log.
+         */
+        private var clickTarget: String = ACCENTED_FIXTURE
 
         @BeforeClass
         @JvmStatic
@@ -92,7 +86,15 @@ class ScreenshotTest {
                 "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?",
                 arrayOf("$FOLDER%"),
             )
-            ASSETS.forEach { asset ->
+            // Whatever audio this test APK carries. The three fixtures are committed; the eight
+            // real tracks are fetched from the ci-fixtures branch by the CI job, because they are
+            // commercial audio and must not sit in main's history.
+            val assets = (instrumentation.context.assets.list("") ?: emptyArray())
+                .filter { it.endsWith(".mp3") }
+                .sorted()
+            check(assets.isNotEmpty()) { "the test APK carries no audio assets" }
+            clickTarget = if (REAL_TRACK_ASSET in assets) REAL_TRACK else ACCENTED_FIXTURE
+            assets.forEach { asset ->
                 val values = ContentValues().apply {
                     put(MediaStore.Audio.Media.DISPLAY_NAME, asset)
                     put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
@@ -111,6 +113,7 @@ class ScreenshotTest {
                     null,
                 )
             }
+            println("seeded ${assets.size} audio asset(s); clicking '$clickTarget'")
         }
     }
 
@@ -167,13 +170,13 @@ class ScreenshotTest {
     private fun waitForLibrary() {
         compose.waitUntil(timeoutMillis = 20_000) {
             compose.onAllNodesWithText(ARABIC).fetchSemanticsNodes().isNotEmpty() &&
-                compose.onAllNodesWithText(REAL_TRACK).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithText(clickTarget).fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
     }
 
     private fun startPlaying() {
-        compose.onAllNodesWithText(REAL_TRACK)[0].performClick()
+        compose.onAllNodesWithText(clickTarget)[0].performClick()
         compose.waitForIdle()
         Thread.sleep(1_500)
     }
@@ -182,9 +185,9 @@ class ScreenshotTest {
     private fun openPlayer() {
         startPlaying()
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText(REAL_TRACK).fetchSemanticsNodes().size >= 2
+            compose.onAllNodesWithText(clickTarget).fetchSemanticsNodes().size >= 2
         }
-        compose.onAllNodesWithText(REAL_TRACK)[1].performClick()
+        compose.onAllNodesWithText(clickTarget)[1].performClick()
         compose.waitForIdle()
         Thread.sleep(1_500)
     }

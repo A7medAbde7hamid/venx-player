@@ -58,6 +58,25 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # The real tracks are not in this repository. They are commercial audio and main is heading
+      # for a public-facing state, so they live on the ci-fixtures branch and are fetched here.
+      # Without them the frames still work - the test seeds whatever audio it finds - they just
+      # show the three synthetic fixtures instead of the owner's music.
+      - name: Fetch the real tracks from the fixtures branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git ls-remote "$remote" refs/heads/ci-fixtures | grep -q .; then
+            echo "no ci-fixtures branch; the frames will show the synthetic fixtures only"
+            exit 0
+          fi
+          git fetch -q --depth=1 "$remote" refs/heads/ci-fixtures
+          rm -rf /tmp/fixtures && mkdir -p /tmp/fixtures
+          git archive FETCH_HEAD | tar -x -C /tmp/fixtures
+          mkdir -p apps/android/src/androidTest/assets
+          cp /tmp/fixtures/*.mp3 apps/android/src/androidTest/assets/
+          echo "audio assets for this run: $(ls apps/android/src/androidTest/assets/*.mp3 | wc -l)"
       - name: Instrumented contract suite against the Media3 adapter
         uses: reactivecircus/android-emulator-runner@v2
         with:
