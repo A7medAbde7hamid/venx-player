@@ -6,33 +6,49 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
+import org.junit.FixMethodOrder
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runners.MethodSorters
 import java.io.File
 
 /**
  * What the app looks like on a running device, captured so a person can look at it instead of
  * installing it first.
  *
- * The emulator has no music, so the rows come from three tagged files this test puts into the
- * media database through the `ContentResolver` - the same path a real download takes. They are
- * generated fixtures, not anyone's music: each carries an embedded cover and a name chosen for
- * the way it can break a list (Arabic, an accent, a long title with a comma). Real album art is
- * not in these screenshots because the artwork component draws a gradient rather than loading a
- * cover, which is a fact about the design and not about the test.
+ * The emulator has no music, so the rows come from files this test puts into the media database
+ * through the `ContentResolver` - the same path a real download takes. Two kinds of file:
+ *
+ * - eight of Ahmed's own tracks, carried as test assets, so the library in these screenshots
+ *   holds the music the app is actually for: real ID3 titles, artists, albums and lengths,
+ *   including "Dernière danse" (a real accented title, not a fixture with an accent in it).
+ * - three generated fixtures that exist to break a list on purpose: Arabic text, an accented
+ *   title with a parenthesised suffix, and a long name with a comma.
+ *
+ * Real album art is not in these screenshots: the artwork component draws a gradient from the
+ * title rather than loading a cover. That is a fact about the design, not about this test.
  *
  * The images land in the app's external files directory, which the workflow pulls off the
- * emulator and uploads as an artifact. Nothing here asserts that a screen looks right - that is
- * a person's judgement. It asserts only that the app got to the screen without failing.
+ * emulator and uploads. Nothing here asserts that a screen looks right - that is a person's
+ * judgement. It asserts only that the app reached the screen without failing.
+ *
+ * Ordered by name so the launch frame really is a launch: the graph is process-wide, so a test
+ * that leaves something playing would otherwise colour the next test's first frame.
  */
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class ScreenshotTest {
 
     @get:Rule
@@ -40,8 +56,26 @@ class ScreenshotTest {
 
     companion object {
         private const val ARABIC = "يا مسافر وحدك"
-        private const val ACCENTED = "Dernière danse (Radio Edit)"
+        private const val ACCENTED_FIXTURE = "Dernière danse (Radio Edit)"
+
+        /** A real track from the assets: the accented one, so the accent is in real metadata. */
+        private const val REAL_TRACK = "Dernière danse"
+
         private const val FOLDER = "Music/VenxScreenshots"
+
+        private val ASSETS = listOf(
+            "real-01-cinderellas-dead.mp3",
+            "real-02-abcdefu.mp3",
+            "real-03-walls-could-talk.mp3",
+            "real-04-as-it-was.mp3",
+            "real-05-derniere-danse.mp3",
+            "real-06-im-yours-sped-up.mp3",
+            "real-07-like-i-do.mp3",
+            "real-08-maybe-my-soulmate-died.mp3",
+            "venx-arabic-title.mp3",
+            "venx-accented-title.mp3",
+            "venx-long-name_with-comma.mp3",
+        )
 
         @BeforeClass
         @JvmStatic
@@ -58,11 +92,7 @@ class ScreenshotTest {
                 "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?",
                 arrayOf("$FOLDER%"),
             )
-            listOf(
-                "venx-arabic-title.mp3",
-                "venx-accented-title.mp3",
-                "venx-long-name_with-comma.mp3",
-            ).forEach { asset ->
+            ASSETS.forEach { asset ->
                 val values = ContentValues().apply {
                     put(MediaStore.Audio.Media.DISPLAY_NAME, asset)
                     put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
@@ -93,32 +123,70 @@ class ScreenshotTest {
     @Test
     fun theLibraryOnceATrackIsPlaying() {
         waitForLibrary()
-        compose.onAllNodesWithText(ACCENTED)[0].performClick()
-        compose.waitForIdle()
-        Thread.sleep(1_500)
+        startPlaying()
         capture("02-library-playing.png")
     }
 
     @Test
     fun thePlayerScreen() {
         waitForLibrary()
-        compose.onAllNodesWithText(ACCENTED)[0].performClick()
-        compose.waitForIdle()
-        // The bar is the second place that title appears once something is current.
-        compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText(ACCENTED).fetchSemanticsNodes().size >= 2
+        openPlayer()
+        capture("03-now-playing.png")
+    }
+
+    @Test
+    fun thePlayerScreenPaused() {
+        waitForLibrary()
+        openPlayer()
+        // Whichever transport state the app is in, press the other one: the frame shows the
+        // result either way, and a missing control would be a real failure worth seeing.
+        val pause = compose.onAllNodesWithContentDescription("Pause").fetchSemanticsNodes()
+        if (pause.isNotEmpty()) {
+            compose.onAllNodesWithContentDescription("Pause")[0].performClick()
+        } else {
+            compose.onAllNodesWithContentDescription("Play")[0].performClick()
         }
-        compose.onAllNodesWithText(ACCENTED)[1].performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_200)
+        capture("04-now-playing-paused.png")
+    }
+
+    @Test
+    fun thePlayerScreenSeeked() {
+        waitForLibrary()
+        openPlayer()
+        // Tap three quarters along the seek line: the surface seeks on tap, not only on drag.
+        compose.onNodeWithTag("seek-line").performTouchInput {
+            click(Offset(width * 0.75f, height / 2f))
+        }
         compose.waitForIdle()
         Thread.sleep(1_500)
-        capture("03-now-playing.png")
+        capture("05-now-playing-seeked.png")
     }
 
     private fun waitForLibrary() {
         compose.waitUntil(timeoutMillis = 20_000) {
-            compose.onAllNodesWithText(ARABIC).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(ARABIC).fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithText(REAL_TRACK).fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
+    }
+
+    private fun startPlaying() {
+        compose.onAllNodesWithText(REAL_TRACK)[0].performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+    }
+
+    /** Library row, then the bar, which is the second place the title appears once playing. */
+    private fun openPlayer() {
+        startPlaying()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText(REAL_TRACK).fetchSemanticsNodes().size >= 2
+        }
+        compose.onAllNodesWithText(REAL_TRACK)[1].performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_500)
     }
 
     private fun capture(name: String) {

@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -300,6 +301,10 @@ fun SeekLine(
             Modifier
                 .fillMaxWidth()
                 .height(24.dp)
+                // A handle for the instrumentation test that captures the seek frame. Inert in
+                // the app; the surface below is a raw pointerInput with no semantics of its own,
+                // so without this a test can only find it by guessing at pixel coordinates.
+                .testTag("seek-line")
                 .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
                 .pointerInput(enabled, widthPx) {
                     if (enabled) {
