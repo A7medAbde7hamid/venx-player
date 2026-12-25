@@ -10,12 +10,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
@@ -55,7 +59,6 @@ class ScreenshotTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     companion object {
-        private const val ARABIC = "يا مسافر وحدك"
         private const val ACCENTED_FIXTURE = "Dernière danse (Radio Edit)"
 
         /** The accented real track: present only when CI fetched the fixtures branch. */
@@ -168,9 +171,15 @@ class ScreenshotTest {
     }
 
     private fun waitForLibrary() {
-        compose.waitUntil(timeoutMillis = 20_000) {
-            compose.onAllNodesWithText(ARABIC).fetchSemanticsNodes().isNotEmpty() &&
-                compose.onAllNodesWithText(clickTarget).fetchSemanticsNodes().isNotEmpty()
+        // Wait for the list itself, not for a particular row: with eleven tracks the row this
+        // test clicks is not guaranteed to be composed yet, and the Arabic row sorts last and is
+        // certainly not. Run 23 timed out here waiting for both at once.
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodesWithText(clickTarget).fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        if (compose.onAllNodesWithText(clickTarget).fetchSemanticsNodes().isEmpty()) {
+            compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(clickTarget))
         }
         compose.waitForIdle()
     }

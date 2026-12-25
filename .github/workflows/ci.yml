@@ -11,8 +11,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Needed by the two publish steps, which push frames and the APK to ci-* branches. Everything
-# else in this workflow only reads.
+# Needed by the publish job, which pushes frames and the APK to ci-* branches.
+# Everything else in this workflow only reads.
 permissions:
   contents: write
 
@@ -58,10 +58,10 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # The real tracks are not in this repository. They are commercial audio and main is heading
-      # for a public-facing state, so they live on the ci-fixtures branch and are fetched here.
-      # Without them the frames still work - the test seeds whatever audio it finds - they just
-      # show the three synthetic fixtures instead of the owner's music.
+      # The real tracks are not in this repository. They are commercial audio and main is
+      # heading for a public-facing state, so they live on the ci-fixtures branch and are
+      # fetched here. Without them the frames still work - the test seeds whatever audio it
+      # finds - they just show the three synthetic fixtures instead of the owner's music.
       - name: Fetch the real tracks from the fixtures branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -115,29 +115,6 @@ jobs:
             mkdir -p ci-test-results/2
             ls apps/android/build/outputs/androidTest-results/connected/debug/*.xml >/dev/null 2>&1 || { echo "no instrumented XML after the denied run"; exit 1; }
             cp apps/android/build/outputs/androidTest-results/connected/debug/*.xml ci-test-results/2/
-      # The reader of these frames has no artifact download: GitHub's artifact URL redirects to
-      # blob storage and the cross-origin read is blocked from a signed-in page. A branch it can
-      # fetch with its deploy key is the delivery route that actually works, and it also means a
-      # person can look at the frames without signing in to anything.
-      - name: Publish the frames to a branch the reader can fetch
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          shopt -s nullglob
-          pngs=(ci-screenshots/screenshots/*.png)
-          if [ ${#pngs[@]} -eq 0 ]; then echo "no frames to publish"; exit 0; fi
-          rm -rf /tmp/frames && mkdir -p /tmp/frames
-          cp "${pngs[@]}" /tmp/frames/
-          printf '%s\n' "${GITHUB_SHA}" > /tmp/frames/BUILD_SHA
-          cd /tmp/frames
-          git init -q -b ci-screenshots
-          git config user.name "VENX Build Agent"
-          git config user.email "agent@venx.local"
-          git add -A
-          git commit -qm "frames from ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-screenshots
-          echo "published ${#pngs[@]} frame(s) to ci-screenshots at ${GITHUB_SHA}"
       # "Starting 7 tests / Finished 7 tests" is all the emulator log says, so a green run
       # can prove a count and never a name. This prints one line per test from the JUnit XML
       # the run already writes - and fails when there is no XML, because a gate that prints
@@ -226,17 +203,50 @@ jobs:
           path: |
             venx-debug-*.apk
             venx-debug-*.apk.sha256
-      # Same reason as the frames: the reader cannot download an artifact. One APK per commit -
-      # the branch is skipped when it already carries this SHA, so the repository does not grow
-      # by 21 MB on every run.
-      - name: Publish the APK to a branch the reader can fetch
-        if: always()
+
+  # The frames and the APK leave CI through branches, not artifacts. The agent that has to
+  # look at these images cannot download an artifact - GitHub's artifact URL redirects to blob
+  # storage and the cross-origin read is blocked from a signed-in page - but it can fetch a
+  # branch with its deploy key, and so can anyone else without signing in to anything.
+  #
+  # This job runs whatever happened above, on purpose: a red run is exactly when the frames
+  # matter, and a failing test step aborts the emulator script before it can pull anything.
+  publish:
+    needs: [android-instrumented, debug-apk]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch what the run produced
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/dl
+      - name: Publish the frames and the APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          apk=$(ls venx-debug-*.apk 2>/dev/null | head -1)
-          if [ -z "$apk" ]; then echo "no APK to publish"; exit 0; fi
+          set -u
           remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          ls -R /tmp/dl | head -40
+          pngs=$(find /tmp/dl -name '*.png' -type f 2>/dev/null | sort)
+          if [ -n "$pngs" ]; then
+            rm -rf /tmp/frames && mkdir -p /tmp/frames
+            for f in $pngs; do cp "$f" "/tmp/frames/$(basename "$f")"; done
+            printf '%s\n' "${GITHUB_SHA}" > /tmp/frames/BUILD_SHA
+            cd /tmp/frames
+            git init -q -b ci-screenshots
+            git config user.name "VENX Build Agent"
+            git config user.email "agent@venx.local"
+            git add -A
+            git commit -qm "frames from ${GITHUB_SHA}"
+            git push -f "$remote" HEAD:refs/heads/ci-screenshots
+            echo "published $(echo "$pngs" | wc -l) frame(s) to ci-screenshots at ${GITHUB_SHA}"
+          else
+            echo "no frames in this run's artifacts; nothing published to ci-screenshots"
+          fi
+          apk=$(find /tmp/dl -name 'venx-debug-*.apk' -type f 2>/dev/null | head -1)
+          if [ -z "$apk" ]; then echo "no APK in this run's artifacts"; exit 0; fi
           rm -rf /tmp/apkpub && mkdir -p /tmp/apkpub
           if git ls-remote "$remote" refs/heads/ci-apk | grep -q .; then
             git init -q /tmp/apkpub
@@ -247,7 +257,9 @@ jobs:
             fi
             rm -rf /tmp/apkpub && mkdir -p /tmp/apkpub
           fi
-          cp venx-debug-*.apk venx-debug-*.apk.sha256 /tmp/apkpub/
+          cp "$apk" /tmp/apkpub/
+          sha=$(find /tmp/dl -name 'venx-debug-*.apk.sha256' -type f 2>/dev/null | head -1)
+          if [ -n "$sha" ]; then cp "$sha" /tmp/apkpub/; else sha256sum "$apk" | sed "s#/tmp/dl/[^ ]*/#/#" > /tmp/apkpub/"$(basename "$apk").sha256"; fi
           printf '%s\n' "${GITHUB_SHA}" > /tmp/apkpub/BUILD_SHA
           cd /tmp/apkpub
           git init -q -b ci-apk
@@ -256,4 +268,4 @@ jobs:
           git add -A
           git commit -qm "debug APK from ${GITHUB_SHA}"
           git push -f "$remote" HEAD:refs/heads/ci-apk
-          echo "published ${apk} to ci-apk at ${GITHUB_SHA}"
+          echo "published $(basename "$apk") to ci-apk at ${GITHUB_SHA}"
