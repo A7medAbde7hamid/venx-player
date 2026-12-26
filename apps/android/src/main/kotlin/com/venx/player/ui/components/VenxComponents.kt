@@ -198,6 +198,11 @@ fun TrackRow(
                 )
                 Spacer(Modifier.width(10.dp))
             }
+            // A gap before the duration, so a long title ellipsises clear of it. Without it the
+            // title column runs right up to the duration and a long title's ellipsis lands against
+            // the numbers, which reads as a broken column even though the layout is doing what it
+            // was told. Short titles never showed it; the long fixture exists to.
+            Spacer(Modifier.width(16.dp))
             Text(formatTime(track.duration), style = t.caption, color = c.textFaint)
         }
         Hairline()
