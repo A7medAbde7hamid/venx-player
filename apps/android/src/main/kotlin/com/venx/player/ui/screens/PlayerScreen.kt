@@ -115,7 +115,7 @@ fun PlayerScreen(
             ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Artwork(
-                        seed = state.track.title.hashCode(),
+                        track = state.track,
                         size = cover,
                         corner = VenxRadius.lg,
                     )

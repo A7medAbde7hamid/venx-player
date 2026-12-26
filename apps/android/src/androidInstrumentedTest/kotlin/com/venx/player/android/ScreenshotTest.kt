@@ -40,10 +40,13 @@ import java.io.File
  *   holds the music the app is actually for: real ID3 titles, artists, albums and lengths,
  *   including "Dernière danse" (a real accented title, not a fixture with an accent in it).
  * - three generated fixtures that exist to break a list on purpose: Arabic text, an accented
- *   title with a parenthesised suffix, and a long name with a comma.
+ *   title with a parenthesised suffix, and a long name with a comma. Two more carry pictures that
+ *   exist for the artwork path: one is 600x300 so the crop can be seen rather than assumed, and
+ *   one has no picture at all, so the placeholder has a file to prove itself against.
  *
- * Real album art is not in these screenshots: the artwork component draws a gradient from the
- * title rather than loading a cover. That is a fact about the design, not about this test.
+ * The covers are the files' own: the artwork component reads the picture out of the tags rather
+ * than drawing one, so what these frames show is art the files already carried. The only
+ * placeholder on screen belongs to the fixture that deliberately has no picture.
  *
  * The images land in the app's external files directory, which the workflow pulls off the
  * emulator and uploads. Nothing here asserts that a screen looks right - that is a person's
@@ -66,6 +69,15 @@ class ScreenshotTest {
          * one row that sorts last and is therefore below the fold in every other frame.
          */
         private const val ARABIC_TITLE = "يا مسافر وحدك"
+
+        /** A fixture with no picture frame: the placeholder is the right answer for this one. */
+        private const val NO_COVER_TITLE = "No Cover Art"
+
+        /** A fixture whose picture is 600x300, so the crop can be seen rather than assumed. */
+        private const val WIDE_COVER_TITLE = "Wide Cover Art"
+
+        /** What a loaded cover announces itself as, so art can be told from the placeholder. */
+        private const val COVER_ART = "Cover art"
 
         /** The accented real track: present only when CI fetched the fixtures branch. */
         private const val REAL_TRACK = "Dernière danse"
@@ -129,6 +141,9 @@ class ScreenshotTest {
     @Test
     fun theLibraryAsItOpens() {
         waitForLibrary()
+        // The covers are read out of the files, so a run where none loaded would otherwise
+        // capture a screen full of placeholders and call it evidence.
+        waitForCoverArt()
         capture("01-library.png")
     }
 
@@ -186,7 +201,7 @@ class ScreenshotTest {
     @Test
     fun theLibraryScrolledToTheArabicRow() {
         waitForLibrary()
-        scrollTheArabicRowIntoFrame()
+        scrollRowIntoFrame(ARABIC_TITLE)
         capture("06-library-arabic-row.png")
 
         compose.onAllNodes(hasText(ARABIC_TITLE, substring = true))[0].performClick()
@@ -195,7 +210,7 @@ class ScreenshotTest {
         // The mini bar takes its height from the list when a track starts, so the row can slip
         // below the fold again. Put it back, and check the bar really is playing before the
         // frame is taken - a paused bar would make the file name a lie.
-        scrollTheArabicRowIntoFrame()
+        scrollRowIntoFrame(ARABIC_TITLE)
         check(compose.onAllNodesWithContentDescription("Pause").fetchSemanticsNodes().isNotEmpty()) {
             "the bar has no pause control, so '$ARABIC_TITLE' is not playing"
         }
@@ -208,24 +223,24 @@ class ScreenshotTest {
     }
 
     /**
-     * Scroll until the Arabic row is really on screen, not merely composed. A lazy list keeps a
-     * row in the semantics tree while it sits just outside the viewport, which is exactly how an
+     * Scroll until [title]'s row is really on screen, not merely composed. A lazy list keeps a row
+     * in the semantics tree while it sits just outside the viewport, which is exactly how an
      * earlier run produced a frame with no Arabic row in it.
      */
-    private fun scrollTheArabicRowIntoFrame() {
-        val arabic = hasText(ARABIC_TITLE, substring = true)
+    private fun scrollRowIntoFrame(title: String) {
+        val matcher = hasText(title, substring = true)
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()
         }
         try {
-            compose.onAllNodes(hasScrollAction())[0].performScrollToNode(arabic)
+            compose.onAllNodes(hasScrollAction())[0].performScrollToNode(matcher)
             compose.waitForIdle()
         } catch (t: Throwable) {
-            println("scroll-to-node did not reach the Arabic row (${t.message}); swiping instead")
+            println("scroll-to-node did not reach '$title' (${t.message}); swiping instead")
         }
         for (attempt in 0 until 4) {
             val viewport = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().first()
-            val row = compose.onAllNodes(arabic).fetchSemanticsNodes().firstOrNull()
+            val row = compose.onAllNodes(matcher).fetchSemanticsNodes().firstOrNull()
             var onScreen = false
             if (row != null) {
                 val viewTop = viewport.positionInRoot.y
@@ -238,17 +253,46 @@ class ScreenshotTest {
             compose.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() }
             compose.waitForIdle()
         }
-        check(compose.onAllNodes(arabic).fetchSemanticsNodes().isNotEmpty()) {
-            "the Arabic row never appeared in the list"
+        check(compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()) {
+            "'$title' never appeared in the list"
         }
         compose.waitForIdle()
         Thread.sleep(800)
     }
 
+    /**
+     * The placeholder as the exception: a file with no picture keeps the gradient and the note,
+     * beside rows that now carry their own covers.
+     */
+    @Test
+    fun theLibraryWithoutACover() {
+        waitForLibrary()
+        scrollRowIntoFrame(NO_COVER_TITLE)
+        capture("09-library-no-art.png")
+        openPlayer(NO_COVER_TITLE)
+        capture("10-now-playing-no-art.png")
+    }
+
+    /** A 600x300 picture cropped to the square: the circle in it has to stay a circle. */
+    @Test
+    fun thePlayerScreenWithAWideCover() {
+        waitForLibrary()
+        scrollRowIntoFrame(WIDE_COVER_TITLE)
+        openPlayer(WIDE_COVER_TITLE)
+        capture("11-now-playing-wide-cover.png")
+    }
+
+    /** A cover is read off the device's own files, so a run that loaded none is a failure. */
+    private fun waitForCoverArt() {
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodesWithContentDescription(COVER_ART).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun waitForLibrary() {
-        // Wait for the list itself, not for a particular row: with eleven tracks the row this
-        // test clicks is not guaranteed to be composed yet, and the Arabic row sorts last and is
-        // certainly not. Run 23 timed out here waiting for both at once.
+        // Wait for the list itself, not for a particular row: there are more rows than fit on the
+        // screen, so the row a test clicks is not guaranteed to be composed yet, and the Arabic row
+        // sorts last and is certainly not. Run 23 timed out here waiting for both at once.
         compose.waitUntil(timeoutMillis = 30_000) {
             compose.onAllNodesWithText(clickTarget).fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()
@@ -259,19 +303,19 @@ class ScreenshotTest {
         compose.waitForIdle()
     }
 
-    private fun startPlaying() {
-        compose.onAllNodesWithText(clickTarget)[0].performClick()
+    private fun startPlaying(target: String = clickTarget) {
+        compose.onAllNodesWithText(target)[0].performClick()
         compose.waitForIdle()
         Thread.sleep(1_500)
     }
 
     /** Library row, then the bar, which is the second place the title appears once playing. */
-    private fun openPlayer() {
-        startPlaying()
+    private fun openPlayer(target: String = clickTarget) {
+        startPlaying(target)
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText(clickTarget).fetchSemanticsNodes().size >= 2
+            compose.onAllNodesWithText(target).fetchSemanticsNodes().size >= 2
         }
-        compose.onAllNodesWithText(clickTarget)[1].performClick()
+        compose.onAllNodesWithText(target)[1].performClick()
         compose.waitForIdle()
         Thread.sleep(1_500)
     }

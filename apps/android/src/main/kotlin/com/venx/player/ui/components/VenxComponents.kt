@@ -1,5 +1,7 @@
 package com.venx.player.ui.components
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,15 +48,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.venx.player.android.ArtworkLoader
 import com.venx.player.ui.model.Track
 import com.venx.player.ui.formatTime
 import com.venx.player.ui.theme.Venx
@@ -67,9 +76,21 @@ fun Hairline(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(Venx.colors.line))
 }
 
-/** Placeholder cover art: a deterministic gradient plus a note. Real artwork replaces it. */
+/**
+ * Cover art: the picture inside the file, and the gradient plus a note only when the file has none.
+ *
+ * The gradient stays underneath while the picture loads, so a row never flashes empty, and a
+ * non-square picture is cropped to the square rather than stretched into it.
+ */
 @Composable
-fun Artwork(seed: Int, size: Dp, corner: Dp = VenxRadius.art) {
+fun Artwork(track: Track?, size: Dp, corner: Dp = VenxRadius.art) {
+    val context = LocalContext.current
+    val targetPx = with(LocalDensity.current) { size.roundToPx() }
+    val source = track?.relativePath
+    val art = produceState<Bitmap?>(initialValue = null, source, targetPx) {
+        value = if (source == null) null else ArtworkLoader.load(context, source, targetPx)
+    }.value
+    val seed = track?.title?.hashCode() ?: 0
     val pair = VenxArtwork.gradients[abs(seed) % VenxArtwork.gradients.size]
     Box(
         Modifier
@@ -78,14 +99,26 @@ fun Artwork(seed: Int, size: Dp, corner: Dp = VenxRadius.art) {
             .background(Brush.linearGradient(listOf(pair.first, pair.second))),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            Icons.Rounded.MusicNote,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.32f),
-            modifier = Modifier.size(size * 0.42f),
-        )
+        if (art != null) {
+            Image(
+                bitmap = art.asImageBitmap(),
+                contentDescription = COVER_ART,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Icon(
+                Icons.Rounded.MusicNote,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.32f),
+                modifier = Modifier.size(size * 0.42f),
+            )
+        }
     }
 }
+
+/** What a loaded cover says it is, so a test can tell art from the placeholder. */
+const val COVER_ART = "Cover art"
 
 @Composable
 fun ScreenHeader(
@@ -170,7 +203,7 @@ fun TrackRow(
                 .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(seed = track.title.hashCode(), size = 44.dp)
+            Artwork(track = track, size = 44.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -234,7 +267,7 @@ fun PlayerBar(
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(seed = track.title.hashCode(), size = 44.dp)
+            Artwork(track = track, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
