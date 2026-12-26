@@ -224,11 +224,17 @@ class ScreenshotTest {
             println("scroll-to-node did not reach the Arabic row (${t.message}); swiping instead")
         }
         for (attempt in 0 until 4) {
-            val viewport = compose.onAllNodes(hasScrollAction())[0].fetchSemanticsNodes()[0].boundsInRoot
+            val viewport = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().first()
             val row = compose.onAllNodes(arabic).fetchSemanticsNodes().firstOrNull()
-            if (row != null && row.boundsInRoot.top >= viewport.top && row.boundsInRoot.bottom <= viewport.bottom) {
-                break
+            var onScreen = false
+            if (row != null) {
+                val viewTop = viewport.positionInRoot.y
+                val viewBottom = viewTop + viewport.size.height
+                val rowTop = row.positionInRoot.y
+                val rowBottom = rowTop + row.size.height
+                onScreen = rowTop >= viewTop && rowBottom <= viewBottom
             }
+            if (onScreen) break
             compose.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() }
             compose.waitForIdle()
         }
