@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
 import org.junit.FixMethodOrder
@@ -59,6 +60,12 @@ class ScreenshotTest {
 
     companion object {
         private const val ACCENTED_FIXTURE = "Dernière danse (Radio Edit)"
+
+        /**
+         * The Arabic fixture: the only title in the library that proves bidi rendering, and the
+         * one row that sorts last and is therefore below the fold in every other frame.
+         */
+        private const val ARABIC_TITLE = "يا مسافر وحدك"
 
         /** The accented real track: present only when CI fetched the fixtures branch. */
         private const val REAL_TRACK = "Dernière danse"
@@ -167,6 +174,69 @@ class ScreenshotTest {
         compose.waitForIdle()
         Thread.sleep(1_500)
         capture("05-now-playing-seeked.png")
+    }
+
+    /**
+     * The Arabic row, captured idle, playing and paused.
+     *
+     * One test rather than three: its fixture is eight seconds long, so the three frames have to
+     * be taken inside one playback, and the scroll into view is the slow part. The row is last in
+     * the list, which is why it has never appeared in a frame.
+     */
+    @Test
+    fun theLibraryScrolledToTheArabicRow() {
+        waitForLibrary()
+        scrollTheArabicRowIntoFrame()
+        capture("06-library-arabic-row.png")
+
+        compose.onAllNodes(hasText(ARABIC_TITLE, substring = true))[0].performClick()
+        compose.waitForIdle()
+        Thread.sleep(400)
+        // The mini bar takes its height from the list when a track starts, so the row can slip
+        // below the fold again. Put it back, and check the bar really is playing before the
+        // frame is taken - a paused bar would make the file name a lie.
+        scrollTheArabicRowIntoFrame()
+        check(compose.onAllNodesWithContentDescription("Pause").fetchSemanticsNodes().isNotEmpty()) {
+            "the bar has no pause control, so '$ARABIC_TITLE' is not playing"
+        }
+        capture("07-library-arabic-playing.png")
+
+        compose.onAllNodesWithContentDescription("Pause")[0].performClick()
+        compose.waitForIdle()
+        Thread.sleep(900)
+        capture("08-library-arabic-paused.png")
+    }
+
+    /**
+     * Scroll until the Arabic row is really on screen, not merely composed. A lazy list keeps a
+     * row in the semantics tree while it sits just outside the viewport, which is exactly how an
+     * earlier run produced a frame with no Arabic row in it.
+     */
+    private fun scrollTheArabicRowIntoFrame() {
+        val arabic = hasText(ARABIC_TITLE, substring = true)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        try {
+            compose.onAllNodes(hasScrollAction())[0].performScrollToNode(arabic)
+            compose.waitForIdle()
+        } catch (t: Throwable) {
+            println("scroll-to-node did not reach the Arabic row (${t.message}); swiping instead")
+        }
+        for (attempt in 0 until 4) {
+            val viewport = compose.onAllNodes(hasScrollAction())[0].fetchSemanticsNodes()[0].boundsInRoot
+            val row = compose.onAllNodes(arabic).fetchSemanticsNodes().firstOrNull()
+            if (row != null && row.boundsInRoot.top >= viewport.top && row.boundsInRoot.bottom <= viewport.bottom) {
+                break
+            }
+            compose.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() }
+            compose.waitForIdle()
+        }
+        check(compose.onAllNodes(arabic).fetchSemanticsNodes().isNotEmpty()) {
+            "the Arabic row never appeared in the list"
+        }
+        compose.waitForIdle()
+        Thread.sleep(800)
     }
 
     private fun waitForLibrary() {

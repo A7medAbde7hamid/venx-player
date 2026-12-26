@@ -84,8 +84,15 @@ jobs:
           api-level: 34
           arch: x86_64
           target: default
+          # A real phone screen. The default AVD is 320x560, which is not what the owner will be
+          # looking at these frames on: at that size the type is dense and the list holds six
+          # rows. Pixel 6 gives 1080x2400, so a frame is the screen he will actually see.
+          profile: pixel_6
           disable-animations: true
           script: |
+            # Print the screen the frames will be taken on, so a run that silently falls back to
+            # the small default AVD is visible in the log rather than in a 320-pixel PNG.
+            adb shell wm size; adb shell wm density
             # Everything that runs with the audio permission held. The denied case is a
             # separate invocation below, because revoking a runtime permission kills the
             # process it is revoked from and instrumentation runs inside the app's process.

@@ -170,7 +170,14 @@ fun PlayerScreen(
             horizontalArrangement = Arrangement.Center,
         ) {
             Text(
-                if (error != null) "Playback stopped" else "Playing from your library",
+                when {
+                    error != null -> "Playback stopped"
+                    state.playing -> "Playing from your library"
+                    // This line is pinned under the transport, so it has to be true of the state
+                    // on screen. "Playing from your library" over a paused track is the kind of
+                    // small wrongness that makes a working app read as unfinished.
+                    else -> "Paused"
+                },
                 style = t.caption,
                 color = c.textFaint,
                 textAlign = TextAlign.Center,
