@@ -93,6 +93,16 @@ android {
                 workingDir = rootProject.projectDir
             }.standardOutput.asText.get().trim()
             versionNameSuffix = "-$commit-debug"
+            // Minified on purpose. The APK that reaches a phone is the APK the instrumented suite
+            // runs against, so a smaller build cannot be a different build from the tested one.
+            // R8 also strips the thousands of unused icon classes the extended Material set brings
+            // in, and those classes are where this app's size actually goes.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
     compileOptions {
