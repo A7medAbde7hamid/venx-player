@@ -103,6 +103,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            // The test APK is minified with the app, so it needs its own rules: androidx.test
+            // references errorprone annotations that only exist at compile time.
+            testProguardFiles("proguard-test-rules.pro")
         }
     }
     compileOptions {
