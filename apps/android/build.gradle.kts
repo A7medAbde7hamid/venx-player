@@ -26,6 +26,12 @@ kotlin {
                 implementation(compose.material3)
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.media3.exoplayer)
+                // The session library, so a MediaSessionService can be built on top of the same
+                // player. Declared here with nothing using it yet on purpose: the branch that adds
+                // the service cannot compile without it, and a dependency that has to be added by
+                // the branch that needs it is a dependency that gets added with no verification
+                // metadata and a red build.
+                implementation(libs.androidx.media3.session)
                 // The screens use the rounded Material icon set, which is not in the core icon
                 // artifact Compose ships by default.
                 implementation(compose.materialIconsExtended)
