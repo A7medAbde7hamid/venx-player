@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      No action bar. The app draws its own header, and the platform one did nothing but print the
+      app's name above every screen - the one piece of chrome the owner asked to have gone. The
+      window still follows the system's light/dark setting, which is what shows behind the Compose
+      content, so the night variant is the same theme with the dark window.
+    -->
+    <style name="Theme.Venx" parent="android:Theme.DeviceDefault.Light.NoActionBar" />
+</resources>

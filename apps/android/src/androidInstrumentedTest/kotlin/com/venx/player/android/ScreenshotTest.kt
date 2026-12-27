@@ -7,8 +7,6 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -16,7 +14,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -141,6 +138,14 @@ class ScreenshotTest {
     @Test
     fun theLibraryAsItOpens() {
         waitForLibrary()
+        // The platform title bar is what printed the app's name above every screen. It is gone by
+        // theme, and this is the check that keeps it gone: no native view in the window may be
+        // showing the app's name. Compose text is not a TextView, so anything this finds is chrome
+        // the platform drew around the app.
+        val platformTexts = nativeTexts(compose.activity.window.decorView)
+        check(platformTexts.none { it.contains("Venx Player") }) {
+            "the platform chrome is printing the app's name again: $platformTexts"
+        }
         // The covers are read out of the files, so a run where none loaded would otherwise
         // capture a screen full of placeholders and call it evidence.
         waitForCoverArt()
@@ -289,6 +294,18 @@ class ScreenshotTest {
         }
     }
 
+    /** Every string a native view in this window is showing. Used to catch platform chrome. */
+    private fun nativeTexts(view: android.view.View): List<String> {
+        val found = mutableListOf<String>()
+        if (view is android.widget.TextView && view.visibility == android.view.View.VISIBLE) {
+            view.text?.toString()?.takeIf { it.isNotBlank() }?.let { found += it }
+        }
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) found += nativeTexts(view.getChildAt(index))
+        }
+        return found
+    }
+
     private fun waitForLibrary() {
         // Wait for the list itself, not for a particular row: there are more rows than fit on the
         // screen, so the row a test clicks is not guaranteed to be composed yet, and the Arabic row
@@ -321,10 +338,16 @@ class ScreenshotTest {
     }
 
     private fun capture(name: String) {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
         val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir, "screenshots")
         dir.mkdirs()
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        // The whole screen, not the Compose root. The root is the app's content alone, so a frame
+        // taken from it cannot show anything the platform draws around it - which is how a title
+        // bar carrying the app's name survived every screenshot here and was found on the owner's
+        // phone instead.
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+            ?: error("the device refused a screenshot for $name")
         File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("screenshot written: ${File(dir, name).absolutePath} (${bitmap.width}x${bitmap.height})")
     }

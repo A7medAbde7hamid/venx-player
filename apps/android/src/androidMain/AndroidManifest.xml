@@ -10,7 +10,8 @@
 
     <application
         android:name="com.venx.player.android.VenxApplication"
-        android:label="Venx Player">
+        android:label="Venx Player"
+        android:theme="@style/Theme.Venx">
         <activity
             android:name="com.venx.player.android.MainActivity"
             android:exported="true"

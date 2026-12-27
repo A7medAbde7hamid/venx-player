@@ -121,12 +121,16 @@ fun PlayerScreen(
                     )
                 }
                 Spacer(Modifier.height(if (dense) 20.dp else 36.dp))
+                // Centred under the artwork, as the owner asked: the cover is the anchor and the
+                // words sit under it rather than starting at the left margin.
                 Text(
                     state.track.title,
                     style = t.displayL,
                     color = c.text,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -135,6 +139,8 @@ fun PlayerScreen(
                     color = c.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(if (dense) 12.dp else 24.dp))
                 if (error != null) {
