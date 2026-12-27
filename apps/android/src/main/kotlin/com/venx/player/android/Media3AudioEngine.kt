@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -91,10 +92,30 @@ class Media3AudioEngine(
             return VenxResult.Failed(ErrorCode.NOT_FOUND, "cannot open " + track.id.raw, retryable = false)
         }
         return try {
+            // The notification and the lock screen read the item's metadata, not our Track, so
+            // the title, the artist and the file's own cover travel with the MediaItem. The
+            // picture is the same one the row draws; a file without one carries no artwork and
+            // the notification falls back to the app icon.
+            val artwork = ArtworkLoader.picture(appContext, track.relativePath)
+            val metadata = MediaMetadata.Builder()
+                .setTitle(track.title)
+                .setArtist(track.artist)
+                .setAlbumTitle(track.album)
+                .apply {
+                    if (artwork != null) {
+                        setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                    }
+                }
+                .build()
             val ready = onLooper {
                 this.generation = generation
                 this.current = track.id
-                player.setMediaItem(MediaItem.fromUri(uriOf(track)))
+                player.setMediaItem(
+                    MediaItem.Builder()
+                        .setUri(uriOf(track))
+                        .setMediaMetadata(metadata)
+                        .build(),
+                )
                 player.prepare()
                 val length = if (player.duration > 0L) player.duration else track.duration.value
                 preparedDuration = length
@@ -206,6 +227,13 @@ class Media3AudioEngine(
     }
 
     /** A blocking call onto the player's thread, for the constructor and for tests of order. */
+    /**
+     * Runs [block] on the player's own thread, with the player. Anything that touches the player
+     * belongs here, and a media session is no exception: a session built on any other thread is a
+     * session around a player it is not allowed to call.
+     */
+    fun <T> withPlayer(block: (ExoPlayer) -> T): T = call { block(player) }
+
     private fun <T> call(block: () -> T): T {
         if (Looper.myLooper() === looperThread.looper) return block()
         val task = FutureTask(block)

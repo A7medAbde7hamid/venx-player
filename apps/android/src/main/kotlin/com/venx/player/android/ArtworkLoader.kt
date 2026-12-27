@@ -65,6 +65,15 @@ object ArtworkLoader {
         return decode(picture, targetPx)
     }
 
+    /**
+     * The picture bytes themselves, for the places that need the file rather than a bitmap - the
+     * media notification carries artwork as data, not as a decoded image.
+     */
+    suspend fun picture(context: Context, source: String): ByteArray? {
+        if (source.isBlank()) return null
+        return withContext(Dispatchers.IO) { embeddedPicture(context.applicationContext, source) }
+    }
+
     private fun embeddedPicture(context: Context, source: String): ByteArray? {
         val retriever = MediaMetadataRetriever()
         return try {
