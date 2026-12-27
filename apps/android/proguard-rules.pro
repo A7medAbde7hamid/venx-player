@@ -6,17 +6,22 @@
 # rules. So the first version of this file keeps nothing, and if R8 ever needs a rule the build
 # will say so loudly at run time rather than quietly at build time.
 
-# The first rule this file has needed, and it arrived the way the note above said it would: loudly,
-# at run time.
+# The rules this file has needed, and they arrived the way the note above said they would: loudly, at
+# run time, one class per run.
 #
-# Under test, kotlinx-coroutines-test puts a MainDispatcherFactory on the classpath through
-# ServiceLoader, and the app process loads it too. Its hintOnError path calls into the interface's
-# DefaultImpls, which nothing in the app references statically, so R8 removes it - and the app then
-# crashes on startup inside VenxApplication with
-#   NoClassDefFoundError: Failed resolution of: Lkotlinx/coroutines/internal/MainDispatcherFactory$DefaultImpls;
-# at kotlinx.coroutines.test.internal.TestMainDispatcherFactory.hintOnError, before a single test runs.
+# The app and the instrumented test APK are shrunk as two separate programs. The test APK links
+# against the app's dex for everything it does not compile itself, and Kotlin's inline functions make
+# that a trap: R8 inlines them into the app's callers and then deletes the helper classes, while the
+# test APK - which sees the Kotlin libraries as libraries rather than as its own code - keeps calling
+# them. The result is a crash before a single test runs:
 #
-# Kept in the app's rules rather than the test's because the class has to exist in the app's dex.
-# The interface itself is kept with it: a DefaultImpls class is only reachable through its interface.
--keep class kotlinx.coroutines.internal.MainDispatcherFactory { *; }
--keep class kotlinx.coroutines.internal.MainDispatcherFactory$DefaultImpls { *; }
+#   run 40: NoClassDefFoundError: kotlinx/coroutines/internal/MainDispatcherFactory$DefaultImpls
+#           at TestMainDispatcherFactory.hintOnError
+#   run 41: NoClassDefFoundError: kotlin.LazyKt
+#           at kotlinx.coroutines.test.internal.TestMainDispatcher.<init>
+#
+# Both surfaces are Kotlin's and both are inline-heavy, so the Kotlin namespaces stay intact in the
+# app. Against a 4.5 MB APK the cost is small, and it removes a whole category of failure rather than
+# one class at a time. Nothing here weakens the shrinking of the app's own code, Compose or Media3.
+-keep class kotlin.** { *; }
+-keep class kotlinx.** { *; }
