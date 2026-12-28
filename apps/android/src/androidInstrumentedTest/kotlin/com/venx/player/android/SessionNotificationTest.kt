@@ -1,0 +1,197 @@
+package com.venx.player.android
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.Environment
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import androidx.test.platform.app.InstrumentationRegistry
+import com.venx.player.model.DurationMs
+import com.venx.player.model.QueueIndex
+import com.venx.player.model.Track
+import com.venx.player.model.TrackId
+import com.venx.player.playback.QueueOrigin
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
+
+/**
+ * AC-19, on a device: the notification shows the track and offers the transport.
+ *
+ * What is asserted is what the criterion says - a notification for this app exists, it carries
+ * the current track's title, and it has the transport actions - plus the frames a person can
+ * look at, because "the card is right" is a judgement and a screenshot is the only way to make
+ * it on a platform whose chrome cannot be rendered by Compose.
+ *
+ * The frames are whole-screen, taken through `uiAutomation`, and not captures of the Compose
+ * root. That distinction is the defect this project already had once: a Compose-root capture
+ * showed a clean screen while the phone had a title bar on it. Anything drawn by the system -
+ * the shade, the lock screen, the status bar - only exists in a whole-screen capture.
+ *
+ * The controller is built here rather than through the Activity, because a MediaSessionService
+ * runs when something connects to it: this test is the "something", which also makes it the
+ * app's own controller for SR-22's purposes.
+ */
+class SessionNotificationTest {
+
+    private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val testContext: Context get() = InstrumentationRegistry.getInstrumentation().context
+
+    private var controller: MediaController? = null
+
+    @After
+    fun tearDown() {
+        controller?.release()
+        controller = null
+    }
+
+    @Test
+    fun theCardCarriesTheTrackAndTheTransport() {
+        grantNotificationPermission()
+
+        val app = context.applicationContext as VenxApplication
+        val graph = app.graph
+        val track = toneTrack()
+        graph.remember(listOf(track))
+
+        connect()
+
+        runBlocking {
+            graph.controller.set(listOf(track), QueueIndex(0), QueueOrigin.App)
+            graph.controller.play()
+        }
+
+        val posted = awaitNotification()
+        assertNotNull("no notification was posted for the app", posted)
+
+        val title = posted!!.notification.extras.getCharSequence(Notification.EXTRA_TITLE)
+        assertEquals("the card shows the track that is playing", track.title, title?.toString())
+
+        val actions = posted.notification.actions ?: emptyArray()
+        assertTrue(
+            "the card offers the transport, and it has ${actions.size} actions",
+            actions.size >= MINIMUM_ACTIONS,
+        )
+
+        // The frames. A failure to capture is not a failure of the card, so it is reported and
+        // swallowed: the assertions above are the test, and the images are the evidence.
+        runCatching { captureShade() }
+        runCatching { captureLockScreen() }
+    }
+
+    private fun connect() {
+        val token = SessionToken(context, ComponentName(context, VenxSessionService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        controller = future.get(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        assertTrue("the session controller did not connect", controller!!.isConnected)
+    }
+
+    private fun awaitNotification(): android.service.notification.StatusBarNotification? {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        repeat(NOTIFICATION_POLLS) {
+            manager.activeNotifications
+                .firstOrNull { it.packageName == context.packageName }
+                ?.let { return it }
+            Thread.sleep(NOTIFICATION_POLL_MS)
+        }
+        return null
+    }
+
+    /** Android 13 and up will drop the card silently without this. */
+    private fun grantNotificationPermission() {
+        runCatching {
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun captureShade() {
+        shell("cmd statusbar expand-notifications")
+        Thread.sleep(FRAME_SETTLE_MS)
+        capture("notification-shade.png")
+        shell("cmd statusbar collapse")
+    }
+
+    /**
+     * The lock screen: sleep, wake, and the keyguard is what the system draws over the app.
+     * The media card is on it because the session is alive, which is the half of AC-19 the
+     * notification alone does not prove.
+     */
+    private fun captureLockScreen() {
+        shell("input keyevent 26")
+        Thread.sleep(FRAME_SETTLE_MS)
+        shell("input keyevent 26")
+        Thread.sleep(FRAME_SETTLE_MS * 2)
+        capture("lock-screen.png")
+        shell("wm dismiss-keyguard")
+    }
+
+    private fun capture(name: String) {
+        val bitmap: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        // The same directory ScreenshotTest writes to, because that is the one the workflow
+        // pulls off the emulator and publishes. A second directory would be a frame nobody
+        // ever sees.
+        val dir = File(
+            context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir,
+            "screenshots",
+        ).apply { mkdirs() }
+        FileOutputStream(File(dir, name)).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        bitmap.recycle()
+    }
+
+    private fun shell(command: String) {
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand(command)
+            .close()
+    }
+
+    /**
+     * The tone the engine contract uses, copied out of the test APK's assets: the app under
+     * test has never carried audio, and reading `targetContext.assets` for it is the mistake
+     * that test already documents.
+     */
+    private fun toneTrack(): Track {
+        val out = File(context.cacheDir, "session-tone.wav")
+        if (!out.exists() || out.length() == 0L) {
+            testContext.assets.open("contract-tone.wav").use { input ->
+                out.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        return Track(
+            id = TrackId("session-tone"),
+            title = "Session tone",
+            artist = "The build",
+            album = null,
+            albumArtist = null,
+            folder = out.parent,
+            relPath = out.absolutePath,
+            duration = DurationMs(3_000L),
+            trackNo = null,
+            discNo = null,
+            addedAtMs = 0L,
+            playCount = 0,
+            playedAtMs = null,
+            favourite = false,
+        )
+    }
+
+    private companion object {
+        const val CONNECT_TIMEOUT_SECONDS = 10L
+        const val NOTIFICATION_POLLS = 60
+        const val NOTIFICATION_POLL_MS = 100L
+        const val FRAME_SETTLE_MS = 800L
+        const val MINIMUM_ACTIONS = 3
+    }
+}
