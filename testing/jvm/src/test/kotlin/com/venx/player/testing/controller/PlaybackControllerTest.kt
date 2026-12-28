@@ -6,6 +6,7 @@ import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
+import com.venx.player.model.VenxResult
 import com.venx.player.playback.PlaybackController
 import com.venx.player.playback.QueueMachine
 import com.venx.player.playback.QueueOrigin
@@ -147,6 +148,63 @@ class PlaybackControllerTest {
     private suspend fun awaitPrepares(engine: FakeAudioEngine, count: Int, timeoutMs: Long = 10_000) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (engine.prepares.size < count && System.currentTimeMillis() < deadline) delay(5)
+    }
+
+    /**
+     * AC-16, the half the machine cannot prove on its own: the row that was playing is
+     * taken out and the next one becomes current, so the controller has to hand the engine
+     * a new row while playback continues. The machine proves the row and the generation;
+     * this proves the engine was actually asked, and that nothing paused it on the way.
+     */
+    @Test
+    fun removingThePlayingRowPreparesTheNextOneAndKeepsPlaying() = runBlocking {
+        val machine = machine()
+        val engine = FakeAudioEngine(scope)
+        val controller = controller(machine, engine)
+        controller.start()
+        controller.set(tracks, QueueIndex(0), QueueOrigin.App)
+        awaitPrepares(engine, 1)
+        controller.play()
+        assertTrue("the queue is playing before the removal", engine.isPlaying)
+
+        val removed = controller.remove(QueueIndex(0), QueueOrigin.App)
+        assertTrue("the removal is accepted", removed is VenxResult.Ok)
+        assertEquals("the row that was playing is the one handed back", TrackId("a"), (removed as VenxResult.Ok<Track?>).value?.id)
+
+        awaitPrepares(engine, 2)
+        delay(SETTLE_MS)
+        assertEquals("exactly one more prepare, and no more", 2, engine.prepares.size)
+        assertEquals("the row that became current", TrackId("b"), engine.prepares[1].first)
+        assertTrue("the generation advanced with the row", engine.prepares[1].second > engine.prepares[0].second)
+        assertTrue("and playback did not stop", engine.isPlaying)
+        controller.stop()
+    }
+
+    /**
+     * The other half of AC-16: taking out a row that is not the one playing is a list edit,
+     * not a playback event. The engine must not be touched at all - a prepare here would
+     * restart the row the listener is hearing.
+     */
+    @Test
+    fun removingAnotherRowLeavesThePlayingRowAlone() = runBlocking {
+        val machine = machine()
+        val engine = FakeAudioEngine(scope)
+        val controller = controller(machine, engine)
+        controller.start()
+        controller.set(tracks, QueueIndex(0), QueueOrigin.App)
+        awaitPrepares(engine, 1)
+        controller.play()
+
+        val removed = controller.remove(QueueIndex(2), QueueOrigin.App)
+        assertTrue("the removal is accepted", removed is VenxResult.Ok)
+        assertEquals("the row taken out is the one named", TrackId("c"), (removed as VenxResult.Ok<Track?>).value?.id)
+
+        // Negative check: the prepare that must not come can only be looked for in a window.
+        delay(SETTLE_MS)
+        assertEquals("the engine was not asked for a new row", 1, engine.prepares.size)
+        assertEquals("still the row that was playing", TrackId("a"), engine.prepares[0].first)
+        assertTrue("and playback did not stop", engine.isPlaying)
+        controller.stop()
     }
 
     @Test
