@@ -1,6 +1,7 @@
 package com.venx.player.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.QueueMusic
@@ -72,14 +74,20 @@ fun QueueScreen(
             is QueueUiState.Rows -> {
                 ScreenHeader(
                     title = "Queue",
-                    subtitle = "${state.rows.size} tracks",
+                    subtitle = if (state.rows.size == 1) "1 track" else state.rows.size.toString() + " tracks",
                     trailing = {
                         IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Rounded.Close, contentDescription = "Close the queue", tint = c.textMuted)
                         }
                     },
                 )
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                // Opening the queue puts the row that is playing in front of you: a queue that
+                // starts at the top of a long list would hide the one row the screen is about.
+                val playingAt = state.rows.indexOfFirst { it.isCurrent }
+                val listState = rememberLazyListState(
+                    initialFirstVisibleItemIndex = if (playingAt > 0) playingAt else 0,
+                )
+                LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
                     items(state.rows, key = { it.index }) { row ->
                         QueueRowItem(
                             row = row,
@@ -108,6 +116,9 @@ private fun QueueRowItem(
             .fillMaxWidth()
             .height(VenxSize.rowHeight)
             .background(if (row.isCurrent) c.surface else c.bg)
+            // The whole row jumps to that track. The one control drawn is the one that changes the
+            // list; a second icon for "play" would be a second way to do what a tap already does.
+            .clickable(onClick = onPlay)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -144,14 +155,6 @@ private fun QueueRowItem(
                 style = t.micro,
                 color = c.accent,
                 modifier = Modifier.padding(end = 8.dp),
-            )
-        }
-        IconButton(onClick = onPlay, modifier = Modifier.size(40.dp)) {
-            Icon(
-                Icons.Rounded.QueueMusic,
-                contentDescription = "Play ${row.track.title}",
-                tint = c.textFaint,
-                modifier = Modifier.size(18.dp),
             )
         }
         IconButton(onClick = onRemove, modifier = Modifier.size(40.dp)) {

@@ -333,6 +333,36 @@ class ScreenshotTest {
         capture("13-library-search-nothing.png")
     }
 
+    /**
+     * S4, the queue: the rows that will play, in the order they will play, opened from the player
+     * and scrolled to the row that is playing.
+     */
+    @Test
+    fun theQueueScreen() {
+        openPlayer()
+        compose.onNodeWithContentDescription("Queue").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+        capture("14-queue.png")
+    }
+
+    /**
+     * AC-16 on screen: the row that was playing is taken out, the row that follows becomes current,
+     * and the player is still playing. The frame after the tap is the evidence a person can read
+     * without the log.
+     */
+    @Test
+    fun theQueueAfterRemovingThePlayingRow() {
+        openPlayer()
+        compose.onNodeWithContentDescription("Queue").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+        compose.onNodeWithContentDescription("Remove " + clickTarget + " from the queue").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+        capture("15-queue-after-remove.png")
+    }
+
     /** A cover is read off the device's own files, so a run that loaded none is a failure. */
     private fun waitForCoverArt() {
         compose.waitUntil(timeoutMillis = 30_000) {
