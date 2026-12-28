@@ -15,11 +15,11 @@ import com.venx.player.android.ArtworkLoader
 import com.venx.player.android.TrackUris
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
-import com.venx.player.model.QueueOrigin
 import com.venx.player.model.QueueState
 import com.venx.player.model.RepeatMode
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
+import com.venx.player.playback.QueueOrigin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -140,7 +140,7 @@ class VenxPlayer(
             .setPlaylist(playlist)
             .setCurrentMediaItemIndex(currentIndex)
             .setContentPositionMs(graph.controller.position.value.value)
-            .setPlayWhenReady(state.playing)
+            .setPlayWhenReady(state.playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackState(playbackState(state))
             .setIsLoading(state.loading)
             .setRepeatMode(repeatMode(state.repeat))
