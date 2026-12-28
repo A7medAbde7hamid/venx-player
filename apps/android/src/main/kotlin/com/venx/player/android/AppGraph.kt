@@ -37,9 +37,18 @@ class AppGraph(context: Context, private val scope: CoroutineScope) {
     /** What the screen renders. */
     val state: StateFlow<QueueState> get() = machine.state
 
-    /** Rows resolved by [remember] so the controller can prepare what the list shows. */
-    fun remember(list: List<Track>) {
+    /**
+     * Rows resolved by [remember] so the controller can prepare what the list shows.
+     *
+     * The scan landing is the moment a queue restored before it can finally be prepared: a
+     * saved session names rows by id, and until the library has those rows the controller has
+     * nothing to hand the engine. That is why this asks the controller to look again rather
+     * than only filling the map - a cold start would otherwise come back at the saved row and
+     * do nothing with it until the person pressed something.
+     */
+    suspend fun remember(list: List<Track>) {
         list.forEach { tracks[it.id] = it }
+        controller.rowsResolved()
     }
 
     /**

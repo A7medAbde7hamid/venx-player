@@ -99,7 +99,7 @@ jobs:
             # process it is revoked from and instrumentation runs inside the app's process.
             # One line, deliberately: the runner does not honour a trailing backslash here, and
             # a continuation reaches gradle as a literal "\" task name (run 14, BUILD FAILED).
-            ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest
+            ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest,com.venx.player.android.ResumeColdStartTest
             # Keep this run's names before the second invocation overwrites the output
             # directory, and fail if there is nothing to keep rather than losing it quietly.
             mkdir -p ci-test-results/1
@@ -116,6 +116,17 @@ jobs:
             adb exec-out run-as com.venx.player tar cf - files/screenshots 2>/dev/null | tar xf - -C ci-screenshots || true
             find ci-screenshots -name '*.png' -print
             find ci-screenshots -name '*.png' | grep -q . || { echo "no screenshots pulled from the device"; echo "--- external files tree ---"; adb shell ls -R /sdcard/Android/data/com.venx.player/files 2>&1 | head -80; echo "--- internal files/screenshots ---"; adb shell run-as com.venx.player ls -lR files/screenshots 2>&1 | head -40; exit 1; }
+            # AC-21 as a person sees it: a real cold start. No test can produce one - the graph is
+            # built when the process starts, so the session has to be on disk before the process
+            # exists - so ResumeColdStartTest runs last, asserts the restore through the app's own
+            # wiring, and leaves the session file it restored from. This restarts the app on the
+            # device and photographs what comes back.
+            adb shell run-as com.venx.player cat files/session.txt | grep -q '^row' || { echo "no saved session on the device, so a cold start would prove nothing"; adb shell run-as com.venx.player cat files/session.txt; exit 1; }
+            adb shell am force-stop com.venx.player
+            adb shell am start -W -n com.venx.player/com.venx.player.android.MainActivity > /dev/null
+            sleep 8
+            adb exec-out screencap -p > ci-screenshots/16-resume-cold-start.png
+            ls -l ci-screenshots/16-resume-cold-start.png
             # Start the denied invocation from a clean install, so the permission cannot be
             # inherited from the run above and the test's own precondition stays meaningful.
             adb shell pm uninstall com.venx.player || true

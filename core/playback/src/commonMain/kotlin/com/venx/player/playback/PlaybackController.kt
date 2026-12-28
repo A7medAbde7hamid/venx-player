@@ -40,6 +40,17 @@ class PlaybackController(
 
     /** The row and generation last handed to the engine, so a repeat is not a prepare. */
     private var prepared: Pair<TrackId, Long>? = null
+
+    /**
+     * A playhead a restore asked for, held until the row it belongs to can be prepared.
+     *
+     * A saved queue names its rows by id, and on a cold start the library has not resolved
+     * those ids yet - the scan is still running. Nothing can be prepared then, so the position
+     * waits here instead of being dropped or lost: the first prepare of the restored row is the
+     * moment it can be handed over, and after that it is gone, because the next prepare of that
+     * row is a fresh start and not a resume.
+     */
+    private var pendingRestorePosition: PositionMs? = null
     private var eventsJob: Job? = null
     private var stateJob: Job? = null
 
@@ -105,9 +116,24 @@ class PlaybackController(
      * call that opens it.
      */
     suspend fun restore(session: PlaybackSession) = door.withLock {
+        pendingRestorePosition = session.position.takeIf { it.value > 0L }
         machine.restore(session)
+        // AC-21: the player comes back at the last position, paused. The machine restores the
+        // position and forces playing to false; the screen reads this flow, so it has to carry
+        // the restored value before anything is prepared.
+        _position.value = machine.position
         syncLocked()
     }
+
+    /**
+     * The library has rows it did not have when the session was restored.
+     *
+     * Nothing else changes at that moment - the queue state is the same value it was a second
+     * ago - so the state collector does not fire and the prepare decision is not re-run. This is
+     * the call that re-runs it: a queue restored before the scan landed gets its row prepared,
+     * and its saved position applied, as soon as the row exists.
+     */
+    suspend fun rowsResolved() = door.withLock { syncLocked() }
 
     /** Sets a queue and prepares the row it starts on. */
     suspend fun set(tracks: List<Track>, startAt: QueueIndex, origin: QueueOrigin = QueueOrigin.App): VenxResult<Track?> =
@@ -186,6 +212,13 @@ class PlaybackController(
             val track = trackFor(current) ?: return
             prepared = current to generation
             engine.prepare(track, generation)
+            // The restored playhead belongs to this row, and this is the first time it could be
+            // handed over. Once only: a later prepare of the same row is a fresh start.
+            pendingRestorePosition?.let { at ->
+                pendingRestorePosition = null
+                _position.value = at
+                engine.seekTo(at)
+            }
         }
         // The transport follows the machine, and only after a prepare: an engine with
         // nothing prepared has nothing to play.

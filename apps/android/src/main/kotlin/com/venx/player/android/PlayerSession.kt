@@ -163,8 +163,10 @@ class PlayerSession(
 
     fun onLibraryScanned(found: List<Track>) {
         rows.value = found
-        graph.remember(found)
         scanning.value = false
+        // Off the scan's own thread: resolving the rows asks the controller to prepare, which
+        // talks to the engine.
+        scope.launch { graph.remember(found) }
     }
 
     fun play(track: UiTrack) {

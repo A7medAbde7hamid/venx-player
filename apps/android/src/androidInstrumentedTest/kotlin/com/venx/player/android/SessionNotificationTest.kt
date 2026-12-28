@@ -74,7 +74,7 @@ class SessionNotificationTest {
         val app = context.applicationContext as VenxApplication
         val graph = app.graph
         val track = toneTrack()
-        graph.remember(listOf(track))
+        runBlocking { graph.remember(listOf(track)) }
 
         connect()
 

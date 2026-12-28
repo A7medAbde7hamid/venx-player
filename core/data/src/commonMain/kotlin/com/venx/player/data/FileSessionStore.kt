@@ -11,6 +11,9 @@ import com.venx.player.model.TrackId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * The saved session as one small text file (R1), beside the SQL store rather than instead
@@ -41,7 +44,22 @@ class FileSessionStore(private val file: File) {
             appendLine("shuffle\t${if (state.shuffle) 1 else 0}")
             state.queue.forEachIndexed { row, id -> appendLine("row\t$row\t${id.raw}") }
         }
-        file.writeText(text)
+        // Written beside the session and moved into place. A process that dies inside a save
+        // - and the persister saves on every queue change and every few seconds while playing -
+        // then leaves the previous session whole rather than half of this one. The move is
+        // atomic within a directory, which is the only guarantee this needs.
+        val temp = File(file.path + ".tmp")
+        temp.writeText(text)
+        try {
+            Files.move(
+                temp.toPath(),
+                file.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (e: AtomicMoveNotSupportedException) {
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
     }
 
     /** Null when no session was ever saved. An empty queue is a session, not null. */
@@ -90,6 +108,7 @@ class FileSessionStore(private val file: File) {
 
     suspend fun clear() = withContext(Dispatchers.IO) {
         file.delete()
+        File(file.path + ".tmp").delete()
         Unit
     }
 }

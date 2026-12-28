@@ -1,6 +1,10 @@
 package com.venx.player.testing.controller
 
 import com.venx.player.model.DurationMs
+import com.venx.player.model.PlaybackOrder
+import com.venx.player.model.OrderPosition
+import com.venx.player.model.QueueState
+import com.venx.player.model.RepeatMode
 import com.venx.player.model.PlaybackSession
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
@@ -206,6 +210,115 @@ class PlaybackControllerTest {
         assertEquals("the engine was not asked for a new row", 1, engine.prepares.size)
         assertEquals("still the row that was playing", TrackId("a"), engine.prepares[0].first)
         assertTrue("and playback did not stop", engine.isPlaying)
+        controller.stop()
+    }
+
+    private fun session(ids: List<String>, index: Int, position: Long): PlaybackSession {
+        val rows = ids.indices.map { QueueIndex(it) }
+        val order = PlaybackOrder(rows)
+        return PlaybackSession(
+            state = QueueState(
+                queue = ids.map { TrackId(it) },
+                index = QueueIndex(index),
+                order = order,
+                orderPosition = order.positionOf(QueueIndex(index)) ?: OrderPosition(0),
+                shuffle = false,
+                repeat = RepeatMode.OFF,
+                playing = false,
+                loading = false,
+            ),
+            position = PositionMs(position),
+        )
+    }
+
+    /**
+     * AC-21's first half, and the cold-start ordering that makes it hard: the saved queue names
+     * rows by id, and on a real launch the scan has not produced those rows yet. The playhead
+     * still has to be on screen - the player comes back at the last position, paused - and the
+     * row has to be prepared and seeked the moment the library can name it, without the person
+     * pressing anything.
+     */
+    @Test
+    fun aRestoredRowIsPreparedAndSeekedOnceTheLibraryNamesIt() = runBlocking {
+        val machine = machine()
+        val engine = FakeAudioEngine(scope)
+        // The library starts empty, the way a cold start starts: the scan is still running.
+        val library = mutableMapOf<TrackId, Track>()
+        val controller = PlaybackController(machine, engine, { id -> library[id] }, scope)
+        controller.start()
+
+        controller.restore(session(listOf("a", "b"), index = 0, position = 60_000L))
+        delay(SETTLE_MS)
+        assertEquals("nothing can be prepared for a row the library has not named", emptyList<Any>(), engine.prepares)
+        assertEquals("the playhead is the saved one, on screen before anything plays", PositionMs(60_000L), controller.position.value)
+        assertFalse("and it comes back paused", machine.state.value.playing)
+
+        // the scan lands
+        tracks.forEach { library[it.id] = it }
+        controller.rowsResolved()
+        awaitPrepares(engine, 1)
+        delay(SETTLE_MS)
+
+        assertEquals("one prepare, for the restored row", listOf(TrackId("a") to machine.generation), engine.prepares)
+        assertEquals("the engine was moved to the saved position", listOf(PositionMs(60_000L)), engine.seeks)
+        assertEquals("and the playhead reads the same", PositionMs(60_000L), controller.position.value)
+        assertFalse("still paused: a restore does not start playing", engine.isPlaying)
+        controller.stop()
+    }
+
+    /**
+     * The other ordering: the rows are already there when the session lands, so the prepare and
+     * the seek happen inside the restore. Both paths must leave the same state, because which
+     * one a launch takes depends on how fast the scan is.
+     */
+    @Test
+    fun aRestoreWithTheRowsAlreadyResolvedPreparesAndSeeksAtOnce() = runBlocking {
+        val machine = machine()
+        val engine = FakeAudioEngine(scope)
+        val controller = controller(machine, engine)
+        controller.start()
+
+        controller.restore(session(listOf("b", "c"), index = 0, position = 12_500L))
+        awaitPrepares(engine, 1)
+        delay(SETTLE_MS)
+
+        assertEquals("one prepare, for the restored row", 1, engine.prepares.size)
+        assertEquals("the row the session named", TrackId("b"), engine.prepares[0].first)
+        assertEquals("the engine was moved to the saved position", listOf(PositionMs(12_500L)), engine.seeks)
+        assertFalse("paused", engine.isPlaying)
+        controller.stop()
+    }
+
+    /**
+     * The seek belongs to the restore and happens once. Pressing play afterwards must not send
+     * the playhead back to where the app last closed - that would be a resume that undoes itself
+     * every time the person resumes.
+     */
+    @Test
+    fun theSavedPositionIsAppliedOnceAndNotOnEveryPlay() = runBlocking {
+        val machine = machine()
+        val engine = FakeAudioEngine(scope)
+        val controller = controller(machine, engine)
+        controller.start()
+        controller.restore(session(listOf("a", "b"), index = 0, position = 30_000L))
+        awaitPrepares(engine, 1)
+
+        controller.play()
+        assertTrue("playing after a resume", engine.isPlaying)
+        controller.seekTo(PositionMs(1_000L))
+        delay(SETTLE_MS)
+        assertEquals("the playhead is where the person moved it", PositionMs(1_000L), engine.playhead)
+
+        // A second prepare of the same row (a repeat of the queue, a fresh set) must not carry
+        // the saved position with it.
+        controller.set(tracks, QueueIndex(0), QueueOrigin.App)
+        awaitPrepares(engine, 2)
+        delay(SETTLE_MS)
+        assertEquals(
+            "two seeks and no third: the restore's, then the person's - a new row does not get the saved one",
+            listOf(PositionMs(30_000L), PositionMs(1_000L)),
+            engine.seeks,
+        )
         controller.stop()
     }
 

@@ -137,6 +137,62 @@ class SqlSessionStoreContractTest : SessionStoreContract() {
     }
 }
 
+/**
+ * The file store's own failure mode, which the SQL store does not have: a save that dies
+ * before it lands. The session is written beside itself and moved into place, so a kill
+ * inside a write leaves the previous session whole - and the half-written file it leaves
+ * behind must never be read as a session.
+ */
+class FileSessionStoreTornWriteTest {
+
+    private fun session(ids: List<String>, index: Int, position: Long): PlaybackSession {
+        val rows = ids.indices.map { QueueIndex(it) }
+        val order = PlaybackOrder(rows)
+        return PlaybackSession(
+            state = QueueState(
+                queue = ids.map { TrackId(it) },
+                index = QueueIndex(index),
+                order = order,
+                orderPosition = order.positionOf(QueueIndex(index)) ?: OrderPosition(0),
+                shuffle = false,
+                repeat = RepeatMode.OFF,
+                playing = false,
+                loading = false,
+            ),
+            position = PositionMs(position),
+        )
+    }
+
+    @Test
+    fun aTornWriteLeavesThePreviousSessionAndIsNeverRead() = runBlocking {
+        val file = File.createTempFile("venx-session", ".txt")
+        file.delete()
+        val store = FileSessionStore(file)
+        store.save(session(listOf("a", "b"), index = 1, position = 42_000L))
+
+        // What a process killed inside a write leaves behind: the new text, half on disk, in
+        // the file that was going to be moved into place.
+        File(file.path + ".tmp").writeText("index\t1\nposition\t9")
+
+        val loaded = store.load()!!
+        assertEquals("the session that had landed is the one that comes back", listOf("a", "b").map(::TrackId), loaded.state.queue)
+        assertEquals("at the position it was saved with", PositionMs(42_000L), loaded.position)
+    }
+
+    @Test
+    fun clearTakesTheUnfinishedWriteWithIt() = runBlocking {
+        val file = File.createTempFile("venx-session", ".txt")
+        file.delete()
+        val store = FileSessionStore(file)
+        store.save(session(listOf("a"), index = 0, position = 0L))
+        File(file.path + ".tmp").writeText("half")
+        store.clear()
+        assertFalse("the session file is gone", file.exists())
+        assertFalse("and so is the unfinished one beside it", File(file.path + ".tmp").exists())
+        assertNull(store.load())
+    }
+}
+
 /** The store the app ships while the SQLite Android driver cannot be packaged. */
 class FileSessionStoreContractTest : SessionStoreContract() {
     override fun newStore(): SessionStoreContract.Store {

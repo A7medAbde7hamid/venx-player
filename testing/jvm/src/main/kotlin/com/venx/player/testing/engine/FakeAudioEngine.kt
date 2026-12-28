@@ -97,12 +97,19 @@ class FakeAudioEngine(
 
     override suspend fun seekTo(position: PositionMs) {
         if (released || track == null) return
+        seeks += position
         this.position = position.value.coerceIn(0, length)
         _events.emit(EngineEvent.Position(PositionMs(this.position)))
     }
 
     /** Whether the fake believes it is playing, for tests about the transport. */
     val isPlaying: Boolean get() = playing
+
+    /** Where the fake's playhead is, for tests about a restored position. */
+    val playhead: PositionMs get() = PositionMs(position)
+
+    /** Every seek this engine was asked for, in order. */
+    val seeks: MutableList<PositionMs> = mutableListOf()
 
     /** Test hook: report a failure the way a decoder does, through the event stream. */
     fun emitFailure(code: ErrorCode) {
