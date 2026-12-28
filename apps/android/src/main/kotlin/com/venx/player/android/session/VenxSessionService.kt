@@ -40,7 +40,7 @@ class VenxSessionService : MediaSessionService() {
         val app = application as VenxApplication
         val graph = app.graph
 
-        val player = VenxPlayer(graph, app.scope)
+        val player = VenxPlayer(graph, app.scope, applicationContext)
         val sessionCallback = VenxSessionCallback(
             appUid = Process.myUid(),
             scope = app.scope,

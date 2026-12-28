@@ -49,6 +49,22 @@ object ArtworkLoader {
     }
 
     /**
+     * The embedded picture as bytes, for a consumer that needs data rather than a bitmap:
+     * the media notification hands the artwork to the system, which will not take a bitmap
+     * it did not decode itself.
+     *
+     * No decode happens here, so this is the cheap path - and the cap is the point. A
+     * notification with a 4 MB cover is a binder transaction the system will drop, so an
+     * oversized picture is treated as no picture rather than as a reason to fail.
+     */
+    suspend fun picture(context: Context, source: String, maxBytes: Int = 512 * 1024): ByteArray? {
+        if (source.isBlank()) return null
+        return withContext(Dispatchers.IO) {
+            embeddedPicture(context.applicationContext, source)?.takeIf { it.size <= maxBytes }
+        }
+    }
+
+    /**
      * A row draws at 44dp and the player panel at 280dp. Without bucketing the two would hold a
      * copy of every cover each; rounded up to a power of two, they share one decode.
      */

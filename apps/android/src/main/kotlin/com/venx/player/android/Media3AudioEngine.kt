@@ -247,12 +247,7 @@ class Media3AudioEngine(
         if (!posted) cont.cancel()
     }
 
-    private fun uriOf(track: Track): Uri =
-        if (track.relPath.startsWith("file:") || track.relPath.startsWith("content:")) {
-            Uri.parse(track.relPath)
-        } else {
-            Uri.fromFile(File(track.relPath))
-        }
+    private fun uriOf(track: Track): Uri = TrackUris.uriOf(track)
 
     /** Media3's own taxonomy mapped once, at the boundary, as SR-22 requires. */
     private fun codeFor(error: PlaybackException): ErrorCode = when (error.errorCode) {

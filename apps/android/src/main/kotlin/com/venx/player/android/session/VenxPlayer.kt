@@ -1,5 +1,6 @@
 package com.venx.player.android.session
 
+import android.content.Context
 import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -10,6 +11,8 @@ import androidx.media3.common.SimpleBasePlayer
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.venx.player.android.AppGraph
+import com.venx.player.android.ArtworkLoader
+import com.venx.player.android.TrackUris
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.QueueOrigin
@@ -18,6 +21,10 @@ import com.venx.player.model.RepeatMode
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -46,10 +53,20 @@ import kotlinx.coroutines.launch
 class VenxPlayer(
     private val graph: AppGraph,
     private val scope: CoroutineScope,
+    private val context: Context,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
 
     @Volatile
     private var released = false
+
+    /**
+     * The current row's embedded picture, as bytes, for the notification.
+     *
+     * Loaded here rather than inside [getState] because a state read cannot suspend and the
+     * artwork comes off a file. It is state like any other: when it lands, the state is
+     * invalidated and the session re-reads it.
+     */
+    private val artwork = MutableStateFlow<ByteArray?>(null)
 
     /**
      * What the session may ask this player for.
@@ -87,6 +104,21 @@ class VenxPlayer(
         scope.launch {
             graph.controller.position.collect { invalidateState() }
         }
+        // The artwork follows the current row, not the queue: a skip must replace it, and a
+        // row the library cannot resolve must clear it rather than leave the last cover on
+        // the card.
+        scope.launch {
+            graph.state
+                .map { it.current }
+                .distinctUntilChanged()
+                .collectLatest { id ->
+                    val track = id?.let { graph.track(it) }
+                    artwork.value = track?.let {
+                        ArtworkLoader.picture(context, TrackUris.uriOf(it).toString())
+                    }
+                    invalidateState()
+                }
+        }
     }
 
     /**
@@ -97,7 +129,10 @@ class VenxPlayer(
      */
     override fun getState(): State {
         val state = graph.state.value
-        val playlist = state.queue.mapIndexed { index, id -> mediaItemData(index, id) }
+        val currentArtwork = artwork.value
+        val playlist = state.queue.mapIndexed { index, id ->
+            mediaItemData(index, id, if (id == state.current) currentArtwork else null)
+        }
         val currentIndex = if (state.queue.isEmpty()) C.INDEX_UNSET else state.index.value
 
         return State.Builder()
@@ -138,9 +173,9 @@ class VenxPlayer(
      * and its id, and it carries no title. The queue can outlive a rescan that dropped the
      * file, and the notification must not invent a name for it.
      */
-    private fun mediaItemData(index: Int, id: TrackId): MediaItemData {
+    private fun mediaItemData(index: Int, id: TrackId, artworkData: ByteArray?): MediaItemData {
         val track: Track? = graph.track(id)
-        val item = SessionMediaItems.of(id, track)
+        val item = SessionMediaItems.of(id, track, artworkData)
 
         return MediaItemData.Builder(index.toLong())
             .setMediaItem(item)

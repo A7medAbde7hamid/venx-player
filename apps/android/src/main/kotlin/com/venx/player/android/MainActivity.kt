@@ -97,6 +97,23 @@ private fun VenxApp(session: PlayerSession) {
         asked = true
     }
 
+    // Android 13 and up wants the notification permission asked for, not assumed. It is asked
+    // for once the library is readable, because the notification only means anything once there
+    // is something to play - and a refusal is not fatal: playback works, the card does not show.
+    val notificationsLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(granted) {
+        if (!granted) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     // The scan runs when the permission is first held, and again when the screen asks for it.
     var scanToken by remember { mutableStateOf(0) }
     LaunchedEffect(granted, scanToken) {

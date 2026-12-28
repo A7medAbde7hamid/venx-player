@@ -19,7 +19,7 @@ import com.venx.player.model.TrackId
  */
 object SessionMediaItems {
 
-    fun of(id: TrackId, track: Track?): MediaItem = MediaItem.Builder()
+    fun of(id: TrackId, track: Track?, artworkData: ByteArray? = null): MediaItem = MediaItem.Builder()
         .setMediaId(id.raw)
         .setMediaMetadata(
             MediaMetadata.Builder()
