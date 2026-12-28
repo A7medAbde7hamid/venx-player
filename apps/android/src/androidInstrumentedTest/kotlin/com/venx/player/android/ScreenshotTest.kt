@@ -9,6 +9,7 @@ import android.provider.MediaStore
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -294,6 +296,32 @@ class ScreenshotTest {
         scrollRowIntoFrame(WIDE_COVER_TITLE)
         openPlayer(WIDE_COVER_TITLE)
         capture("11-now-playing-wide-cover.png")
+    }
+
+    /**
+     * The library with a query in it: the rows narrow, and the header still counts the library
+     * rather than the results, because "3 tracks" after typing is a lie about the collection.
+     */
+    @Test
+    fun theLibraryWithASearch() {
+        waitForLibrary()
+        compose.onNode(hasSetTextAction()).performTextInput(SEARCH_HIT)
+        compose.waitForIdle()
+        Thread.sleep(800)
+        capture("12-library-search.png")
+    }
+
+    /**
+     * A query that matches nothing. Its own frame because it is its own state: a person who sees
+     * "No music yet" after typing will think their library is gone.
+     */
+    @Test
+    fun theLibraryWithASearchThatMatchesNothing() {
+        waitForLibrary()
+        compose.onNode(hasSetTextAction()).performTextInput(SEARCH_MISS)
+        compose.waitForIdle()
+        Thread.sleep(800)
+        capture("13-library-search-nothing.png")
     }
 
     /** A cover is read off the device's own files, so a run that loaded none is a failure. */
