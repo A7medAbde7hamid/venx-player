@@ -32,6 +32,26 @@ sealed interface LibraryUiState {
     data class NoResults(val query: String) : LibraryUiState
 }
 
+/**
+ * What the queue screen renders: the rows that will play, in the order they will play in, with
+ * the current row marked. A row's index is the queue's own index, because that is what removal
+ * and jumping take - the screen must not invent a second numbering.
+ */
+sealed interface QueueUiState {
+    data object Empty : QueueUiState
+    data class Rows(
+        val rows: List<QueueRow>,
+        val currentIndex: Int,
+        val playing: Boolean,
+    ) : QueueUiState
+}
+
+data class QueueRow(
+    val index: Int,
+    val track: Track,
+    val isCurrent: Boolean,
+)
+
 data class PlayerBarState(
     val track: Track,
     val playing: Boolean,

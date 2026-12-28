@@ -32,6 +32,7 @@ import com.venx.player.android.session.VenxSessionService
 import com.venx.player.ui.screens.LibraryScreen
 import com.venx.player.ui.screens.PermissionScreen
 import com.venx.player.ui.screens.PlayerScreen
+import com.venx.player.ui.screens.QueueScreen
 import com.venx.player.ui.state.PermissionUiState
 import com.venx.player.ui.theme.VenxTheme
 
@@ -126,6 +127,7 @@ private fun VenxApp(session: PlayerSession) {
     var granted by remember { mutableStateOf(hasAudioPermission(context)) }
     var asked by remember { mutableStateOf(false) }
     var showPlayer by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
 
     // Both permissions are asked for at the same moment and from the same action, because they
     // are the same request from the person's side: let the app show my music, and let it show me
@@ -170,8 +172,20 @@ private fun VenxApp(session: PlayerSession) {
     }
 
     val library by session.library.collectAsState()
+    val queue by session.queue.collectAsState()
     val bar by session.playerBar.collectAsState()
     val player by session.playerScreen.collectAsState()
+
+    // The queue sits above the player: it is opened from there, and closing it goes back to it.
+    if (showQueue) {
+        QueueScreen(
+            state = queue,
+            onRemove = session::removeAt,
+            onPlay = session::playAt,
+            onBack = { showQueue = false },
+        )
+        return
+    }
 
     val playerState = player
     if (showPlayer && playerState != null) {
@@ -185,6 +199,7 @@ private fun VenxApp(session: PlayerSession) {
                 session.dismissError()
                 session.next()
             },
+            onQueue = { showQueue = true },
             onBack = { showPlayer = false },
         )
         return

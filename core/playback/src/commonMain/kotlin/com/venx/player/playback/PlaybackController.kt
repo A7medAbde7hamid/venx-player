@@ -137,6 +137,18 @@ class PlaybackController(
         }
 
     /** Play, and start the engine only if the machine says it is playing. */
+    /**
+     * R12: takes a row out of the queue. The row that takes its place becomes current if the
+     * removed row was, so playback continues into it rather than stopping - which is what AC-16
+     * asserts, and the reason this goes through [syncLocked] like every other command.
+     */
+    suspend fun remove(index: QueueIndex, origin: QueueOrigin = QueueOrigin.App): VenxResult<Track?> =
+        door.withLock {
+            val result = machine.remove(index, origin)
+            syncLocked()
+            result
+        }
+
     suspend fun play(origin: QueueOrigin = QueueOrigin.App) = door.withLock {
         machine.play(origin)
         syncLocked()

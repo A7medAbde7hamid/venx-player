@@ -9,6 +9,8 @@ import com.venx.player.ui.model.Track as UiTrack
 import com.venx.player.ui.model.TrackId as UiTrackId
 import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.state.PlaybackError
+import com.venx.player.ui.state.QueueUiState
+import com.venx.player.ui.state.QueueRow
 import com.venx.player.ui.state.PlayerBarState
 import com.venx.player.ui.state.PlayerScreenState
 import com.venx.player.ui.state.libraryUiState
@@ -93,6 +95,28 @@ class PlayerSession(
         )
     }.stateIn(scope, SharingStarted.Eagerly, LibraryUiState.Empty)
 
+    /**
+     * The queue, in the order it will play, for the screen that lets a row be taken out of it.
+     *
+     * Rows the library cannot resolve are dropped here rather than shown as blanks: the queue can
+     * outlive a rescan that removed a file, and a row nobody can play is not a row to offer.
+     */
+    val queue: StateFlow<QueueUiState> = combine(graph.state, uiTracksById) { state, byId ->
+        if (state.queue.isEmpty()) {
+            QueueUiState.Empty
+        } else {
+            QueueUiState.Rows(
+                rows = state.queue.mapIndexedNotNull { index, id ->
+                    byId[UiTrackId(id.raw)]?.let { track ->
+                        QueueRow(index = index, track = track, isCurrent = index == state.index.value)
+                    }
+                },
+                currentIndex = state.index.value,
+                playing = state.playing,
+            )
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, QueueUiState.Empty)
+
     val playerBar: StateFlow<PlayerBarState?> = combine(
         graph.state, graph.controller.position, uiTracksById,
     ) { state, position, byId ->
@@ -169,6 +193,19 @@ class PlayerSession(
 
     fun seekTo(positionMs: Long) {
         scope.launch { graph.controller.seekTo(com.venx.player.model.PositionMs(positionMs)) }
+    }
+
+    /** R12: out of the queue, and into the row that takes its place if it was the current one. */
+    fun removeAt(index: Int) {
+        scope.launch { graph.controller.remove(QueueIndex(index)) }
+    }
+
+    /** Jump to a row and play it: the queue screen's other action. */
+    fun playAt(index: Int) {
+        scope.launch {
+            graph.controller.jumpTo(QueueIndex(index))
+            graph.controller.play()
+        }
     }
 
     fun dismissError() {
