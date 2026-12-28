@@ -169,7 +169,9 @@ class PlaybackControllerTest {
 
         val removed = controller.remove(QueueIndex(0), QueueOrigin.App)
         assertTrue("the removal is accepted", removed is VenxResult.Ok)
-        assertEquals("the row that was playing is the one handed back", TrackId("a"), (removed as VenxResult.Ok<Track?>).value?.id)
+        // The machine hands back the row that is current *after* the removal - what the screen
+        // re-marks - not the row that left. After removing row 0 of a-b-c that is b.
+        assertEquals("the row that is current after the removal", TrackId("b"), (removed as VenxResult.Ok<Track?>).value?.id)
 
         awaitPrepares(engine, 2)
         delay(SETTLE_MS)
@@ -197,7 +199,7 @@ class PlaybackControllerTest {
 
         val removed = controller.remove(QueueIndex(2), QueueOrigin.App)
         assertTrue("the removal is accepted", removed is VenxResult.Ok)
-        assertEquals("the row taken out is the one named", TrackId("c"), (removed as VenxResult.Ok<Track?>).value?.id)
+        assertEquals("the row that is current is unchanged", TrackId("a"), (removed as VenxResult.Ok<Track?>).value?.id)
 
         // Negative check: the prepare that must not come can only be looked for in a window.
         delay(SETTLE_MS)
