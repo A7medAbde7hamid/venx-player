@@ -10,6 +10,7 @@ import android.os.Environment
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.platform.app.InstrumentationRegistry
+import com.venx.player.android.session.VenxSessionService
 import com.venx.player.model.DurationMs
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.Track
