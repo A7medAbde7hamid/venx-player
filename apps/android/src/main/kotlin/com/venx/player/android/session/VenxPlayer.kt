@@ -105,7 +105,6 @@ class VenxPlayer(
             .setPlaylist(playlist)
             .setCurrentMediaItemIndex(currentIndex)
             .setContentPositionMs(graph.controller.position.value.value)
-            .setContentBufferedPositionMs(graph.controller.position.value.value)
             .setPlayWhenReady(state.playing)
             .setPlaybackState(playbackState(state))
             .setIsLoading(state.loading)
