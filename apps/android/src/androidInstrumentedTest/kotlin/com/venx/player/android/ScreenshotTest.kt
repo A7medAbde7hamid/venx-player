@@ -103,55 +103,13 @@ class ScreenshotTest {
         @BeforeClass
         @JvmStatic
         fun seedTheDevice() {
-            val instrumentation = InstrumentationRegistry.getInstrumentation()
-            instrumentation.uiAutomation.grantRuntimePermission(
-                instrumentation.targetContext.packageName,
-                Manifest.permission.READ_MEDIA_AUDIO,
-            )
-            // The notification permission too: the app asks for both from one action, so a
-            // device with audio granted and notifications not granted is a state the app cannot
-            // produce, and a test that left it there would be testing a system dialog.
-            runCatching {
-                instrumentation.uiAutomation.grantRuntimePermission(
-                    instrumentation.targetContext.packageName,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                )
-            }
-            val context = instrumentation.targetContext
-            val resolver = context.contentResolver
-            resolver.delete(
-                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?",
-                arrayOf("$FOLDER%"),
-            )
-            // Whatever audio this test APK carries. The three fixtures are committed; the eight
-            // real tracks are fetched from the ci-fixtures branch by the CI job, because they are
-            // commercial audio and must not sit in main's history.
-            val assets = (instrumentation.context.assets.list("") ?: emptyArray())
-                .filter { it.endsWith(".mp3") }
-                .sorted()
-            check(assets.isNotEmpty()) { "the test APK carries no audio assets" }
+            DeviceAudio.seed()
+            // Which row the frames click and wait for: the real accented track when the device has
+            // it, the accented fixture when it does not - so this class runs with or without the
+            // extra audio CI fetches, and says which it used in the log.
+            val assets = DeviceAudio.assets()
             clickTarget = if (REAL_TRACK_ASSET in assets) REAL_TRACK else ACCENTED_FIXTURE
-            assets.forEach { asset ->
-                val values = ContentValues().apply {
-                    put(MediaStore.Audio.Media.DISPLAY_NAME, asset)
-                    put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
-                    put(MediaStore.Audio.Media.RELATIVE_PATH, FOLDER)
-                    put(MediaStore.Audio.Media.IS_PENDING, 1)
-                }
-                val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
-                    ?: error("MediaStore refused the insert for $asset")
-                resolver.openOutputStream(uri)?.use { out ->
-                    instrumentation.context.assets.open(asset).use { it.copyTo(out) }
-                } ?: error("no output stream for $asset")
-                resolver.update(
-                    uri,
-                    ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) },
-                    null,
-                    null,
-                )
-            }
-            println("seeded ${assets.size} audio asset(s); clicking '$clickTarget'")
+            println("clicking '$clickTarget'")
         }
     }
 

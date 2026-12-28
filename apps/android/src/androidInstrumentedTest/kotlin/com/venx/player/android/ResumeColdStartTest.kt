@@ -59,10 +59,17 @@ class ResumeColdStartTest {
             )
         }
         val context = instrumentation.targetContext
-        val library = runBlocking { MediaStoreLibrary.scan(context) }
+        // Its own fixtures, not somebody else's side effect. The instrumented job runs an explicit
+        // class list with this class last, so the device always has audio there; the
+        // adapter-mutation job runs the whole suite with no list, and in run 76 this test ran
+        // first, found an empty device and failed for a reason that had nothing to do with resume.
+        var library = runBlocking { MediaStoreLibrary.scan(context) }
+        if (library.isEmpty()) {
+            DeviceAudio.seed()
+            library = runBlocking { MediaStoreLibrary.scan(context) }
+        }
         check(library.isNotEmpty()) {
-            "the device has no audio to restore: ScreenshotTest seeds the fixtures, and this test " +
-                "reads the library the app reads"
+            "the device has no audio to restore, and seeding the test APK's own fixtures gave it none"
         }
 
         val track = library.first()
