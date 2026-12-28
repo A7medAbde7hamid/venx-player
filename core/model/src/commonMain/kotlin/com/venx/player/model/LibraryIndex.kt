@@ -51,12 +51,24 @@ class LibraryIndex private constructor(private val entries: List<Entry>) {
 
     private class Scored(val track: Track, val score: Int, val index: Int)
 
+    /**
+     * The best of the three fields, ignoring the ones that did not match.
+     *
+     * `minOf` was the first version and it was wrong in a way worth writing down: a row with no
+     * artist scored NO_MATCH from that field, and NO_MATCH is -1, so the minimum of a perfect
+     * title match and two absent fields was "no match" - every search over a track without an
+     * album returned nothing. The absent field is skipped rather than compared.
+     */
     private fun scoreOf(entry: Entry, token: String): Int {
-        val best = minOf(
+        var best = NO_MATCH
+        for (score in intArrayOf(
             fieldScore(entry.title, token),
             fieldScore(entry.artist, token),
             fieldScore(entry.album, token),
-        )
+        )) {
+            if (score == NO_MATCH) continue
+            if (best == NO_MATCH || score < best) best = score
+        }
         return best
     }
 
