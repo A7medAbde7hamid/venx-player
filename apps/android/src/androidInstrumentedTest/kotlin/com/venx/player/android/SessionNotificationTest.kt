@@ -52,8 +52,11 @@ class SessionNotificationTest {
 
     @After
     fun tearDown() {
-        controller?.release()
-        controller = null
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            controller?.release()
+            controller = null
+        }
     }
 
     @Test
@@ -90,11 +93,22 @@ class SessionNotificationTest {
         runCatching { captureLockScreen() }
     }
 
+    /**
+     * The controller is built and read on the main thread, because MediaController enforces it:
+     * every method, `isConnected` included, throws from any other thread. The test body runs on
+     * the instrumentation thread, so the connection has to be brought back to where the object
+     * lives rather than the object dragged out to the test.
+     */
     private fun connect() {
-        val token = SessionToken(context, ComponentName(context, VenxSessionService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
-        controller = future.get(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        assertTrue("the session controller did not connect", controller!!.isConnected)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val token = SessionToken(context, ComponentName(context, VenxSessionService::class.java))
+            val future = MediaController.Builder(context, token).buildAsync()
+            controller = future.get(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        }
+        var connected = false
+        instrumentation.runOnMainSync { connected = controller?.isConnected == true }
+        assertTrue("the session controller did not connect", connected)
     }
 
     private fun awaitNotification(): android.service.notification.StatusBarNotification? {
