@@ -199,6 +199,7 @@ private fun VenxApp(session: PlayerSession) {
         onPlayPause = session::togglePlay,
         onNext = session::next,
         onScanAgain = { scanToken++ },
+        onQueryChange = session::onQueryChange,
         onOpenPlayer = { showPlayer = true },
     )
 }

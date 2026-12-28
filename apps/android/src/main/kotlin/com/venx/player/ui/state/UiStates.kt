@@ -19,7 +19,15 @@ sealed interface LibraryUiState {
         val tracks: List<Track>,
         val currentTrackId: TrackId?,
         val playing: Boolean,
+        val query: String = "",
     ) : LibraryUiState
+
+    /**
+     * A query that matched nothing. Not the same as an empty library, and never rendered as one:
+     * "no music yet" and "nothing matches" are different facts, and the state library calls
+     * showing the wrong one a defect rather than a nicety.
+     */
+    data class NoResults(val query: String) : LibraryUiState
 }
 
 data class PlayerBarState(
@@ -110,12 +118,15 @@ fun libraryUiState(
     state: QueueState,
     scanning: Boolean = false,
     found: Int = tracks.size,
+    query: String = "",
 ): LibraryUiState = when {
     scanning -> LibraryUiState.Scanning(found)
+    query.isNotBlank() && tracks.isEmpty() -> LibraryUiState.NoResults(query)
     tracks.isEmpty() -> LibraryUiState.Empty
     else -> LibraryUiState.Populated(
         tracks = tracks,
         currentTrackId = state.current,
         playing = state.playing,
+        query = query,
     )
 }

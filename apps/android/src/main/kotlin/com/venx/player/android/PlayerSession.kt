@@ -1,5 +1,6 @@
 package com.venx.player.android
 
+import com.venx.player.model.LibraryIndex
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.Track
 import com.venx.player.playback.EngineEvent
@@ -45,12 +46,22 @@ class PlayerSession(
     private val uiTracks = MutableStateFlow<List<UiTrack>>(emptyList())
     private val uiTracksById = MutableStateFlow<Map<UiTrackId, UiTrack>>(emptyMap())
 
+    /** What the person has typed. The library reads it; nothing else does. */
+    private val query = MutableStateFlow("")
+
+    /**
+     * The folded library, built when the scan lands rather than when a key is pressed. Ten
+     * thousand titles folded per keystroke is what makes a search feel slow.
+     */
+    private val index = MutableStateFlow(LibraryIndex.of(emptyList()))
+
     init {
         scope.launch {
             rows.collect { list ->
                 val projected = list.map { it.toUiTrack() }
                 uiTracks.value = projected
                 uiTracksById.value = projected.associateBy { it.id }
+                index.value = LibraryIndex.of(list)
             }
         }
     }
@@ -58,14 +69,27 @@ class PlayerSession(
     /** The rows the library screen lists, in scan order. */
     val tracks: List<UiTrack> get() = uiTracks.value
 
+    /**
+     * The rows the library shows: all of them, or the ones the query matches, in the search's
+     * own order. The scan's order is the library's order; a search's order is the search's.
+     */
+    private val visible = combine(uiTracks, uiTracksById, index, query) { tracks, byId, search, q ->
+        if (q.isBlank()) {
+            tracks
+        } else {
+            search.search(q).mapNotNull { byId[UiTrackId(it.id.raw)] }
+        }
+    }
+
     val library: StateFlow<LibraryUiState> = combine(
-        uiTracks, graph.state, scanning,
-    ) { list, state, isScanning ->
+        visible, graph.state, scanning, query,
+    ) { list, state, isScanning, q ->
         libraryUiState(
             tracks = list,
             state = state.toUiQueueState(),
             scanning = isScanning,
-            found = list.size,
+            found = uiTracks.value.size,
+            query = q,
         )
     }.stateIn(scope, SharingStarted.Eagerly, LibraryUiState.Empty)
 
@@ -102,6 +126,11 @@ class PlayerSession(
                 )
             }
         }
+    }
+
+    /** Typing, as it arrives. No debounce: the index is built, so a search is a millisecond. */
+    fun onQueryChange(text: String) {
+        query.value = text
     }
 
     fun onScanStarted() {

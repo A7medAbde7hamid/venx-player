@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,6 +43,7 @@ fun LibraryScreen(
     onPlayPause: () -> Unit = {},
     onNext: () -> Unit = {},
     onScanAgain: () -> Unit = {},
+    onQueryChange: (String) -> Unit = {},
     onOpenPlayer: () -> Unit = {},
 ) {
     val c = Venx.colors
@@ -60,6 +62,22 @@ fun LibraryScreen(
                 SkeletonRow(0.58f)
                 SkeletonRow(0.52f)
                 SkeletonRow(0.64f)
+            }
+
+            is LibraryUiState.NoResults -> {
+                ScreenHeader(title = "Library")
+                SearchField(value = state.query, onValueChange = onQueryChange)
+                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.weight(1f))
+                EmptyState(
+                    icon = Icons.Rounded.Search,
+                    headline = "Nothing matches",
+                    sentence = "No track in the library matches this search. A different word, or a shorter one, usually finds it.",
+                    actionLabel = "Clear the search",
+                    onAction = { onQueryChange("") },
+                )
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(40.dp))
             }
 
             LibraryUiState.Empty -> {
@@ -82,7 +100,7 @@ fun LibraryScreen(
                     title = "Library",
                     subtitle = "${state.tracks.size} tracks · ${formatTotal(totalMs)}",
                 )
-                SearchField()
+                SearchField(value = state.query, onValueChange = onQueryChange)
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                     items(state.tracks, key = { it.id.value }) { track ->

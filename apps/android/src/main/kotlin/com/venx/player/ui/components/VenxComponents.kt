@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
@@ -59,6 +61,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.venx.player.android.ArtworkLoader
@@ -572,9 +575,19 @@ fun SkeletonRow(widthFraction: Float) {
     }
 }
 
-/** SearchField: idle, focused, with query. Debounce belongs to the ViewModel that lands later. */
+/**
+ * SearchField: idle, focused, with a query, and with a way back to no query.
+ *
+ * It holds no state of its own - the query lives in the session, which is where the search runs -
+ * so the field cannot disagree with the list underneath it. There is no debounce: the index is
+ * built when the library is scanned, and a search over ten thousand rows is a millisecond.
+ */
 @Composable
-fun SearchField(placeholder: String = "Search your library") {
+fun SearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String = "Search your library",
+) {
     val c = Venx.colors
     val shape = RoundedCornerShape(VenxRadius.pill)
     Row(
@@ -590,7 +603,28 @@ fun SearchField(placeholder: String = "Search your library") {
     ) {
         Icon(Icons.Rounded.Search, null, tint = c.textFaint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
-        Text(placeholder, style = Venx.type.body, color = c.textFaint)
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = Venx.type.body.copy(color = c.text),
+            cursorBrush = SolidColor(c.text),
+            modifier = Modifier.weight(1f),
+            decorationBox = { inner ->
+                if (value.isEmpty()) {
+                    Text(placeholder, style = Venx.type.body, color = c.textFaint)
+                }
+                inner()
+            },
+        )
+        if (value.isNotEmpty()) {
+            Icon(
+                Icons.Rounded.Close,
+                contentDescription = "Clear the search",
+                tint = c.textFaint,
+                modifier = Modifier.size(18.dp).clickable { onValueChange("") },
+            )
+        }
     }
 }
 
