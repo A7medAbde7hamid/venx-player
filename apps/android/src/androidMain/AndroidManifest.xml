@@ -8,6 +8,16 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
+    <!-- Playback survives the screen going off, and says so in the notification. The
+         foreground service type is the media one: SR-05 keeps a media service to exactly
+         that role, and Android 14 refuses the start without it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Android 13 and up: the notification is the player's face on the lock screen, so it
+         is asked for like any other permission rather than assumed. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name="com.venx.player.android.VenxApplication"
         android:label="Venx Player"
@@ -21,5 +31,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The session: notification, lock screen, headset and Bluetooth buttons. Exported
+             because the system binds it; the authorisation that matters is per command and
+             lives in VenxSessionCallback, not in whether the service can be reached. -->
+        <service
+            android:name="com.venx.player.android.session.VenxSessionService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

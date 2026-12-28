@@ -10,6 +10,9 @@ import androidx.media3.common.SimpleBasePlayer
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.venx.player.android.AppGraph
+import com.venx.player.model.PositionMs
+import com.venx.player.model.QueueIndex
+import com.venx.player.model.QueueOrigin
 import com.venx.player.model.QueueState
 import com.venx.player.model.RepeatMode
 import com.venx.player.model.Track
@@ -138,18 +141,7 @@ class VenxPlayer(
      */
     private fun mediaItemData(index: Int, id: TrackId): MediaItemData {
         val track: Track? = graph.track(id)
-        val item = MediaItem.Builder()
-            .setMediaId(id.raw)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(track?.title)
-                    .setArtist(track?.artist)
-                    .setAlbumTitle(track?.album)
-                    .setIsBrowsable(false)
-                    .setIsPlayable(track != null)
-                    .build()
-            )
-            .build()
+        val item = SessionMediaItems.of(id, track)
 
         return MediaItemData.Builder(index.toLong())
             .setMediaItem(item)
@@ -219,6 +211,31 @@ class VenxPlayer(
                         graph.controller.seekTo(com.venx.player.model.PositionMs(positionMs))
                     }
                 }
+            }
+        }
+        return Futures.immediateFuture(null)
+    }
+
+    /**
+     * A playlist handed to the session. In this app that is one caller: the system's
+     * resumption after a process death, carrying the queue the store returned.
+     *
+     * Rows are mapped back to tracks the library knows; a row whose track is missing is
+     * dropped rather than played as a gap. What results is the machine's queue, not this
+     * class's - which is why this is a set on the controller and not a field here.
+     */
+    override fun handleSetMediaItems(
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+    ): ListenableFuture<*> {
+        scope.launch {
+            val tracks = mediaItems.mapNotNull { item -> graph.track(TrackId(item.mediaId)) }
+            if (tracks.isEmpty()) return@launch
+            val index = startIndex.coerceIn(0, tracks.lastIndex)
+            graph.controller.set(tracks, QueueIndex(index), QueueOrigin.App)
+            if (startPositionMs != C.TIME_UNSET && startPositionMs > 0L) {
+                graph.controller.seekTo(PositionMs(startPositionMs))
             }
         }
         return Futures.immediateFuture(null)
