@@ -85,7 +85,7 @@ class ResumeColdStartTest {
         // about: before the scan lands, the queue holds the id and nothing can name it.
         val bar = playerBarState(
             state = state.toUiQueueState(),
-            position = UiPositionMs(restored.controller.position.value),
+            position = UiPositionMs(restored.controller.position.value.value),
             tracks = mapOf(UiTrackId(track.id.raw) to track.toUiTrack()),
         )
         assertNotNull("the player bar is on screen for a restored row the library can name", bar)
