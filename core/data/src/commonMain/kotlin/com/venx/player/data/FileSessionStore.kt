@@ -60,6 +60,7 @@ class FileSessionStore(private val file: File) {
         } catch (e: AtomicMoveNotSupportedException) {
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
+        Unit
     }
 
     /** Null when no session was ever saved. An empty queue is a session, not null. */

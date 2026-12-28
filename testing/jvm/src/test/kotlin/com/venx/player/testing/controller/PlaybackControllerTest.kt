@@ -247,10 +247,10 @@ class PlaybackControllerTest {
         val controller = PlaybackController(machine, engine, { id -> library[id] }, scope)
         controller.start()
 
-        controller.restore(session(listOf("a", "b"), index = 0, position = 60_000L))
+        controller.restore(session(listOf("a", "b"), index = 0, position = 2_000L))
         delay(SETTLE_MS)
         assertEquals("nothing can be prepared for a row the library has not named", emptyList<Any>(), engine.prepares)
-        assertEquals("the playhead is the saved one, on screen before anything plays", PositionMs(60_000L), controller.position.value)
+        assertEquals("the playhead is the saved one, on screen before anything plays", PositionMs(2_000L), controller.position.value)
         assertFalse("and it comes back paused", machine.state.value.playing)
 
         // the scan lands
@@ -260,8 +260,8 @@ class PlaybackControllerTest {
         delay(SETTLE_MS)
 
         assertEquals("one prepare, for the restored row", listOf(TrackId("a") to machine.generation), engine.prepares)
-        assertEquals("the engine was moved to the saved position", listOf(PositionMs(60_000L)), engine.seeks)
-        assertEquals("and the playhead reads the same", PositionMs(60_000L), controller.position.value)
+        assertEquals("the engine was moved to the saved position", listOf(PositionMs(2_000L)), engine.seeks)
+        assertEquals("and the playhead reads the same", PositionMs(2_000L), controller.position.value)
         assertFalse("still paused: a restore does not start playing", engine.isPlaying)
         controller.stop()
     }
@@ -305,6 +305,9 @@ class PlaybackControllerTest {
 
         controller.play()
         assertTrue("playing after a resume", engine.isPlaying)
+        // The fake's ticker moves the playhead while it plays, so it is stopped before this test
+        // asserts on a position: a live clock would make the assertion about the machine.
+        controller.pause()
         controller.seekTo(PositionMs(1_000L))
         delay(SETTLE_MS)
         assertEquals("the playhead is where the person moved it", PositionMs(1_000L), engine.playhead)
