@@ -5,9 +5,11 @@ import android.content.Intent
 import android.os.Process
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.venx.player.android.MainActivity
+import com.venx.player.android.R
 import com.venx.player.android.VenxApplication
 
 /**
@@ -31,6 +33,11 @@ class VenxSessionService : MediaSessionService() {
 
     private var session: MediaSession? = null
 
+    private companion object {
+        const val CHANNEL_ID = "playback"
+        const val NOTIFICATION_ID = 1001
+    }
+
     /** Exposed for the instrumented test that proves a refusal is counted (SR-22). */
     var callback: VenxSessionCallback? = null
         private set
@@ -39,6 +46,18 @@ class VenxSessionService : MediaSessionService() {
         super.onCreate()
         val app = application as VenxApplication
         val graph = app.graph
+
+        // One channel, named for what it does, and the app's own small icon. Media3 builds the
+        // card itself - the transport buttons, the artwork, the MediaStyle - so the platform's
+        // layout is kept and only the identity is ours.
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this)
+                .setChannelId(CHANNEL_ID)
+                .setChannelName(R.string.notification_channel_name)
+                .setNotificationId(NOTIFICATION_ID)
+                .build()
+                .apply { setSmallIcon(R.drawable.ic_notification_venx) }
+        )
 
         val player = VenxPlayer(graph, app.scope, applicationContext)
         val sessionCallback = VenxSessionCallback(

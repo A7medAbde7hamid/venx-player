@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The notification's small icon: one white glyph on transparent, because that is the only
+  thing the status bar can draw. A music note rather than the launcher mark, since the
+  status bar shows a silhouette at 24dp and a detailed logo turns into a smudge.
+
+  The app's own colour is applied to the notification, not to this file: a small icon is
+  tinted by the system, and drawing colour into it is how a card ends up with a coloured
+  square where an icon should be.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,3v10.55A4,4 0 1,0 14,17V7h4V3H12z" />
+</vector>
