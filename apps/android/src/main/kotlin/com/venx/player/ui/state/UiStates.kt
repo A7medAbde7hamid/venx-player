@@ -20,6 +20,8 @@ sealed interface LibraryUiState {
         val currentTrackId: TrackId?,
         val playing: Boolean,
         val query: String = "",
+        /** How many rows the library holds, which a search narrows but does not change. */
+        val librarySize: Int = tracks.size,
     ) : LibraryUiState
 
     /**
@@ -128,5 +130,6 @@ fun libraryUiState(
         currentTrackId = state.current,
         playing = state.playing,
         query = query,
+        librarySize = found,
     )
 }

@@ -307,8 +307,9 @@ class ScreenshotTest {
     }
 
     /**
-     * The library with a query in it: the rows narrow, and the header still counts the library
-     * rather than the results, because "3 tracks" after typing is a lie about the collection.
+     * The library with a query in it: the rows narrow, and the header reads "2 of 9" rather than
+     * "2 tracks", because a bare count under an active query reads as the size of the library.
+     * With no query it is still the plain count.
      */
     @Test
     fun theLibraryWithASearch() {

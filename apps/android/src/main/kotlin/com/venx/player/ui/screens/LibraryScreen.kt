@@ -96,10 +96,15 @@ fun LibraryScreen(
 
             is LibraryUiState.Populated -> {
                 val totalMs = state.tracks.sumOf { it.duration.value }
-                ScreenHeader(
-                    title = "Library",
-                    subtitle = "${state.tracks.size} tracks · ${formatTotal(totalMs)}",
-                )
+                // While a query is active the subtitle says "2 of 9", not "2 tracks": the second
+                // reads as the size of his library, which is the opposite of what a search is
+                // telling him. With no query it stays the plain count.
+                val subtitle = if (state.query.isBlank()) {
+                    "${state.tracks.size} tracks · ${formatTotal(totalMs)}"
+                } else {
+                    "${state.tracks.size} of ${state.librarySize} tracks"
+                }
+                ScreenHeader(title = "Library", subtitle = subtitle)
                 SearchField(value = state.query, onValueChange = onQueryChange)
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
