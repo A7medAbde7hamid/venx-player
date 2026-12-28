@@ -1,6 +1,7 @@
 package com.venx.player.android
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -24,6 +25,10 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.venx.player.android.session.VenxSessionService
 import com.venx.player.ui.screens.LibraryScreen
 import com.venx.player.ui.screens.PermissionScreen
 import com.venx.player.ui.screens.PlayerScreen
@@ -43,6 +48,21 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var session: PlayerSession
 
+    /**
+     * A controller on this app's own session, held for as long as the Activity is.
+     *
+     * It does two jobs and neither is obvious. It is what *starts* the service: a
+     * MediaSessionService runs because something connects to it, and without this the session
+     * would only exist once the system woke it for a media button - so the notification for a
+     * track started from the library would never appear. And it is the app's own controller in
+     * SR-22's sense: the caller whose uid is this app's, which is allowed the commands a
+     * stranger is refused.
+     *
+     * The Activity does not drive playback through it. Playback goes through [PlayerSession]
+     * into the queue machine directly; this controller exists so the session exists.
+     */
+    private var sessionController: ListenableFuture<MediaController>? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The graph is the process's, not this screen's: a media session service can be created
@@ -58,6 +78,11 @@ class MainActivity : ComponentActivity() {
             Font(R.font.inter_tight_semibold, FontWeight.SemiBold),
         )
 
+        sessionController = MediaController.Builder(
+            this,
+            SessionToken(this, ComponentName(this, VenxSessionService::class.java)),
+        ).buildAsync()
+
         setContent {
             VenxTheme(
                 darkTheme = isSystemInDarkTheme(),
@@ -70,6 +95,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        sessionController?.let { MediaController.releaseFuture(it) }
+        sessionController = null
         super.onDestroy()
         // Nothing is stopped here. The graph belongs to the process: the activity going away is
         // not the player going away, and when the process dies the engine dies with it.
