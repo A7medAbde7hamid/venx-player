@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
 import android.service.notification.StatusBarNotification
 import android.os.Environment
 import androidx.media3.session.MediaController
@@ -173,7 +174,9 @@ class SessionNotificationTest {
     private fun captureLockScreen() {
         shell("input keyevent 26")
         Thread.sleep(FRAME_SETTLE_MS)
-        shell("input keyevent 26")
+        // KEYCODE_WAKEUP rather than a second power press: the keyguard is what a wake shows,
+        // and a second power press is a toggle that can land before the screen has settled.
+        shell("input keyevent 224")
         Thread.sleep(FRAME_SETTLE_MS * 2)
         capture("lock-screen.png")
         shell("wm dismiss-keyguard")
@@ -194,10 +197,18 @@ class SessionNotificationTest {
         bitmap.recycle()
     }
 
+    /**
+     * Runs a shell command and waits for it to finish.
+     *
+     * The first version closed the returned descriptor immediately, which can cancel the
+     * command before the shell has run it: the frames came back showing the home screen, with
+     * no shade and no keyguard, because neither command had happened. Reading the output to the
+     * end is what makes this a wait.
+     */
     private fun shell(command: String) {
-        InstrumentationRegistry.getInstrumentation().uiAutomation
+        val fd = InstrumentationRegistry.getInstrumentation().uiAutomation
             .executeShellCommand(command)
-            .close()
+        ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
     }
 
     /**
@@ -234,7 +245,7 @@ class SessionNotificationTest {
         const val CONNECT_TIMEOUT_SECONDS = 10L
         const val NOTIFICATION_POLLS = 60
         const val NOTIFICATION_POLL_MS = 100L
-        const val FRAME_SETTLE_MS = 800L
+        const val FRAME_SETTLE_MS = 1_500L
         const val MINIMUM_ACTIONS = 3
     }
 }
