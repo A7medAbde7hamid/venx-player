@@ -108,6 +108,14 @@ private fun audioPermission(): String =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
     else Manifest.permission.READ_EXTERNAL_STORAGE
 
+/** What the permission screen asks for: the library, and the card that shows what is playing. */
+private fun permissionsToAskFor(): Array<String> =
+    if (Build.VERSION.SDK_INT >= 33) {
+        arrayOf(audioPermission(), Manifest.permission.POST_NOTIFICATIONS)
+    } else {
+        arrayOf(audioPermission())
+    }
+
 private fun hasAudioPermission(context: android.content.Context): Boolean =
     ContextCompat.checkSelfPermission(context, audioPermission()) == PackageManager.PERMISSION_GRANTED
 
@@ -119,27 +127,19 @@ private fun VenxApp(session: PlayerSession) {
     var asked by remember { mutableStateOf(false) }
     var showPlayer by remember { mutableStateOf(false) }
 
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        granted = ok
+    // Both permissions are asked for at the same moment and from the same action, because they
+    // are the same request from the person's side: let the app show my music, and let it show me
+    // what is playing. Asking for the notification one from a LaunchedEffect instead - which is
+    // what this did first - put a system dialog over the app the instant the library permission
+    // was held, and every screenshot test that pre-granted audio then found a dialog where the
+    // app should have been.
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        granted = result[audioPermission()] == true
         asked = true
     }
 
-    // Android 13 and up wants the notification permission asked for, not assumed. It is asked
-    // for once the library is readable, because the notification only means anything once there
-    // is something to play - and a refusal is not fatal: playback works, the card does not show.
-    val notificationsLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    LaunchedEffect(granted) {
-        if (!granted) return@LaunchedEffect
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
 
     // The scan runs when the permission is first held, and again when the screen asks for it.
     var scanToken by remember { mutableStateOf(0) }
@@ -152,7 +152,7 @@ private fun VenxApp(session: PlayerSession) {
     if (!granted) {
         PermissionScreen(
             state = if (asked) PermissionUiState.Denied else PermissionUiState.Request,
-            onRequestAccess = { launcher.launch(audioPermission()) },
+            onRequestAccess = { launcher.launch(permissionsToAskFor()) },
             onOpenSettings = {
                 context.startActivity(
                     Intent(

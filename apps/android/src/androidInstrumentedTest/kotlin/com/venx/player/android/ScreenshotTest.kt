@@ -97,6 +97,15 @@ class ScreenshotTest {
                 instrumentation.targetContext.packageName,
                 Manifest.permission.READ_MEDIA_AUDIO,
             )
+            // The notification permission too: the app asks for both from one action, so a
+            // device with audio granted and notifications not granted is a state the app cannot
+            // produce, and a test that left it there would be testing a system dialog.
+            runCatching {
+                instrumentation.uiAutomation.grantRuntimePermission(
+                    instrumentation.targetContext.packageName,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                )
+            }
             val context = instrumentation.targetContext
             val resolver = context.contentResolver
             resolver.delete(

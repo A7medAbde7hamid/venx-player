@@ -120,6 +120,16 @@ class LibraryScanTest {
 
     private fun grant() = instrumentation.uiAutomation
         .grantRuntimePermission(context.packageName, Manifest.permission.READ_MEDIA_AUDIO)
+        .also {
+            // Granted with the library permission, because that is how the app asks; see
+            // ScreenshotTest for why a half-granted device is not a state worth testing.
+            runCatching {
+                instrumentation.uiAutomation.grantRuntimePermission(
+                    context.packageName,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                )
+            }
+        }
 
     /** Inserts a playable file into the media database and returns its row. */
     private fun insertFixture(displayName: String): Uri {
