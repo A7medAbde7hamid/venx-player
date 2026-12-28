@@ -10,6 +10,7 @@ import android.os.Environment
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.common.util.concurrent.ListenableFuture
 import com.venx.player.android.session.VenxSessionService
 import com.venx.player.model.DurationMs
 import com.venx.player.model.QueueIndex
@@ -99,16 +100,27 @@ class SessionNotificationTest {
      * the instrumentation thread, so the connection has to be brought back to where the object
      * lives rather than the object dragged out to the test.
      */
+    /**
+     * Built on the main thread, awaited off it, read back on it.
+     *
+     * MediaController enforces its own thread for every method, `isConnected` included - but
+     * waiting for the future on that thread deadlocks, because completing it is main-thread
+     * work. Run 55 proved that with a TimeoutException after ten seconds. So the builder runs
+     * inside runOnMainSync, the wait happens on the instrumentation thread, and the reading
+     * goes back to the main thread.
+     */
     private fun connect() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        var future: ListenableFuture<MediaController>? = null
         instrumentation.runOnMainSync {
             val token = SessionToken(context, ComponentName(context, VenxSessionService::class.java))
-            val future = MediaController.Builder(context, token).buildAsync()
-            controller = future.get(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            future = MediaController.Builder(context, token).buildAsync()
         }
-        var connected = false
-        instrumentation.runOnMainSync { connected = controller?.isConnected == true }
-        assertTrue("the session controller did not connect", connected)
+        val connected = future!!.get(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        controller = connected
+        var isConnected = false
+        instrumentation.runOnMainSync { isConnected = connected.isConnected }
+        assertTrue("the session controller did not connect", isConnected)
     }
 
     private fun awaitNotification(): android.service.notification.StatusBarNotification? {
