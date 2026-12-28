@@ -75,6 +75,14 @@ class ScreenshotTest {
         /** A fixture whose picture is 600x300, so the crop can be seen rather than assumed. */
         private const val WIDE_COVER_TITLE = "Wide Cover Art"
 
+        /**
+         * A word that is in the fixtures' own titles ("Derniere danse") and a word that is in
+         * none of them. The search frame is only worth looking at if the first finds something
+         * and the second finds nothing.
+         */
+        private const val SEARCH_HIT = "danse"
+        private const val SEARCH_MISS = "zzzznothing"
+
         /** What a loaded cover announces itself as, so art can be told from the placeholder. */
         private const val COVER_ART = "Cover art"
 
