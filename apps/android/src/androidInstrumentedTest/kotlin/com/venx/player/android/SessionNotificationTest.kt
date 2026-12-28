@@ -160,10 +160,14 @@ class SessionNotificationTest {
     }
 
     private fun captureShade() {
-        shell("cmd statusbar expand-notifications")
-        Thread.sleep(FRAME_SETTLE_MS)
+        // A swipe, not `cmd statusbar expand-notifications`. The command returned without opening
+        // anything: the frame came back as the launcher, and the second attempt as the launcher
+        // behind a "Quickstep isn't responding" dialog. A drag from the top edge is what a finger
+        // does, and it is the thing the shade is built to answer.
+        shell("input swipe 540 2 540 1800 300")
+        Thread.sleep(SHADE_SETTLE_MS)
         capture("notification-shade.png")
-        shell("cmd statusbar collapse")
+        shell("input swipe 540 1800 540 2 300")
     }
 
     /**
@@ -246,6 +250,7 @@ class SessionNotificationTest {
         const val NOTIFICATION_POLLS = 60
         const val NOTIFICATION_POLL_MS = 100L
         const val FRAME_SETTLE_MS = 1_500L
+        const val SHADE_SETTLE_MS = 2_000L
         const val MINIMUM_ACTIONS = 3
     }
 }
