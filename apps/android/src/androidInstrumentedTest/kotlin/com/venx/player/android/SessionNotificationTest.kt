@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.service.notification.StatusBarNotification
 import android.os.Environment
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -51,9 +52,14 @@ class SessionNotificationTest {
 
     private var controller: MediaController? = null
 
+    /** Every title the card showed while the test waited, so a failure says what it saw. */
+    private val seenTitles = mutableListOf<String>()
+
     @After
     fun tearDown() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = context.applicationContext as VenxApplication
+        runBlocking { app.graph.controller.pause() }
         instrumentation.runOnMainSync {
             controller?.release()
             controller = null
@@ -76,8 +82,17 @@ class SessionNotificationTest {
             graph.controller.play()
         }
 
-        val posted = awaitNotification()
-        assertNotNull("no notification was posted for the app", posted)
+        // Poll for the card that names *this* track, not for any card at all. Another test in
+        // the same process may have left a track playing, and the notification id is the same
+        // one - so "a notification exists" is satisfied by a card from a minute ago. The
+        // adapter-mutation job proved it: the card still said "Wide Cover Art" when this test
+        // looked, and the run reported a failure that had nothing to do with the mutation.
+        val posted = awaitNotificationFor(track.title)
+        assertNotNull(
+            "the card never showed ${track.title}; the titles seen were " +
+                seenTitles.joinToString(),
+            posted,
+        )
 
         val title = posted!!.notification.extras.getCharSequence(Notification.EXTRA_TITLE)
         assertEquals("the card shows the track that is playing", track.title, title?.toString())
@@ -123,12 +138,13 @@ class SessionNotificationTest {
         assertTrue("the session controller did not connect", isConnected)
     }
 
-    private fun awaitNotification(): android.service.notification.StatusBarNotification? {
+    private fun awaitNotificationFor(expectedTitle: String): StatusBarNotification? {
         val manager = context.getSystemService(NotificationManager::class.java)
         repeat(NOTIFICATION_POLLS) {
-            manager.activeNotifications
-                .firstOrNull { it.packageName == context.packageName }
-                ?.let { return it }
+            val card = manager.activeNotifications.firstOrNull { it.packageName == context.packageName }
+            val title = card?.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            if (title != null && title !in seenTitles) seenTitles += title
+            if (title == expectedTitle) return card
             Thread.sleep(NOTIFICATION_POLL_MS)
         }
         return null
