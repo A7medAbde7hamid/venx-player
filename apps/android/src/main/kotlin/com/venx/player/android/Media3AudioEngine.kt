@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -147,6 +149,26 @@ class Media3AudioEngine(
         val built = ExoPlayer.Builder(appContext)
             .setLooper(looperThread.looper)
             .build()
+
+        // FR-20, and the half of it that is the engine's rather than the session's.
+        //
+        // The attributes say what this audio *is*, which is what decides ducking against a
+        // navigation prompt and pausing for a phone call. `handleAudioFocus = true` is the
+        // engine doing the focus dance itself: it pauses on a transient loss and resumes on
+        // gain, so a call does not need the session to relay anything.
+        //
+        // `setHandleAudioBecomingNoisy(true)` is the wired headset: the platform reports the
+        // plug being pulled as the route going noisy, and the player pauses. Without these
+        // two the app keeps playing out loud when the cable comes out, which is the defect
+        // AC-20 names.
+        built.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                .build(),
+            /* handleAudioFocus = */ true,
+        )
+        built.setHandleAudioBecomingNoisy(true)
         built.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
