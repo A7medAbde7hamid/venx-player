@@ -18,6 +18,14 @@
          is asked for like any other permission rather than assumed. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- The two cases the published privacy policy names, and the only two: fetching the lyrics
+         for a song when it is added to the library, and downloading a song a person asked for
+         from a catalogue source. "Nothing else leaves your device" is a promise on a public page,
+         so it is not enough that this permission exists - every call site is named in
+         tools/ci/product_constraints.py, and a new one fails the build until someone writes it
+         down. Policy: https://a7medabde7hamid.github.io/venx-legal/privacy/ -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name="com.venx.player.android.VenxApplication"
         android:label="Venx Player"

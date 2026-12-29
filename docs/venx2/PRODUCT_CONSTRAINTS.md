@@ -31,33 +31,61 @@ A feature that cannot exist without one of these does not exist in v1. Say so an
 
 ## 2. The privacy policy is a commitment, not a description
 
-The policy is published at **https://a7medabde7hamid.github.io/venx-legal/privacy/** and Play links to it. It says, in the section headed *What leaves your device*: the app does not have the Android internet permission and makes no network requests of any kind, and there is no account and no sign-in.
+The policy is published at **https://a7medabde7hamid.github.io/venx-legal/privacy/** and Play
+links to it. **It changed on 29 December 2026**, with Ahmed's approval, from "the app does not
+have the Android internet permission and makes no network requests of any kind" to this, which
+is the sentence on the live page:
 
-That is true of the code today and it is now a public promise. It is not a snapshot to be brought up to date later.
+> Vex works offline. It connects to the internet in exactly two cases: to fetch the lyrics for a
+> song when it is added to your library, and when you ask it to download a song from a catalogue
+> source. Nothing else leaves your device.
 
-**The order of operations when a feature wants the network** — lyrics lookup, artwork fetch, update check, crash upload, catalogue search, anything:
+That is a narrower promise than it looks, and it is the one the build has to keep:
 
-1. Stop. Do not add the permission, the dependency or the code path.
-2. Tell main, with what the feature needs, what it would send, to whom, and what the policy would have to say instead.
+- **Lyrics fetch themselves when a song is added.** Nobody presses anything, so the request has
+  to be cheap, spaced out, capped, cached on disk, and silent when it finds nothing or the phone
+  is offline. A song with no lyrics is not an error a person sees, and an offline phone is not a
+  retry loop.
+- **A download happens only when a person asks for it**, and the file comes from the catalogue
+  source's own server.
+- **What travels is the song's title, artist and album.** Not the library, not the listening
+  history, not a device identifier. `LyricsQuery` is the type that carries it and it has no
+  field for anything else.
+- **Nothing else.** No analytics, no crash upload, no update check, no artwork fetch.
+
+**The order of operations when a future feature wants the network** - a second lyrics provider,
+a second catalogue source, anything:
+
+1. Stop. Do not add the dependency or the code path.
+2. Tell main, with what the feature needs, what it would send, to whom, and what the policy
+   would have to say instead.
 3. The policy page changes first, with a new effective date.
 4. Only then does the build change.
 
-Reversing 3 and 4 means a release that contradicts the page Play links to, which is the kind of thing that gets an app pulled rather than reviewed.
+Reversing 3 and 4 means a release that contradicts the page Play links to, which is the kind of
+thing that gets an app pulled rather than reviewed.
 
-Note the scope: the policy describes `com.venx.player`, the new app. The legacy app is a different package with network access and its own history; this page must never be pointed at it.
-
----
+Note the scope: the policy describes `com.venx.player`, the new app. The legacy app is a
+different package with network access and its own history; this page must never be pointed at it.
 
 ## 3. Where this stands in the code, today
 
 Checked against the tree at the time of writing, not remembered:
 
-- `apps/android/src/androidMain/AndroidManifest.xml` declares two permissions, both about reading audio, and **no `android.permission.INTERNET`**. The only `INTERNET` in the repository is in the legacy module `android/app`, which is a separate application and is not part of the new build.
-- `apps/android/build.gradle.kts` depends on the project's own modules, Compose, `activity-compose` and Media3 ExoPlayer. No advertising, analytics, billing, crash-reporting or auth library appears in the dependency block or the version catalogue.
-- No network call appears in `apps/android/src`: no `java.net`, no `HttpURLConnection`, no client library.
+- `apps/android/src/androidMain/AndroidManifest.xml` declares `android.permission.INTERNET`, for
+  the two cases the policy names, and the comment beside it says so. It also declares the audio
+  reads, the foreground media service and the notification permission.
+- `tools/ci/product_constraints.py` is the gate, and it is no longer the gate it was. It fails
+  the build when the permission is missing, when any source file outside a named list contains a
+  network call, when a permission that hands over an identity or a location is declared, or when
+  a forbidden dependency appears. `NETWORK_CALL_SITES` in that file is the list: one entry per
+  file allowed to connect, each naming the policy case it serves. A new network path fails the
+  build until someone writes it down, which is the moment a person would otherwise only mean it.
+- `apps/android/build.gradle.kts` depends on the project's own modules, Compose, `activity-compose`
+  and Media3 ExoPlayer. No advertising, analytics, billing, crash-reporting or auth library appears
+  in the dependency block or the version catalogue.
+- The lyrics fetch machinery (`core:lyrics`, `...lyrics.fetch`) is built and tested against a fake
+  source: the on-add trigger, the disk cache, the rate limit and the silent-failure policy. It
+  makes no request; the source behind the interface is what will.
 
-The build enforces none of this. There is no gate that fails a pull request for adding the internet permission. Until there is one, the check is this page and a reviewer.
-
----
-
-*Written 24 December 2026 from Ahmed's voice notes of the same day. If he changes either instruction, this file changes with the date, and the old text stays in git.*
+*Written 24 December 2026 from Ahmed's voice notes of the same day; section 2 rewritten 29 December 2026 when he changed the network instruction and the policy page went live with his sentence on it. If he changes either instruction, this file changes with the date, and the old text stays in git.*

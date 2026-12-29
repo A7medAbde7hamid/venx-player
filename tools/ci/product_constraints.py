@@ -1,23 +1,37 @@
 #!/usr/bin/env python3
-"""The two product constraints, as a check that fails the build.
+"""The product constraints, as a check that fails the build.
 
-Ahmed's instructions of 24 December, recorded in docs/venx2/PRODUCT_CONSTRAINTS.md: nothing is
-asked of the user, and the published privacy policy is a commitment rather than a description.
-A constraint that lives only in a document holds until the first person in a hurry, so this is
-the cheap mechanical half of it:
+Ahmed's instructions, recorded in docs/venx2/PRODUCT_CONSTRAINTS.md: nothing is asked of the
+user, and the published privacy policy is a commitment rather than a description. A constraint
+that lives only in a document holds until the first person in a hurry, so this is the cheap
+mechanical half of it.
 
-  1. The new app does not ask for the internet permission - checked on the *merged* manifest,
-     because a permission can arrive from a dependency's own manifest, not only from ours.
-  2. No module in the new build depends on an advertising, analytics, billing, crash-reporting
+The policy changed on 29 December 2026, with his approval, from "no network requests of any
+kind" to this sentence, which is on the live page:
+
+    Vex works offline. It connects to the internet in exactly two cases: to fetch the lyrics for
+    a song when it is added to your library, and when you ask it to download a song from a
+    catalogue source. Nothing else leaves your device.
+
+So the check is no longer "the app has no internet permission". It is the harder, more useful
+claim the page now makes:
+
+  1. The internet permission is declared, in our manifest and in the merged one. Its absence is
+     a failure too: a build that cannot connect makes the published page describe a capability
+     the app does not have, and the fix for that is the page, not a quiet removal.
+  2. Every source file that can make a network call is named in NETWORK_CALL_SITES, with the
+     case it serves. A new call site fails the build until someone writes it down, so "nothing
+     else leaves your device" is enforced where a person would otherwise only mean it.
+  3. No permission that hands over who the person is, or where they are, is declared.
+  4. No module in the new build depends on an advertising, analytics, billing, crash-reporting
      or auth library.
 
-It checks what can be checked without a phone or a network, and it says what it checked on the
-way out, so a green run is evidence rather than silence. It is deliberately a name match: a
-list of coordinates that would each make the published page a lie, and no cleverness about
-what a dependency does.
+It checks what can be checked without a phone, and it says what it checked on the way out, so a
+green run is evidence rather than silence. It is deliberately a name match: a list of things that
+would each make the published page a lie, and no cleverness about what a dependency does.
 
-The legacy application (`android/`, `com.venx.music`) is a different product, is not in the
-new build's `settings.gradle.kts`, and is not scanned here.
+The legacy application (`android/`, `com.venx.music`) is a different product, is not in the new
+build's `settings.gradle.kts`, and is not scanned here.
 
 Run from the repository root, after `:apps:android:assembleDebug` (the merged manifest is a
 build output). Exits 1 with a reason when a constraint is broken, 2 when it cannot tell.
@@ -33,12 +47,51 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 NEW_APP = ROOT / 'apps' / 'android'
 
-# The permission the privacy policy says the app does not have.
-FORBIDDEN_PERMISSION = 'android.permission.INTERNET'
+# The permission the policy now names, for the two cases it describes.
+REQUIRED_PERMISSION = 'android.permission.INTERNET'
 
-# Coordinates that would make the published page a lie. Matched as substrings against the
-# module part of a dependency declaration, lower-cased. Kept short on purpose: every entry is
-# something a person might add for a good reason, which is exactly why it needs to fail.
+# Permissions that would make the page a lie by handing over who the person is or where they are.
+FORBIDDEN_PERMISSIONS = {
+    'android.permission.READ_PHONE_STATE': 'a device identifier',
+    'android.permission.GET_ACCOUNTS': 'an account',
+    'android.permission.READ_CONTACTS': 'the address book',
+    'android.permission.ACCESS_FINE_LOCATION': 'a location',
+    'android.permission.ACCESS_COARSE_LOCATION': 'a location',
+    'android.permission.ACCESS_BACKGROUND_LOCATION': 'a location',
+    'android.permission.READ_SMS': 'messages',
+    'android.permission.READ_CALL_LOG': 'call history',
+    'android.permission.RECORD_AUDIO': 'the microphone',
+    'android.permission.CAMERA': 'the camera',
+}
+
+# Every file allowed to contain a network call, and the policy case it serves. Adding one is a
+# decision about a public promise; it is not a refactor. An entry is a path relative to the
+# repository root.
+NETWORK_CALL_SITES: dict[str, str] = {
+    # 'core/lyrics/src/commonMain/kotlin/com/venx/player/lyrics/fetch/HttpLyricsSource.kt':
+    #     'policy case 1: fetching the lyrics for a song when it is added',
+}
+
+# The shapes a network call takes in Kotlin or Java. Broad on purpose: a false positive costs one
+# line in NETWORK_CALL_SITES, a false negative costs the promise.
+NETWORK_API = re.compile(
+    r'java\.net\.'
+    r'|HttpURLConnection'
+    r'|HttpsURLConnection'
+    r'|URLConnection'
+    r'|openConnection\s*\('
+    r'|okhttp3'
+    r'|OkHttpClient'
+    r'|new\s+Socket\s*\('
+    r'|SSLContext'
+    r'|io\.ktor'
+    r'|HttpClient'
+    r'|WebSocket'
+)
+
+# Coordinates that would make the published page a lie. Matched as substrings against the module
+# part of a dependency declaration, lower-cased. Kept short on purpose: every entry is something a
+# person might add for a good reason, which is exactly why it needs to fail.
 FORBIDDEN_MODULES = {
     'play-services-ads': 'advertising (AdMob)',
     'admob': 'advertising (AdMob)',
@@ -82,12 +135,19 @@ def check_manifests() -> None:
         return
     text = source.read_text()
     notes.append(f'source manifest read: {rel(source)}')
-    if FORBIDDEN_PERMISSION in text:
+    if REQUIRED_PERMISSION not in text:
         problems.append(
-            f'INTERNET PERMISSION: {rel(source)} declares {FORBIDDEN_PERMISSION}. '
-            'The published privacy policy says the app does not have it. '
-            'See docs/venx2/PRODUCT_CONSTRAINTS.md for the order of operations.'
+            f'MISSING PERMISSION: {rel(source)} does not declare {REQUIRED_PERMISSION}. '
+            'The published policy says the app connects for lyrics and catalogue downloads, so '
+            'a build that cannot is a page that describes something the app does not do. If the '
+            'removal is deliberate, the policy page changes first.'
         )
+    for permission, what in FORBIDDEN_PERMISSIONS.items():
+        if permission in text:
+            problems.append(
+                f'FORBIDDEN PERMISSION: {rel(source)} declares {permission} ({what}). '
+                'The published policy says there is no account, no identifier and no location.'
+            )
 
     merged = sorted(glob.glob(str(NEW_APP / 'build' / 'intermediates' /
                                 'merged_manifest*' / '*' / '*' / 'AndroidManifest.xml')))
@@ -103,12 +163,68 @@ def check_manifests() -> None:
         return
     for path in merged:
         notes.append(f'merged manifest read: {rel(Path(path))}')
-        if FORBIDDEN_PERMISSION in Path(path).read_text():
+        merged_text = Path(path).read_text()
+        if REQUIRED_PERMISSION not in merged_text:
             problems.append(
-                f'INTERNET PERMISSION IN MERGED MANIFEST: {rel(Path(path))} contains '
-                f'{FORBIDDEN_PERMISSION}. It came from the app or from a dependency; either '
-                'way the published privacy policy is now false.'
+                f'MISSING PERMISSION IN MERGED MANIFEST: {rel(Path(path))} does not contain '
+                f'{REQUIRED_PERMISSION}. The app cannot fetch lyrics or a catalogue download.'
             )
+        for permission, what in FORBIDDEN_PERMISSIONS.items():
+            if permission in merged_text:
+                problems.append(
+                    f'FORBIDDEN PERMISSION IN MERGED MANIFEST: {rel(Path(path))} contains '
+                    f'{permission} ({what}), from the app or from a dependency.'
+                )
+
+
+def new_build_sources() -> list[Path]:
+    """Every Kotlin and Java source in the new build: apps/, core/, testing/."""
+    found: list[Path] = []
+    for top in ('apps', 'core', 'testing', 'web'):
+        base = ROOT / top
+        if not base.is_dir():
+            continue
+        for pattern in ('**/*.kt', '**/*.java'):
+            for path in base.glob(pattern):
+                if '/build/' in str(path) or '/.gradle/' in str(path):
+                    continue
+                found.append(path)
+    return sorted(found)
+
+
+def check_network_call_sites() -> None:
+    sources = new_build_sources()
+    if not sources:
+        problems.append('NO SOURCES READ: the network check proved nothing')
+        return
+    listed = {path for path in NETWORK_CALL_SITES}
+    seen_listed: set[str] = set()
+    for path in sources:
+        text = path.read_text(errors='replace')
+        if not NETWORK_API.search(text):
+            continue
+        relative = rel(path)
+        if relative in listed:
+            seen_listed.add(relative)
+            continue
+        line = next(
+            (i for i, l in enumerate(text.split('\n'), start=1) if NETWORK_API.search(l)),
+            0,
+        )
+        problems.append(
+            f'UNDECLARED NETWORK CALL: {relative}:{line} uses a network API and is not named in '
+            'NETWORK_CALL_SITES. The published policy says the app connects in exactly two cases '
+            '(lyrics, catalogue download) and "nothing else leaves your device". If this call is '
+            'one of the two, add it to the list with the case it serves; if it is not, it does not '
+            'go in.'
+        )
+    for path in sorted(listed - seen_listed):
+        problems.append(
+            f'STALE NETWORK ENTRY: {path} is listed in NETWORK_CALL_SITES but no longer contains '
+            'a network call. A list that keeps entries it does not need stops being read.'
+        )
+    notes.append(f'sources scanned for network calls: {len(sources)}')
+    notes.append(f'declared network call sites: {len(NETWORK_CALL_SITES)}')
 
 
 def build_files() -> list[Path]:
@@ -150,14 +266,14 @@ def check_dependencies() -> None:
                     problems.append(
                         f'FORBIDDEN DEPENDENCY: {rel(path)}:{lineno} adds {m.group(1)} ({what}). '
                         'The published privacy policy says there is no account, no analytics and '
-                        'no advertising, and no network requests at all. '
-                        'See docs/venx2/PRODUCT_CONSTRAINTS.md.'
+                        'no advertising. See docs/venx2/PRODUCT_CONSTRAINTS.md.'
                     )
     notes.append(f'dependency blocks read: {len(files)} files')
 
 
 def main() -> int:
     check_manifests()
+    check_network_call_sites()
     check_dependencies()
     for n in notes:
         print(f'  {n}')
@@ -168,8 +284,10 @@ def main() -> int:
         print(f'\n{len(problems)} problem(s). The product constraints in '
               'docs/venx2/PRODUCT_CONSTRAINTS.md are not met.')
         return 1
-    print('\nOK: no internet permission in the app or its merged manifest, and no '
-          'advertising, analytics, billing, crash-reporting or auth library in the new build.')
+    print('\nOK: the internet permission is declared for the two cases the policy names, every '
+          'network call site is listed with the case it serves, no permission hands over an '
+          'identity or a location, and no advertising, analytics, billing, crash-reporting or '
+          'auth library is in the new build.')
     return 0
 
 
