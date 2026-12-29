@@ -27,6 +27,22 @@ import com.venx.player.ui.components.SearchField
 import com.venx.player.ui.components.SkeletonRow
 import com.venx.player.ui.components.TrackRow
 import com.venx.player.ui.formatTotal
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronRight
+import com.venx.player.ui.state.GroupRow
+import com.venx.player.ui.state.LibraryTab
+import com.venx.player.ui.theme.VenxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
 import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.state.PlayerBarState
 import com.venx.player.ui.theme.Venx
@@ -38,6 +54,8 @@ import com.venx.player.ui.theme.Venx
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
+    groupings: Map<LibraryTab, List<GroupRow>> = emptyMap(),
+    tab: LibraryTab = LibraryTab.SONGS,
     playerBar: PlayerBarState? = null,
     onPlay: (Track) -> Unit = {},
     onPlayPause: () -> Unit = {},
@@ -45,8 +63,10 @@ fun LibraryScreen(
     onScanAgain: () -> Unit = {},
     onQueryChange: (String) -> Unit = {},
     onOpenPlayer: () -> Unit = {},
+    onTabChange: (LibraryTab) -> Unit = {},
 ) {
     val c = Venx.colors
+    var openGroup by remember { mutableStateOf<GroupRow?>(null) }
     Column(Modifier.fillMaxSize().background(c.bg)) {
         when (state) {
             is LibraryUiState.Scanning -> {
@@ -105,16 +125,49 @@ fun LibraryScreen(
                     "${state.tracks.size} of ${state.librarySize} tracks"
                 }
                 ScreenHeader(title = "Library", subtitle = subtitle)
-                SearchField(value = state.query, onValueChange = onQueryChange)
+                LibraryTabs(tab = tab, onTabChange = { openGroup = null; onTabChange(it) })
+                if (tab == LibraryTab.SONGS) {
+                    SearchField(value = state.query, onValueChange = onQueryChange)
+                }
                 Spacer(Modifier.height(12.dp))
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                    items(state.tracks, key = { it.id.value }) { track ->
-                        TrackRow(
-                            track = track,
-                            isCurrent = track.id == state.currentTrackId,
-                            isPlaying = state.playing,
-                            onClick = { onPlay(track) },
-                        )
+                val groups = groupings[tab].orEmpty()
+                val open = openGroup
+                if (tab != LibraryTab.SONGS && open != null) {
+                    // One group, in the order it is heard in. The rows are resolved from the
+                    // library the screen already has, so a group cannot show a track that is not
+                    // in the library or hide one that is.
+                    GroupHeader(
+                        title = open.title,
+                        subtitle = open.subtitle,
+                        onBack = { openGroup = null },
+                    )
+                    val byId = remember(state.tracks) { state.tracks.associateBy { it.id.value } }
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        items(open.trackIds.mapNotNull { byId[it] }, key = { it.id.value }) { track ->
+                            TrackRow(
+                                track = track,
+                                isCurrent = track.id == state.currentTrackId,
+                                isPlaying = state.playing,
+                                onClick = { onPlay(track) },
+                            )
+                        }
+                    }
+                } else if (tab != LibraryTab.SONGS) {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        items(groups, key = { it.key }) { group ->
+                            GroupRowItem(group = group, onClick = { openGroup = group })
+                        }
+                    }
+                } else {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        items(state.tracks, key = { it.id.value }) { track ->
+                            TrackRow(
+                                track = track,
+                                isCurrent = track.id == state.currentTrackId,
+                                isPlaying = state.playing,
+                                onClick = { onPlay(track) },
+                            )
+                        }
                     }
                 }
                 if (playerBar != null) {
@@ -136,6 +189,98 @@ fun LibraryScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * The four destinations of the library.
+ *
+ * One row of text, not a Material tab strip: the design's header already carries the library's
+ * name and count, and a second heavy bar under it would be two headers for one screen. The
+ * selected destination is the accent colour; the rest are muted, so the eye lands on where it is.
+ */
+@Composable
+private fun LibraryTabs(tab: LibraryTab, onTabChange: (LibraryTab) -> Unit) {
+    val c = Venx.colors
+    val t = Venx.type
+    val labels = listOf(
+        LibraryTab.SONGS to "Songs",
+        LibraryTab.ALBUMS to "Albums",
+        LibraryTab.ARTISTS to "Artists",
+        LibraryTab.FOLDERS to "Folders",
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        labels.forEach { (value, label) ->
+            Text(
+                text = label,
+                style = t.caption,
+                color = if (value == tab) c.accent else c.textMuted,
+                modifier = Modifier
+                    .clickable { onTabChange(value) }
+                    .padding(vertical = 8.dp),
+            )
+        }
+    }
+}
+
+/** One album, artist or folder in the list: what it is called and what is in it. */
+@Composable
+private fun GroupRowItem(group: GroupRow, onClick: () -> Unit) {
+    val c = Venx.colors
+    val t = Venx.type
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(VenxSize.rowHeight)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = group.title,
+                style = t.body,
+                color = c.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = group.subtitle,
+                style = t.caption,
+                color = c.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = c.textFaint,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/** The header of one open group, with the way back to the list it came from. */
+@Composable
+private fun GroupHeader(title: String, subtitle: String, onBack: () -> Unit) {
+    val c = Venx.colors
+    val t = Venx.type
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Rounded.ArrowBack, contentDescription = "Back to the list", tint = c.textMuted)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = t.title, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = t.caption, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

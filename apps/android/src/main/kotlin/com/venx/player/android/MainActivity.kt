@@ -30,6 +30,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.venx.player.android.session.VenxSessionService
 import com.venx.player.ui.screens.LibraryScreen
+import com.venx.player.ui.state.LibraryTab
 import com.venx.player.ui.screens.PermissionScreen
 import com.venx.player.ui.screens.PlayerScreen
 import com.venx.player.ui.screens.LyricsScreen
@@ -185,6 +186,8 @@ private fun VenxApp(session: PlayerSession) {
     }
 
     val library by session.library.collectAsState()
+    val groupings by session.groupings.collectAsState()
+    var tab by remember { mutableStateOf(LibraryTab.SONGS) }
     val queue by session.queue.collectAsState()
     val lyrics by session.lyrics.collectAsState()
     val lyricsFolder by session.lyricsFolder.collectAsState()
@@ -237,6 +240,9 @@ private fun VenxApp(session: PlayerSession) {
 
     LibraryScreen(
         state = library,
+        groupings = groupings,
+        tab = tab,
+        onTabChange = { tab = it },
         playerBar = bar,
         onPlay = { track ->
             session.play(track)

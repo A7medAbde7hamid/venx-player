@@ -1,0 +1,144 @@
+package com.venx.player.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The three groupings a person browses the library by.
+ *
+ * The cases here are the ones that decide whether the list is usable rather than the ones that
+ * are easy: two spellings of one album, a compilation, a row with no tags at all, and the order
+ * inside a group.
+ */
+class GroupingTest {
+
+    private fun track(
+        id: String,
+        title: String = id,
+        artist: String? = null,
+        album: String? = null,
+        albumArtist: String? = null,
+        folder: String? = "Music/Album/",
+        trackNo: Int? = null,
+        discNo: Int? = null,
+        durationMs: Long = 60_000L,
+    ) = Track(
+        id = TrackId(id),
+        title = title,
+        artist = artist,
+        album = album,
+        albumArtist = albumArtist,
+        folder = folder,
+        relPath = "content://media/audio/$id",
+        duration = DurationMs(durationMs),
+        trackNo = trackNo,
+        discNo = discNo,
+        addedAtMs = 0L,
+        playCount = 0,
+        playedAtMs = null,
+        favourite = false,
+    )
+
+    @Test
+    fun twoSpellingsOfOneAlbumAreOneAlbum() {
+        val groups = Grouping.albums(
+            listOf(
+                track("a", album = "Abbey Road", artist = "The Beatles"),
+                track("b", album = "abbey road", artist = "the beatles"),
+            ),
+        )
+        assertEquals("one album, not two", 1, groups.size)
+        assertEquals(2, groups.single().tracks.size)
+    }
+
+    @Test
+    fun aCompilationDoesNotSplitIntoOneAlbumPerTrack() {
+        val groups = Grouping.albums(
+            listOf(
+                track("a", album = "Now 90", artist = "Artist One", albumArtist = "Various Artists"),
+                track("b", album = "Now 90", artist = "Artist Two", albumArtist = "Various Artists"),
+            ),
+        )
+        assertEquals("the album artist holds it together", 1, groups.size)
+        assertEquals("Various Artists", groups.single().artist)
+    }
+
+    @Test
+    fun aRowWithNoAlbumIsNotInTheAlbumList() {
+        val groups = Grouping.albums(listOf(track("a", album = null), track("b", album = "  ")))
+        assertTrue("no album means no album group, not one called Unknown", groups.isEmpty())
+    }
+
+    @Test
+    fun albumsComeBackInDiscThenTrackOrder() {
+        val groups = Grouping.albums(
+            listOf(
+                track("c", album = "LP", trackNo = 3),
+                track("a", album = "LP", trackNo = 1),
+                track("b", album = "LP", trackNo = 2),
+                track("d", album = "LP", discNo = 2, trackNo = 1),
+            ),
+        )
+        assertEquals(listOf("a", "b", "c", "d"), groups.single().tracks.map { it.raw })
+    }
+
+    @Test
+    fun albumsAreOrderedByNameAndCarryTheirLength() {
+        val groups = Grouping.albums(
+            listOf(
+                track("a", album = "Zebra", durationMs = 1_000L),
+                track("b", album = "Apple", durationMs = 2_000L),
+            ),
+        )
+        assertEquals(listOf("Apple", "Zebra"), groups.map { it.album })
+        assertEquals(DurationMs(2_000L), groups.first().duration)
+    }
+
+    @Test
+    fun anArtistWithNoNameIsNotAnArtist() {
+        val groups = Grouping.artists(listOf(track("a", artist = null), track("b", artist = "  ")))
+        assertTrue(groups.isEmpty())
+    }
+
+    @Test
+    fun artistsCountTheirAlbumsAndHoldTheirTracks() {
+        val groups = Grouping.artists(
+            listOf(
+                track("a", artist = "Indila", album = "Mini World"),
+                track("b", artist = "Indila", album = "Mini World"),
+                track("c", artist = "Indila", album = "Other"),
+                track("d", artist = "Fairuz", album = "X"),
+            ),
+        )
+        assertEquals(listOf("Fairuz", "Indila"), groups.map { it.artist })
+        val indila = groups.first { it.artist == "Indila" }
+        assertEquals("two albums", 2, indila.albumCount)
+        assertEquals(3, indila.tracks.size)
+    }
+
+    @Test
+    fun foldersAreNamedByTheirLastSegmentAndKeepEveryRow() {
+        val groups = Grouping.folders(
+            listOf(
+                track("a", folder = "Music/Albums/Mini World/", trackNo = 2),
+                track("b", folder = "Music/Albums/Mini World/", trackNo = 1),
+                track("c", folder = "Music/Singles/"),
+            ),
+        )
+        assertEquals(2, groups.size)
+        val album = groups.first { it.name == "Mini World" }
+        assertEquals("Music/Albums", album.parent)
+        assertEquals("in track order", listOf("b", "a"), album.tracks.map { it.raw })
+        val singles = groups.first { it.name == "Singles" }
+        assertEquals("Music", singles.parent)
+    }
+
+    @Test
+    fun aTrackWithNoFolderIsInNoFolderGroup() {
+        val groups = Grouping.folders(listOf(track("a", folder = null)))
+        assertTrue(groups.isEmpty())
+        assertNull(groups.firstOrNull()?.parent)
+    }
+}

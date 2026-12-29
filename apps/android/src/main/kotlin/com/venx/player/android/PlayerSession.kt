@@ -1,13 +1,17 @@
 package com.venx.player.android
 
+import com.venx.player.model.Grouping
 import com.venx.player.model.LibraryIndex
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.Track
+import com.venx.player.model.TrackId
 import com.venx.player.playback.EngineEvent
 import com.venx.player.playback.QueueOrigin
 import com.venx.player.ui.model.Track as UiTrack
 import com.venx.player.ui.model.TrackId as UiTrackId
+import com.venx.player.ui.state.GroupRow
+import com.venx.player.ui.state.LibraryTab
 import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.state.PlaybackError
 import com.venx.player.ui.state.QueueUiState
@@ -29,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -126,13 +131,6 @@ class PlayerSession(
     }.stateIn(scope, SharingStarted.Eagerly, QueueUiState.Empty)
 
     /**
-     * The lyrics for the track that is playing, read from the file beside it.
-     *
-     * The lookup runs when the current row changes, not on every position tick: a lyric file does
-     * not change while a song plays, and re-reading it five times a second would be a file read
-     * per tick. The screen follows playback from the times in the lines themselves.
-     */
-    /**
      * Bumped when the folder the person granted changes. The lookup is keyed on it as well as on
      * the track, because granting a folder changes the answer for the track that is already
      * playing, and nothing else about that track changed.
@@ -161,6 +159,15 @@ class PlayerSession(
         reloadLyrics()
     }
 
+    /**
+     * The lyrics for the track that is playing, read from the file beside it.
+     *
+     * The lookup runs when the current row changes, not on every position tick: a lyric file does
+     * not change while a song plays, and re-reading it five times a second would be a file read
+     * per tick. The screen follows playback from the times in the lines themselves. It is also
+     * keyed on the granted folder, because granting one changes the answer for the track that is
+     * already playing and nothing else about that track changed.
+     */
     val lyrics: StateFlow<LyricsUiState> = combine(graph.state, uiTracksById, lyricsEpoch) { state, byId, _ ->
         // The row has to be resolvable before there is a file name to look for.
         state.current?.takeIf { byId.containsKey(UiTrackId(it.raw)) }
@@ -181,6 +188,42 @@ class PlayerSession(
 
     /** The playhead, for a screen that follows it - the lyrics screen highlights the sung line. */
     val position: StateFlow<PositionMs> get() = graph.controller.position
+
+    /**
+     * The library grouped the three ways a person browses it.
+     *
+     * Built from the same scanned rows the list shows, so a group and the flat list can never
+     * disagree about what is in the library. Rebuilt when the scan lands, not per frame.
+     */
+    val groupings: StateFlow<Map<LibraryTab, List<GroupRow>>> = rows.map { list ->
+        fun ids(ids: List<TrackId>): List<String> = ids.map { it.raw }
+        mapOf(
+            LibraryTab.ALBUMS to Grouping.albums(list).map { group ->
+                GroupRow(
+                    key = group.key,
+                    title = group.album,
+                    subtitle = listOfNotNull(group.artist, "${group.tracks.size} tracks").joinToString(" · "),
+                    trackIds = ids(group.tracks),
+                )
+            },
+            LibraryTab.ARTISTS to Grouping.artists(list).map { group ->
+                GroupRow(
+                    key = group.artist.lowercase(),
+                    title = group.artist,
+                    subtitle = "${group.albumCount} albums · ${group.tracks.size} tracks",
+                    trackIds = ids(group.tracks),
+                )
+            },
+            LibraryTab.FOLDERS to Grouping.folders(list).map { group ->
+                GroupRow(
+                    key = group.folder,
+                    title = group.name,
+                    subtitle = "${group.tracks.size} tracks",
+                    trackIds = ids(group.tracks),
+                )
+            },
+        )
+    }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     val playerBar: StateFlow<PlayerBarState?> = combine(
         graph.state, graph.controller.position, uiTracksById,

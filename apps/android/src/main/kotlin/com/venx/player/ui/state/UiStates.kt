@@ -179,3 +179,20 @@ fun libraryUiState(
         librarySize = found,
     )
 }
+
+/** The four ways the library can be browsed. Songs is the flat list the app opens on. */
+enum class LibraryTab { SONGS, ALBUMS, ARTISTS, FOLDERS }
+
+/**
+ * One group in the library: an album, an artist or a folder.
+ *
+ * [trackIds] are the raw ids of the rows in it, in the order the group is heard in - disc then
+ * track for an album, album then track for an artist, track for a folder. The screen resolves
+ * them against the rows it already has, so a group never carries a second copy of a track.
+ */
+data class GroupRow(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val trackIds: List<String>,
+)

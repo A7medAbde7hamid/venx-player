@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -326,6 +327,38 @@ class ScreenshotTest {
         compose.waitForIdle()
         Thread.sleep(1_500)
         capture("18-lyrics-none.png")
+    }
+
+    /**
+     * The library browsed by album, which is the first of the three groupings. One row per album,
+     * with the artist and the count under it.
+     */
+    @Test
+    fun theLibraryByAlbum() {
+        waitForLibrary()
+        compose.onNodeWithText("Albums").performClick()
+        compose.waitForIdle()
+        Thread.sleep(900)
+        capture("19-library-albums.png")
+        // Back to the flat list: this class runs in one process, so the tab a test leaves behind
+        // is the tab the next test's frame opens on. The launch frame has to be the launch.
+        compose.onNodeWithText("Songs").performClick()
+        compose.waitForIdle()
+    }
+
+    /** One album opened: the rows in the order the album is heard in. */
+    @Test
+    fun anAlbumOpened() {
+        waitForLibrary()
+        compose.onNodeWithText("Albums").performClick()
+        compose.waitForIdle()
+        Thread.sleep(900)
+        compose.onAllNodesWithText("Mini World")[0].performClick()
+        compose.waitForIdle()
+        Thread.sleep(900)
+        capture("20-album-open.png")
+        compose.onNodeWithText("Songs").performClick()
+        compose.waitForIdle()
     }
 
     /** A cover is read off the device's own files, so a run that loaded none is a failure. */
