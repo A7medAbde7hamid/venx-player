@@ -25,7 +25,7 @@ class AutoLyricsFetcherTest {
         val asked = mutableListOf<LyricsQuery>()
         var throwOnFetch: Exception? = null
 
-        override suspend fun fetch(query: LyricsQuery): SourceAnswer {
+        override suspend fun fetch(query: LyricsQuery, localDurationMs: Long?): SourceAnswer {
             asked += query
             throwOnFetch?.let { throw it }
             return answer
@@ -141,7 +141,7 @@ class AutoLyricsFetcherTest {
         val policy = FetchPolicy(minGapMs = 1_500, maxPerWindow = 3, windowMs = hour)
         val subject = fetcher(source, clock = clock, recorder = recorder, policy = policy)
 
-        val songs = (1..6).map { SongForLyrics("Song $it", "Artist", "Album") }
+        val songs = (1..6).map { SongForLyrics("Ya Msafer $it", "Fairuz", "Album") }
         val report = subject.fetchAll(songs)
 
         assertEquals("the ceiling stops the rest", 3, report.count(FetchOutcome.DEFERRED_RATE_LIMIT))
@@ -161,6 +161,18 @@ class AutoLyricsFetcherTest {
         assertEquals(FetchOutcome.SKIPPED_NO_TAGS, subject.fetch(SongForLyrics("Dernière danse", null, null)))
         assertEquals(FetchOutcome.SKIPPED_NO_TAGS, subject.fetch(SongForLyrics("   ", "  ", null)))
         assertTrue("nothing left the app", source.asked.isEmpty())
+    }
+
+    @Test
+    fun aPlaceholderOrNumberOnlyTagIsNotWorthASearch() = runTest {
+        val source = FakeSource(answer = SourceAnswer.Found("x"))
+        val subject = fetcher(source)
+
+        assertEquals(FetchOutcome.SKIPPED_NO_TAGS, subject.fetch(SongForLyrics("Unknown", "Unknown Artist", null)))
+        assertEquals(FetchOutcome.SKIPPED_NO_TAGS, subject.fetch(SongForLyrics("Track 01", "Fairuz", null)))
+        assertEquals(FetchOutcome.SKIPPED_NO_TAGS, subject.fetch(SongForLyrics("01", "02", null)))
+        assertEquals(FetchOutcome.SKIPPED_NO_TAGS, subject.fetch(SongForLyrics("<unknown>", "Indila", null)))
+        assertTrue("a guess is worse than no lyric", source.asked.isEmpty())
     }
 
     @Test
@@ -224,9 +236,9 @@ class AutoLyricsFetcherTest {
 
         val report = subject.fetchAll(
             listOf(
-                SongForLyrics("One", "Artist", null),
-                SongForLyrics("Two", "Artist", null),
-                SongForLyrics(null, "Artist", null),
+                SongForLyrics("Ya Msafer", "Fairuz", null),
+                SongForLyrics("Kifak Inta", "Fairuz", null),
+                SongForLyrics(null, "Fairuz", null),
             ),
         )
 

@@ -51,11 +51,17 @@ enum class FetchOutcome {
     SKIPPED_LOCAL,
 }
 
-/** A song as the caller has it, before it becomes a [LyricsQuery]. */
+/**
+ * A song as the caller has it, before it becomes a [LyricsQuery].
+ *
+ * [durationMs] stays on the phone: it is what tells a cover from the original when a search
+ * comes back with both, and the published policy does not name it among what may be sent.
+ */
 data class SongForLyrics(
     val title: String?,
     val artist: String?,
     val album: String? = null,
+    val durationMs: Long? = null,
 )
 
 /** The count of what a batch did, for a diagnostic line that says nothing about a person's songs. */
@@ -143,7 +149,7 @@ class AutoLyricsFetcher(
         requestTimes.addLast(asked)
 
         val answer = try {
-            source.fetch(query)
+            source.fetch(query, song.durationMs)
         } catch (e: Exception) {
             SourceAnswer.Failed(retryable = true)
         }

@@ -68,14 +68,16 @@ FORBIDDEN_PERMISSIONS = {
 # decision about a public promise; it is not a refactor. An entry is a path relative to the
 # repository root.
 NETWORK_CALL_SITES: dict[str, str] = {
-    # 'core/lyrics/src/commonMain/kotlin/com/venx/player/lyrics/fetch/HttpLyricsSource.kt':
-    #     'policy case 1: fetching the lyrics for a song when it is added',
+    'core/lyrics/src/commonMain/kotlin/com/venx/player/lyrics/net/HttpUrlConnectionTransport.kt':
+        'policy case 1: fetching the lyrics for a song when it is added to the library',
 }
 
 # The shapes a network call takes in Kotlin or Java. Broad on purpose: a false positive costs one
 # line in NETWORK_CALL_SITES, a false negative costs the promise.
 NETWORK_API = re.compile(
-    r'java\.net\.'
+    # java.net is where the calls are, with one exception: URLEncoder and URLDecoder are text
+    # handling, and a lyrics client needs the encoder to build a query string.
+    r'java\.net\.(?!URLEncoder|URLDecoder)'
     r'|HttpURLConnection'
     r'|HttpsURLConnection'
     r'|URLConnection'

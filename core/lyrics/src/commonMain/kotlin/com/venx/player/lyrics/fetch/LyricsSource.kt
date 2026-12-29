@@ -15,11 +15,16 @@ interface LyricsSource {
     /**
      * Ask for one song's lyrics.
      *
+     * [localDurationMs] is a fact the phone already has, for matching a result to the recording:
+     * a cover and the original can share a title and an artist, and their lengths differ. It is
+     * never sent - the request carries the three fields of [LyricsQuery] and nothing else - and a
+     * source that puts it in a URL is breaking the published policy.
+     *
      * A source may throw - a socket does - and the fetcher treats that as a failure rather than
      * letting it reach a screen. It should not throw for "not found": that is [SourceAnswer.NotFound]
      * and it means something different.
      */
-    suspend fun fetch(query: LyricsQuery): SourceAnswer
+    suspend fun fetch(query: LyricsQuery, localDurationMs: Long? = null): SourceAnswer
 }
 
 /** What a source said. Three answers, because a fourth would only invite guessing. */

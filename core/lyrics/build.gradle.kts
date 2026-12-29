@@ -9,6 +9,10 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":core:model"))
             implementation(project(":core:data"))
+            // The transport is a suspend function on an IO dispatcher, and the fetcher is a
+            // suspend pipeline: both are coroutines types, and the module does not compile
+            // without this.
+            implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)

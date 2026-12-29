@@ -28,18 +28,40 @@ data class LyricsQuery(
 
     companion object {
         /**
+         * Tags that name a placeholder rather than a song. A search for one of these either finds
+         * nothing or finds somebody else's song with the same shrug in its tags.
+         */
+        private val PLACEHOLDERS = setOf(
+            "unknown", "<unknown>", "unknown artist", "unknown title", "no title", "untitled",
+            "null", "n/a", "-",
+        )
+
+        /** "Track 01", "Audio Track 3", "Untitled 2": a position in a list, not a name. */
+        private val TRACK_NUMBER = Regex("^(track|audio|song|untitled)[ _-]*\\d+$", RegexOption.IGNORE_CASE)
+
+        /**
          * The query for a song, or null when the song does not say enough to look anything up.
          *
-         * A blank title or a blank artist is not a query: it would either find nothing or find
-         * the wrong song, and asking for either is a request a person did not ask for. Unknown
-         * tags are the library's problem, not the lookup's.
+         * A blank, placeholder or number-only title or artist is not a query: it would either
+         * find nothing or find the wrong song, and asking for either is a request a person did
+         * not ask for. A wrong lyric on a song is worse than no lyric, so the default here is
+         * none - the library's untagged files are the library's problem, not the lookup's.
          */
         fun of(title: String?, artist: String?, album: String?): LyricsQuery? {
             val cleanTitle = title?.trim().orEmpty()
             val cleanArtist = artist?.trim().orEmpty()
-            if (cleanTitle.isEmpty() || cleanArtist.isEmpty()) return null
+            if (!isSearchable(cleanTitle) || !isSearchable(cleanArtist)) return null
             val cleanAlbum = album?.trim()?.takeIf { it.isNotEmpty() }
             return LyricsQuery(cleanTitle, cleanArtist, cleanAlbum)
+        }
+
+        /** Whether a tag is a name worth searching for, rather than a placeholder or a number. */
+        internal fun isSearchable(value: String): Boolean {
+            if (value.length < 2) return false
+            if (value.lowercase() in PLACEHOLDERS) return false
+            if (TRACK_NUMBER.matches(value)) return false
+            if (value.all { it.isDigit() || it.isWhitespace() || it == '-' || it == '.' || it == '_' }) return false
+            return true
         }
     }
 }
