@@ -20,13 +20,20 @@ object DeviceAudio {
     /**
      * Where the fixtures are written, so a run can clear out the last one.
      *
-     * Documents rather than Music, and the reason is the platform's: a non-media file - which is
-     * exactly what a lyric sidecar is - may only be inserted into Download or Documents. Run 79
-     * proved it the hard way: "Primary directory Music not allowed for content://media/external/
-     * file; allowed directories are [Download, Documents]". The audio would go anywhere; the
-     * lyrics beside it would not.
+     * Music, because that is where audio may go: the audio collection's primary directories are
+     * the media ones, and a run that put audio under Documents failed thirteen tests with
+     * "Primary directory Documents not allowed for content://media/external/audio/media".
+     *
+     * The lyric sidecar is the mirror image of the same rule - a text file may only go into
+     * Download or Documents - so it lives in [SIDECAR_FOLDER] instead. That split is not a test
+     * convenience, it is the platform fact the folder grant exists for: on a phone a `.lrc` gets
+     * beside its song by USB or a file manager, and an app can only read it there through a tree
+     * the person granted. See the comment on `LyricsFolder`.
      */
-    const val FOLDER = "Documents/VenxScreenshots"
+    const val FOLDER = "Music/VenxScreenshots"
+
+    /** Where a text sidecar may be written: the one place a non-media file is allowed. */
+    const val SIDECAR_FOLDER = "Documents/VenxScreenshots"
 
     /** The audio this test APK carries: three fixtures committed, more fetched by CI. */
     fun assets(): List<String> =
@@ -86,35 +93,5 @@ object DeviceAudio {
             )
         }
         println("seeded ${assets.size} audio asset(s)")
-    }
-
-    /**
-     * A lyric sidecar beside the fixture whose audio file is [assetBase] + ".mp3".
-     *
-     * Written through MediaStore.Files, not as a plain file, because that is the route the app
-     * itself has to take on a modern phone: a `.lrc` beside a song is not a media item, so a
-     * direct listing of shared storage does not see it and the media database does.
-     */
-    fun seedLyrics(assetBase: String, text: String) {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        val values = ContentValues().apply {
-            put(MediaStore.Files.FileColumns.DISPLAY_NAME, "$assetBase.lrc")
-            put(MediaStore.Files.FileColumns.MIME_TYPE, "text/plain")
-            put(MediaStore.Files.FileColumns.RELATIVE_PATH, FOLDER)
-            put(MediaStore.Files.FileColumns.IS_PENDING, 1)
-        }
-        val uri = context.contentResolver.insert(collection, values)
-            ?: error("MediaStore refused the lyric sidecar for $assetBase")
-        context.contentResolver.openOutputStream(uri)?.use { out ->
-            out.write(text.toByteArray(Charsets.UTF_8))
-        } ?: error("no output stream for the lyric sidecar")
-        context.contentResolver.update(
-            uri,
-            ContentValues().apply { put(MediaStore.Files.FileColumns.IS_PENDING, 0) },
-            null,
-            null,
-        )
-        println("seeded lyric sidecar $assetBase.lrc")
     }
 }

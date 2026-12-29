@@ -1,11 +1,5 @@
 package com.venx.player.android
 
-import android.Manifest
-import android.content.ContentValues
-import android.graphics.Bitmap
-import android.net.Uri
-import android.os.Environment
-import android.provider.MediaStore
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollAction
@@ -21,13 +15,11 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
 import org.junit.FixMethodOrder
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runners.MethodSorters
-import java.io.File
 
 /**
  * What the app looks like on a running device, captured so a person can look at it instead of
@@ -323,27 +315,6 @@ class ScreenshotTest {
     }
 
     /**
-     * S5, the lyrics for a track that has a timed sidecar beside it. The first line is the one
-     * being sung at the moment of the frame, and it is the accent colour; the rest are muted.
-     */
-    @Test
-    fun theLyricsForATimedSidecar() {
-        DeviceAudio.seedLyrics(
-            "venx-accented-title",
-            "[00:00.00]First line of the test lyric\n" +
-                "[00:02.00]Second line, two seconds in\n" +
-                "[00:04.00]Third line, four seconds in\n" +
-                "[00:06.00]Fourth line, near the end\n",
-        )
-        waitForLibrary()
-        openPlayer(ACCENTED_FIXTURE)
-        compose.onNodeWithContentDescription("Lyrics").performClick()
-        compose.waitForIdle()
-        Thread.sleep(1_500)
-        capture("17-lyrics.png")
-    }
-
-    /**
      * And the honest empty state: a track with no sidecar beside it says so in words, rather than
      * showing a blank page a person cannot read.
      */
@@ -407,18 +378,5 @@ class ScreenshotTest {
         Thread.sleep(1_500)
     }
 
-    private fun capture(name: String) {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir, "screenshots")
-        dir.mkdirs()
-        // The whole screen, not the Compose root. The root is the app's content alone, so a frame
-        // taken from it cannot show anything the platform draws around it - which is how a title
-        // bar carrying the app's name survived every screenshot here and was found on the owner's
-        // phone instead.
-        val bitmap = instrumentation.uiAutomation.takeScreenshot()
-            ?: error("the device refused a screenshot for $name")
-        File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        println("screenshot written: ${File(dir, name).absolutePath} (${bitmap.width}x${bitmap.height})")
-    }
+    private fun capture(name: String) = Frames.capture(name)
 }

@@ -1,0 +1,84 @@
+package com.venx.player.android
+
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import com.venx.player.ui.screens.LyricsScreen
+import com.venx.player.ui.state.LyricsUiState
+import com.venx.player.ui.theme.VenxTheme
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * S5 as a frame: the lyrics screen itself, rendered from the state a read produces.
+ *
+ * These two states cannot be reached in CI through the real app. A `.lrc` beside its song in
+ * `Music/` is exactly what Android 11 and later will not let an app read without a folder the
+ * person granted, and a folder cannot be granted without a person picking one in a system dialog
+ * - which an instrumented test cannot do. So the screen is rendered here, with the state the
+ * reader returns, and the two things that need a device are proven on one: the file being read
+ * (`:core:lyrics` tests, and the device pass) and the dialog (`LyricsFolder`, device pass).
+ *
+ * What a frame here does prove is the part that would otherwise be assumed: the words are on
+ * screen, the line being sung is the one in the accent colour, and a grant that went away says so
+ * instead of looking like a song with no lyrics.
+ */
+class LyricsScreenFrameTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val lines = listOf(
+        "First line of the test lyric",
+        "Second line, two seconds in",
+        "Third line, four seconds in",
+        "Fourth line, near the end",
+    )
+    private val starts = listOf(0L, 2_000L, 4_000L, 6_000L)
+
+    /**
+     * The timed file, two and a half seconds in: the second line is being sung, so it is the one
+     * in the accent colour and the one the list keeps in view.
+     */
+    @Test
+    fun theLyricsWithATimedLineBeingSung() {
+        compose.activity.setContent {
+            VenxTheme(darkTheme = true) {
+                LyricsScreen(
+                    state = LyricsUiState.Lines(
+                        title = "Dernière danse (Radio Edit)",
+                        lines = lines,
+                        starts = starts,
+                        synced = true,
+                    ),
+                    positionMs = 2_500L,
+                )
+            }
+        }
+        compose.waitForIdle()
+        Thread.sleep(800)
+        compose.onNodeWithText(lines[1]).assertIsDisplayed()
+        Frames.capture("17-lyrics.png")
+    }
+
+    /**
+     * The grant went away - revoked in Settings, the card removed, the folder deleted. This is not
+     * "this song has no lyrics", and the screen has to say which one it is.
+     */
+    @Test
+    fun theLyricsWhenTheGrantedFolderIsGone() {
+        compose.activity.setContent {
+            VenxTheme(darkTheme = true) {
+                LyricsScreen(
+                    state = LyricsUiState.None,
+                    folderLost = true,
+                )
+            }
+        }
+        compose.waitForIdle()
+        Thread.sleep(800)
+        compose.onNodeWithText("Your lyrics folder is no longer reachable").assertIsDisplayed()
+        Frames.capture("17b-lyrics-folder-lost.png")
+    }
+}
