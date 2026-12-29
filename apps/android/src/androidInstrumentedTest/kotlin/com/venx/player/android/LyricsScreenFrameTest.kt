@@ -63,6 +63,28 @@ class LyricsScreenFrameTest {
     }
 
     /**
+     * The public promise, made into something that fails: a lookup that found nothing, or could not
+     * reach the service, shows no error and does not retry in a loop.
+     *
+     * The loop half is the fetcher's own tests. This is the other half, and it is structural: the
+     * lyrics state has no error case to reach a screen with. Adding one - an "error" or "failed"
+     * state for the screen to render - fails here, with the reason, before it can reach a person.
+     */
+    @Test
+    fun aFailedLookupHasNowhereToShowAnError() {
+        val cases = com.venx.player.ui.state.LyricsUiState::class.java.declaredClasses
+            .map { it.simpleName }
+            .sorted()
+
+        org.junit.Assert.assertEquals(
+            "the policy says a failed or offline lookup shows no error, so there is no error state: " +
+                "a fourth case here would be a message on a screen for a request nobody asked for",
+            listOf("Lines", "None", "NoTrack"),
+            cases,
+        )
+    }
+
+    /**
      * The grant went away - revoked in Settings, the card removed, the folder deleted. This is not
      * "this song has no lyrics", and the screen has to say which one it is.
      */

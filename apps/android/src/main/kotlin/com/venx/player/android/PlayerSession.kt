@@ -275,7 +275,15 @@ class PlayerSession(
         scanning.value = false
         // Off the scan's own thread: resolving the rows asks the controller to prepare, which
         // talks to the engine.
-        scope.launch { graph.remember(found) }
+        scope.launch {
+            graph.remember(found)
+            // The policy's first network case: lyrics for a song that has none, without asking.
+            // It is silent by construction - the fetcher returns a value for every outcome and
+            // there is no error state for a screen to show - and the cache is what keeps it to
+            // one request per song.
+            val report = graph.fetchMissingLyrics(found)
+            if (report.requests > 0) reloadLyrics()
+        }
     }
 
     fun play(track: UiTrack) {

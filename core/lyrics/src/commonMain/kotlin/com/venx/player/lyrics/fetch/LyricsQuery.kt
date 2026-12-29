@@ -21,8 +21,10 @@ data class LyricsQuery(
      * Folded, so the same song is one lookup however it was tagged: "Dernière danse" and
      * "Derniere danse" are one entry, and so are "يَا مْسَافِر" and "يا مسافر". The album is part
      * of the key because two albums can hold recordings of the same song with different words.
+     *
+     * It stays on the device: it is the cache's identity for a song, not something that is sent.
      */
-    internal val key: String
+    val key: String
         get() = listOf(TextKeys.compareKey(title), TextKeys.compareKey(artist), TextKeys.compareKey(album ?: ""))
             .joinToString("\u0000")
 

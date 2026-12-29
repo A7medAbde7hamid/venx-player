@@ -11,7 +11,22 @@ import com.venx.player.playback.SessionPersister
 import com.venx.player.lyrics.LyricsRequest
 import com.venx.player.lyrics.LyricsResult
 import com.venx.player.lyrics.UnavailableReason
+import com.venx.player.lyrics.SidecarDirectory
 import com.venx.player.lyrics.SidecarLyricsReader
+import com.venx.player.lyrics.fetch.AutoLyricsFetcher
+import com.venx.player.lyrics.fetch.BatchReport
+import com.venx.player.lyrics.fetch.CachedLyrics
+import com.venx.player.lyrics.fetch.FetchPolicy
+import com.venx.player.lyrics.fetch.FileLyricsCache
+import com.venx.player.lyrics.fetch.LrclibLyricsSource
+import com.venx.player.lyrics.fetch.LyricsCache
+import com.venx.player.lyrics.fetch.LyricsQuery
+import com.venx.player.lyrics.fetch.SongForLyrics
+import com.venx.player.lyrics.net.HttpUrlConnectionTransport
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.ConcurrentHashMap
@@ -80,6 +95,15 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
      * the whole of the lyrics scope for this build.
      */
     fun lyrics(track: Track): LyricsResult {
+        val local = sidecarLyrics(track)
+        if (local is LyricsResult.Available) return local
+        // A file beside the song wins, and a fetched one is what is left. Both go through the
+        // same reader, so a fetched file is parsed, checked for quality and checked against the
+        // track exactly as a sidecar is - the network does not get a shortcut past those.
+        return cachedLyrics(track) ?: local
+    }
+
+    private fun sidecarLyrics(track: Track): LyricsResult {
         val name = track.fileName ?: return LyricsResult.Unavailable(UnavailableReason.NO_SIDECAR)
         val directory = SidecarLookup.directory(context, track)
             ?: return LyricsResult.Unavailable(UnavailableReason.NO_SIDECAR)
@@ -90,6 +114,75 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
             durationMs = track.duration.value,
         )
         return lyricsReader.read(request, directory)
+    }
+
+    /** Lyrics that were fetched earlier, handed to the same reader as a file in a folder. */
+    private fun cachedLyrics(track: Track): LyricsResult? {
+        val name = track.fileName ?: return null
+        val query = LyricsQuery.of(track.title, track.artist, track.album) ?: return null
+        val cached = lyricsCache.read(query.key) as? CachedLyrics.Text ?: return null
+        val base = name.substringBeforeLast('.', name)
+        val cachedName = base + if (cached.text.trimStart().startsWith("[")) ".lrc" else ".txt"
+        val directory = object : SidecarDirectory {
+            override fun entries(): List<String> = listOf(cachedName)
+            override fun readText(entryName: String): String? = if (entryName == cachedName) cached.text else null
+        }
+        val request = LyricsRequest(
+            fileName = name,
+            title = track.title,
+            artist = track.artist,
+            durationMs = track.duration.value,
+        )
+        return lyricsReader.read(request, directory)
+    }
+
+    /** Where fetched lyrics are kept: one small file per song, in the app's own storage. */
+    val lyricsCache: LyricsCache by lazy { FileLyricsCache(File(context.filesDir, "lyrics")) }
+
+    /**
+     * What the app calls itself to a lyrics service.
+     *
+     * LRCLIB asks clients to identify themselves with a name, a version and a link, and this is
+     * that: the app's own version from the package, and the published policy page so anyone
+     * reading their logs can see what the client is and what it promises.
+     */
+    val lyricsUserAgent: String by lazy {
+        val version = try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        } catch (e: Exception) {
+            null
+        } ?: "0"
+        "Venx Player/$version (+https://a7medabde7hamid.github.io/venx-legal/privacy/)"
+    }
+
+    private val lyricsFetcher: AutoLyricsFetcher by lazy {
+        AutoLyricsFetcher(
+            source = LrclibLyricsSource(HttpUrlConnectionTransport(), lyricsUserAgent),
+            cache = lyricsCache,
+            now = { System.currentTimeMillis() },
+            pause = { ms -> delay(ms) },
+            policy = FetchPolicy(),
+        )
+    }
+
+    /**
+     * Fetch lyrics for the tracks that have none - the policy's first case, and it happens
+     * without anyone asking, so it is quiet: what is already on the device is skipped, what was
+     * already answered is skipped, and the fetcher's own rules space and cap the rest.
+     *
+     * Returns what it did, for a diagnostic line that names no songs.
+     */
+    suspend fun fetchMissingLyrics(tracks: List<Track>): BatchReport = withContext(Dispatchers.IO) {
+        val songs = tracks.mapNotNull { track ->
+            if (lyrics(track) is LyricsResult.Available) return@mapNotNull null
+            SongForLyrics(
+                title = track.title,
+                artist = track.artist,
+                album = track.album,
+                durationMs = track.duration.value,
+            )
+        }
+        lyricsFetcher.fetchAll(songs)
     }
 
     suspend fun start() {
