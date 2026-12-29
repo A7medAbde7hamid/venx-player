@@ -169,10 +169,15 @@ class PlayerSession(
      * keyed on the granted folder, because granting one changes the answer for the track that is
      * already playing and nothing else about that track changed.
      */
-    val lyrics: StateFlow<LyricsUiState> = combine(graph.state, uiTracksById, lyricsEpoch) { state, byId, _ ->
-        // The row has to be resolvable before there is a file name to look for.
-        state.current?.takeIf { byId.containsKey(UiTrackId(it.raw)) }
-    }.distinctUntilChanged().mapLatest { id ->
+    val lyrics: StateFlow<LyricsUiState> = combine(graph.state, uiTracksById, lyricsEpoch) { state, byId, epoch ->
+        // The row has to be resolvable before there is a file name to look for. The epoch is part
+        // of what is compared, not just what triggers: without it, a folder granted or a fetch
+        // finished while a song plays changes the answer and not the track, the pair would be
+        // suppressed as unchanged, and the words would not appear until the next song - which is
+        // the bug this test found on a device.
+        val id = state.current?.takeIf { byId.containsKey(UiTrackId(it.raw)) }
+        id to epoch
+    }.distinctUntilChanged().mapLatest { (id, _) ->
         val track = id?.let { graph.track(it) } ?: return@mapLatest LyricsUiState.NoTrack
         withContext(Dispatchers.IO) {
             when (val result = graph.lyrics(track)) {

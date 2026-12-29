@@ -79,7 +79,7 @@ class LyricsScreenFrameTest {
         org.junit.Assert.assertEquals(
             "the policy says a failed or offline lookup shows no error, so there is no error state: " +
                 "a fourth case here would be a message on a screen for a request nobody asked for",
-            listOf("Lines", "None", "NoTrack"),
+            listOf("Lines", "NoTrack", "None"),
             cases,
         )
     }
