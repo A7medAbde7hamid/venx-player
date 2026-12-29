@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +61,7 @@ fun PlayerScreen(
     onErrorAction: () -> Unit = {},
     onBack: () -> Unit = {},
     onQueue: () -> Unit = {},
+    onLyrics: () -> Unit = {},
 ) {
     val c = Venx.colors
     val t = Venx.type
@@ -88,6 +90,9 @@ fun PlayerScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
+            IconButton(onClick = onLyrics, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Rounded.Lyrics, "Lyrics", tint = c.textMuted)
+            }
             IconButton(onClick = onQueue, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Rounded.QueueMusic, "Queue", tint = c.textMuted)
             }

@@ -322,6 +322,41 @@ class ScreenshotTest {
         capture("15-queue-after-remove.png")
     }
 
+    /**
+     * S5, the lyrics for a track that has a timed sidecar beside it. The first line is the one
+     * being sung at the moment of the frame, and it is the accent colour; the rest are muted.
+     */
+    @Test
+    fun theLyricsForATimedSidecar() {
+        DeviceAudio.seedLyrics(
+            "venx-accented-title",
+            "[00:00.00]First line of the test lyric\n" +
+                "[00:02.00]Second line, two seconds in\n" +
+                "[00:04.00]Third line, four seconds in\n" +
+                "[00:06.00]Fourth line, near the end\n",
+        )
+        waitForLibrary()
+        openPlayer(ACCENTED_FIXTURE)
+        compose.onNodeWithContentDescription("Lyrics").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+        capture("17-lyrics.png")
+    }
+
+    /**
+     * And the honest empty state: a track with no sidecar beside it says so in words, rather than
+     * showing a blank page a person cannot read.
+     */
+    @Test
+    fun theLyricsWhenThereIsNoSidecar() {
+        waitForLibrary()
+        openPlayer(NO_COVER_TITLE)
+        compose.onNodeWithContentDescription("Lyrics").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+        capture("18-lyrics-none.png")
+    }
+
     /** A cover is read off the device's own files, so a run that loaded none is a failure. */
     private fun waitForCoverArt() {
         compose.waitUntil(timeoutMillis = 30_000) {

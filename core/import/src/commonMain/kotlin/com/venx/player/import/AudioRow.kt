@@ -34,6 +34,8 @@ data class AudioRow(
     val trackNumber: Int,
     /** Seconds since the epoch, as `MediaStore.DATE_ADDED` reports it; 0 when unknown. */
     val addedAtSeconds: Long = 0L,
+    /** The audio file's own name, `MediaStore.DISPLAY_NAME`'s form; null when not reported. */
+    val displayName: String? = null,
 )
 
 /** What a track with no title is called in the list. Never blank: a blank row cannot be tapped. */
@@ -92,5 +94,6 @@ fun AudioRow.toTrack(): Track {
         playCount = 0,
         playedAtMs = null,
         favourite = false,
+        fileName = displayName?.takeIf { it.isNotBlank() },
     )
 }

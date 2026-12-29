@@ -46,6 +46,32 @@ sealed interface QueueUiState {
     ) : QueueUiState
 }
 
+/**
+ * What the lyrics screen shows for the track that is playing.
+ *
+ * Three states, and the third is not an empty box: a person who opens lyrics and finds nothing
+ * needs to be told that the app looked beside the file, not left to guess whether it is broken.
+ */
+sealed interface LyricsUiState {
+    /** Nothing is playing, so there is nothing to have lyrics for. */
+    data object NoTrack : LyricsUiState
+
+    /** The track is playing and no lyric file beside it belongs to it. */
+    data object None : LyricsUiState
+
+    /**
+     * Lines to show. [starts] is the same length as [lines]; an entry is the line's start in
+     * milliseconds, or null when the file gave none for that line. [synced] is true when every
+     * line carries a time, which is what allows the screen to follow playback and to seek.
+     */
+    data class Lines(
+        val title: String,
+        val lines: List<String>,
+        val starts: List<Long?>,
+        val synced: Boolean,
+    ) : LyricsUiState
+}
+
 data class QueueRow(
     val index: Int,
     val track: Track,

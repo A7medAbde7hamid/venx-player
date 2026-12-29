@@ -1,6 +1,7 @@
 package com.venx.player.android
 
 import com.venx.player.model.LibraryIndex
+import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.Track
 import com.venx.player.playback.EngineEvent
@@ -16,7 +17,14 @@ import com.venx.player.ui.state.PlayerScreenState
 import com.venx.player.ui.state.libraryUiState
 import com.venx.player.ui.state.playerBarState
 import com.venx.player.ui.state.playerScreenState
+import com.venx.player.lyrics.LyricsResult
+import com.venx.player.lyrics.Timing
+import com.venx.player.ui.state.LyricsUiState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -116,6 +124,34 @@ class PlayerSession(
             )
         }
     }.stateIn(scope, SharingStarted.Eagerly, QueueUiState.Empty)
+
+    /**
+     * The lyrics for the track that is playing, read from the file beside it.
+     *
+     * The lookup runs when the current row changes, not on every position tick: a lyric file does
+     * not change while a song plays, and re-reading it five times a second would be a file read
+     * per tick. The screen follows playback from the times in the lines themselves.
+     */
+    val lyrics: StateFlow<LyricsUiState> = combine(graph.state, uiTracksById) { state, byId ->
+        // The row has to be resolvable before there is a file name to look for.
+        state.current?.takeIf { byId.containsKey(UiTrackId(it.raw)) }
+    }.distinctUntilChanged().mapLatest { id ->
+        val track = id?.let { graph.track(it) } ?: return@mapLatest LyricsUiState.NoTrack
+        withContext(Dispatchers.IO) {
+            when (val result = graph.lyrics(track)) {
+                is LyricsResult.Available -> LyricsUiState.Lines(
+                    title = track.title,
+                    lines = result.lyrics.lines.map { it.text },
+                    starts = result.lyrics.lines.map { it.startMs },
+                    synced = result.lyrics.timing == Timing.SYNCED,
+                )
+                is LyricsResult.Unavailable -> LyricsUiState.None
+            }
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, LyricsUiState.NoTrack)
+
+    /** The playhead, for a screen that follows it - the lyrics screen highlights the sung line. */
+    val position: StateFlow<PositionMs> get() = graph.controller.position
 
     val playerBar: StateFlow<PlayerBarState?> = combine(
         graph.state, graph.controller.position, uiTracksById,

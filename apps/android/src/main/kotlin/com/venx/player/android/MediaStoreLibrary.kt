@@ -34,6 +34,7 @@ object MediaStoreLibrary {
             MediaStore.Audio.Media.RELATIVE_PATH,
             MediaStore.Audio.Media.TRACK,
             MediaStore.Audio.Media.DATE_ADDED,
+            MediaStore.Audio.Media.DISPLAY_NAME,
         )
         val rows = ArrayList<AudioRow>()
         try {
@@ -52,6 +53,7 @@ object MediaStoreLibrary {
                 val pathCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH)
                 val trackCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
                 val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idCol)
                     rows += AudioRow(
@@ -66,6 +68,7 @@ object MediaStoreLibrary {
                         folder = cursor.getString(pathCol),
                         trackNumber = cursor.getInt(trackCol),
                         addedAtSeconds = cursor.getLong(addedCol),
+                        displayName = cursor.getString(nameCol),
                     )
                 }
             }

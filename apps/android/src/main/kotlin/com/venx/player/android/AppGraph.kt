@@ -8,6 +8,10 @@ import com.venx.player.playback.PlaybackController
 import com.venx.player.playback.QueueMachine
 import com.venx.player.playback.QueueStore
 import com.venx.player.playback.SessionPersister
+import com.venx.player.lyrics.LyricsRequest
+import com.venx.player.lyrics.LyricsResult
+import com.venx.player.lyrics.UnavailableReason
+import com.venx.player.lyrics.SidecarLyricsReader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.ConcurrentHashMap
@@ -22,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap
  * overwrite what the user asked for; persisting before the restore would overwrite the
  * session with the empty queue a launch starts from.
  */
-class AppGraph(context: Context, private val scope: CoroutineScope) {
+class AppGraph(private val context: Context, private val scope: CoroutineScope) {
 
     private val machine = QueueMachine()
     private val engine = Media3AudioEngine(context, scope)
@@ -58,6 +62,28 @@ class AppGraph(context: Context, private val scope: CoroutineScope) {
      * dropped the file.
      */
     fun track(id: TrackId): Track? = tracks[id]
+
+    private val lyricsReader = SidecarLyricsReader()
+
+    /**
+     * The sidecar lyrics beside a track's audio file, or the ordinary "none" the reader returns.
+     *
+     * The reader is handed a folder and nothing else, and the folder is resolved by
+     * [SidecarLookup] on this device. Nothing here reaches a network: local files only, which is
+     * the whole of the lyrics scope for this build.
+     */
+    fun lyrics(track: Track): LyricsResult {
+        val name = track.fileName ?: return LyricsResult.Unavailable(UnavailableReason.NO_SIDECAR)
+        val directory = SidecarLookup.directory(context, track)
+            ?: return LyricsResult.Unavailable(UnavailableReason.NO_SIDECAR)
+        val request = LyricsRequest(
+            fileName = name,
+            title = track.title,
+            artist = track.artist,
+            durationMs = track.duration.value,
+        )
+        return lyricsReader.read(request, directory)
+    }
 
     suspend fun start() {
         controller.start()

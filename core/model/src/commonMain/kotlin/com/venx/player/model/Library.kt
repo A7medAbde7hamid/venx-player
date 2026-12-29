@@ -18,6 +18,14 @@ data class Track(
     /** Epoch milliseconds, null when never played. */
     val playedAtMs: Long?,
     val favourite: Boolean,
+    /**
+     * The audio file's own name, when the platform reported it - `song.mp3`, not the title.
+     *
+     * A sidecar lyric file is found by the audio file's name, so a lyrics lookup needs the name
+     * the file actually has and not what its tags say. Null where the platform does not report
+     * one; the lyrics lookup then has nothing to look for and says so.
+     */
+    val fileName: String? = null,
 )
 
 data class FolderGroup(

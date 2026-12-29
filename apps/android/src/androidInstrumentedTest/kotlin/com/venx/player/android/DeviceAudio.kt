@@ -79,4 +79,34 @@ object DeviceAudio {
         }
         println("seeded ${assets.size} audio asset(s)")
     }
+
+    /**
+     * A lyric sidecar beside the fixture whose audio file is [assetBase] + ".mp3".
+     *
+     * Written through MediaStore.Files, not as a plain file, because that is the route the app
+     * itself has to take on a modern phone: a `.lrc` beside a song is not a media item, so a
+     * direct listing of shared storage does not see it and the media database does.
+     */
+    fun seedLyrics(assetBase: String, text: String) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        val values = ContentValues().apply {
+            put(MediaStore.Files.FileColumns.DISPLAY_NAME, "$assetBase.lrc")
+            put(MediaStore.Files.FileColumns.MIME_TYPE, "text/plain")
+            put(MediaStore.Files.FileColumns.RELATIVE_PATH, FOLDER)
+            put(MediaStore.Files.FileColumns.IS_PENDING, 1)
+        }
+        val uri = context.contentResolver.insert(collection, values)
+            ?: error("MediaStore refused the lyric sidecar for $assetBase")
+        context.contentResolver.openOutputStream(uri)?.use { out ->
+            out.write(text.toByteArray(Charsets.UTF_8))
+        } ?: error("no output stream for the lyric sidecar")
+        context.contentResolver.update(
+            uri,
+            ContentValues().apply { put(MediaStore.Files.FileColumns.IS_PENDING, 0) },
+            null,
+            null,
+        )
+        println("seeded lyric sidecar $assetBase.lrc")
+    }
 }
