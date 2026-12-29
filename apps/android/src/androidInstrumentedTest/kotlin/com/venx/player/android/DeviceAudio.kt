@@ -17,8 +17,16 @@ import androidx.test.platform.app.InstrumentationRegistry
  */
 object DeviceAudio {
 
-    /** Where the fixtures are written, so a run can clear out the last one. */
-    const val FOLDER = "Music/VenxScreenshots"
+    /**
+     * Where the fixtures are written, so a run can clear out the last one.
+     *
+     * Documents rather than Music, and the reason is the platform's: a non-media file - which is
+     * exactly what a lyric sidecar is - may only be inserted into Download or Documents. Run 79
+     * proved it the hard way: "Primary directory Music not allowed for content://media/external/
+     * file; allowed directories are [Download, Documents]". The audio would go anywhere; the
+     * lyrics beside it would not.
+     */
+    const val FOLDER = "Documents/VenxScreenshots"
 
     /** The audio this test APK carries: three fixtures committed, more fetched by CI. */
     fun assets(): List<String> =
