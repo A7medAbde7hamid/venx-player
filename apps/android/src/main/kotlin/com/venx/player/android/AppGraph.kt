@@ -65,6 +65,13 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
 
     private val lyricsReader = SidecarLyricsReader()
 
+    /** The folder the person granted for lyrics, and whether it can still be read. */
+    val lyricsGrant: LyricsFolder.Grant get() = LyricsFolder.state(context)
+
+    /** Remembers a folder the person picked, so the next lookup can reach their lyrics. */
+    fun saveLyricsFolder(uri: android.net.Uri, resultFlags: Int): Boolean =
+        LyricsFolder.save(context, uri, resultFlags)
+
     /**
      * The sidecar lyrics beside a track's audio file, or the ordinary "none" the reader returns.
      *

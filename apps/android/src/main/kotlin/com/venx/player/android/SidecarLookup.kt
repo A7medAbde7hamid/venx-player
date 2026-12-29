@@ -35,6 +35,14 @@ object SidecarLookup {
     fun directory(context: Context, track: Track): SidecarDirectory? {
         val folder = track.folder?.takeIf { it.isNotBlank() } ?: return null
 
+        // 0. The folder a person granted, when they have granted one. This is the only route that
+        //    reaches a lyric file sitting beside music in Music/, which is where such files
+        //    actually are - Android 11 will not let an app list that folder or insert into it.
+        (LyricsFolder.state(context) as? LyricsFolder.Grant.Granted)?.let { grant ->
+            val saf = SafSidecarDirectory(context, grant.uri, folder)
+            if (saf.entries().isNotEmpty()) return saf
+        }
+
         val asFile = File(Environment.getExternalStorageDirectory(), folder)
         if (asFile.isDirectory && asFile.list()?.isNotEmpty() == true) {
             return JvmSidecarDirectory(asFile.toPath())

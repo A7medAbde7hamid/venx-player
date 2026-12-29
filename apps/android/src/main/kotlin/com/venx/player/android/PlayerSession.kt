@@ -132,7 +132,36 @@ class PlayerSession(
      * not change while a song plays, and re-reading it five times a second would be a file read
      * per tick. The screen follows playback from the times in the lines themselves.
      */
-    val lyrics: StateFlow<LyricsUiState> = combine(graph.state, uiTracksById) { state, byId ->
+    /**
+     * Bumped when the folder the person granted changes. The lookup is keyed on it as well as on
+     * the track, because granting a folder changes the answer for the track that is already
+     * playing, and nothing else about that track changed.
+     */
+    private val lyricsEpoch = MutableStateFlow(0)
+
+    /**
+     * What the app knows about the granted folder, for the screen's own words.
+     *
+     * Read off the main thread: deciding whether a grant is still reachable means asking the
+     * document provider, and that is a binder call, not something a screen waits on. Until the
+     * first answer arrives the screen says [LyricsFolder.Grant.None], which is true in the only
+     * sense that matters - nothing has been read yet.
+     */
+    val lyricsFolder: StateFlow<LyricsFolder.Grant> = lyricsEpoch
+        .mapLatest { withContext(Dispatchers.IO) { graph.lyricsGrant } }
+        .stateIn(scope, SharingStarted.Eagerly, LyricsFolder.Grant.None)
+
+    /** Look again, after a folder was granted or the person asked for a fresh read. */
+    fun reloadLyrics() {
+        lyricsEpoch.value += 1
+    }
+
+    fun onLyricsFolderChosen(uri: android.net.Uri, resultFlags: Int) {
+        graph.saveLyricsFolder(uri, resultFlags)
+        reloadLyrics()
+    }
+
+    val lyrics: StateFlow<LyricsUiState> = combine(graph.state, uiTracksById, lyricsEpoch) { state, byId, _ ->
         // The row has to be resolvable before there is a file name to look for.
         state.current?.takeIf { byId.containsKey(UiTrackId(it.raw)) }
     }.distinctUntilChanged().mapLatest { id ->

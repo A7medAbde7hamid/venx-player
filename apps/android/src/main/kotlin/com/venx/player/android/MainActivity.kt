@@ -144,6 +144,17 @@ private fun VenxApp(session: PlayerSession) {
         asked = true
     }
 
+    // The folder the person picks for lyrics. The system dialog is the only way an app may read a
+    // folder beside the music on Android 11 and later, and the permission it returns is taken for
+    // good here: that is what makes the grant survive the next launch.
+    val folderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            session.onLyricsFolderChosen(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
 
     // The scan runs when the permission is first held, and again when the screen asks for it.
     var scanToken by remember { mutableStateOf(0) }
@@ -176,6 +187,7 @@ private fun VenxApp(session: PlayerSession) {
     val library by session.library.collectAsState()
     val queue by session.queue.collectAsState()
     val lyrics by session.lyrics.collectAsState()
+    val lyricsFolder by session.lyricsFolder.collectAsState()
     val playhead by session.position.collectAsState()
     val bar by session.playerBar.collectAsState()
     val player by session.playerScreen.collectAsState()
@@ -185,7 +197,9 @@ private fun VenxApp(session: PlayerSession) {
         LyricsScreen(
             state = lyrics,
             positionMs = playhead.value,
+            folderLost = lyricsFolder is LyricsFolder.Grant.Lost,
             onSeek = session::seekTo,
+            onChooseFolder = { folderLauncher.launch(null) },
             onBack = { showLyrics = false },
         )
         return

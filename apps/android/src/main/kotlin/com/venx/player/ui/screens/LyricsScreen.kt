@@ -51,7 +51,9 @@ import com.venx.player.ui.theme.Venx
 fun LyricsScreen(
     state: LyricsUiState,
     positionMs: Long = 0L,
+    folderLost: Boolean = false,
     onSeek: (Long) -> Unit = {},
+    onChooseFolder: () -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     val c = Venx.colors
@@ -78,14 +80,32 @@ fun LyricsScreen(
                 Spacer(Modifier.weight(1f))
                 EmptyState(
                     icon = Icons.Rounded.Lyrics,
-                    headline = "No lyrics for this track",
-                    sentence = "Vex shows lyrics that live beside the song: a .lrc or .txt file " +
-                        "with the same name as the audio file, in the same folder.",
-                    actionLabel = "Back",
-                    onAction = onBack,
+                    headline = if (folderLost) "Your lyrics folder is no longer reachable" else "No lyrics for this track",
+                    sentence = if (folderLost) {
+                        // A grant can be revoked, a folder deleted, a card removed. Saying which
+                        // one it is matters: this is not "the song has no lyrics".
+                        "Vex had a folder for your lyrics and cannot read it any more. Choose it " +
+                            "again, or choose the folder your music is in."
+                    } else {
+                        "Vex shows lyrics that live beside the song: a .lrc or .txt file with the " +
+                            "same name as the audio file, in the same folder. Android does not let " +
+                            "an app read your music folder on its own, so choose it once and Vex " +
+                            "will look there."
+                    },
+                    actionLabel = "Choose my music folder",
+                    onAction = onChooseFolder,
+                )
+                Text(
+                    text = "Not now",
+                    style = Venx.type.caption,
+                    color = c.textMuted,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onBack)
+                        .padding(20.dp),
+                    textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.weight(1f))
-                Spacer(Modifier.height(40.dp))
             }
 
             is LyricsUiState.Lines -> {
