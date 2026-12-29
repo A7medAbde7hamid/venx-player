@@ -196,6 +196,33 @@ class PlayerSession(
     val position: StateFlow<PositionMs> get() = graph.controller.position
 
     /**
+     * How far the playing song's lyrics are out, as the person set it.
+     *
+     * Rebuilt from the same three flows the lyrics themselves are, so changing the offset shows
+     * immediately and changing the track reads that track's own value.
+     */
+    val lyricsOffset: StateFlow<Long> = combine(graph.state, uiTracksById, lyricsEpoch) { state, byId, epoch ->
+        val id = state.current?.takeIf { byId.containsKey(UiTrackId(it.raw)) }
+        (id?.let { graph.track(it) } to epoch)
+    }.distinctUntilChanged().mapLatest { (track, _) ->
+        withContext(Dispatchers.IO) { track?.let { graph.lyricsOffset(it) } ?: 0L }
+    }.stateIn(scope, SharingStarted.Eagerly, 0L)
+
+    /** Move the playing song's lyrics, in milliseconds, and remember it. */
+    fun nudgeLyricsTiming(deltaMs: Long) {
+        val track = graph.state.value.current?.let { graph.track(it) } ?: return
+        graph.setLyricsOffset(track, graph.lyricsOffset(track) + deltaMs)
+        reloadLyrics()
+    }
+
+    /** Put the playing song's lyrics back where the file says they are. */
+    fun resetLyricsTiming() {
+        val track = graph.state.value.current?.let { graph.track(it) } ?: return
+        graph.setLyricsOffset(track, 0L)
+        reloadLyrics()
+    }
+
+    /**
      * The library grouped the three ways a person browses it.
      *
      * Built from the same scanned rows the list shows, so a group and the flat list can never

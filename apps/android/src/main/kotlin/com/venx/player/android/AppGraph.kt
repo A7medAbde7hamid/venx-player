@@ -18,6 +18,8 @@ import com.venx.player.lyrics.fetch.BatchReport
 import com.venx.player.lyrics.fetch.CachedLyrics
 import com.venx.player.lyrics.fetch.FetchPolicy
 import com.venx.player.lyrics.fetch.FileLyricsCache
+import com.venx.player.lyrics.fetch.FileLyricsOffsets
+import com.venx.player.lyrics.fetch.LyricsOffsets
 import com.venx.player.lyrics.fetch.LrclibLyricsSource
 import com.venx.player.lyrics.fetch.LyricsCache
 import com.venx.player.lyrics.fetch.LyricsQuery
@@ -138,6 +140,23 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
 
     /** Where fetched lyrics are kept: one small file per song, in the app's own storage. */
     val lyricsCache: LyricsCache by lazy { FileLyricsCache(File(context.filesDir, "lyrics")) }
+
+    /** The person's own timing adjustment per song, kept apart from the words it adjusts. */
+    private val lyricsOffsets: LyricsOffsets by lazy {
+        FileLyricsOffsets(File(context.filesDir, "lyrics/offsets.txt"))
+    }
+
+    /** How far this song's lyrics are out, as the person set it. Zero when untouched. */
+    fun lyricsOffset(track: Track): Long {
+        val query = LyricsQuery.of(track.title, track.artist, track.album) ?: return 0L
+        return lyricsOffsets.offsetFor(query.key)
+    }
+
+    /** Move this song's lyrics, in milliseconds, remembering it across launches. */
+    fun setLyricsOffset(track: Track, offsetMs: Long) {
+        val query = LyricsQuery.of(track.title, track.artist, track.album) ?: return
+        lyricsOffsets.setOffset(query.key, offsetMs)
+    }
 
     /**
      * What the app calls itself to a lyrics service.

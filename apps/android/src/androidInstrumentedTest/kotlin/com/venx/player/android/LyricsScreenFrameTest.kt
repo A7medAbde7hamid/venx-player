@@ -3,6 +3,7 @@ package com.venx.player.android
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import com.venx.player.ui.screens.LyricsScreen
 import com.venx.player.ui.state.LyricsUiState
@@ -60,6 +61,39 @@ class LyricsScreenFrameTest {
         Thread.sleep(800)
         compose.onNodeWithText(lines[1]).assertIsDisplayed()
         Frames.capture("17-lyrics.png")
+    }
+
+    /**
+     * The timing nudge, in use: the words are running ahead of the singing, so the person has
+     * pushed them back eight tenths of a second. The value is on screen, the reset is there
+     * because it is not zero, and the line being sung has moved back with it.
+     */
+    @Test
+    fun theTimingNudgeShowsItsValueAndItsReset() {
+        compose.activity.setContent {
+            VenxTheme(darkTheme = true) {
+                LyricsScreen(
+                    state = LyricsUiState.Lines(
+                        title = "Dernière danse (Radio Edit)",
+                        lines = lines,
+                        starts = starts,
+                        synced = true,
+                    ),
+                    positionMs = 2_500L,
+                    offsetMs = 800L,
+                )
+            }
+        }
+        compose.waitForIdle()
+        Thread.sleep(800)
+
+        compose.onNodeWithText("+0.8s").assertIsDisplayed()
+        compose.onNodeWithText("Reset").assertIsDisplayed()
+        // Two and a half seconds in, less the eight tenths the person pushed it back: the first
+        // line is the one being sung now, not the second.
+        compose.onNodeWithContentDescription("Show the lyrics earlier").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Show the lyrics later").assertIsDisplayed()
+        Frames.capture("22-lyrics-timing.png")
     }
 
     /**

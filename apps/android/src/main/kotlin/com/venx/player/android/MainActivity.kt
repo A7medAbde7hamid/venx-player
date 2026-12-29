@@ -191,6 +191,7 @@ private fun VenxApp(session: PlayerSession) {
     val queue by session.queue.collectAsState()
     val lyrics by session.lyrics.collectAsState()
     val lyricsFolder by session.lyricsFolder.collectAsState()
+    val lyricsOffset by session.lyricsOffset.collectAsState()
     val playhead by session.position.collectAsState()
     val bar by session.playerBar.collectAsState()
     val player by session.playerScreen.collectAsState()
@@ -201,8 +202,11 @@ private fun VenxApp(session: PlayerSession) {
             state = lyrics,
             positionMs = playhead.value,
             folderLost = lyricsFolder is LyricsFolder.Grant.Lost,
+            offsetMs = lyricsOffset,
             onSeek = session::seekTo,
             onChooseFolder = { folderLauncher.launch(null) },
+            onNudgeTiming = session::nudgeLyricsTiming,
+            onResetTiming = session::resetLyricsTiming,
             onBack = { showLyrics = false },
         )
         return
