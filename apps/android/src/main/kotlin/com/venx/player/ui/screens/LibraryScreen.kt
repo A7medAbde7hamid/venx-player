@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
 import com.venx.player.ui.state.GroupRow
 import com.venx.player.ui.state.LibraryTab
+import com.venx.player.ui.state.countOf
 import com.venx.player.ui.theme.VenxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -120,9 +121,9 @@ fun LibraryScreen(
                 // reads as the size of his library, which is the opposite of what a search is
                 // telling him. With no query it stays the plain count.
                 val subtitle = if (state.query.isBlank()) {
-                    "${state.tracks.size} tracks · ${formatTotal(totalMs)}"
+                    "${countOf(state.tracks.size, "track")} · ${formatTotal(totalMs)}"
                 } else {
-                    "${state.tracks.size} of ${state.librarySize} tracks"
+                    "${state.tracks.size} of ${countOf(state.librarySize, "track")}"
                 }
                 ScreenHeader(title = "Library", subtitle = subtitle)
                 LibraryTabs(tab = tab, onTabChange = { openGroup = null; onTabChange(it) })

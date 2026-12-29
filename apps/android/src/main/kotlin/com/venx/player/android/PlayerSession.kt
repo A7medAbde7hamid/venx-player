@@ -13,6 +13,7 @@ import com.venx.player.ui.model.TrackId as UiTrackId
 import com.venx.player.ui.state.GroupRow
 import com.venx.player.ui.state.LibraryTab
 import com.venx.player.ui.state.LibraryUiState
+import com.venx.player.ui.state.countOf
 import com.venx.player.ui.state.PlaybackError
 import com.venx.player.ui.state.QueueUiState
 import com.venx.player.ui.state.QueueRow
@@ -202,7 +203,7 @@ class PlayerSession(
                 GroupRow(
                     key = group.key,
                     title = group.album,
-                    subtitle = listOfNotNull(group.artist, "${group.tracks.size} tracks").joinToString(" · "),
+                    subtitle = listOfNotNull(group.artist, countOf(group.tracks.size, "track")).joinToString(" · "),
                     trackIds = ids(group.tracks),
                 )
             },
@@ -210,7 +211,7 @@ class PlayerSession(
                 GroupRow(
                     key = group.artist.lowercase(),
                     title = group.artist,
-                    subtitle = "${group.albumCount} albums · ${group.tracks.size} tracks",
+                    subtitle = "${countOf(group.albumCount, "album")} · ${countOf(group.tracks.size, "track")}",
                     trackIds = ids(group.tracks),
                 )
             },
@@ -218,7 +219,7 @@ class PlayerSession(
                 GroupRow(
                     key = group.folder,
                     title = group.name,
-                    subtitle = "${group.tracks.size} tracks",
+                    subtitle = countOf(group.tracks.size, "track"),
                     trackIds = ids(group.tracks),
                 )
             },

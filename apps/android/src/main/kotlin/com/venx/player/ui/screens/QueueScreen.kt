@@ -30,6 +30,7 @@ import com.venx.player.ui.components.Artwork
 import com.venx.player.ui.components.EmptyState
 import com.venx.player.ui.components.ScreenHeader
 import com.venx.player.ui.state.QueueRow
+import com.venx.player.ui.state.countOf
 import com.venx.player.ui.state.QueueUiState
 import com.venx.player.ui.theme.Venx
 import com.venx.player.ui.theme.VenxRadius
@@ -74,7 +75,7 @@ fun QueueScreen(
             is QueueUiState.Rows -> {
                 ScreenHeader(
                     title = "Queue",
-                    subtitle = if (state.rows.size == 1) "1 track" else state.rows.size.toString() + " tracks",
+                    subtitle = countOf(state.rows.size, "track"),
                     trailing = {
                         IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Rounded.Close, contentDescription = "Close the queue", tint = c.textMuted)
