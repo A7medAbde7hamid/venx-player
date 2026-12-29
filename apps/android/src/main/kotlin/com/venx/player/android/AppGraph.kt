@@ -173,6 +173,24 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
      * Returns what it did, for a diagnostic line that names no songs.
      */
     suspend fun fetchMissingLyrics(tracks: List<Track>): BatchReport = withContext(Dispatchers.IO) {
+        val recorded = LyricsTestHooks.source
+        if (recorded == null && isUnderTest()) {
+            // An instrumented run with no recorded source does not fetch at all: CI must not
+            // spend someone else's service on every push, and a test must not depend on a live
+            // third party for its result.
+            return@withContext BatchReport(emptyList())
+        }
+        val fetcher = if (recorded == null) {
+            lyricsFetcher
+        } else {
+            AutoLyricsFetcher(
+                source = recorded,
+                cache = lyricsCache,
+                now = { System.currentTimeMillis() },
+                pause = { ms -> delay(ms) },
+                policy = FetchPolicy(),
+            )
+        }
         val songs = tracks.mapNotNull { track ->
             if (lyrics(track) is LyricsResult.Available) return@mapNotNull null
             SongForLyrics(
@@ -182,7 +200,20 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
                 durationMs = track.duration.value,
             )
         }
-        lyricsFetcher.fetchAll(songs)
+        fetcher.fetchAll(songs)
+    }
+
+    /**
+     * Whether this process is being driven by an instrumented test.
+     *
+     * The test APK is installed beside the app only where tests are installed, so its presence is
+     * the signal: no test package on a person's phone, and the app fetches as the policy says.
+     */
+    private fun isUnderTest(): Boolean = try {
+        context.packageManager.getPackageInfo(context.packageName + ".test", 0)
+        true
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+        false
     }
 
     suspend fun start() {
