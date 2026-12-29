@@ -25,6 +25,15 @@ class LibraryScanDeniedTest {
 
     @Test
     fun withoutThePermissionTheScanIsEmptyAndDoesNotThrow() = runBlocking {
+        // This class only means something in the invocation the workflow runs after revoking the
+        // permission. In a full-suite run - the adapter-mutation job runs every class in one
+        // process - another test has already granted it, and failing here would report a revoke
+        // that never happened as a product failure. So the test says where it runs and is skipped
+        // everywhere else; the dedicated invocation still asserts the precondition.
+        org.junit.Assume.assumeTrue(
+            "runs only in the invocation that follows the permission being revoked",
+            InstrumentationRegistry.getArguments().getString("deniedRun") == "true",
+        )
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val granted = context.checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) ==
             PackageManager.PERMISSION_GRANTED

@@ -131,7 +131,7 @@ jobs:
             # inherited from the run above and the test's own precondition stays meaningful.
             adb shell pm uninstall com.venx.player || true
             adb shell pm revoke com.venx.player android.permission.READ_MEDIA_AUDIO || true
-            ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.LibraryScanDeniedTest
+            ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.LibraryScanDeniedTest -Pandroid.testInstrumentationRunnerArguments.deniedRun=true
             mkdir -p ci-test-results/2
             ls apps/android/build/outputs/androidTest-results/connected/debug/*.xml >/dev/null 2>&1 || { echo "no instrumented XML after the denied run"; exit 1; }
             cp apps/android/build/outputs/androidTest-results/connected/debug/*.xml ci-test-results/2/
