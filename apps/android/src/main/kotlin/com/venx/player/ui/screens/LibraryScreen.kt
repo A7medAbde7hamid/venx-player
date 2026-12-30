@@ -53,6 +53,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.venx.player.model.LibrarySort
 import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.state.PlayerBarState
 import com.venx.player.ui.theme.Venx
@@ -70,6 +75,8 @@ fun LibraryScreen(
     onPlay: (Track) -> Unit = {},
     onPlayNext: (Track) -> Unit = {},
     onAddToQueue: (Track) -> Unit = {},
+    sort: LibrarySort = LibrarySort.TITLE,
+    onSort: (LibrarySort) -> Unit = {},
     onPlayPause: () -> Unit = {},
     onNext: () -> Unit = {},
     onScanAgain: () -> Unit = {},
@@ -161,6 +168,10 @@ fun LibraryScreen(
                     title = "Library",
                     subtitle = subtitle,
                     trailing = {
+                        // The order the list is in. In the header rather than in a row of chips
+                        // because it is a property of the whole list, like the tabs, and not a
+                        // filter over it - and because six chips would be a second tab row.
+                        SortMenu(sort = sort, onSort = onSort)
                         // The way into playlists. A tab would be more findable, but the tab row is
                         // a projection of the library's own grouping and a playlist is not a
                         // grouping of it: it is a list a person made. The header is where the
@@ -337,6 +348,45 @@ private fun FavouritesChip(count: Int, selected: Boolean, onClick: () -> Unit) {
 }
 
 /** One album, artist or folder in the list: what it is called and what is in it. */
+/**
+ * The six orders, behind one control that names the order in force.
+ *
+ * The menu marks the current one with a tick, the settings screen's answer to "which of these is
+ * on" - a menu item cannot fill like a heart, so it gets the mark.
+ */
+@Composable
+private fun SortMenu(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val c = Venx.colors
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                Icons.Rounded.Sort,
+                contentDescription = stringResource(R.string.library_sort),
+                tint = c.textMuted,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (option in LibrarySort.entries) {
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    trailingIcon = {
+                        if (option == sort) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = stringResource(R.string.settings_selected),
+                                tint = c.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
+                    onClick = { open = false; onSort(option) },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun GroupRowItem(group: GroupRow, onClick: () -> Unit) {
     val c = Venx.colors

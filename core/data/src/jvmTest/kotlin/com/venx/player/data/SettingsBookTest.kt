@@ -1,6 +1,7 @@
 package com.venx.player.data
 
 import com.venx.player.model.AppSettings
+import com.venx.player.model.LibrarySort
 import com.venx.player.model.LanguageChoice
 import com.venx.player.model.ThemeChoice
 import kotlinx.coroutines.runBlocking
@@ -72,5 +73,22 @@ class SettingsBookTest {
         val loaded = book().restore()
         assertEquals(ThemeChoice.INK, loaded.theme)
         assertEquals(LanguageChoice.SYSTEM, loaded.language)
+    }
+    @Test
+    fun theLibrarySortSurvivesARestartAndAnUnknownOneFallsBack() = runBlocking {
+        val store = FileSettingsStore(file)
+        val book = SettingsBook(store)
+        book.restore()
+
+        book.setLibrarySort(LibrarySort.DATE_ADDED)
+        assertEquals(
+            "the order survives a restart",
+            LibrarySort.DATE_ADDED,
+            SettingsBook(FileSettingsStore(file)).also { it.restore() }.current().librarySort,
+        )
+
+        // A hand-edited file with a value this build does not know: the default, not a crash.
+        file.writeText(file.readText() + "sort\tSOMETHING_NEW\n")
+        assertEquals(LibrarySort.TITLE, FileSettingsStore(file).load().librarySort)
     }
 }

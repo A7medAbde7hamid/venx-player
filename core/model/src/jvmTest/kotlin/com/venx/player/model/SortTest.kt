@@ -1,0 +1,116 @@
+package com.venx.player.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * The six orders, and the two rules that are not visible in the code: Arabic folds before it
+ * compares, and the order is total so a list does not reshuffle itself between launches.
+ */
+class SortTest {
+
+    private fun track(
+        id: String,
+        title: String,
+        artist: String? = "A",
+        album: String? = "A",
+        duration: Long = 200_000,
+        addedAt: Long = 0,
+        fileName: String? = null,
+        disc: Int? = null,
+        no: Int? = null,
+    ) = Track(
+        id = TrackId(id),
+        title = title,
+        artist = artist,
+        album = album,
+        albumArtist = artist,
+        folder = "Music",
+        relPath = "Music/$title.mp3",
+        duration = DurationMs(duration),
+        trackNo = no,
+        discNo = disc,
+        addedAtMs = addedAt,
+        playCount = 0,
+        playedAtMs = null,
+        favourite = false,
+        fileName = fileName,
+    )
+
+    @Test
+    fun byTitleIsAlphabeticalAndIgnoresCase() {
+        val rows = listOf(track("1", "beta"), track("2", "Alpha"), track("3", "gamma"))
+        assertEquals(listOf("Alpha", "beta", "gamma"), rows.sortedForLibrary(LibrarySort.TITLE).map { it.title })
+    }
+
+    @Test
+    fun arabicRowsSortCorrectlyAmongThemselvesAndAfterTheLatinOnes() {
+        // The fold puts the alef forms, the teh marbuta and the harakat in one place, so the two
+        // spellings of the same word land next to each other. It does not interleave the scripts:
+        // every Arabic letter is above every ASCII letter in code-point order, so "أغنية" comes
+        // after "zzz". That limit is stated in Sort.kt and pinned here rather than assumed away.
+        val rows = listOf(
+            track("1", "zzz"),
+            track("2", "أغنية"),
+            track("3", "aaa"),
+            track("4", "اغنيه"),
+        )
+        assertEquals(
+            listOf("aaa", "zzz", "أغنية", "اغنيه"),
+            rows.sortedForLibrary(LibrarySort.TITLE).map { it.title },
+        )
+    }
+
+    @Test
+    fun aTrackWithNoArtistSortsLastRatherThanFirst() {
+        val rows = listOf(track("1", "one", artist = null), track("2", "two", artist = "Zeina"))
+        assertEquals(listOf("Zeina", null), rows.sortedForLibrary(LibrarySort.ARTIST).map { it.artist })
+    }
+
+    @Test
+    fun byAlbumKeepsAnAlbumInItsOwnDiscAndTrackOrder() {
+        val rows = listOf(
+            track("1", "third", album = "B", disc = 1, no = 3),
+            track("2", "first", album = "A", disc = 1, no = 1),
+            track("3", "second", album = "A", disc = 2, no = 1),
+        )
+        assertEquals(
+            listOf("first", "second", "third"),
+            rows.sortedForLibrary(LibrarySort.ALBUM).map { it.title },
+        )
+    }
+
+    @Test
+    fun byDurationIsShortestFirst() {
+        val rows = listOf(track("1", "long", duration = 300_000), track("2", "short", duration = 60_000))
+        assertEquals(listOf("short", "long"), rows.sortedForLibrary(LibrarySort.DURATION).map { it.title })
+    }
+
+    @Test
+    fun byDateAddedIsNewestFirst() {
+        val rows = listOf(track("1", "old", addedAt = 100), track("2", "new", addedAt = 900))
+        assertEquals(listOf("new", "old"), rows.sortedForLibrary(LibrarySort.DATE_ADDED).map { it.title })
+    }
+
+    @Test
+    fun byFileNameFallsBackToTheTitleWhenThePlatformReportedNoName() {
+        val rows = listOf(
+            // The row with a file name sorts by that name; the row without one sorts by its
+            // title, which is the fallback. The names are chosen so the two orders differ.
+            track("1", "Zulu title", fileName = "zzz.mp3"),
+            track("2", "Alpha title", fileName = null),
+        )
+        assertEquals(
+            listOf("Alpha title", "Zulu title"),
+            rows.sortedForLibrary(LibrarySort.FILE_NAME).map { it.title },
+        )
+    }
+
+    @Test
+    fun theOrderIsTotalSoAListDoesNotReshuffleBetweenLaunches() {
+        // Same artist, same title: only the id separates them, and it always does the same way.
+        val rows = listOf(track("b", "same"), track("a", "same"))
+        assertEquals(listOf("a", "b"), rows.sortedForLibrary(LibrarySort.ARTIST).map { it.id.raw })
+        assertEquals(listOf("a", "b"), rows.reversed().sortedForLibrary(LibrarySort.ARTIST).map { it.id.raw })
+    }
+}

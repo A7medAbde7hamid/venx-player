@@ -4,6 +4,8 @@ import com.venx.player.model.Grouping
 import com.venx.player.model.LibraryIndex
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
+import com.venx.player.model.LibrarySort
+import com.venx.player.model.sortedForLibrary
 import com.venx.player.model.RepeatMode
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
@@ -77,6 +79,12 @@ class PlayerSession(
     private val uiTracks = MutableStateFlow<List<UiTrack>>(emptyList())
     private val uiTracksById = MutableStateFlow<Map<UiTrackId, UiTrack>>(emptyMap())
 
+    /**
+     * The order the library list is in, mirrored from the settings so the projection can sort
+     * without waiting for a screen to ask.
+     */
+    private val sortVersion = MutableStateFlow(LibrarySort.TITLE)
+
     /** What the person has typed. The library reads it; nothing else does. */
     private val query = MutableStateFlow("")
 
@@ -87,13 +95,17 @@ class PlayerSession(
     private val index = MutableStateFlow(LibraryIndex.of(emptyList()))
 
     init {
+        // The sort is applied once, here, rather than in the screen: the list, the search corpus
+        // and the queue a row starts all come from this one ordering, so they cannot disagree
+        // about which row is where.
         scope.launch {
-            rows.collect { list ->
-                val projected = list.map { it.toUiTrack() }
-                uiTracks.value = projected
-                uiTracksById.value = projected.associateBy { it.id }
-                index.value = LibraryIndex.of(list)
-            }
+            combine(rows, sortVersion) { list, sort -> list.sortedForLibrary(sort) }
+                .collect { sorted ->
+                    val projected = sorted.map { it.toUiTrack() }
+                    uiTracks.value = projected
+                    uiTracksById.value = projected.associateBy { it.id }
+                    index.value = LibraryIndex.of(sorted)
+                }
         }
     }
 
@@ -373,9 +385,11 @@ class PlayerSession(
     }
 
     fun play(track: UiTrack) {
-        val index = rows.value.indexOfFirst { it.id.raw == track.id.value }
+        // The same ordering the screen is showing, so the queue starts at the row that was
+        // tapped rather than at that row's position in the scan's own order.
+        val queue = rows.value.sortedForLibrary(sortVersion.value)
+        val index = queue.indexOfFirst { it.id.raw == track.id.value }
         if (index < 0) return
-        val queue = rows.value
         scope.launch {
             graph.controller.set(queue, QueueIndex(index), QueueOrigin.App)
             graph.controller.play()
@@ -520,6 +534,14 @@ class PlayerSession(
         .map { graph.settings.current() }
         .stateIn(scope, SharingStarted.Eagerly, com.venx.player.model.AppSettings())
 
+    /** The library's order, remembered like the theme and the language. */
+    fun onSetLibrarySort(sort: LibrarySort) {
+        scope.launch {
+            graph.settings.setLibrarySort(sort)
+            settingsVersion.value++
+        }
+    }
+
     fun onSetTheme(theme: com.venx.player.model.ThemeChoice) {
         scope.launch {
             graph.settings.setTheme(theme)
@@ -544,6 +566,12 @@ class PlayerSession(
     // ---- Favourites ------------------------------------------------------------------------
 
     /** The flagged tracks, as the screen's own ids. A set: the list's order comes from the library. */
+    init {
+        // Declared after `settings`, so the collector cannot run before the flow it reads exists.
+        // A restore therefore lands here and the library is in the stored order on the first frame.
+        scope.launch { settings.collect { sortVersion.value = it.librarySort } }
+    }
+
     val favourites: StateFlow<Set<UiTrackId>> = favouriteIds
         .map { ids -> ids.mapTo(HashSet()) { UiTrackId(it) } }
         .stateIn(scope, SharingStarted.Eagerly, emptySet())

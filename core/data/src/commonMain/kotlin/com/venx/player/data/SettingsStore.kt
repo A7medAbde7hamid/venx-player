@@ -2,6 +2,7 @@ package com.venx.player.data
 
 import com.venx.player.model.AppSettings
 import com.venx.player.model.LanguageChoice
+import com.venx.player.model.LibrarySort
 import com.venx.player.model.ThemeChoice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,6 +30,7 @@ class FileSettingsStore(private val file: File) : SettingsStore {
                 append("theme\t").append(settings.theme.name).append('\n')
                 append("language\t").append(settings.language.name).append('\n')
                 append("motion\t").append(if (settings.reduceMotion) "REDUCED" else "FULL").append('\n')
+                append("sort\t").append(settings.librarySort.name).append('\n')
             },
         )
         Unit
@@ -39,6 +41,7 @@ class FileSettingsStore(private val file: File) : SettingsStore {
         var theme = ThemeChoice.SYSTEM
         var language = LanguageChoice.SYSTEM
         var reduceMotion = false
+        var librarySort = LibrarySort.TITLE
         for (line in file.readLines()) {
             if (line.isBlank()) continue
             val parts = line.split('\t')
@@ -47,9 +50,10 @@ class FileSettingsStore(private val file: File) : SettingsStore {
                 "theme" -> theme = ThemeChoice.entries.firstOrNull { it.name == value } ?: ThemeChoice.SYSTEM
                 "language" -> language = LanguageChoice.entries.firstOrNull { it.name == value } ?: LanguageChoice.SYSTEM
                 "motion" -> reduceMotion = value == "REDUCED"
+                "sort" -> librarySort = LibrarySort.entries.firstOrNull { it.name == value } ?: LibrarySort.TITLE
             }
         }
-        AppSettings(theme = theme, language = language, reduceMotion = reduceMotion)
+        AppSettings(theme = theme, language = language, reduceMotion = reduceMotion, librarySort = librarySort)
     }
 }
 
@@ -83,6 +87,11 @@ class SettingsBook(private val store: SettingsStore) {
     suspend fun setReduceMotion(reduced: Boolean) {
         if (reduced == settings.reduceMotion) return
         commit(settings.copy(reduceMotion = reduced))
+    }
+
+    suspend fun setLibrarySort(sort: LibrarySort) {
+        if (sort == settings.librarySort) return
+        commit(settings.copy(librarySort = sort))
     }
 
     private suspend fun commit(next: AppSettings) {

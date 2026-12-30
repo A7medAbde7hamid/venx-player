@@ -356,6 +356,8 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         },
         onPlayNext = session::playNext,
         onAddToQueue = session::addToQueue,
+        sort = settings.librarySort,
+        onSort = session::onSetLibrarySort,
         onPlayPause = session::togglePlay,
         onNext = session::next,
         onScanAgain = { scanToken++ },

@@ -17,7 +17,7 @@
 | Genre grouping | yes | no | **planned** | small: one more projection of the same query |
 | Composer grouping | no | no | **planned**, cheap | cheap: a fourth grouping over the same query. Shown only when the tag has something in it, which on most files it will not. |
 | Search, Arabic-normalised | yes | in | **in** | FTS over folded columns, harakat stripped |
-| Sort, six keys | yes | no | **planned** | small |
+| Sort, six keys | yes | in | **in** | title, artist, album, duration, date added, file name; remembered in the settings file; the order is total so the list does not reshuffle between launches. Frame 31 |
 | Filter chips with counts | yes | the favourites chip | **in** | the favourites filter is the one that earns a chip; the rest are still counts |
 | A to Z jump rail | yes | no | **planned**, cheap | cheap: an index over the row list. Search still finds a song faster, but it is in and it costs a day. |
 | Album, artist, folder detail | yes | in | **in** | one screen driven by the grouping |

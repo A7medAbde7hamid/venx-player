@@ -17,6 +17,11 @@ data class AppSettings(
      * that is the only motion the app has.
      */
     val reduceMotion: Boolean = false,
+    /**
+     * The order the library list is in. Remembered because a sort that resets on every launch is
+     * a sort a person re-picks every day - and the library is the screen they open first.
+     */
+    val librarySort: LibrarySort = LibrarySort.TITLE,
 )
 
 /** Follow the phone, or pick one of the three palettes the app ships. */

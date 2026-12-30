@@ -318,6 +318,23 @@ class ScreenshotTest {
     }
 
     /**
+     * The six orders, and the one in force marked.
+     *
+     * The menu is the evidence for two things the JVM tests cannot show: that the control is
+     * reachable from the library's own header, and that the current order is marked rather than
+     * merely coloured.
+     */
+    @Test
+    fun theLibrarySortMenu() {
+        waitForLibrary()
+        compose.onNodeWithContentDescription("Sort").performClick()
+        compose.waitForIdle()
+        Thread.sleep(800)
+        compose.onNodeWithText("Date added").assertExists()
+        capture("31-library-sort.png")
+    }
+
+    /**
      * R6 from the library: the two queue commands a row carries, in the menu a long press opens.
      *
      * A tap still plays the row; the long press is where "next" and "later" live, because the
