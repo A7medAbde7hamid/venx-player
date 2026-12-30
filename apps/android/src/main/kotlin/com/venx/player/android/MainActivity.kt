@@ -199,6 +199,9 @@ private fun VenxApp(session: PlayerSession) {
     val bar by session.playerBar.collectAsState()
     val player by session.playerScreen.collectAsState()
     val playlists by session.playlists.collectAsState()
+    val favourites by session.favourites.collectAsState()
+    val favouritesOnly by session.showingFavourites.collectAsState()
+    val favouriteCount by session.favouriteCount.collectAsState()
 
     // Lyrics sit above the player, opened from it: closing them goes back to it.
     if (showLyrics) {
@@ -288,5 +291,10 @@ private fun VenxApp(session: PlayerSession) {
         onQueryChange = session::onQueryChange,
         onOpenPlayer = { showPlayer = true },
         onOpenPlaylists = { showPlaylists = true },
+        favourites = favourites.mapTo(HashSet()) { it.value },
+        favouritesOnly = favouritesOnly,
+        favouriteCount = favouriteCount,
+        onToggleFavourites = session::onToggleFavouritesFilter,
+        onToggleFavourite = session::onToggleFavourite,
     )
 }

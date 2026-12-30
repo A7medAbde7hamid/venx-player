@@ -85,14 +85,40 @@ class PlayerSession(
         }
     }
 
+    /** Bumped after every toggle, for the same reason the playlist counter exists. */
+    private val favouritesVersion = MutableStateFlow(0)
+
+    /**
+     * The flagged ids, as the screen's own id type.
+     *
+     * A flow of its own so the library can narrow to it without the screen holding a second copy
+     * of the library.
+     */
+    private val favouriteIds: StateFlow<Set<String>> = favouritesVersion
+        .map { graph.favourites.all().mapTo(HashSet()) { id -> id.raw } }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    /** Whether the library is showing favourites only. */
+    private val favouritesOnly = MutableStateFlow(false)
+
     /** The rows the library screen lists, in scan order. */
     val tracks: List<UiTrack> get() = uiTracks.value
+
+    /**
+     * The library, narrowed to the favourites when the chip is on.
+     *
+     * The chip filters the list rather than replacing it: a search typed while the chip is on
+     * searches the favourites, which is what the two controls on one screen mean together.
+     */
+    private val filteredRows = combine(uiTracks, favouriteIds, favouritesOnly) { tracks, flagged, only ->
+        if (only) tracks.filter { it.id.value in flagged } else tracks
+    }
 
     /**
      * The rows the library shows: all of them, or the ones the query matches, in the search's
      * own order. The scan's order is the library's order; a search's order is the search's.
      */
-    private val visible = combine(uiTracks, uiTracksById, index, query) { tracks, byId, search, q ->
+    private val visible = combine(filteredRows, uiTracksById, index, query) { tracks, byId, search, q ->
         if (q.isBlank()) {
             tracks
         } else {
@@ -418,13 +444,21 @@ class PlayerSession(
 
     // ---- Favourites ------------------------------------------------------------------------
 
-    /** Bumped after every toggle, for the same reason the playlist counter exists. */
-    private val favouritesVersion = MutableStateFlow(0)
-
     /** The flagged tracks, as the screen's own ids. A set: the list's order comes from the library. */
-    val favourites: StateFlow<Set<UiTrackId>> = favouritesVersion
-        .map { graph.favourites.all().mapTo(HashSet()) { id -> UiTrackId(id.raw) } }
+    val favourites: StateFlow<Set<UiTrackId>> = favouriteIds
+        .map { ids -> ids.mapTo(HashSet()) { UiTrackId(it) } }
         .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    fun onToggleFavouritesFilter() {
+        favouritesOnly.value = !favouritesOnly.value
+    }
+
+    /** How many tracks are flagged, for the chip's count. */
+    val favouriteCount: StateFlow<Int> = favouriteIds
+        .map { it.size }
+        .stateIn(scope, SharingStarted.Eagerly, 0)
+
+    val showingFavourites: StateFlow<Boolean> = favouritesOnly
 
     fun onToggleFavourite(track: UiTrack) {
         scope.launch {

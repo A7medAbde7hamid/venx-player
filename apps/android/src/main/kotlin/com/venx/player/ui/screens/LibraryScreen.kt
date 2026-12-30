@@ -1,6 +1,8 @@
 package com.venx.player.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -18,8 +20,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.venx.player.ui.model.Track
+import com.venx.player.android.R
 import com.venx.player.ui.components.EmptyState
 import com.venx.player.ui.components.PlayerBar
 import com.venx.player.ui.components.ScanProgress
@@ -32,12 +37,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Favorite
 import com.venx.player.ui.state.GroupRow
 import com.venx.player.ui.state.LibraryTab
 import com.venx.player.ui.state.countOf
 import com.venx.player.ui.theme.VenxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.getValue
@@ -67,6 +74,11 @@ fun LibraryScreen(
     onOpenPlayer: () -> Unit = {},
     onTabChange: (LibraryTab) -> Unit = {},
     onOpenPlaylists: () -> Unit = {},
+    favourites: Set<String> = emptySet(),
+    favouritesOnly: Boolean = false,
+    favouriteCount: Int = 0,
+    onToggleFavourites: () -> Unit = {},
+    onToggleFavourite: (Track) -> Unit = {},
 ) {
     val c = Venx.colors
     var openGroup by remember { mutableStateOf<GroupRow?>(null) }
@@ -147,6 +159,11 @@ fun LibraryScreen(
                 LibraryTabs(tab = tab, onTabChange = { openGroup = null; onTabChange(it) })
                 if (tab == LibraryTab.SONGS) {
                     SearchField(value = state.query, onValueChange = onQueryChange)
+                    FavouritesChip(
+                        count = favouriteCount,
+                        selected = favouritesOnly,
+                        onClick = onToggleFavourites,
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
                 val groups = groupings[tab].orEmpty()
@@ -168,6 +185,8 @@ fun LibraryScreen(
                                 isCurrent = track.id == state.currentTrackId,
                                 isPlaying = state.playing,
                                 onClick = { onPlay(track) },
+                                favourite = track.id.value in favourites,
+                                onToggleFavourite = { onToggleFavourite(track) },
                             )
                         }
                     }
@@ -185,6 +204,8 @@ fun LibraryScreen(
                                 isCurrent = track.id == state.currentTrackId,
                                 isPlaying = state.playing,
                                 onClick = { onPlay(track) },
+                                favourite = track.id.value in favourites,
+                                onToggleFavourite = { onToggleFavourite(track) },
                             )
                         }
                     }
@@ -241,6 +262,46 @@ private fun LibraryTabs(tab: LibraryTab, onTabChange: (LibraryTab) -> Unit) {
                 modifier = Modifier
                     .clickable { onTabChange(value) }
                     .padding(vertical = 8.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The favourites filter, with its count.
+ *
+ * A chip rather than a tab because it narrows the list the person is already looking at: the
+ * count is how many of those rows are flagged, and turning it off puts the list back rather than
+ * moving them somewhere else.
+ */
+@Composable
+private fun FavouritesChip(count: Int, selected: Boolean, onClick: () -> Unit) {
+    val c = Venx.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+    ) {
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (selected) c.accent else c.surface2)
+                .border(1.dp, if (selected) c.accent else c.line, RoundedCornerShape(50))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Rounded.Favorite,
+                contentDescription = null,
+                tint = if (selected) c.onAccent else c.textMuted,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = if (count > 0) "${stringResource(R.string.library_favourites)} · $count" else stringResource(R.string.library_favourites),
+                style = Venx.type.caption,
+                color = if (selected) c.onAccent else c.textMuted,
             )
         }
     }

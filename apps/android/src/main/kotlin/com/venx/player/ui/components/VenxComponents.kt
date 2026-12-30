@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -62,11 +64,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.venx.player.android.ArtworkLoader
 import com.venx.player.ui.model.Track
 import com.venx.player.ui.formatTime
+import com.venx.player.android.R
 import com.venx.player.ui.theme.Venx
 import com.venx.player.ui.theme.VenxArtwork
 import com.venx.player.ui.theme.VenxRadius
@@ -193,6 +197,8 @@ fun TrackRow(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
     onClick: () -> Unit = {},
+    favourite: Boolean = false,
+    onToggleFavourite: (() -> Unit)? = null,
 ) {
     val c = Venx.colors
     val t = Venx.type
@@ -233,6 +239,21 @@ fun TrackRow(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(10.dp))
+            }
+            // The heart sits before the duration, on the rows that carry one. A row with no
+            // callback has no heart rather than a disabled one: a control that cannot act is
+            // noise in a list of hundreds.
+            if (onToggleFavourite != null) {
+                IconButton(onClick = onToggleFavourite, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        imageVector = if (favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = stringResource(
+                            if (favourite) R.string.favourites_remove else R.string.favourites_add,
+                        ),
+                        tint = if (favourite) c.accent else c.textMuted,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
             // A gap before the duration, so a long title ellipsises clear of it. Without it the
             // title column runs right up to the duration and a long title's ellipsis lands against

@@ -6,6 +6,9 @@
     <!-- Playlists. Every word a person reads on this surface is here rather than inside the
          composable, because the Arabic translation lands as one batch once the copy settles and a
          string that is still in the code cannot be translated at all. -->
+    <string name="library_favourites">Favourites</string>
+    <string name="favourites_add">Add to favourites</string>
+    <string name="favourites_remove">Remove from favourites</string>
     <string name="playlists_title">Playlists</string>
     <string name="playlists_back">Back</string>
     <string name="playlists_empty_headline">No playlists yet</string>
