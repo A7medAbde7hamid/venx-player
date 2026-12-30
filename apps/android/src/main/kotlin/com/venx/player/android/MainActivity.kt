@@ -34,11 +34,16 @@ import com.venx.player.ui.state.LibraryTab
 import com.venx.player.ui.screens.PermissionScreen
 import com.venx.player.ui.screens.PlayerScreen
 import com.venx.player.ui.screens.PlaylistsScreen
+import com.venx.player.ui.screens.SettingsScreen
 import com.venx.player.ui.screens.LyricsScreen
 import com.venx.player.ui.screens.QueueScreen
 import com.venx.player.ui.state.PermissionUiState
 import com.venx.player.ui.state.PlaylistUiState
 import com.venx.player.ui.theme.VenxTheme
+import com.venx.player.ui.theme.VenxThemeMode
+import com.venx.player.ui.theme.venxPaletteFor
+import com.venx.player.model.LanguageChoice
+import com.venx.player.model.ThemeChoice
 
 /**
  * The app: Abdelfattah's screens, the real player behind them.
@@ -89,12 +94,23 @@ class MainActivity : ComponentActivity() {
         ).buildAsync()
 
         setContent {
+            // The palette comes from the person's choice, and follows the phone until they make
+            // one. It is read here, above the first composition, because a theme is what every
+            // screen below draws from.
+            val chosen by session.settings.collectAsState()
+            val mode = when (chosen.theme) {
+                ThemeChoice.INK -> VenxThemeMode.Ink
+                ThemeChoice.PORCELAIN -> VenxThemeMode.Porcelain
+                ThemeChoice.AMOLED -> VenxThemeMode.Amoled
+                ThemeChoice.SYSTEM ->
+                    if (isSystemInDarkTheme()) VenxThemeMode.Ink else VenxThemeMode.Porcelain
+            }
             VenxTheme(
-                darkTheme = isSystemInDarkTheme(),
+                palette = venxPaletteFor(mode),
                 displayFont = displayFont,
                 bodyFont = bodyFont,
             ) {
-                VenxApp(session)
+                VenxApp(session, chosen)
             }
         }
     }
@@ -125,7 +141,7 @@ private fun hasAudioPermission(context: android.content.Context): Boolean =
     ContextCompat.checkSelfPermission(context, audioPermission()) == PackageManager.PERMISSION_GRANTED
 
 @Composable
-private fun VenxApp(session: PlayerSession) {
+private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppSettings) {
     val context = LocalContext.current
 
     var granted by remember { mutableStateOf(hasAudioPermission(context)) }
@@ -134,6 +150,7 @@ private fun VenxApp(session: PlayerSession) {
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var showPlaylists by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
 
     // Both permissions are asked for at the same moment and from the same action, because they
     // are the same request from the person's side: let the app show my music, and let it show me
@@ -219,6 +236,31 @@ private fun VenxApp(session: PlayerSession) {
         return
     }
 
+    // The language choice, applied where the platform allows it: per-app locales exist from
+    // Android 13. Below that the choice is kept and every word stays in English until the
+    // translation lands, which is a limit of the platform rather than of the choice.
+    LaunchedEffect(settings.language) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val manager = context.getSystemService(android.app.LocaleManager::class.java)
+            val tags = when (settings.language) {
+                LanguageChoice.SYSTEM -> android.os.LocaleList.getEmptyLocaleList()
+                LanguageChoice.ENGLISH -> android.os.LocaleList.forLanguageTags("en")
+                LanguageChoice.ARABIC -> android.os.LocaleList.forLanguageTags("ar")
+            }
+            if (manager.applicationLocales != tags) manager.applicationLocales = tags
+        }
+    }
+
+    if (showSettings) {
+        SettingsScreen(
+            settings = settings,
+            onTheme = session::onSetTheme,
+            onLanguage = session::onSetLanguage,
+            onBack = { showSettings = false },
+        )
+        return
+    }
+
     // Playlists sit above the library and below the player: opened from the library's header,
     // closed back to it, and a song started from one opens the player like any other song.
     if (showPlaylists) {
@@ -291,6 +333,7 @@ private fun VenxApp(session: PlayerSession) {
         onQueryChange = session::onQueryChange,
         onOpenPlayer = { showPlayer = true },
         onOpenPlaylists = { showPlaylists = true },
+        onOpenSettings = { showSettings = true },
         favourites = favourites.mapTo(HashSet()) { it.value },
         favouritesOnly = favouritesOnly,
         favouriteCount = favouriteCount,

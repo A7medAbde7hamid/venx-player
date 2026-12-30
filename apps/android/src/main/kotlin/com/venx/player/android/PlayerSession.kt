@@ -445,6 +445,28 @@ class PlayerSession(
             }
         }.stateIn(scope, SharingStarted.Eagerly, PlaylistUiState.Empty)
 
+    // ---- Settings --------------------------------------------------------------------------
+
+    private val settingsVersion = MutableStateFlow(0)
+
+    val settings: StateFlow<com.venx.player.model.AppSettings> = settingsVersion
+        .map { graph.settings.current() }
+        .stateIn(scope, SharingStarted.Eagerly, com.venx.player.model.AppSettings())
+
+    fun onSetTheme(theme: com.venx.player.model.ThemeChoice) {
+        scope.launch {
+            graph.settings.setTheme(theme)
+            settingsVersion.value++
+        }
+    }
+
+    fun onSetLanguage(language: com.venx.player.model.LanguageChoice) {
+        scope.launch {
+            graph.settings.setLanguage(language)
+            settingsVersion.value++
+        }
+    }
+
     // ---- Favourites ------------------------------------------------------------------------
 
     /** The flagged tracks, as the screen's own ids. A set: the list's order comes from the library. */

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -74,6 +75,7 @@ fun LibraryScreen(
     onOpenPlayer: () -> Unit = {},
     onTabChange: (LibraryTab) -> Unit = {},
     onOpenPlaylists: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     favourites: Set<String> = emptySet(),
     favouritesOnly: Boolean = false,
     favouriteCount: Int = 0,
@@ -165,6 +167,13 @@ fun LibraryScreen(
                             Icon(
                                 Icons.Rounded.PlaylistPlay,
                                 contentDescription = "Playlists",
+                                tint = c.textMuted,
+                            )
+                        }
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(
+                                Icons.Rounded.Settings,
+                                contentDescription = stringResource(R.string.settings_open),
                                 tint = c.textMuted,
                             )
                         }

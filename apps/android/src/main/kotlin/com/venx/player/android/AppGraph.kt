@@ -4,6 +4,8 @@ import android.content.Context
 import com.venx.player.data.FavouritesBook
 import com.venx.player.data.FileFavouritesStore
 import com.venx.player.data.FilePlaylistStore
+import com.venx.player.data.FileSettingsStore
+import com.venx.player.data.SettingsBook
 import com.venx.player.data.PlaylistBook
 import com.venx.player.model.QueueState
 import com.venx.player.model.Track
@@ -258,6 +260,16 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
         store = FileFavouritesStore(File(context.filesDir, "favourites.txt")),
     )
 
+    /**
+     * The person's two choices about how the app looks and speaks.
+     *
+     * Read before the first composition - the palette is chosen above it - so it is restored in
+     * [start] with the rest of the app's state rather than when a screen asks.
+     */
+    val settings: SettingsBook = SettingsBook(
+        store = FileSettingsStore(File(context.filesDir, "settings.txt")),
+    )
+
     val playlists: PlaylistBook = PlaylistBook(
         store = FilePlaylistStore(File(context.filesDir, "playlists.txt")),
         now = { System.currentTimeMillis() },
@@ -271,6 +283,7 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
         // filled a moment later would look like the playlists had been lost and found.
         playlists.restore()
         favourites.restore()
+        settings.restore()
     }
 
     fun stop() {

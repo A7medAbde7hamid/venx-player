@@ -6,6 +6,20 @@
     <!-- Playlists. Every word a person reads on this surface is here rather than inside the
          composable, because the Arabic translation lands as one batch once the copy settles and a
          string that is still in the code cannot be translated at all. -->
+    <!-- Settings: the two choices that change every other screen. -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_selected">Selected</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme_system">Follow the phone</string>
+    <string name="settings_theme_ink">Ink</string>
+    <string name="settings_theme_porcelain">Porcelain</string>
+    <string name="settings_theme_amoled">AMOLED</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">Follow the phone</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_arabic">العربية</string>
+    <string name="settings_open">Settings</string>
     <string name="library_favourites">Favourites</string>
     <string name="library_no_favourites_headline">No favourites yet</string>
     <string name="library_no_favourites_sentence">Tap the heart beside a song and it appears here, in library order.</string>
