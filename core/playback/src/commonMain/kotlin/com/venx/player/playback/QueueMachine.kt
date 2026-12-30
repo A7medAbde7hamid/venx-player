@@ -541,9 +541,12 @@ class QueueMachine(
             oldCurrent > at -> oldCurrent - 1
             else -> oldCurrent
         }
-        // The row that is current changed identity when the removed row was the current
-        // one, even though the index number may be the same: the track behind it is not.
-        val rowChanged = newQueue.isNotEmpty() && (oldCurrent == at || newCurrent != oldCurrent)
+        // The row that is playing is identified by the row, not by its index. Removing a row
+        // above the playhead moves the index and nothing else: the same track is still playing, so
+        // there is nothing to prepare, no generation to mint and no reason to restart the song.
+        // Only removing the playing row itself changes what is playing - and then the row that
+        // takes its place becomes current, which is AC-16.
+        val rowChanged = newQueue.isNotEmpty() && oldCurrent == at
         if (rowChanged) mint()
         val order = PlaybackOrder(newOrder)
         commit(

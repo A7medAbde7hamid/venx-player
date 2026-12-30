@@ -996,6 +996,31 @@ class QueueMachineTest {
         assertEquals("its row index moved down with it", 1, machine.state.value.index.value)
     }
 
+    /**
+     * The case the old R12 test was missing: a row removed above the playhead must not restart
+     * the song.
+     *
+     * A reorder above the playhead already leaves the song alone (that is what `Move` promises),
+     * and a delete above it used to do the opposite - mint a generation and reset the position -
+     * for the same index shift. Two commands that disagree about whether an index change is a
+     * reason to interrupt a song is a difference nobody could explain later.
+     */
+    @Test
+    fun r12_removingARowAboveThePlayheadDoesNotRestartTheSong() {
+        val machine = machineOf(listOf("a", "b", "c", "d"), firstRow = 2)
+        machine.play()
+        machine.onEngineEvent(EngineEvent.Position(PositionMs(45_000)))
+        val generationBefore = machine.generation
+
+        assertTrue(ok(machine.remove(QueueIndex(0), QueueOrigin.App)))
+
+        assertEquals("the same row is still playing", TrackId("c"), machine.state.value.current)
+        assertEquals("its index moved down with it", 1, machine.state.value.index.value)
+        assertEquals("no generation was minted for a row that did not change", generationBefore, machine.generation)
+        assertEquals("and the song did not restart", PositionMs(45_000), machine.position)
+        assertTrue(machine.state.value.playing)
+    }
+
     @Test
     fun r12_thePlayOrderNeverNamesARowThatIsGone() {
         // C3 finding 1: a recorded order outlived the queue it described. The order here
