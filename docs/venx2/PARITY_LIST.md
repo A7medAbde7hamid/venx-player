@@ -69,8 +69,10 @@
 |---|---|---|---|---|
 | Favourites, tracks | yes | a flag in the model, no column, no UI | **planned** | medium: a column, a toggle, a filter, a chip |
 | Favourites, albums | no | no | **not worth doing** | a second flag and a second screen for a weaker version of the same thing |
-| Playlists: create, rename, add, reorder, delete | yes | tables only | **planned** | the largest planned item, and the one he will look for first |
+| Playlists: create, rename, add, reorder, delete | yes | the rules and the store are in; no screen yet | **planned** | the largest planned item, and the one he will look for first. Note 1 |
 | Playlist import, .m3u and .m3u8 | yes, four formats | no | **planned** | two formats, not four |
+
+**Note 1, on duplicates.** The old app silently dropped a track that was already in the playlist: the corpus case `playlist-ops`, step "add t1 again", leaves the list unchanged. That is the composite key at work, and both the behaviour spec F-08b and the traceability matrix call it a defect rather than a behaviour: in 2.0 the track is added again as a new entry, both copies play independently, and a removal takes exactly one of them. The corpus still records the old result and its runner does not yet assert the order, so this divergence is a decision on record, not a bug to be rediscovered in six weeks.
 
 ## 5. Settings and appearance
 
