@@ -1,13 +1,16 @@
 package com.venx.player.android
 
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import com.venx.player.ui.screens.LyricsScreen
 import com.venx.player.ui.state.LyricsUiState
 import com.venx.player.ui.theme.VenxTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -94,6 +97,44 @@ class LyricsScreenFrameTest {
         compose.onNodeWithContentDescription("Show the lyrics earlier").assertIsDisplayed()
         compose.onNodeWithContentDescription("Show the lyrics later").assertIsDisplayed()
         Frames.capture("22-lyrics-timing.png")
+    }
+
+    /**
+     * The reset arriving must not move the controls: a person tapping the plus twice in a row taps
+     * the same pixel twice, and the second tap has to land on the plus.
+     *
+     * Without a reserved slot the reset's own width would push both step controls a reset to the
+     * left on the first nudge of a session, so the second tap would land on the reset and wipe the
+     * adjustment the person had just made. This fails with that layout and passes with the slot
+     * kept.
+     */
+    @Test
+    fun theFirstNudgeDoesNotMoveTheStepControls() {
+        val offset = mutableStateOf(0L)
+        compose.activity.setContent {
+            VenxTheme(darkTheme = true) {
+                LyricsScreen(
+                    state = LyricsUiState.Lines(
+                        title = "Dernière danse (Radio Edit)",
+                        lines = lines,
+                        starts = starts,
+                        synced = true,
+                    ),
+                    positionMs = 2_500L,
+                    offsetMs = offset.value,
+                )
+            }
+        }
+        compose.waitForIdle()
+        val before = compose.onNodeWithContentDescription("Show the lyrics later").getBoundsInRoot()
+
+        compose.runOnUiThread { offset.value = 800L }
+        compose.waitForIdle()
+        val after = compose.onNodeWithContentDescription("Show the lyrics later").getBoundsInRoot()
+
+        assertEquals(before.left.value, after.left.value, 0.5f)
+        assertEquals(before.top.value, after.top.value, 0.5f)
+        compose.onNodeWithText("Reset").assertIsDisplayed()
     }
 
     /**

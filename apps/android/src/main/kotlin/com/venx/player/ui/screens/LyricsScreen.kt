@@ -27,6 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -60,7 +62,9 @@ import com.venx.player.ui.theme.Venx
  * looking at the words at the time. Quiet when nobody has touched it: the value is there to be
  * read, and the reset only appears once there is something to reset - so a nudge that went the
  * wrong way is one tap from gone, and a person can see that the value is not zero without
- * listening for it.
+ * listening for it. The reset keeps its place in the row even when there is nothing to reset, so
+ * the first nudge of a session does not slide the two step controls sideways under the finger
+ * that is about to tap again.
  */
 @Composable
 private fun LyricsTimingBar(
@@ -94,16 +98,22 @@ private fun LyricsTimingBar(
         TimingStep(label = "+", description = "Show the lyrics later", enabled = offsetMs < MAX_LYRICS_OFFSET_MS) {
             onNudge(LYRICS_OFFSET_STEP_MS)
         }
-        if (offsetMs != 0L) {
-            Text(
-                text = "Reset",
-                style = Venx.type.caption,
-                color = c.textMuted,
-                modifier = Modifier
-                    .clickable(onClick = onReset)
-                    .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-            )
-        }
+        val hasOffset = offsetMs != 0L
+        Text(
+            text = "Reset",
+            style = Venx.type.caption,
+            color = c.textMuted,
+            modifier = Modifier
+                .alpha(if (hasOffset) 1f else 0f)
+                .then(
+                    if (hasOffset) {
+                        Modifier.clickable(onClick = onReset)
+                    } else {
+                        Modifier.clearAndSetSemantics { }
+                    }
+                )
+                .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        )
     }
 }
 
