@@ -123,10 +123,14 @@ fun PlaylistsScreen(
             is PlaylistUiState.Open -> {
                 ScreenHeader(
                     title = state.name,
+                    // The playlist's own size, entries that have gone included: a header that
+                    // says "3 songs" above a line saying one of them is missing would be two
+                    // different counts on one screen, and the person would have to work out
+                    // which one to believe.
                     subtitle = pluralStringResource(
                         R.plurals.playlists_song_count,
-                        state.tracks.size,
-                        state.tracks.size,
+                        state.tracks.size + state.missing,
+                        state.tracks.size + state.missing,
                     ),
                     trailing = {
                         IconButton(onClick = onBack) {
