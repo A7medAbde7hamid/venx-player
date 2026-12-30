@@ -29,6 +29,37 @@ enum class LibrarySort {
 }
 
 /**
+ * Which block a title belongs to: the Arabic one first, then everything else.
+ *
+ * Arabic leads because that is the library's first language and the reader's; a list whose most
+ * read part is at the top is a list that opens where the eye already goes. Everything that is not
+ * Arabic - Latin letters, digits, punctuation - shares the second block rather than getting a
+ * third: a title beginning with "3" or "(" has no alphabet of its own, and a third block for it
+ * would be a rule nobody could predict.
+ */
+fun librarySortBlock(text: String): Int = if (startsWithArabic(text)) 0 else 1
+
+private fun startsWithArabic(text: String): Boolean {
+    val first = text.firstOrNull { !it.isWhitespace() } ?: return false
+    val code = first.code
+    return code in 0x0600..0x06FF || // Arabic
+        code in 0x0750..0x077F || // Arabic Supplement
+        code in 0x08A0..0x08FF || // Arabic Extended-A
+        code in 0xFB50..0xFDFF || // Arabic Presentation Forms-A
+        code in 0xFE70..0xFEFF // Arabic Presentation Forms-B
+}
+
+/**
+ * The key a sort compares: the block first, then the collated text.
+ *
+ * The block is a character below anything a collator produces, so the two blocks never interleave
+ * however the text inside them compares. [collate] is the platform's collator on a device and the
+ * folded text in a test.
+ */
+fun librarySortKey(text: String, collate: (String) -> String): String =
+    librarySortBlock(text).toChar().toString() + collate(text)
+
+/**
  * The library, in the order asked for.
  *
  * Text is compared through [textKey], which the caller supplies. Two reasons it is a parameter
@@ -43,16 +74,20 @@ enum class LibrarySort {
  *
  * What neither the fold nor the platform collator does, measured rather than assumed: interleave
  * the two scripts. A collator for Arabic still puts every Latin title before every Arabic one,
- * because script order is part of the collation rules. Making Arabic and Latin sit in one
- * alphabet is a product decision - Arabic first, or Arabic transliterated under its Latin letter -
- * and it is not taken here.
+ * because script order is part of the collation rules. So the two blocks are ordered here, before
+ * the collation runs - [librarySortKey] - and this is a decision rather than a limitation: an
+ * Arabic reader scanning his own library looks at the top of the list first, and transliterating
+ * would file "بطة" under B where no Arabic reader would look for it.
  *
  * The tie-break is the title, then the id, so the order is total: two tracks by the same artist
  * never swap places between launches, which is what makes a list feel stable rather than shuffled.
  */
 fun List<Track>.sortedForLibrary(
     sort: LibrarySort,
-    textKey: (String) -> String = { ArabicNormaliser.normalise(it.lowercase()) },
+    textKey: (String) -> String = { text ->
+        // The default: the same two blocks, with the fold standing in for the platform collator.
+        librarySortKey(text) { ArabicNormaliser.normalise(it.lowercase()) }
+    },
 ): List<Track> {
     val byTitle = compareBy<Track> { textKey(it.title) }
     val comparator: Comparator<Track> = when (sort) {

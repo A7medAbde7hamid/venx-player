@@ -70,9 +70,54 @@ class SortTest {
             track("5", "بطة"),
         )
         assertEquals(
+            "inside a block the collator orders; across blocks it does not, which is why the block is in the key",
             listOf("aaa", "zzz", "أغنية", "اغنيه", "بطة"),
             rows.sortedForLibrary(LibrarySort.TITLE, key).map { it.title },
         )
+    }
+
+    /**
+     * The decision: Arabic first, then everything else, each collated inside itself.
+     *
+     * Written as a test because it is a rule and not an accident of the platform - an Arabic
+     * reader scanning his own library looks at the top of the list first.
+     */
+    @Test
+    fun arabicTitlesLeadTheListAndLatinFollows() {
+        val rows = listOf(
+            track("1", "zzz"),
+            track("2", "بطة"),
+            track("3", "aaa"),
+            track("4", "أغنية"),
+        )
+        assertEquals(
+            listOf("أغنية", "بطة", "aaa", "zzz"),
+            rows.sortedForLibrary(LibrarySort.TITLE).map { it.title },
+        )
+    }
+
+    @Test
+    fun aTitleBeginningWithADigitOrASymbolSitsInTheSecondBlockRatherThanAThird() {
+        val rows = listOf(
+            track("1", "3 am"),
+            track("2", "بطة"),
+            track("3", "(untitled)"),
+            track("4", "zzz"),
+        )
+        // Arabic first; then the second block, where a digit and a bracket are not alphabets of
+        // their own and sort among the Latin titles rather than in a block nobody could predict.
+        assertEquals(
+            listOf("بطة", "(untitled)", "3 am", "zzz"),
+            rows.sortedForLibrary(LibrarySort.TITLE).map { it.title },
+        )
+    }
+
+    @Test
+    fun theBlocksDoNotDisturbTheTotalOrder() {
+        // Two Arabic rows with the same title: the id still decides, in both directions.
+        val rows = listOf(track("b", "بطة"), track("a", "بطة"))
+        assertEquals(listOf("a", "b"), rows.sortedForLibrary(LibrarySort.TITLE).map { it.id.raw })
+        assertEquals(listOf("a", "b"), rows.reversed().sortedForLibrary(LibrarySort.TITLE).map { it.id.raw })
     }
 
     @Test

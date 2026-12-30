@@ -15,8 +15,9 @@ import java.util.Locale
  * The locale is Arabic because that is the app's second language and the library's first: the
  * rules it applies are the ones an Arabic reader expects inside the Arabic rows. What it does not
  * do, measured rather than assumed, is put Arabic and Latin in one alphabet: script order is part
- * of the collation rules, so every Latin title still sorts before every Arabic one. Making the two
- * scripts interleave is a product decision and it is not taken here.
+ * of the collation rules, so on its own every Latin title sorts before every Arabic one. The two
+ * blocks are therefore ordered before the collation runs, in `librarySortKey` - Arabic first, then
+ * everything else - and this class is only the inside of a block.
  */
 object CollationKeys {
 

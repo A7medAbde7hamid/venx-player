@@ -5,6 +5,7 @@ import com.venx.player.model.LibraryIndex
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.LibrarySort
+import com.venx.player.model.librarySortKey
 import com.venx.player.model.sortedForLibrary
 import com.venx.player.model.RepeatMode
 import com.venx.player.model.Track
@@ -104,7 +105,9 @@ class PlayerSession(
             // would otherwise build a few thousand collation keys on every sort.
             val keys = HashMap<String, String>()
             combine(rows, sortVersion) { list, sort ->
-                list.sortedForLibrary(sort) { text -> keys.getOrPut(text) { CollationKeys.of(text) } }
+                list.sortedForLibrary(sort) { text ->
+                    keys.getOrPut(text) { librarySortKey(text) { CollationKeys.of(it) } }
+                }
             }
                 .collect { sorted ->
                     val projected = sorted.map { it.toUiTrack() }
@@ -393,7 +396,9 @@ class PlayerSession(
     fun play(track: UiTrack) {
         // The same ordering the screen is showing, so the queue starts at the row that was
         // tapped rather than at that row's position in the scan's own order.
-        val queue = rows.value.sortedForLibrary(sortVersion.value) { CollationKeys.of(it) }
+        val queue = rows.value.sortedForLibrary(sortVersion.value) { text ->
+            librarySortKey(text) { CollationKeys.of(it) }
+        }
         val index = queue.indexOfFirst { it.id.raw == track.id.value }
         if (index < 0) return
         scope.launch {
