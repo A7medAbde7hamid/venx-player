@@ -28,6 +28,7 @@ class FileSettingsStore(private val file: File) : SettingsStore {
             buildString {
                 append("theme\t").append(settings.theme.name).append('\n')
                 append("language\t").append(settings.language.name).append('\n')
+                append("motion\t").append(if (settings.reduceMotion) "REDUCED" else "FULL").append('\n')
             },
         )
         Unit
@@ -37,6 +38,7 @@ class FileSettingsStore(private val file: File) : SettingsStore {
         if (!file.isFile) return@withContext AppSettings()
         var theme = ThemeChoice.SYSTEM
         var language = LanguageChoice.SYSTEM
+        var reduceMotion = false
         for (line in file.readLines()) {
             if (line.isBlank()) continue
             val parts = line.split('\t')
@@ -44,9 +46,10 @@ class FileSettingsStore(private val file: File) : SettingsStore {
             when (parts[0]) {
                 "theme" -> theme = ThemeChoice.entries.firstOrNull { it.name == value } ?: ThemeChoice.SYSTEM
                 "language" -> language = LanguageChoice.entries.firstOrNull { it.name == value } ?: LanguageChoice.SYSTEM
+                "motion" -> reduceMotion = value == "REDUCED"
             }
         }
-        AppSettings(theme = theme, language = language)
+        AppSettings(theme = theme, language = language, reduceMotion = reduceMotion)
     }
 }
 
@@ -75,6 +78,11 @@ class SettingsBook(private val store: SettingsStore) {
     suspend fun setLanguage(language: LanguageChoice) {
         if (language == settings.language) return
         commit(settings.copy(language = language))
+    }
+
+    suspend fun setReduceMotion(reduced: Boolean) {
+        if (reduced == settings.reduceMotion) return
+        commit(settings.copy(reduceMotion = reduced))
     }
 
     private suspend fun commit(next: AppSettings) {

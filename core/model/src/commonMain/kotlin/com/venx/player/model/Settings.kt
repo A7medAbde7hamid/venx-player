@@ -11,6 +11,12 @@ package com.venx.player.model
 data class AppSettings(
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     val language: LanguageChoice = LanguageChoice.SYSTEM,
+    /**
+     * Motion off means the screens jump rather than glide. It is one flag the screens read, and
+     * today it governs exactly one animation - the lyrics list following the sung line - because
+     * that is the only motion the app has.
+     */
+    val reduceMotion: Boolean = false,
 )
 
 /** Follow the phone, or pick one of the three palettes the app ships. */

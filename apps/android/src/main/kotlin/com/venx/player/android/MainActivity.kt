@@ -35,6 +35,7 @@ import com.venx.player.ui.screens.PermissionScreen
 import com.venx.player.ui.screens.PlayerScreen
 import com.venx.player.ui.screens.PlaylistsScreen
 import com.venx.player.ui.screens.SettingsScreen
+import com.venx.player.ui.settings.offeredLanguages
 import com.venx.player.ui.screens.LyricsScreen
 import com.venx.player.ui.screens.QueueScreen
 import com.venx.player.ui.state.PermissionUiState
@@ -227,6 +228,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             positionMs = playhead.value,
             folderLost = lyricsFolder is LyricsFolder.Grant.Lost,
             offsetMs = lyricsOffset,
+            reduceMotion = settings.reduceMotion,
             onSeek = session::seekTo,
             onChooseFolder = { folderLauncher.launch(null) },
             onNudgeTiming = session::nudgeLyricsTiming,
@@ -254,8 +256,12 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     if (showSettings) {
         SettingsScreen(
             settings = settings,
+            // Derived from what this build can actually show, so a language without strings is
+            // not offered at all rather than offered and ignored.
+            languages = offeredLanguages(context),
             onTheme = session::onSetTheme,
             onLanguage = session::onSetLanguage,
+            onReduceMotion = session::onSetReduceMotion,
             onBack = { showSettings = false },
         )
         return

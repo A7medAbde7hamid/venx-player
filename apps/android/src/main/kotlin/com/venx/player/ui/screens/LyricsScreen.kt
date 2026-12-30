@@ -152,6 +152,7 @@ fun LyricsScreen(
     positionMs: Long = 0L,
     folderLost: Boolean = false,
     offsetMs: Long = 0L,
+    reduceMotion: Boolean = false,
     onSeek: (Long) -> Unit = {},
     onChooseFolder: () -> Unit = {},
     onNudgeTiming: (Long) -> Unit = {},
@@ -238,7 +239,12 @@ fun LyricsScreen(
                 // Keep the line being sung in view, without stealing the scroll from someone who
                 // is reading ahead: only when it actually changes.
                 LaunchedEffect(current) {
-                    if (current > 2) listState.animateScrollToItem(current - 2)
+                    // The app's only animation, and the one the motion setting governs: with
+                    // motion reduced the list jumps to the line instead of gliding to it.
+                    if (current > 2) {
+                        if (reduceMotion) listState.scrollToItem(current - 2)
+                        else listState.animateScrollToItem(current - 2)
+                    }
                 }
                 LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
                     itemsIndexed(state.lines) { index, line ->

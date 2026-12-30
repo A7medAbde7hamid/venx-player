@@ -467,6 +467,13 @@ class PlayerSession(
         }
     }
 
+    fun onSetReduceMotion(reduced: Boolean) {
+        scope.launch {
+            graph.settings.setReduceMotion(reduced)
+            settingsVersion.value++
+        }
+    }
+
     // ---- Favourites ------------------------------------------------------------------------
 
     /** The flagged tracks, as the screen's own ids. A set: the list's order comes from the library. */

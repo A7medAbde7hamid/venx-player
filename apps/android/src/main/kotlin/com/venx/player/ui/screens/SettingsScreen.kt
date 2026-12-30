@@ -47,8 +47,10 @@ import com.venx.player.ui.theme.VenxSize
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    languages: List<LanguageChoice>,
     onTheme: (ThemeChoice) -> Unit = {},
     onLanguage: (LanguageChoice) -> Unit = {},
+    onReduceMotion: (Boolean) -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(Venx.colors.bg)) {
@@ -88,22 +90,35 @@ fun SettingsScreen(
             )
 
             Spacer(Modifier.height(18.dp))
+            Section(stringResource(R.string.settings_motion))
+            ChoiceRow(
+                label = stringResource(R.string.settings_motion_full),
+                selected = !settings.reduceMotion,
+                onClick = { onReduceMotion(false) },
+            )
+            ChoiceRow(
+                label = stringResource(R.string.settings_motion_reduced),
+                selected = settings.reduceMotion,
+                onClick = { onReduceMotion(true) },
+            )
+
+            Spacer(Modifier.height(18.dp))
+            // Only the languages this build can actually show. A tick beside a language with no
+            // strings is a screen that stays English while claiming otherwise.
             Section(stringResource(R.string.settings_language))
-            ChoiceRow(
-                label = stringResource(R.string.settings_language_system),
-                selected = settings.language == LanguageChoice.SYSTEM,
-                onClick = { onLanguage(LanguageChoice.SYSTEM) },
-            )
-            ChoiceRow(
-                label = stringResource(R.string.settings_language_english),
-                selected = settings.language == LanguageChoice.ENGLISH,
-                onClick = { onLanguage(LanguageChoice.ENGLISH) },
-            )
-            ChoiceRow(
-                label = stringResource(R.string.settings_language_arabic),
-                selected = settings.language == LanguageChoice.ARABIC,
-                onClick = { onLanguage(LanguageChoice.ARABIC) },
-            )
+            for (language in languages) {
+                ChoiceRow(
+                    label = stringResource(
+                        when (language) {
+                            LanguageChoice.SYSTEM -> R.string.settings_language_system
+                            LanguageChoice.ENGLISH -> R.string.settings_language_english
+                            LanguageChoice.ARABIC -> R.string.settings_language_arabic
+                        },
+                    ),
+                    selected = settings.language == language,
+                    onClick = { onLanguage(language) },
+                )
+            }
             Spacer(Modifier.height(28.dp))
         }
     }

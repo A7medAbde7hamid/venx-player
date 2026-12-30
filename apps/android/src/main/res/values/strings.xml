@@ -15,6 +15,9 @@
     <string name="settings_theme_ink">Ink</string>
     <string name="settings_theme_porcelain">Porcelain</string>
     <string name="settings_theme_amoled">AMOLED</string>
+    <string name="settings_motion">Motion</string>
+    <string name="settings_motion_full">Animated</string>
+    <string name="settings_motion_reduced">Reduced</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_system">Follow the phone</string>
     <string name="settings_language_english">English</string>

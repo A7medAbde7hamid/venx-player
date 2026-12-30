@@ -6,6 +6,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ApplicationProvider
+import com.venx.player.ui.settings.offeredLanguages
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import java.util.Locale
 import com.venx.player.model.AppSettings
 import com.venx.player.model.LanguageChoice
 import com.venx.player.model.ThemeChoice
@@ -33,8 +38,12 @@ class SettingsFrameTest {
                 SettingsScreen(
                     settings = AppSettings(
                         theme = ThemeChoice.AMOLED,
-                        language = LanguageChoice.ARABIC,
+                        language = LanguageChoice.ENGLISH,
+                        reduceMotion = true,
                     ),
+                    // What this build can actually show. Arabic is absent because there is no
+                    // values-ar yet, and the screen must not offer a language it cannot speak.
+                    languages = listOf(LanguageChoice.SYSTEM, LanguageChoice.ENGLISH),
                 )
             }
         }
@@ -47,10 +56,35 @@ class SettingsFrameTest {
         for (label in listOf("Ink", "Porcelain", "AMOLED")) {
             compose.onNodeWithText(label).assertIsDisplayed()
         }
-        compose.onNodeWithText("العربية").assertIsDisplayed()
+        // A language with no strings is not offered: the row would be a tick that changes
+        // nothing, and the screen would stay English while claiming otherwise.
+        compose.onNodeWithText("العربية").assertDoesNotExist()
+        compose.onNodeWithText("Reduced").assertIsDisplayed()
         // Two sections, two ticks: a screen that ticked nothing would be a screen that lost the
         // choice, and one that ticked everything would be a screen that lost the question.
         compose.onAllNodesWithContentDescription("Selected").assertCountEquals(2)
         Frames.capture("26-settings.png")
+    }
+
+    /**
+     * The rule that stops a language being offered without its strings.
+     *
+     * The list is derived from the resource locales this build actually packages, so this test is
+     * the other half of that: it says the derivation is the thing being offered. The day
+     * `values-ar` lands, this flips from asserting Arabic is absent to asserting it is there, and
+     * nothing else has to change.
+     */
+    @Test
+    fun theOfferedLanguagesAreTheOnesThisBuildCarries() {
+        val context: android.content.Context = ApplicationProvider.getApplicationContext()
+        val packaged = context.assets.locales.map { Locale.forLanguageTag(it).language }.toSet()
+        val offered = offeredLanguages(context)
+
+        assertTrue("English is the default copy and is always offered", LanguageChoice.ENGLISH in offered)
+        assertEquals(
+            "Arabic is offered exactly when this build carries Arabic strings",
+            "ar" in packaged,
+            LanguageChoice.ARABIC in offered,
+        )
     }
 }
