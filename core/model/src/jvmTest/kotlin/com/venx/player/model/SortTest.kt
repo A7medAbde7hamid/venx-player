@@ -43,21 +43,35 @@ class SortTest {
         assertEquals(listOf("Alpha", "beta", "gamma"), rows.sortedForLibrary(LibrarySort.TITLE).map { it.title })
     }
 
+    /**
+     * What the platform's collator does, measured on the JVM with the same collator the device
+     * uses - and the one thing it does not do, pinned so nobody assumes it does.
+     *
+     * The two spellings of the same Arabic word land together, which character comparison does not
+     * manage ("أ" is not "ا" as a character). The scripts still do not interleave: script order is
+     * part of the collation rules, so every Latin title comes before every Arabic one. That is the
+     * platform's answer, not a mistake in this file; the product decision about interleaving is
+     * named in Sort.kt as not taken.
+     */
     @Test
-    fun arabicRowsSortCorrectlyAmongThemselvesAndAfterTheLatinOnes() {
-        // The fold puts the alef forms, the teh marbuta and the harakat in one place, so the two
-        // spellings of the same word land next to each other. It does not interleave the scripts:
-        // every Arabic letter is above every ASCII letter in code-point order, so "أغنية" comes
-        // after "zzz". That limit is stated in Sort.kt and pinned here rather than assumed away.
+    fun thePlatformCollatorGroupsTheArabicSpellingsAndStillPutsLatinFirst() {
+        val collator = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("ar")).apply {
+            strength = java.text.Collator.PRIMARY
+            decomposition = java.text.Collator.CANONICAL_DECOMPOSITION
+        }
+        val key: (String) -> String = { text ->
+            String(collator.getCollationKey(text).toByteArray(), Charsets.ISO_8859_1)
+        }
         val rows = listOf(
             track("1", "zzz"),
             track("2", "أغنية"),
             track("3", "aaa"),
             track("4", "اغنيه"),
+            track("5", "بطة"),
         )
         assertEquals(
-            listOf("aaa", "zzz", "أغنية", "اغنيه"),
-            rows.sortedForLibrary(LibrarySort.TITLE).map { it.title },
+            listOf("aaa", "zzz", "أغنية", "اغنيه", "بطة"),
+            rows.sortedForLibrary(LibrarySort.TITLE, key).map { it.title },
         )
     }
 

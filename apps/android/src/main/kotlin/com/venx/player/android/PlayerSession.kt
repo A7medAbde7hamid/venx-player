@@ -99,7 +99,13 @@ class PlayerSession(
         // and the queue a row starts all come from this one ordering, so they cannot disagree
         // about which row is where.
         scope.launch {
-            combine(rows, sortVersion) { list, sort -> list.sortedForLibrary(sort) }
+            // The collation key is built once per distinct string and kept, which is the whole
+            // reason sortedForLibrary takes a key function: a few thousand rows sorted by artist
+            // would otherwise build a few thousand collation keys on every sort.
+            val keys = HashMap<String, String>()
+            combine(rows, sortVersion) { list, sort ->
+                list.sortedForLibrary(sort) { text -> keys.getOrPut(text) { CollationKeys.of(text) } }
+            }
                 .collect { sorted ->
                     val projected = sorted.map { it.toUiTrack() }
                     uiTracks.value = projected
@@ -387,7 +393,7 @@ class PlayerSession(
     fun play(track: UiTrack) {
         // The same ordering the screen is showing, so the queue starts at the row that was
         // tapped rather than at that row's position in the scan's own order.
-        val queue = rows.value.sortedForLibrary(sortVersion.value)
+        val queue = rows.value.sortedForLibrary(sortVersion.value) { CollationKeys.of(it) }
         val index = queue.indexOfFirst { it.id.raw == track.id.value }
         if (index < 0) return
         scope.launch {
