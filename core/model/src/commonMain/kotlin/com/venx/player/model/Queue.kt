@@ -20,6 +20,19 @@ data class PlaybackOrder(val rows: List<QueueIndex>) {
 }
 
 /**
+ * A row that was taken out of the queue, kept so it can be put back exactly where it was.
+ *
+ * [index] is the queue row it came from and [orderSlot] its place in the play order, because
+ * putting a row back at the end of a queue somebody ordered by hand is not an undo - it is a
+ * second mistake.
+ */
+data class RemovedRow(
+    val index: QueueIndex,
+    val track: TrackId,
+    val orderSlot: Int,
+)
+
+/**
  * What is true about the queue now. Not a machine: it does not decide what
  * happens next, and the queue algorithm is P1-C5's job in core:playback.
  */
@@ -37,6 +50,12 @@ data class QueueState(
      * through this field.
      */
     val loading: Boolean,
+    /**
+     * The last row taken out of the queue, and where it was. Kept in the queue's own state rather
+     * than in a screen: a person who removes a row and closes the queue must not lose the undo
+     * because the snackbar went with the screen.
+     */
+    val lastRemoved: RemovedRow? = null,
 ) {
     val current: TrackId? get() = queue.getOrNull(index.value)
 

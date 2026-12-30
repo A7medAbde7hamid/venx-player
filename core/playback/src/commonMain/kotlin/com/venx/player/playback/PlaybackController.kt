@@ -215,6 +215,13 @@ class PlaybackController(
         syncLocked()
     }
 
+    /** Puts the last removed row back where it was. */
+    suspend fun undoRemove(): VenxResult<Track?> = door.withLock {
+        val result = machine.undoRemove()
+        syncLocked()
+        result
+    }
+
     suspend fun play(origin: QueueOrigin = QueueOrigin.App) = door.withLock {
         machine.play(origin)
         syncLocked()

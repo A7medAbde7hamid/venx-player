@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -246,7 +247,14 @@ fun LibraryScreen(
                     val sections = remember(state.tracks) { state.tracks.sectionsBy { it.title } }
                     val scope = rememberCoroutineScope()
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                    // End padding the width of the rail: the letters are drawn over the list's
+                    // edge, and a duration under a letter is a column that looks broken for the
+                    // whole length of a real library.
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(end = 18.dp),
+                    ) {
                         items(state.tracks, key = { it.id.value }) { track ->
                             TrackRow(
                                 track = track,

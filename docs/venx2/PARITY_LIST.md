@@ -24,7 +24,7 @@
 | Multi-select and bulk actions | yes | no | **planned** | medium: selection in the screen model, one transaction per action |
 | Add to queue from a row | yes | in | **in** | a long press on a library row: play next, or add to queue. Two commands, because "next" and "later" are different promises. Frame 30 |
 | Missing-file marking and rescan | yes | flag in the schema, no UI | **planned** | small |
-| Undo for delete and remove | yes | no | **planned** | small, and it is the safety net under every destructive action |
+| Undo for delete and remove | yes | in, for the queue | **in** | the queue's own state owns the undo, so it survives closing the screen, and it restores the row to its position and its slot in the play order rather than to the end. Playlist remove and delete are next. Frame 33 |
 | Duplicate detection | yes | no | **planned**, heavy | heavy, and the only item here that can destroy something. It needs a merge policy, a preview and an undo before it may delete anything, or it ships a way to lose music. |
 | Recently played | yes | data kept, no screen | **planned**, cheap | cheap: the data is already kept in `play_stat`; this is a screen over it. |
 | Listening statistics | yes | data kept, no screen | **planned**, cheap | cheap: the same table, the same kind of screen. |

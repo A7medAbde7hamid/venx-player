@@ -111,6 +111,13 @@ sealed interface QueueUiState {
         val playing: Boolean,
         val shuffle: Boolean = false,
         val repeat: com.venx.player.model.RepeatMode = com.venx.player.model.RepeatMode.OFF,
+        /**
+         * The title of the row that was last taken out, when it can be put back.
+         *
+         * It is here because the queue's state owns the undo, not the screen: a person who
+         * removes a row and closes the queue finds the undo still there when they come back.
+         */
+        val undoTitle: String? = null,
     ) : QueueUiState
 }
 

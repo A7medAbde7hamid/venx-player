@@ -10,6 +10,7 @@ import com.venx.player.model.PlaybackSession
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.QueueState
+import com.venx.player.model.RemovedRow
 import com.venx.player.model.RepeatMode
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
@@ -45,6 +46,14 @@ class QueueMachine(
 
     private var stateValue: QueueState = emptyState()
     private var rowTracks: List<Track> = emptyList()
+
+    /**
+     * The Track behind the row the state says was removed last.
+     *
+     * The state carries the row's id and where it was; the track itself is here because the state
+     * is the model's value type and holds ids, and an undo needs the thing that was removed.
+     */
+    private var lastRemovedTrack: Track? = null
     private var positionValue: PositionMs = PositionMs(0)
     private var durationValue: DurationMs = DurationMs(0)
     private var mintedValue: Long = 0
@@ -285,6 +294,20 @@ class QueueMachine(
         return VenxResult.Ok(Unit)
     }
 
+    /**
+     * Puts the last removed row back where it was.
+     *
+     * Refused rather than guessed when there is nothing to put back: a command that silently does
+     * nothing is a button that looks like it worked.
+     */
+    fun undoRemove(): VenxResult<Track?> {
+        if (!gateOpenValue) return refused(ErrorCode.IO, "queue restoring")
+        val removed = stateValue.lastRemoved ?: return refused(ErrorCode.INVALID_ARGUMENT, "nothing to undo")
+        val track = lastRemovedTrack ?: return refused(ErrorCode.INVALID_ARGUMENT, "the removed row is gone")
+        writer.apply(QueueTransition.Restore(removed, track, QueueOrigin.App))
+        return VenxResult.Ok(trackAt(stateValue.index))
+    }
+
     override fun clear(): VenxResult<Unit> = clear(QueueOrigin.App)
 
     fun clear(origin: QueueOrigin): VenxResult<Unit> {
@@ -441,6 +464,7 @@ class QueueMachine(
             is QueueTransition.Speed -> speedValue = transition.rate
             is QueueTransition.Remove -> reduceRemove(transition)
             is QueueTransition.Move -> reduceMove(transition)
+            is QueueTransition.Restore -> reduceRestore(transition)
             is QueueTransition.Clear -> {
                 rowTracks = emptyList()
                 durationValue = DurationMs(0)
@@ -453,6 +477,7 @@ class QueueMachine(
                         orderPosition = OrderPosition(0),
                         playing = false,
                         loading = false,
+                        lastRemoved = null,
                     ),
                     PositionMs(0),
                 )
@@ -503,6 +528,8 @@ class QueueMachine(
         if (at !in stateValue.queue.indices) return stateValue
         val oldQueue = stateValue.queue
         val oldCurrent = stateValue.index.value
+        val removedSlot = stateValue.order.positionOf(QueueIndex(at))?.value ?: at
+        lastRemovedTrack = rowTracks.getOrNull(at)
         val newQueue = oldQueue.filterIndexed { i, _ -> i != at }
         rowTracks = rowTracks.filterIndexed { i, _ -> i != at }
         val newOrder = stateValue.order.rows
@@ -527,6 +554,9 @@ class QueueMachine(
                 orderPosition = order.positionOf(QueueIndex(newCurrent)) ?: OrderPosition(0),
                 playing = if (newQueue.isEmpty()) false else stateValue.playing,
                 loading = false,
+                // The undo is part of the state, so it outlives the screen the removal happened
+                // on: a person who removes a row and closes the queue has not lost the row.
+                lastRemoved = RemovedRow(QueueIndex(at), oldQueue[at], removedSlot),
             ),
             when {
                 newQueue.isEmpty() -> PositionMs(0)
@@ -577,6 +607,44 @@ class QueueMachine(
                 index = QueueIndex(newCurrent),
                 order = order,
                 orderPosition = order.positionOf(QueueIndex(newCurrent)) ?: stateValue.orderPosition,
+            ),
+            positionValue,
+        )
+        return stateValue
+    }
+
+
+    /**
+     * The undo of a remove: the same row, at the same index, at the same place in the play order.
+     *
+     * Every index at or after the restored one shifts up by one, in the queue, in the play order
+     * and in the current row - the exact inverse of what the remove did. The restored row is not
+     * made current: an undo puts the list back, it does not decide what is playing.
+     */
+    private fun reduceRestore(transition: QueueTransition.Restore): QueueState {
+        val at = transition.removed.index.value.coerceIn(0, stateValue.queue.size)
+        val queue = stateValue.queue.toMutableList().apply { add(at, transition.track.id) }
+        val tracks = rowTracks.toMutableList().apply { add(at, transition.track) }
+        rowTracks = tracks
+        val shifted = stateValue.order.rows.map { row ->
+            if (row.value >= at) QueueIndex(row.value + 1) else row
+        }.toMutableList()
+        // The row goes back into the order at the slot it left. If the queue was shuffled since,
+        // the slot is clamped rather than trusted: an undo must not throw.
+        val slot = transition.removed.orderSlot.coerceIn(0, shifted.size)
+        shifted.add(slot, QueueIndex(at))
+        val order = PlaybackOrder(shifted)
+        val current = stateValue.index.value
+        val newCurrent = if (current >= at) current + 1 else current
+        lastRemovedTrack = null
+        commit(
+            stateValue.copy(
+                queue = queue,
+                index = QueueIndex(newCurrent.coerceIn(0, queue.lastIndex)),
+                order = order,
+                orderPosition = order.positionOf(QueueIndex(newCurrent.coerceIn(0, queue.lastIndex)))
+                    ?: stateValue.orderPosition,
+                lastRemoved = null,
             ),
             positionValue,
         )

@@ -202,6 +202,7 @@ class PlayerSession(
                 playing = state.playing,
                 shuffle = state.shuffle,
                 repeat = state.repeat,
+                undoTitle = state.lastRemoved?.let { removed -> byId[UiTrackId(removed.track.raw)]?.title },
             )
         }
     }.stateIn(scope, SharingStarted.Eagerly, QueueUiState.Empty)
@@ -437,6 +438,11 @@ class PlayerSession(
      */
     fun moveQueueRow(from: Int, to: Int) {
         scope.launch { graph.controller.move(QueueIndex(from), QueueIndex(to), APP_UID) }
+    }
+
+    /** Puts the last removed row back where it was. */
+    fun undoRemove() {
+        scope.launch { graph.controller.undoRemove() }
     }
 
     /** R10: shuffle on or off, from the queue screen. */

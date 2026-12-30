@@ -55,6 +55,15 @@ sealed interface QueueTransition {
     data class Remove(val index: QueueIndex, val origin: QueueOrigin) : QueueTransition
 
     /**
+     * The row that was removed, back where it was: the undo of [Remove].
+     *
+     * It carries the row itself, because the machine has already forgotten it by the time this
+     * arrives, and the index and order slot it came from, because "back" has to mean the place it
+     * left rather than the end of the queue.
+     */
+    data class Restore(val removed: com.venx.player.model.RemovedRow, val track: Track, val origin: QueueOrigin) : QueueTransition
+
+    /**
      * Reorder: the row at [from] takes the place of the row at [to], and everything between them
      * shifts by one. A move, not a swap - a swap is the same gesture with a different result for
      * every row it did not name.

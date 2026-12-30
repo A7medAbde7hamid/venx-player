@@ -418,6 +418,26 @@ class ScreenshotTest {
     }
 
     /**
+     * The undo, on screen: the row that was taken out is named under the list, with the one word
+     * that puts it back.
+     *
+     * The frame is the evidence for the half a machine test cannot show - that the undo is offered
+     * at all, in words a person can read, on the screen where the removal happened.
+     */
+    @Test
+    fun theQueueWithAnUndoOffered() {
+        openPlayer()
+        compose.onNodeWithContentDescription("Queue").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+        compose.onNodeWithContentDescription("Remove " + clickTarget + " from the queue").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_200)
+        compose.onNodeWithText("Undo").assertExists()
+        capture("33-queue-undo.png")
+    }
+
+    /**
      * And the honest empty state: a track with no sidecar beside it says so in words, rather than
      * showing a blank page a person cannot read.
      */

@@ -1227,4 +1227,68 @@ class QueueMachineTest {
         assertFalse("adding a row is not pressing play", state.playing)
         assertEquals(QueueIndex(0), state.index)
     }
+    // ---- the undo of a remove ----
+
+    @Test
+    fun undoPutsTheRowBackExactlyWhereItWas() {
+        // The row removed is after the one playing, so the remove itself leaves the playhead and
+        // the position alone: this test is about the undo, not about what a remove does to a song.
+        val machine = machineOf(listOf("a", "b", "c", "d"), firstRow = 0)
+        machine.play()
+        machine.onEngineEvent(EngineEvent.Position(PositionMs(20_000)))
+        val before = machine.state.value
+
+        assertTrue(ok(machine.remove(QueueIndex(2), QueueOrigin.App)))
+        assertTrue("the row that left is remembered", machine.state.value.lastRemoved != null)
+        assertTrue(ok(machine.undoRemove()))
+
+        val after = machine.state.value
+        assertEquals("the queue is what it was", before.queue, after.queue)
+        assertEquals("the play order is what it was", before.order.rows, after.order.rows)
+        assertEquals("the same row is current", before.index, after.index)
+        assertEquals("and nothing restarted", PositionMs(20_000), machine.position)
+        assertNull("the undo is spent once it is used", after.lastRemoved)
+    }
+
+    @Test
+    fun undoSaysNoWhenThereIsNothingToUndo() {
+        val machine = machineOf(listOf("a", "b"), firstRow = 0)
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(machine.undoRemove()))
+    }
+
+    @Test
+    fun theUndoOutlivesTheScreenThatDidTheRemove() {
+        // The state carries the undo, so a queue screen that is closed and reopened still has a
+        // row to put back - the snackbar is not the only thing standing between him and the row.
+        val machine = machineOf(listOf("a", "b", "c"), firstRow = 0)
+        assertTrue(ok(machine.remove(QueueIndex(1), QueueOrigin.App)))
+        val remembered = machine.state.value.lastRemoved
+        assertTrue("the removal is in the state, not in a screen", remembered != null)
+        assertEquals(TrackId("b"), remembered!!.track)
+        assertEquals(QueueIndex(1), remembered.index)
+    }
+
+    @Test
+    fun undoPutsTheRowBackIntoTheShuffledOrderAtItsOwnSlot() {
+        val machine = machineOf(listOf("a", "b", "c", "d"), firstRow = 0)
+        assertTrue(ok(machine.setShuffle(appUid, false, true)))
+        val orderBefore = machine.state.value.order.rows
+        val currentBefore = machine.state.value.current
+
+        assertTrue(ok(machine.remove(QueueIndex(2), QueueOrigin.App)))
+        assertTrue(ok(machine.undoRemove()))
+
+        val after = machine.state.value
+        assertEquals("the permutation is the one it was", orderBefore, after.order.rows)
+        assertEquals("and the same song is playing", currentBefore, after.current)
+    }
+
+    @Test
+    fun clearingTheQueueSpendsTheUndo() {
+        val machine = machineOf(listOf("a", "b"), firstRow = 0)
+        assertTrue(ok(machine.remove(QueueIndex(0), QueueOrigin.App)))
+        assertTrue(ok(machine.clear(QueueOrigin.App)))
+        assertNull("an empty queue has nothing to put back", machine.state.value.lastRemoved)
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(machine.undoRemove()))
+    }
 }
