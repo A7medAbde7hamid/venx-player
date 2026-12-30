@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +66,7 @@ fun LibraryScreen(
     onQueryChange: (String) -> Unit = {},
     onOpenPlayer: () -> Unit = {},
     onTabChange: (LibraryTab) -> Unit = {},
+    onOpenPlaylists: () -> Unit = {},
 ) {
     val c = Venx.colors
     var openGroup by remember { mutableStateOf<GroupRow?>(null) }
@@ -125,7 +127,23 @@ fun LibraryScreen(
                 } else {
                     "${state.tracks.size} of ${countOf(state.librarySize, "track")}"
                 }
-                ScreenHeader(title = "Library", subtitle = subtitle)
+                ScreenHeader(
+                    title = "Library",
+                    subtitle = subtitle,
+                    trailing = {
+                        // The way into playlists. A tab would be more findable, but the tab row is
+                        // a projection of the library's own grouping and a playlist is not a
+                        // grouping of it: it is a list a person made. The header is where the
+                        // things that are not the library belong.
+                        IconButton(onClick = onOpenPlaylists) {
+                            Icon(
+                                Icons.Rounded.PlaylistPlay,
+                                contentDescription = "Playlists",
+                                tint = c.textMuted,
+                            )
+                        }
+                    },
+                )
                 LibraryTabs(tab = tab, onTabChange = { openGroup = null; onTabChange(it) })
                 if (tab == LibraryTab.SONGS) {
                     SearchField(value = state.query, onValueChange = onQueryChange)

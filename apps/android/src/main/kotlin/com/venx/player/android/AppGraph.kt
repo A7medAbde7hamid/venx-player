@@ -1,6 +1,8 @@
 package com.venx.player.android
 
 import android.content.Context
+import com.venx.player.data.FilePlaylistStore
+import com.venx.player.data.PlaylistBook
 import com.venx.player.model.QueueState
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
@@ -235,10 +237,26 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
         false
     }
 
+    /**
+     * The person's playlists.
+     *
+     * A file, for the same two reasons the queue session is one: this app cannot package the
+     * Android SQLite driver, and `playlist_track` references `track(id)`, which needs a library
+     * write path that does not exist yet. [PlaylistStore] is the seam: when that write path
+     * lands, playlists move into the schema and nothing above this line changes.
+     */
+    val playlists: PlaylistBook = PlaylistBook(
+        store = FilePlaylistStore(File(context.filesDir, "playlists.txt")),
+        now = { System.currentTimeMillis() },
+    )
+
     suspend fun start() {
         controller.start()
         controller.restore(store.load() ?: QueueMachine.emptySession())
         persister.start()
+        // Read before the first screen asks: a playlist screen that opened on an empty list and
+        // filled a moment later would look like the playlists had been lost and found.
+        playlists.restore()
     }
 
     fun stop() {

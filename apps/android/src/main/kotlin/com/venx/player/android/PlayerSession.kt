@@ -16,6 +16,8 @@ import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.state.countOf
 import com.venx.player.ui.state.PlaybackError
 import com.venx.player.ui.state.QueueUiState
+import com.venx.player.ui.state.PlaylistRow
+import com.venx.player.ui.state.PlaylistUiState
 import com.venx.player.ui.state.QueueRow
 import com.venx.player.ui.state.PlayerBarState
 import com.venx.player.ui.state.PlayerScreenState
@@ -361,5 +363,117 @@ class PlayerSession(
 
     fun dismissError() {
         lastError.value = null
+    }
+
+    // ---- Playlists -------------------------------------------------------------------------
+
+    /** Which playlist the surface is showing. Null is the list of playlists. */
+    private val openPlaylist = MutableStateFlow<String?>(null)
+
+    /**
+     * Bumped after every playlist change.
+     *
+     * The book keeps the playlists and is not a flow - it is a small file and the operations are
+     * suspend - so the screens watch this instead. One counter for the whole surface is enough
+     * because every change republishes the same two things: the list and, if one is open, its
+     * rows.
+     */
+    private val playlistVersion = MutableStateFlow(0)
+
+    val playlists: StateFlow<PlaylistUiState> =
+        combine(playlistVersion, openPlaylist, uiTracksById) { _, openId, byId ->
+            val all = graph.playlists.all()
+            if (openId == null) {
+                if (all.isEmpty()) {
+                    PlaylistUiState.Empty
+                } else {
+                    PlaylistUiState.Rows(all.map { PlaylistRow(it.id, it.name, it.trackIds.size) })
+                }
+            } else {
+                val playlist = all.firstOrNull { it.id == openId }
+                if (playlist == null) {
+                    // Deleted while it was open, or a stale id from a restored screen: the list
+                    // is the honest answer, not a blank screen with a name on it.
+                    PlaylistUiState.Empty
+                } else {
+                    val tracks = playlist.trackIds.mapNotNull { byId[UiTrackId(it.raw)] }
+                    PlaylistUiState.Open(
+                        id = playlist.id,
+                        name = playlist.name,
+                        tracks = tracks,
+                        missing = playlist.trackIds.size - tracks.size,
+                    )
+                }
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, PlaylistUiState.Empty)
+
+    fun onOpenPlaylist(id: String) {
+        openPlaylist.value = id
+    }
+
+    fun onClosePlaylist() {
+        openPlaylist.value = null
+    }
+
+    /** Creates a playlist and opens it: a new playlist with no rows is a thing to fill, not a name. */
+    fun onCreatePlaylist(name: String) {
+        scope.launch {
+            val created = graph.playlists.create(name) ?: return@launch
+            playlistVersion.value++
+            openPlaylist.value = created.id
+        }
+    }
+
+    fun onRenamePlaylist(id: String, name: String) {
+        scope.launch {
+            if (graph.playlists.rename(id, name) != null) playlistVersion.value++
+        }
+    }
+
+    fun onDeletePlaylist(id: String) {
+        scope.launch {
+            if (graph.playlists.delete(id)) {
+                if (openPlaylist.value == id) openPlaylist.value = null
+                playlistVersion.value++
+            }
+        }
+    }
+
+    /** Adds the given library rows to the end of a playlist, in the order they were given. */
+    fun onAddToPlaylist(id: String, tracks: List<UiTrack>) {
+        scope.launch {
+            val ids = tracks.map { com.venx.player.model.TrackId(it.id.value) }
+            if (graph.playlists.add(id, ids) != null) playlistVersion.value++
+        }
+    }
+
+    fun onRemoveFromPlaylist(id: String, index: Int) {
+        scope.launch {
+            if (graph.playlists.removeAt(id, index) != null) playlistVersion.value++
+        }
+    }
+
+    fun onMoveInPlaylist(id: String, from: Int, to: Int) {
+        scope.launch {
+            if (graph.playlists.move(id, from, to) != null) playlistVersion.value++
+        }
+    }
+
+    /**
+     * Plays a playlist from its first row.
+     *
+     * The queue is a copy of the list, not a reference to it: editing the playlist while it
+     * plays changes the playlist and leaves what is playing alone, which is what the behaviour
+     * spec asks for and what a person expects when they tidy a list mid-album.
+     */
+    fun onPlayPlaylist(id: String) {
+        val playlist = graph.playlists.byId(id) ?: return
+        val byId = rows.value.associateBy { it.id.raw }
+        val tracks = playlist.trackIds.mapNotNull { byId[it.raw] }
+        if (tracks.isEmpty()) return
+        scope.launch {
+            graph.controller.set(tracks, QueueIndex(0), QueueOrigin.App)
+            graph.controller.play()
+        }
     }
 }

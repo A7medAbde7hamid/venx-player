@@ -33,6 +33,33 @@ sealed interface LibraryUiState {
 }
 
 /**
+ * What the playlists surface renders.
+ *
+ * [Open] carries resolved tracks rather than ids, because the screen cannot resolve an id and
+ * must not invent a row for one the library no longer has: a playlist outlives a rescan, and an
+ * entry whose file is gone is not a row to offer. The playlist itself keeps that id - removing
+ * the row from the screen is not removing it from the file.
+ */
+sealed interface PlaylistUiState {
+    data object Empty : PlaylistUiState
+    data class Rows(val playlists: List<PlaylistRow>) : PlaylistUiState
+    data class Open(
+        val id: String,
+        val name: String,
+        val tracks: List<Track>,
+        /** Entries the library cannot resolve, so the screen can say so instead of hiding them. */
+        val missing: Int = 0,
+    ) : PlaylistUiState
+}
+
+/** One playlist in the list: its name and how many entries it holds. */
+data class PlaylistRow(
+    val id: String,
+    val name: String,
+    val trackCount: Int,
+)
+
+/**
  * What the queue screen renders: the rows that will play, in the order they will play in, with
  * the current row marked. A row's index is the queue's own index, because that is what removal
  * and jumping take - the screen must not invent a second numbering.

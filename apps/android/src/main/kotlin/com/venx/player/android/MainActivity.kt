@@ -33,9 +33,11 @@ import com.venx.player.ui.screens.LibraryScreen
 import com.venx.player.ui.state.LibraryTab
 import com.venx.player.ui.screens.PermissionScreen
 import com.venx.player.ui.screens.PlayerScreen
+import com.venx.player.ui.screens.PlaylistsScreen
 import com.venx.player.ui.screens.LyricsScreen
 import com.venx.player.ui.screens.QueueScreen
 import com.venx.player.ui.state.PermissionUiState
+import com.venx.player.ui.state.PlaylistUiState
 import com.venx.player.ui.theme.VenxTheme
 
 /**
@@ -131,6 +133,7 @@ private fun VenxApp(session: PlayerSession) {
     var showPlayer by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
+    var showPlaylists by remember { mutableStateOf(false) }
 
     // Both permissions are asked for at the same moment and from the same action, because they
     // are the same request from the person's side: let the app show my music, and let it show me
@@ -195,6 +198,7 @@ private fun VenxApp(session: PlayerSession) {
     val playhead by session.position.collectAsState()
     val bar by session.playerBar.collectAsState()
     val player by session.playerScreen.collectAsState()
+    val playlists by session.playlists.collectAsState()
 
     // Lyrics sit above the player, opened from it: closing them goes back to it.
     if (showLyrics) {
@@ -208,6 +212,33 @@ private fun VenxApp(session: PlayerSession) {
             onNudgeTiming = session::nudgeLyricsTiming,
             onResetTiming = session::resetLyricsTiming,
             onBack = { showLyrics = false },
+        )
+        return
+    }
+
+    // Playlists sit above the library and below the player: opened from the library's header,
+    // closed back to it, and a song started from one opens the player like any other song.
+    if (showPlaylists) {
+        PlaylistsScreen(
+            state = playlists,
+            onOpen = session::onOpenPlaylist,
+            onBack = {
+                // Inside a playlist the back arrow returns to the list of them; from the list it
+                // returns to the library. One button, two steps, in the order a person walked in.
+                if (playlists is PlaylistUiState.Open) session.onClosePlaylist() else showPlaylists = false
+            },
+            onCreate = session::onCreatePlaylist,
+            onRename = session::onRenamePlaylist,
+            onDelete = session::onDeletePlaylist,
+            onPlayPlaylist = session::onPlayPlaylist,
+            onPlayTrack = { track -> session.play(track); showPlayer = true },
+            onMove = { from, to ->
+                (playlists as? PlaylistUiState.Open)?.let { session.onMoveInPlaylist(it.id, from, to) }
+            },
+            onRemove = { index ->
+                (playlists as? PlaylistUiState.Open)?.let { session.onRemoveFromPlaylist(it.id, index) }
+            },
+            onAddSongs = { showPlaylists = false },
         )
         return
     }
@@ -256,5 +287,6 @@ private fun VenxApp(session: PlayerSession) {
         onScanAgain = { scanToken++ },
         onQueryChange = session::onQueryChange,
         onOpenPlayer = { showPlayer = true },
+        onOpenPlaylists = { showPlaylists = true },
     )
 }
