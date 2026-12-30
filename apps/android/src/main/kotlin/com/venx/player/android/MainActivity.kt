@@ -31,6 +31,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.venx.player.android.session.VenxSessionService
 import com.venx.player.ui.screens.LibraryScreen
 import com.venx.player.ui.state.LibraryTab
+import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.screens.PermissionScreen
 import com.venx.player.ui.screens.PlayerScreen
 import com.venx.player.ui.screens.PlaylistsScreen
@@ -262,6 +263,23 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             onTheme = session::onSetTheme,
             onLanguage = session::onSetLanguage,
             onReduceMotion = session::onSetReduceMotion,
+            onShareDiagnostics = {
+                // Counts come from what the screen is holding rather than from a fresh scan: a
+                // report that quietly started a library scan would be a report that changes the
+                // thing it is describing.
+                val state = library
+                val tracks = if (state is LibraryUiState.Populated) state.librarySize else 0
+                DiagnosticsExport.share(
+                    context,
+                    DiagnosticsExport.facts(
+                        context = context,
+                        settings = settings,
+                        libraryTracks = tracks,
+                        libraryMissing = 0,
+                        lastErrorCode = session.lastErrorCode(),
+                    ),
+                )
+            },
             onBack = { showSettings = false },
         )
         return

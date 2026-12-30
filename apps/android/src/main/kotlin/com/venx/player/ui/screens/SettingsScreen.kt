@@ -51,6 +51,7 @@ fun SettingsScreen(
     onTheme: (ThemeChoice) -> Unit = {},
     onLanguage: (LanguageChoice) -> Unit = {},
     onReduceMotion: (Boolean) -> Unit = {},
+    onShareDiagnostics: () -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(Venx.colors.bg)) {
@@ -119,8 +120,45 @@ fun SettingsScreen(
                     onClick = { onLanguage(language) },
                 )
             }
+            Spacer(Modifier.height(18.dp))
+            // Not a choice, so no tick: this row does something and says what it will hand over
+            // before it does it. The sentence is the promise - nothing leaves the phone until
+            // he picks where - and it is on the screen rather than in a permission dialog.
+            Section(stringResource(R.string.settings_diagnostics))
+            ActionRow(
+                label = stringResource(R.string.settings_share_diagnostics),
+                note = stringResource(R.string.settings_share_diagnostics_note),
+                onClick = onShareDiagnostics,
+            )
             Spacer(Modifier.height(28.dp))
         }
+    }
+}
+
+/** A row that does a thing: a name, a sentence saying what the thing does, and no tick. */
+@Composable
+private fun ActionRow(label: String, note: String, onClick: () -> Unit) {
+    val c = Venx.colors
+    Column {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        ) {
+            Text(
+                text = label,
+                style = Venx.type.title.copy(fontSize = 16.sp, lineHeight = 21.sp),
+                color = c.text,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = note,
+                style = Venx.type.caption,
+                color = c.textMuted,
+            )
+        }
+        Hairline()
     }
 }
 

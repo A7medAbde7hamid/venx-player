@@ -30,6 +30,14 @@ class VenxApplication : Application() {
     /** Process-scoped, so work started here outlives any one screen. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    override fun onCreate() {
+        super.onCreate()
+        // Installed before anything else runs, so a crash during the graph's own start-up is
+        // recorded too: the first launch after an update is exactly when a crash is most likely
+        // and least explainable.
+        CrashLog.install(this)
+    }
+
     val graph: AppGraph by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         AppGraph(this, scope).also { graph ->
             scope.launch { graph.start() }

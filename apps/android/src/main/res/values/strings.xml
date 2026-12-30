@@ -18,6 +18,11 @@
     <string name="settings_motion">Motion</string>
     <string name="settings_motion_full">Animated</string>
     <string name="settings_motion_reduced">Reduced</string>
+    <string name="settings_diagnostics">Diagnostics</string>
+    <string name="settings_share_diagnostics">Share diagnostics</string>
+    <string name="settings_share_diagnostics_note">Device, library and the last crash. You choose where it goes.</string>
+    <string name="diagnostics_share_title">Share diagnostics</string>
+    <string name="diagnostics_share_subject">Venx Player diagnostics</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_system">Follow the phone</string>
     <string name="settings_language_english">English</string>

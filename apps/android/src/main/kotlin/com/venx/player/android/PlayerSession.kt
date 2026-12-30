@@ -126,6 +126,14 @@ class PlayerSession(
         }
     }
 
+    /**
+     * The code of the last playback error this session saw, for the diagnostics export.
+     *
+     * A getter rather than a flow: the report is written once, when a person asks, and a report
+     * that kept a live subscription to the session's errors would be a report with a lifecycle.
+     */
+    fun lastErrorCode(): String? = lastError.value?.code?.name
+
     val library: StateFlow<LibraryUiState> = combine(
         visible, graph.state, scanning, query,
     ) { list, state, isScanning, q ->

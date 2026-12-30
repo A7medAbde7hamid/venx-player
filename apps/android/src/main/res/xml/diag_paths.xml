@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The only directory this app hands out a URI for: the diagnostics cache, and nothing else.
+  A path entry that pointed at filesDir would make the app's own state shareable by the same
+  grant, which is the mistake this file exists to avoid.
+-->
+<paths>
+    <cache-path name="diagnostics" path="diagnostics/" />
+</paths>
