@@ -242,10 +242,9 @@ private fun QueueRowItem(
                 modifier = Modifier.padding(end = 8.dp),
             )
         }
-        // Two things a row can do to the list: leave it, or change place in it. The move is an
-        // explicit command in the row's own menu rather than a drag, the same way the playlist
-        // screen reorders: reachable with a screen reader, and provable in a test without
-        // teaching a test to drag.
+        // The move is an explicit command in the row's own menu rather than a drag, the same way
+        // the playlist screen reorders: reachable with a screen reader, and provable in a test
+        // without teaching a test to drag.
         Box {
             IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
                 Icon(
@@ -268,11 +267,19 @@ private fun QueueRowItem(
                         onClick = { menu = false; onMove(row.index, row.index + 1) },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text("Remove from queue") },
-                    onClick = { menu = false; onRemove() },
-                )
             }
+        }
+        // The close stays a tap of its own: it is the row's most used edit, and a menu in front
+        // of it would put one more gesture between a person and the thing they do most. The move
+        // is behind the menu because it is the rarer command, and a row that showed both as
+        // icons would be a row with two unlabelled symbols on it.
+        IconButton(onClick = onRemove, modifier = Modifier.size(40.dp)) {
+            Icon(
+                Icons.Rounded.Close,
+                contentDescription = "Remove ${row.track.title} from the queue",
+                tint = c.textFaint,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
