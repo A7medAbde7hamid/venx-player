@@ -263,6 +263,7 @@ fun LibraryScreen(
                     JumpRail(
                         sections = sections,
                         reduceMotion = reduceMotion,
+                        modifier = Modifier.align(Alignment.CenterEnd),
                         onJump = { index ->
                             // A rail is a jump, so it goes where it was asked instantly when
                             // motion is reduced and glides otherwise - the same rule the lyrics
@@ -385,13 +386,17 @@ private fun JumpRail(
     sections: List<LibrarySection>,
     reduceMotion: Boolean,
     onJump: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     if (sections.size < 2) return
     val c = Venx.colors
     Column(
-        Modifier
+        // On the right edge, over the end of the rows rather than over their artwork: the rail is
+        // a column of letters and a thumb reaches it from the edge, which is the only place a
+        // person's thumb already is when they are scrolling.
+        modifier
             .fillMaxHeight()
-            .padding(end = 4.dp, top = 8.dp, bottom = 8.dp),
+            .padding(end = 2.dp, top = 8.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
