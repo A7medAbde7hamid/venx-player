@@ -129,12 +129,14 @@ I had recommended leaving all seventeen out. He put them in, with the date uncha
 
 ## 10. What the date needs
 
-The deadline is 31 January, a Sunday. The last weekend before it is 30 and 31 January, so anything that needs him to look at the app has to be finished by Friday the 29th.
+The target is 30 January, a Saturday, and the hard edge is the 31st. That is how he and Main are working to it: everything working on the 30th, the 31st as the last day it can slip to. The last weekend is 30 and 31 January, so anything that needs him to look at the app has to be finished by Friday the 29th.
 
 Three tiers, in this order, which is the order Main gave him:
 
 1. **The twenty-six**, in the order already agreed. Playlists and favourites first, because they are what a person looks for in the first minute, then the settings screen and AMOLED, then queue reorder, shuffle and repeat, then the small parity items, then backup and the old app's import, then the catalogue if the reference arrives and its terms allow it.
 2. **The nine cheap ones**, which land before the date.
+
+One item inside tier 1 is deliberately half-finished and is written down so it does not become permanent: the playlist screen reorders an entry by an explicit move in its row menu, not by dragging. The move is reachable with a screen reader and provable in a test; drag is the next thing that screen gets.
 3. **The eight heavy ones**, after the twenty-six.
 
 Two constraints ride along with that. The equaliser and casting cannot be verified before the device pass, so they are written before it and proven after it, and neither is called done without a phone. The update check stops at Main for a distribution decision before any of it is built.
@@ -143,7 +145,7 @@ Two constraints ride along with that. The equaliser and casting cannot be verifi
 
 ## 11. Decisions on record
 
-1. **All seventeen are in.** Nothing is cut, the date does not move, and the sequencing above is what gives the most at the date rather than a renegotiation.
+1. **All seventeen are in.** Nothing is cut, and the sequencing above is what gives the most at the date rather than a renegotiation. The target is **30 January**, with **31 January** as the hard edge: his words were the 31st, then the 30th, and Main confirmed the 30th as the target with the 31st as the outer limit.
 2. **Arabic is in**, with the extraction riding along screen by screen, the translation in one batch, and the right-to-left pass last.
 3. **Assume he moves off the browser build.** The old app's import stays, narrowed to playlists and favourites, and only after the new app's own playlists exist.
 4. **The device pass is Sunday 17 January**, the day after his last exam, an hour with the phone and a headset. It gates every row marked *in*, and it is the only way the equaliser and casting are ever proven.
