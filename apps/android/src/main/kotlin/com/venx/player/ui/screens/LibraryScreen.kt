@@ -43,6 +43,9 @@ import androidx.compose.material.icons.rounded.Favorite
 import com.venx.player.ui.state.GroupRow
 import com.venx.player.ui.state.LibraryTab
 import com.venx.player.ui.state.countOf
+import androidx.compose.ui.unit.sp
+import com.venx.player.ui.components.Hairline
+import com.venx.player.ui.theme.VenxRadius
 import com.venx.player.ui.theme.VenxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -267,6 +270,23 @@ fun LibraryScreen(
                                 onAddToQueue = { onAddToQueue(track) },
                             )
                         }
+                        if (state.missing.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.library_missing_section),
+                                    style = Venx.type.caption,
+                                    color = c.textMuted,
+                                    modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp),
+                                )
+                            }
+                            items(state.missing, key = { "missing-" + it.id }) { gone ->
+                                MissingRowItem(
+                                    title = gone.title,
+                                    artist = gone.artist,
+                                    onRescan = onScanAgain,
+                                )
+                            }
+                        }
                     }
                     JumpRail(
                         sections = sections,
@@ -381,6 +401,54 @@ private fun FavouritesChip(count: Int, selected: Boolean, onClick: () -> Unit) {
 }
 
 /** One album, artist or folder in the list: what it is called and what is in it. */
+/**
+ * A row whose file the last scan could not find.
+ *
+ * Not a row that can be played and not a row that has been deleted: it is the app saying "this was
+ * here and it is not now", which is the sentence that stops a person wondering whether they
+ * imagined a song. It cannot be tapped, and the way to make it honest again is a rescan, offered
+ * once under the group rather than on every row.
+ */
+@Composable
+private fun MissingRowItem(title: String, artist: String?, onRescan: () -> Unit) {
+    val c = Venx.colors
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(VenxSize.rowHeight)
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(VenxRadius.art))
+                    .background(c.surface2),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = Venx.type.title.copy(fontSize = 16.sp, lineHeight = 21.sp),
+                    color = c.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = artist ?: stringResource(R.string.library_missing_row),
+                    style = Venx.type.caption,
+                    color = c.textFaint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Hairline()
+    }
+}
+
 /**
  * The letters down the right edge, and the list behind them.
  *

@@ -23,7 +23,7 @@
 | Album, artist, folder detail | yes | in | **in** | one screen driven by the grouping |
 | Multi-select and bulk actions | yes | no | **planned** | medium: selection in the screen model, one transaction per action |
 | Add to queue from a row | yes | in | **in** | a long press on a library row: play next, or add to queue. Two commands, because "next" and "later" are different promises. Frame 30 |
-| Missing-file marking and rescan | yes | flag in the schema, no UI | **planned** | small |
+| Missing-file marking and rescan | yes | in | **in** | the last scan's rows are kept in a snapshot file; a row the new scan does not return is shown under "Missing files" as unplayable with the name it had, and a rescan is the way to make it honest again. The snapshot is diffed, not the disk read. Frame 35 |
 | Undo for delete and remove | yes | in | **in** | one bar, two screens. The undo lives with the state that owns the thing - the queue's state, the playlist book - so it outlives the screen, and it restores position: a queue row to its index and its slot in the play order, a playlist entry to its index, a deleted playlist to its place in the list. No countdown anywhere. Frames 33, 34 |
 | Duplicate detection | yes | no | **planned**, heavy | heavy, and the only item here that can destroy something. It needs a merge policy, a preview and an undo before it may delete anything, or it ships a way to lose music. |
 | Recently played | yes | data kept, no screen | **planned**, cheap | cheap: the data is already kept in `play_stat`; this is a screen over it. |

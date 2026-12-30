@@ -4,6 +4,7 @@ import android.content.Context
 import com.venx.player.data.FavouritesBook
 import com.venx.player.data.FileFavouritesStore
 import com.venx.player.data.FilePlaylistStore
+import com.venx.player.data.FileLibrarySnapshotStore
 import com.venx.player.data.FileSettingsStore
 import com.venx.player.data.SettingsBook
 import com.venx.player.data.PlaylistBook
@@ -266,6 +267,11 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
      * Read before the first composition - the palette is chosen above it - so it is restored in
      * [start] with the rest of the app's state rather than when a screen asks.
      */
+    /** The last scan's rows, so the next scan can say what has gone rather than forgetting it. */
+    val librarySnapshot: FileLibrarySnapshotStore = FileLibrarySnapshotStore(
+        File(context.filesDir, "library-snapshot.tsv"),
+    )
+
     val settings: SettingsBook = SettingsBook(
         store = FileSettingsStore(File(context.filesDir, "settings.txt")),
     )

@@ -16,6 +16,9 @@ import com.venx.player.ui.model.Track as UiTrack
 import com.venx.player.ui.model.TrackId as UiTrackId
 import com.venx.player.ui.state.GroupRow
 import com.venx.player.ui.state.LibraryTab
+import com.venx.player.model.missingFrom
+import com.venx.player.model.snapshotOf
+import com.venx.player.ui.state.MissingRow
 import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.state.countOf
 import com.venx.player.ui.state.PlaybackError
@@ -85,6 +88,9 @@ class PlayerSession(
      * without waiting for a screen to ask.
      */
     private val sortVersion = MutableStateFlow(LibrarySort.TITLE)
+
+    /** Rows the last scan had and this one did not, for the library to say out loud. */
+    private val missing = MutableStateFlow<List<MissingRow>>(emptyList())
 
     /** What the person has typed. The library reads it; nothing else does. */
     private val query = MutableStateFlow("")
@@ -168,8 +174,8 @@ class PlayerSession(
     fun lastErrorCode(): String? = lastError.value?.code?.name
 
     val library: StateFlow<LibraryUiState> = combine(
-        visible, graph.state, scanning, query,
-    ) { list, state, isScanning, q ->
+        visible, graph.state, scanning, query, missing,
+    ) { list, state, isScanning, q, gone ->
         libraryUiState(
             tracks = list,
             state = state.toUiQueueState(),
@@ -179,6 +185,9 @@ class PlayerSession(
             // Read rather than combined: every change to it changes `visible`, so this lambda
             // runs again and the flag is current by the time it is read.
             favouritesOnly = favouritesOnly.value,
+            // Only when the whole library is on screen: a search is a question about the songs
+            // that are here, and answering it with a song that is not would be noise.
+            missing = if (q.isBlank()) gone else emptyList(),
         )
     }.stateIn(scope, SharingStarted.Eagerly, LibraryUiState.Empty)
 
@@ -381,6 +390,15 @@ class PlayerSession(
     fun onLibraryScanned(found: List<Track>) {
         rows.value = found
         scanning.value = false
+        // What the last scan had and this one does not. Read before the snapshot is replaced,
+        // and written after, so the two are never the same list.
+        scope.launch {
+            val previous = graph.librarySnapshot.load()
+            missing.value = missingFrom(previous, found.map { it.id }).map {
+                MissingRow(id = it.id.raw, title = it.title, artist = it.artist)
+            }
+            graph.librarySnapshot.save(snapshotOf(found))
+        }
         // Off the scan's own thread: resolving the rows asks the controller to prepare, which
         // talks to the engine.
         scope.launch {

@@ -22,6 +22,14 @@ sealed interface LibraryUiState {
         val query: String = "",
         /** How many rows the library holds, which a search narrows but does not change. */
         val librarySize: Int = tracks.size,
+        /**
+         * Rows the last scan returned and this one did not.
+         *
+         * Not deleted from the screen: a song that vanishes without a word leaves a person
+         * wondering whether they imagined it. They are shown at the end, unplayable, named as
+         * missing, with a rescan beside them.
+         */
+        val missing: List<MissingRow> = emptyList(),
     ) : LibraryUiState
 
     /**
@@ -153,6 +161,13 @@ data class QueueRow(
     val isCurrent: Boolean,
 )
 
+/** A row the library had and the latest scan did not return. */
+data class MissingRow(
+    val id: String,
+    val title: String,
+    val artist: String?,
+)
+
 data class PlayerBarState(
     val track: Track,
     val playing: Boolean,
@@ -243,6 +258,7 @@ fun libraryUiState(
     found: Int = tracks.size,
     query: String = "",
     favouritesOnly: Boolean = false,
+    missing: List<MissingRow> = emptyList(),
 ): LibraryUiState = when {
     scanning -> LibraryUiState.Scanning(found)
     query.isNotBlank() && tracks.isEmpty() -> LibraryUiState.NoResults(query)
@@ -254,6 +270,7 @@ fun libraryUiState(
         playing = state.playing,
         query = query,
         librarySize = found,
+        missing = missing,
     )
 }
 
