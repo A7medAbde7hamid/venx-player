@@ -180,4 +180,56 @@ class PlaylistBookTest {
         assertEquals(listOf(TrackId("a")), loaded[0].tracks.map { it.id })
         assertEquals(listOf(TrackId("b")), loaded[1].tracks.map { it.id })
     }
+    // ---- the undo of a removal and of a delete ----
+
+    @Test
+    fun anUndoneRemovalPutsTheEntryBackAtItsIndexNotAtTheEnd() = runBlocking {
+        val book = book()
+        book.restore()
+        val playlist = book.create("Night")!!
+        val entries = listOf("a", "b", "c", "d").map { PlaylistTrack(TrackId(it), it) }
+        book.add(playlist.id, entries)
+
+        assertNotNull(book.removeAt(playlist.id, 1))
+        assertEquals(listOf("a", "c", "d"), book.byId(playlist.id)!!.tracks.map { it.id.raw })
+
+        assertTrue("the removal left something to undo", book.undo())
+        assertEquals(
+            "the entry is back where it was, not at the end of a list somebody ordered by hand",
+            listOf("a", "b", "c", "d"),
+            book.byId(playlist.id)!!.tracks.map { it.id.raw },
+        )
+        assertNull("and the undo is spent", book.undoable)
+        assertFalse("a second undo has nothing to do", book.undo())
+    }
+
+    @Test
+    fun anUndoneDeletePutsThePlaylistBackWhereItWasInTheList() = runBlocking {
+        val book = book()
+        book.restore()
+        val first = book.create("First")!!
+        val second = book.create("Second")!!
+        book.create("Third")
+
+        assertTrue(book.delete(second.id))
+        assertEquals(listOf("First", "Third"), book.all().map { it.name })
+
+        assertTrue(book.undo())
+        assertEquals(
+            "back in the middle, where it was, not at the end",
+            listOf("First", "Second", "Third"),
+            book.all().map { it.name },
+        )
+        assertEquals("and it is the same playlist", second.id, book.all()[1].id)
+        assertEquals("including what was in it", second.tracks, book.all()[1].tracks)
+    }
+
+    @Test
+    fun undoingNothingSaysSoRatherThanInventingAnEdit() = runBlocking {
+        val book = book()
+        book.restore()
+        book.create("Only")
+        assertFalse(book.undo())
+        assertEquals(listOf("Only"), book.all().map { it.name })
+    }
 }

@@ -658,6 +658,28 @@ class PlayerSession(
         }
     }
 
+    /**
+     * What the last playlist change took, as a line a person can read.
+     *
+     * Rebuilt from the book whenever the playlists change, so the bar and the store cannot
+     * disagree about whether there is anything to put back.
+     */
+    val playlistUndo: StateFlow<String?> = playlistVersion.map {
+        when (val undo = graph.playlists.undoable) {
+            null -> null
+            is com.venx.player.data.PlaylistUndo.EntryRemoved ->
+                undo.entry.label ?: uiTracksById.value[UiTrackId(undo.entry.id.raw)]?.title ?: "that track"
+            is com.venx.player.data.PlaylistUndo.PlaylistDeleted -> undo.playlist.name
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Puts back what the last playlist removal or delete took. */
+    fun undoPlaylistChange() {
+        scope.launch {
+            if (graph.playlists.undo()) playlistVersion.value++
+        }
+    }
+
     fun onRemoveFromPlaylist(id: String, index: Int) {
         scope.launch {
             if (graph.playlists.removeAt(id, index) != null) playlistVersion.value++

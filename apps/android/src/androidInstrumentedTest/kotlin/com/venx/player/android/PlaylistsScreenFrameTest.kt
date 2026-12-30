@@ -112,4 +112,32 @@ class PlaylistsScreenFrameTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("Dernière danse").assertCountEquals(2)
     }
+    /**
+     * The undo on the playlist screen: the same bar the queue uses, naming what would come back.
+     *
+     * The store proves the entry returns to its index; this frame proves the offer is on screen,
+     * in the same words, in the same place - one component, two screens.
+     */
+    @Test
+    fun anOpenedPlaylistOffersItsRemovedEntryBack() {
+        compose.activity.setContent {
+            VenxTheme(darkTheme = true) {
+                PlaylistsScreen(
+                    state = PlaylistUiState.Open(
+                        id = "pl-1",
+                        name = "Late night",
+                        entries = listOf(
+                            PlaylistEntryUi(index = 0, label = "Dernière danse", track = track("t1", "Dernière danse")),
+                            PlaylistEntryUi(index = 1, label = "Tourner dans le vide", track = track("t2", "Tourner dans le vide")),
+                        ),
+                    ),
+                    undoLabel = "Dernière danse",
+                )
+            }
+        }
+        compose.waitForIdle()
+        Thread.sleep(600)
+        compose.onNodeWithText("Undo").assertIsDisplayed()
+        Frames.capture("34-playlist-undo.png")
+    }
 }

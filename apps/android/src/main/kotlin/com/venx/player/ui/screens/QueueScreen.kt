@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.venx.player.ui.components.Artwork
 import com.venx.player.ui.components.EmptyState
 import com.venx.player.ui.components.ScreenHeader
+import com.venx.player.ui.components.VenxUndoBar
 import com.venx.player.ui.state.QueueRow
 import com.venx.player.ui.state.countOf
 import com.venx.player.ui.state.QueueUiState
@@ -115,7 +116,7 @@ fun QueueScreen(
                     // timer: the queue's state owns it, so it is there when the screen is
                     // reopened, and a countdown would make the row's fate depend on how fast a
                     // thumb moved.
-                    UndoBar(title = state.undoTitle, onUndo = onUndo)
+                    VenxUndoBar(label = state.undoTitle, onUndo = onUndo)
                 }
                 LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
                     items(state.rows, key = { it.index }) { row ->
@@ -131,34 +132,6 @@ fun QueueScreen(
                 }
             }
         }
-    }
-}
-
-/** What was removed, and the one word that puts it back. */
-@Composable
-private fun UndoBar(title: String, onUndo: () -> Unit) {
-    val c = Venx.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(c.surface2)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.queue_removed, title),
-            style = Venx.type.caption,
-            color = c.textMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = stringResource(R.string.queue_undo),
-            style = Venx.type.caption,
-            color = c.accent,
-            modifier = Modifier.clickable(onClick = onUndo).padding(horizontal = 8.dp, vertical = 4.dp),
-        )
     }
 }
 

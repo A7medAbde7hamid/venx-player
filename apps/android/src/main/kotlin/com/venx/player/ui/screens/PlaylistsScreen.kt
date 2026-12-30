@@ -46,6 +46,7 @@ import com.venx.player.ui.components.Artwork
 import com.venx.player.ui.components.EmptyState
 import com.venx.player.ui.components.Hairline
 import com.venx.player.ui.components.ScreenHeader
+import com.venx.player.ui.components.VenxUndoBar
 import com.venx.player.ui.components.VenxPrimaryButton
 import com.venx.player.ui.state.PlaylistEntryUi
 import com.venx.player.ui.state.PlaylistRow
@@ -77,6 +78,8 @@ fun PlaylistsScreen(
     onCreate: (String) -> Unit = {},
     onRename: (String, String) -> Unit = { _, _ -> },
     onDelete: (String) -> Unit = {},
+    undoLabel: String? = null,
+    onUndo: () -> Unit = {},
     onPlayPlaylist: (String) -> Unit = {},
     onPlayTrack: (Track) -> Unit = {},
     onMove: (Int, Int) -> Unit = { _, _ -> },
@@ -88,6 +91,7 @@ fun PlaylistsScreen(
     var deleting by remember { mutableStateOf<PlaylistRow?>(null) }
 
     Column(Modifier.fillMaxSize().background(Venx.colors.bg)) {
+        if (undoLabel != null) VenxUndoBar(label = undoLabel, onUndo = onUndo)
         when (state) {
             is PlaylistUiState.Empty -> {
                 ScreenHeader(title = stringResource(R.string.playlists_title))

@@ -10,6 +10,12 @@ interface PlaylistStore {
     suspend fun save(playlists: List<Playlist>)
 }
 
+/** What the last destructive change took, and where it was. */
+sealed interface PlaylistUndo {
+    data class EntryRemoved(val playlistId: String, val index: Int, val entry: PlaylistTrack) : PlaylistUndo
+    data class PlaylistDeleted(val at: Int, val playlist: Playlist) : PlaylistUndo
+}
+
 /**
  * The playlist operations, and the rules they keep.
  *
@@ -85,7 +91,10 @@ class PlaylistBook(
     suspend fun removeAt(id: String, index: Int): Playlist? {
         val playlist = byId(id) ?: return null
         if (index !in playlist.tracks.indices) return null
-        return update(id) { it.copy(tracks = it.tracks.filterIndexed { i, _ -> i != index }) }
+        val entry = playlist.tracks[index]
+        val next = update(id) { it.copy(tracks = it.tracks.filterIndexed { i, _ -> i != index }) }
+        if (next != null) undoable = PlaylistUndo.EntryRemoved(id, index, entry)
+        return next
     }
 
     /** Moves the entry at [from] so that it sits at [to] once it has been taken out. */
@@ -103,9 +112,45 @@ class PlaylistBook(
     }
 
     suspend fun delete(id: String): Boolean {
-        if (playlists.none { it.id == id }) return false
+        val at = playlists.indexOfFirst { it.id == id }
+        if (at < 0) return false
+        val removed = playlists[at]
         commit(playlists.filterNot { it.id == id })
+        undoable = PlaylistUndo.PlaylistDeleted(at, removed)
         return true
+    }
+
+    /**
+     * What the last destructive change took, so a screen can offer it back.
+     *
+     * Kept beside the playlists rather than in the composable that made the change: a person who
+     * removes an entry and closes the playlist has not lost it, and a snackbar that owned the
+     * undo would make whether they keep their list depend on how fast they moved.
+     */
+    var undoable: PlaylistUndo? = null
+        private set
+
+    /**
+     * Puts back what the last removal or delete took, in the place it left.
+     *
+     * An entry goes back at its index, not at the end: a playlist a person ordered by hand is the
+     * one thing in this app whose order is entirely theirs. A deleted playlist goes back at its
+     * position in the list of playlists, for the same reason.
+     */
+    suspend fun undo(): Boolean = when (val undo = undoable) {
+        null -> false
+        is PlaylistUndo.EntryRemoved -> {
+            val restored = add(undo.playlistId, listOf(undo.entry), at = undo.index)
+            undoable = null
+            restored != null
+        }
+        is PlaylistUndo.PlaylistDeleted -> {
+            if (playlists.any { it.id == undo.playlist.id }) return false
+            val at = undo.at.coerceIn(0, playlists.size)
+            commit(playlists.take(at) + undo.playlist + playlists.drop(at))
+            undoable = null
+            true
+        }
     }
 
     private suspend fun update(id: String, change: (Playlist) -> Playlist): Playlist? {

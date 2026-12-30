@@ -198,6 +198,41 @@ fun VenxSecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = 
     }
 }
 
+/**
+ * What was removed, and the one word that puts it back.
+ *
+ * One component for every screen that can lose something: the queue and the playlist both offer
+ * the same undo in the same place, so a person learns it once. It has no timer - the state that
+ * owns the undo outlives the screen, and a countdown would make whether something is kept depend
+ * on how fast a thumb moved.
+ */
+@Composable
+fun VenxUndoBar(label: String, onUndo: () -> Unit) {
+    val c = Venx.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(c.surface2)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.undo_removed, label),
+            style = Venx.type.caption,
+            color = c.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = stringResource(R.string.undo_action),
+            style = Venx.type.caption,
+            color = c.accent,
+            modifier = Modifier.clickable(onClick = onUndo).padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
+}
+
 /** TrackRow: default, current, playing. Title, artist, duration; the current row carries the accent. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

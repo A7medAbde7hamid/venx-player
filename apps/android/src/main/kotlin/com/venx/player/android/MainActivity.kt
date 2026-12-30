@@ -208,6 +208,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     }
 
     val library by session.library.collectAsState()
+    val playlistUndo by session.playlistUndo.collectAsState()
     val groupings by session.groupings.collectAsState()
     var tab by remember { mutableStateOf(LibraryTab.SONGS) }
     val queue by session.queue.collectAsState()
@@ -290,6 +291,8 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     if (showPlaylists) {
         PlaylistsScreen(
             state = playlists,
+            undoLabel = playlistUndo,
+            onUndo = session::undoPlaylistChange,
             onOpen = session::onOpenPlaylist,
             onBack = {
                 // Inside a playlist the back arrow returns to the list of them; from the list it
