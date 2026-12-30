@@ -9,6 +9,7 @@ on:
       - main
       - 'p1-*'
       - 'p2-*'
+      - 'p3-*'
   pull_request:
   workflow_dispatch:
 
