@@ -60,9 +60,10 @@ class SettingsFrameTest {
         // nothing, and the screen would stay English while claiming otherwise.
         compose.onNodeWithText("العربية").assertDoesNotExist()
         compose.onNodeWithText("Reduced").assertIsDisplayed()
-        // Two sections, two ticks: a screen that ticked nothing would be a screen that lost the
-        // choice, and one that ticked everything would be a screen that lost the question.
-        compose.onAllNodesWithContentDescription("Selected").assertCountEquals(2)
+        // One tick per section, and there are three sections now that motion has one: a screen
+        // that ticked nothing would have lost the choice, and one that ticked everything would
+        // have lost the question. When a fourth section arrives this number changes with it.
+        compose.onAllNodesWithContentDescription("Selected").assertCountEquals(3)
         Frames.capture("26-settings.png")
     }
 
