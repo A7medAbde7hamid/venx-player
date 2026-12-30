@@ -19,7 +19,7 @@
 | Search, Arabic-normalised | yes | in | **in** | FTS over folded columns, harakat stripped |
 | Sort, six keys | yes | in | **in** | title, artist, album, duration, date added, file name; remembered in the settings file; the order is total so the list does not reshuffle between launches. Frame 31 |
 | Filter chips with counts | yes | the favourites chip | **in** | the favourites filter is the one that earns a chip; the rest are still counts |
-| A to Z jump rail | yes | no | **planned**, cheap | cheap: an index over the row list. Search still finds a song faster, but it is in and it costs a day. |
+| A to Z jump rail | yes | in | **in** | a stop per letter down the right edge, built from the same list it jumps into, so a stop cannot land where the letter is not. Arabic letters are their own stops, since the Arabic block leads. Frame 32 |
 | Album, artist, folder detail | yes | in | **in** | one screen driven by the grouping |
 | Multi-select and bulk actions | yes | no | **planned** | medium: selection in the screen model, one transaction per action |
 | Add to queue from a row | yes | in | **in** | a long press on a library row: play next, or add to queue. Two commands, because "next" and "later" are different promises. Frame 30 |

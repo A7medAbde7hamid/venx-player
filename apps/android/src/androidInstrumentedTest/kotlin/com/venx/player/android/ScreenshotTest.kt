@@ -318,6 +318,19 @@ class ScreenshotTest {
     }
 
     /**
+     * The jump rail: a stop per letter, down the right edge of the list it indexes.
+     *
+     * The stops are the library's own letters, so the frame also shows the sort: the Arabic block
+     * leads, then the Latin one, and the rail names each stop rather than drawing a scrollbar.
+     */
+    @Test
+    fun theLibraryWithTheJumpRail() {
+        waitForLibrary()
+        Thread.sleep(600)
+        capture("32-library-jump-rail.png")
+    }
+
+    /**
      * The six orders, and the one in force marked.
      *
      * The menu is the evidence for two things the JVM tests cannot show: that the control is

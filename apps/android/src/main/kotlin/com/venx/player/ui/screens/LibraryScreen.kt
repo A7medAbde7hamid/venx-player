@@ -57,6 +57,12 @@ import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.venx.player.model.LibrarySection
+import com.venx.player.model.sectionsBy
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.venx.player.model.LibrarySort
 import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.state.PlayerBarState
@@ -77,6 +83,7 @@ fun LibraryScreen(
     onAddToQueue: (Track) -> Unit = {},
     sort: LibrarySort = LibrarySort.TITLE,
     onSort: (LibrarySort) -> Unit = {},
+    reduceMotion: Boolean = false,
     onPlayPause: () -> Unit = {},
     onNext: () -> Unit = {},
     onScanAgain: () -> Unit = {},
@@ -235,7 +242,11 @@ fun LibraryScreen(
                         }
                     }
                 } else {
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                    val listState = rememberLazyListState()
+                    val sections = remember(state.tracks) { state.tracks.sectionsBy { it.title } }
+                    val scope = rememberCoroutineScope()
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                         items(state.tracks, key = { it.id.value }) { track ->
                             TrackRow(
                                 track = track,
@@ -248,6 +259,19 @@ fun LibraryScreen(
                                 onAddToQueue = { onAddToQueue(track) },
                             )
                         }
+                    }
+                    JumpRail(
+                        sections = sections,
+                        reduceMotion = reduceMotion,
+                        onJump = { index ->
+                            // A rail is a jump, so it goes where it was asked instantly when
+                            // motion is reduced and glides otherwise - the same rule the lyrics
+                            // screen follows, from the same setting.
+                            scope.launch {
+                                if (reduceMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index)
+                            }
+                        },
+                    )
                     }
                 }
                 if (playerBar != null) {
@@ -348,6 +372,42 @@ private fun FavouritesChip(count: Int, selected: Boolean, onClick: () -> Unit) {
 }
 
 /** One album, artist or folder in the list: what it is called and what is in it. */
+/**
+ * The letters down the right edge, and the list behind them.
+ *
+ * A rail rather than a scrollbar with letters on it: it names the stops, so a person can see that
+ * the Arabic block comes first and the Latin block after, and can reach either without scrolling
+ * through the other. The rail is drawn from the same list it jumps into, so a stop can never land
+ * somewhere the letter is not.
+ */
+@Composable
+private fun JumpRail(
+    sections: List<LibrarySection>,
+    reduceMotion: Boolean,
+    onJump: (Int) -> Unit,
+) {
+    if (sections.size < 2) return
+    val c = Venx.colors
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .padding(end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        for (section in sections) {
+            Text(
+                text = section.label,
+                style = Venx.type.micro,
+                color = c.textMuted,
+                modifier = Modifier
+                    .clickable { onJump(section.firstIndex) }
+                    .padding(horizontal = 6.dp, vertical = 1.dp),
+            )
+        }
+    }
+}
+
 /**
  * The six orders, behind one control that names the order in force.
  *
