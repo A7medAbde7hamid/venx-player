@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -313,6 +314,21 @@ class ScreenshotTest {
         compose.waitForIdle()
         Thread.sleep(1_500)
         capture("15-queue-after-remove.png")
+    }
+
+    /**
+     * R6 from the library: the two queue commands a row carries, in the menu a long press opens.
+     *
+     * A tap still plays the row; the long press is where "next" and "later" live, because the
+     * alternative is a third icon on every row of a list that is the screen a person lives in.
+     */
+    @Test
+    fun theLibraryRowMenu() {
+        waitForLibrary()
+        compose.onNodeWithText(clickTarget).performTouchInput { longClick() }
+        compose.waitForIdle()
+        Thread.sleep(800)
+        capture("30-library-row-menu.png")
     }
 
     /**

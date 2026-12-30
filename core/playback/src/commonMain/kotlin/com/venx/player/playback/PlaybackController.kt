@@ -203,6 +203,18 @@ class PlaybackController(
             result
         }
 
+    /** R6: this track plays next. Through the door, so the row is prepared like any other. */
+    suspend fun insert(track: Track, origin: QueueOrigin = QueueOrigin.App) = door.withLock {
+        machine.insert(track, origin)
+        syncLocked()
+    }
+
+    /** And this one plays last. */
+    suspend fun append(track: Track, origin: QueueOrigin = QueueOrigin.App) = door.withLock {
+        machine.append(track, origin)
+        syncLocked()
+    }
+
     suspend fun play(origin: QueueOrigin = QueueOrigin.App) = door.withLock {
         machine.play(origin)
         syncLocked()

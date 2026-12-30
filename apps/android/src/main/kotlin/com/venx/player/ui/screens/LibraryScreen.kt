@@ -68,6 +68,8 @@ fun LibraryScreen(
     tab: LibraryTab = LibraryTab.SONGS,
     playerBar: PlayerBarState? = null,
     onPlay: (Track) -> Unit = {},
+    onPlayNext: (Track) -> Unit = {},
+    onAddToQueue: (Track) -> Unit = {},
     onPlayPause: () -> Unit = {},
     onNext: () -> Unit = {},
     onScanAgain: () -> Unit = {},
@@ -210,6 +212,8 @@ fun LibraryScreen(
                                 onClick = { onPlay(track) },
                                 favourite = track.id.value in favourites,
                                 onToggleFavourite = { onToggleFavourite(track) },
+                                onPlayNext = { onPlayNext(track) },
+                                onAddToQueue = { onAddToQueue(track) },
                             )
                         }
                     }
@@ -229,6 +233,8 @@ fun LibraryScreen(
                                 onClick = { onPlay(track) },
                                 favourite = track.id.value in favourites,
                                 onToggleFavourite = { onToggleFavourite(track) },
+                                onPlayNext = { onPlayNext(track) },
+                                onAddToQueue = { onAddToQueue(track) },
                             )
                         }
                     }

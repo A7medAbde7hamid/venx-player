@@ -7,7 +7,9 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +43,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -191,6 +199,7 @@ fun VenxSecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = 
 }
 
 /** TrackRow: default, current, playing. Title, artist, duration; the current row carries the accent. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TrackRow(
     track: Track,
@@ -199,16 +208,26 @@ fun TrackRow(
     onClick: () -> Unit = {},
     favourite: Boolean = false,
     onToggleFavourite: (() -> Unit)? = null,
+    onPlayNext: (() -> Unit)? = null,
+    onAddToQueue: (() -> Unit)? = null,
 ) {
     val c = Venx.colors
     val t = Venx.type
+    var menu by remember { mutableStateOf(false) }
+    val hasMenu = onPlayNext != null || onAddToQueue != null
     Column {
         Row(
             Modifier
                 .fillMaxWidth()
                 .height(VenxSize.rowHeight)
                 .background(if (isCurrent) c.surface2 else Color.Transparent)
-                .clickable(onClick = onClick)
+                // A tap plays the row; a long press asks what to do with it. The long press is
+                // where the two queue commands live because a row that showed a third icon would
+                // be a row of controls with the song squeezed between them.
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = if (hasMenu) ({ menu = true }) else null,
+                )
                 .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -261,6 +280,24 @@ fun TrackRow(
             // was told. Short titles never showed it; the long fixture exists to.
             Spacer(Modifier.width(16.dp))
             Text(formatTime(track.duration), style = t.caption, color = c.textFaint)
+            if (hasMenu) {
+                Box {
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (onPlayNext != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.row_play_next)) },
+                                onClick = { menu = false; onPlayNext() },
+                            )
+                        }
+                        if (onAddToQueue != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.row_add_to_queue)) },
+                                onClick = { menu = false; onAddToQueue() },
+                            )
+                        }
+                    }
+                }
+            }
         }
         Hairline()
     }

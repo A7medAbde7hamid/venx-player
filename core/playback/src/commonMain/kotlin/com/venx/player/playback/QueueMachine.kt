@@ -240,6 +240,21 @@ class QueueMachine(
         writer.apply(QueueTransition.Insert(track, origin))
     }
 
+    /** R6 on the contract: the row that will play next. */
+    override fun insert(track: Track, origin: QueueOrigin) = addTrack(track, origin)
+
+    /**
+     * "Add to queue": the end of it, which is the opposite promise to [insert].
+     *
+     * The two are separate commands rather than one with a flag because they answer different
+     * questions - "I want this next" and "I want this later" - and a single call with a position
+     * argument is a call whose two uses read the same at every call site.
+     */
+    override fun append(track: Track, origin: QueueOrigin) {
+        if (!gateOpenValue) return
+        writer.apply(QueueTransition.Append(track, origin))
+    }
+
 
     override fun remove(index: QueueIndex): VenxResult<Track?> = remove(index, QueueOrigin.App)
 
@@ -440,6 +455,20 @@ class QueueMachine(
                         loading = false,
                     ),
                     PositionMs(0),
+                )
+            }
+            is QueueTransition.Append -> {
+                val row = QueueIndex(stateValue.queue.size)
+                rowTracks = rowTracks + transition.track
+                commit(
+                    stateValue.copy(
+                        queue = stateValue.queue + transition.track.id,
+                        // The end of the play order, which is the end of the queue even when the
+                        // order is shuffled: "add to queue" is a promise about the last row, not
+                        // about the row after this one.
+                        order = PlaybackOrder(stateValue.order.rows + row),
+                    ),
+                    positionValue,
                 )
             }
             is QueueTransition.Insert -> {

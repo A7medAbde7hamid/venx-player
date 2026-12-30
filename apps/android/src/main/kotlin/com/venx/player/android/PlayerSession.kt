@@ -432,6 +432,24 @@ class PlayerSession(
     private fun repeatMode(): RepeatMode =
         (queue.value as? QueueUiState.Rows)?.repeat ?: RepeatMode.OFF
 
+    /**
+     * R6: this track plays next, without touching what is playing now.
+     *
+     * The row comes from the scan's own list rather than from the screen's projection: the queue
+     * holds the track the player was handed, and a second copy built from a view model would be a
+     * queue row that cannot be prepared.
+     */
+    fun playNext(track: UiTrack) {
+        val row = rows.value.firstOrNull { it.id.raw == track.id.value } ?: return
+        scope.launch { graph.controller.insert(row) }
+    }
+
+    /** And this one plays last. */
+    fun addToQueue(track: UiTrack) {
+        val row = rows.value.firstOrNull { it.id.raw == track.id.value } ?: return
+        scope.launch { graph.controller.append(row) }
+    }
+
     /** Jump to a row and play it: the queue screen's other action. */
     fun playAt(index: Int) {
         scope.launch {

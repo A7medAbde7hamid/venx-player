@@ -122,6 +122,18 @@ interface Queue {
     /** R7: repeat has three states everywhere, and is app-only for the same reason shuffle is. */
     fun setRepeat(uid: Int, isMediaNotification: Boolean, mode: RepeatMode): VenxResult<Unit>
 
+    /**
+     * R6: the row that plays next. With shuffle on it goes immediately after the current row,
+     * because "next" is a promise about the row after this one and not about the list.
+     */
+    fun insert(track: Track, origin: QueueOrigin = QueueOrigin.App)
+
+    /**
+     * The row that plays last: appended to the end of the queue and to the end of the play order,
+     * wherever the playhead is. The other half of the pair above, and a different promise.
+     */
+    fun append(track: Track, origin: QueueOrigin = QueueOrigin.App)
+
     fun onTrackEnded(generation: Long, trackId: TrackId)
     fun restore(saved: PlaybackSession)
     suspend fun snapshot(): PlaybackSession

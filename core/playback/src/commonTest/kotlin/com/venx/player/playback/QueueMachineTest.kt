@@ -1180,4 +1180,51 @@ class QueueMachineTest {
         val restoring = QueueMachine(appUid, Random(7))
         assertEquals(ErrorCode.IO, code(restoring.move(QueueIndex(0), QueueIndex(1), appUid, false)))
     }
+    // ---- R6, the other half: add to queue ----
+
+    @Test
+    fun r6_appendPutsTheRowAtTheEndAndLeavesThePlayheadAlone() {
+        val machine = machineOf(listOf("a", "b", "c"), firstRow = 0)
+        machine.play()
+        machine.onEngineEvent(EngineEvent.Position(PositionMs(30_000)))
+        val generationBefore = machine.generation
+
+        machine.append(track("d"), QueueOrigin.App)
+
+        val state = machine.state.value
+        assertEquals(listOf("a", "b", "c", "d").map(::TrackId), state.queue)
+        assertEquals("the current row did not move", QueueIndex(0), state.index)
+        assertEquals("and nothing restarted", PositionMs(30_000), machine.position)
+        assertTrue(state.playing)
+        assertEquals("no new generation for a row nobody is playing", generationBefore, machine.generation)
+        assertEquals(listOf(0, 1, 2, 3).map(::QueueIndex), state.order.rows)
+    }
+
+    @Test
+    fun r6_appendWithShuffleOnGoesLastInTheOrderToo() {
+        val machine = machineOf(listOf("a", "b", "c"), firstRow = 0)
+        assertTrue(ok(machine.setShuffle(appUid, false, true)))
+        val before = machine.state.value
+
+        machine.append(track("d"), QueueOrigin.App)
+
+        val after = machine.state.value
+        assertEquals(4, after.queue.size)
+        assertEquals("the new row is last in the play order, not next after the playhead",
+            QueueIndex(3), after.order.rows.last())
+        assertEquals("the current row is unchanged", before.current, after.current)
+        assertEquals("and its slot did not move", before.orderPosition, after.orderPosition)
+    }
+
+    @Test
+    fun r6_appendOntoAnEmptyQueueLeavesNothingPlaying() {
+        val machine = QueueMachine(appUid, Random(7))
+        machine.restore(emptySession())
+        machine.append(track("a"), QueueOrigin.App)
+
+        val state = machine.state.value
+        assertEquals(listOf(TrackId("a")), state.queue)
+        assertFalse("adding a row is not pressing play", state.playing)
+        assertEquals(QueueIndex(0), state.index)
+    }
 }

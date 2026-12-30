@@ -47,7 +47,11 @@ sealed interface QueueTransition {
     data class Shuffle(val on: Boolean, val uid: Int, val isMediaNotification: Boolean) : QueueTransition
     data class Repeat(val mode: RepeatMode, val uid: Int, val isMediaNotification: Boolean) : QueueTransition
     data class Speed(val rate: PlaybackRate, val uid: Int, val isMediaNotification: Boolean) : QueueTransition
+    /** R6: the new row goes immediately after the current one, so it plays next. */
     data class Insert(val track: Track, val origin: QueueOrigin) : QueueTransition
+
+    /** The new row goes to the end of the queue, wherever the playhead happens to be. */
+    data class Append(val track: Track, val origin: QueueOrigin) : QueueTransition
     data class Remove(val index: QueueIndex, val origin: QueueOrigin) : QueueTransition
 
     /**

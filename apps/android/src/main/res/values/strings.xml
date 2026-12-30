@@ -8,6 +8,8 @@
          string that is still in the code cannot be translated at all. -->
     <!-- Settings: the two choices that change every other screen. -->
     <string name="queue_shuffle">Shuffle</string>
+    <string name="row_play_next">Play next</string>
+    <string name="row_add_to_queue">Add to queue</string>
     <string name="queue_repeat_off">Repeat off</string>
     <string name="queue_repeat_all">Repeat all</string>
     <string name="queue_repeat_one">Repeat one</string>
