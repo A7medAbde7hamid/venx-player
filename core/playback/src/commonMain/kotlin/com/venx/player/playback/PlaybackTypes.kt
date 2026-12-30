@@ -49,6 +49,13 @@ sealed interface QueueTransition {
     data class Speed(val rate: PlaybackRate, val uid: Int, val isMediaNotification: Boolean) : QueueTransition
     data class Insert(val track: Track, val origin: QueueOrigin) : QueueTransition
     data class Remove(val index: QueueIndex, val origin: QueueOrigin) : QueueTransition
+
+    /**
+     * Reorder: the row at [from] takes the place of the row at [to], and everything between them
+     * shifts by one. A move, not a swap - a swap is the same gesture with a different result for
+     * every row it did not name.
+     */
+    data class Move(val from: QueueIndex, val to: QueueIndex, val origin: QueueOrigin) : QueueTransition
     data class Clear(val origin: QueueOrigin) : QueueTransition
 }
 

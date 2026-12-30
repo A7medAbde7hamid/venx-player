@@ -98,10 +98,19 @@ data class PlaylistRow(
  */
 sealed interface QueueUiState {
     data object Empty : QueueUiState
+    /**
+     * The queue, with the two modes that decide what happens at the end of a row.
+     *
+     * [shuffle] and [repeat] are part of this state rather than of the player because the queue
+     * screen is where they are set: a control that changed something the screen could not see
+     * would show a person a button that never looks pressed.
+     */
     data class Rows(
         val rows: List<QueueRow>,
         val currentIndex: Int,
         val playing: Boolean,
+        val shuffle: Boolean = false,
+        val repeat: com.venx.player.model.RepeatMode = com.venx.player.model.RepeatMode.OFF,
     ) : QueueUiState
 }
 

@@ -7,6 +7,11 @@
          composable, because the Arabic translation lands as one batch once the copy settles and a
          string that is still in the code cannot be translated at all. -->
     <!-- Settings: the two choices that change every other screen. -->
+    <string name="queue_shuffle">Shuffle</string>
+    <string name="queue_repeat_off">Repeat off</string>
+    <string name="queue_repeat_all">Repeat all</string>
+    <string name="queue_repeat_one">Repeat one</string>
+    <string name="queue_move_row">More</string>
     <string name="settings_title">Settings</string>
     <string name="settings_back">Back</string>
     <string name="settings_selected">Selected</string>

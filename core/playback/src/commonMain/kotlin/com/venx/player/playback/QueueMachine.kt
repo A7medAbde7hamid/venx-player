@@ -202,7 +202,7 @@ class QueueMachine(
 
 
     /** R10 with R4 and 4.9: shuffle is app-only and permutes once. */
-    fun setShuffle(uid: Int, isMediaNotification: Boolean, on: Boolean): VenxResult<Unit> {
+    override fun setShuffle(uid: Int, isMediaNotification: Boolean, on: Boolean): VenxResult<Unit> {
         if (!gateOpenValue) return refused(ErrorCode.IO, "queue restoring")
         if (!maySetAppOnlyCommand(uid, isMediaNotification)) {
             return refused(ErrorCode.PERMISSION, "shuffle is app-only")
@@ -213,7 +213,7 @@ class QueueMachine(
 
 
     /** R7 with 4.9: repeat has three states everywhere and is app-only. */
-    fun setRepeat(uid: Int, isMediaNotification: Boolean, mode: RepeatMode): VenxResult<Unit> {
+    override fun setRepeat(uid: Int, isMediaNotification: Boolean, mode: RepeatMode): VenxResult<Unit> {
         if (!gateOpenValue) return refused(ErrorCode.IO, "queue restoring")
         if (!maySetAppOnlyCommand(uid, isMediaNotification)) {
             return refused(ErrorCode.PERMISSION, "repeat is app-only")
@@ -250,6 +250,24 @@ class QueueMachine(
         }
         writer.apply(QueueTransition.Remove(index, origin))
         return VenxResult.Ok(trackAt(stateValue.index))
+    }
+
+    /**
+     * R11 reorder, app-only: the order of the queue is a queue edit, not a transport command.
+     *
+     * Both rows have to exist. A move naming a row that is not there is a caller bug and is
+     * refused rather than clamped: clamping would move a row the person did not name.
+     */
+    override fun move(from: QueueIndex, to: QueueIndex, uid: Int, isMediaNotification: Boolean): VenxResult<Unit> {
+        if (!gateOpenValue) return refused(ErrorCode.IO, "queue restoring")
+        if (!maySetAppOnlyCommand(uid, isMediaNotification)) {
+            return refused(ErrorCode.PERMISSION, "reorder is app-only")
+        }
+        if (from.value !in stateValue.queue.indices || to.value !in stateValue.queue.indices) {
+            return refused(ErrorCode.INVALID_ARGUMENT, "move: row outside the queue")
+        }
+        writer.apply(QueueTransition.Move(from, to, QueueOrigin.App))
+        return VenxResult.Ok(Unit)
     }
 
     override fun clear(): VenxResult<Unit> = clear(QueueOrigin.App)
@@ -407,6 +425,7 @@ class QueueMachine(
             is QueueTransition.Repeat -> commit(stateValue.copy(repeat = transition.mode), positionValue)
             is QueueTransition.Speed -> speedValue = transition.rate
             is QueueTransition.Remove -> reduceRemove(transition)
+            is QueueTransition.Move -> reduceMove(transition)
             is QueueTransition.Clear -> {
                 rowTracks = emptyList()
                 durationValue = DurationMs(0)
@@ -488,6 +507,67 @@ class QueueMachine(
         )
         return stateValue
     }
+
+    /**
+     * R11: one row moves, the rest shift, and what is playing keeps playing.
+     *
+     * Three things have to hold at once, and each of them is a way this could be wrong:
+     *
+     * - the track that is playing stays the track that is playing, wherever its row ends up, and
+     *   it is not restarted: no generation is minted and the position carries over, because
+     *   reordering a queue is not a reason to interrupt a song;
+     * - the play order stays a permutation of the rows. With shuffle off it is rebuilt as the
+     *   identity of the new queue, since a moved queue with a stale permutation would play rows
+     *   in an order that has nothing to do with the list on screen;
+     * - with shuffle on, every row keeps its place in the permutation under the same index
+     *   shift, so the shuffle is preserved rather than re-rolled: a reorder must not reshuffle.
+     */
+    private fun reduceMove(transition: QueueTransition.Move): QueueState {
+        val from = transition.from.value
+        val to = transition.to.value
+        if (from !in stateValue.queue.indices || to !in stateValue.queue.indices || from == to) {
+            return stateValue
+        }
+        val oldCurrent = stateValue.index.value
+        val queue = stateValue.queue.toMutableList()
+        queue.add(to, queue.removeAt(from))
+        if (from in rowTracks.indices) {
+            val tracks = rowTracks.toMutableList()
+            tracks.add(to, tracks.removeAt(from))
+            rowTracks = tracks
+        }
+        val newCurrent = movedIndex(oldCurrent, from, to)
+        val order = if (stateValue.shuffle) {
+            PlaybackOrder(stateValue.order.rows.map { QueueIndex(movedIndex(it.value, from, to)) })
+        } else {
+            PlaybackOrder(stateValue.queue.indices.map { QueueIndex(it) })
+        }
+        commit(
+            stateValue.copy(
+                queue = queue,
+                index = QueueIndex(newCurrent),
+                order = order,
+                orderPosition = order.positionOf(QueueIndex(newCurrent)) ?: stateValue.orderPosition,
+            ),
+            positionValue,
+        )
+        return stateValue
+    }
+
+
+    /**
+     * Where an old row index lands after the row at [from] moves to [to].
+     *
+     * The whole of reorder is this function: a row is either the one that moved, or it is in the
+     * span the move crossed and shifts by one, or it did not move at all.
+     */
+    private fun movedIndex(old: Int, from: Int, to: Int): Int = when {
+        old == from -> to
+        from < to && old > from && old <= to -> old - 1
+        from > to && old >= to && old < from -> old + 1
+        else -> old
+    }
+
 
     private fun moveTo(slot: Int) {
         val row = stateValue.order.rowAt(OrderPosition(slot)) ?: return

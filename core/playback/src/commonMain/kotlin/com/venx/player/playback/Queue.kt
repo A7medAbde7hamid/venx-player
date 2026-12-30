@@ -3,6 +3,7 @@ package com.venx.player.playback
 import com.venx.player.model.PlaybackSession
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.QueueState
+import com.venx.player.model.RepeatMode
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
 import com.venx.player.model.VenxResult
@@ -103,6 +104,23 @@ interface Queue {
      * survive a clear; the playhead and the playing flag do not.
      */
     fun clear(): VenxResult<Unit>
+
+    /**
+     * R11: moves the row at [from] to [to]. A move, not a swap, and app-only like every other
+     * edit of the queue. What is playing keeps playing and is not restarted; the play order is
+     * rebuilt so it stays a permutation of the rows. A row outside the queue is refused with
+     * [ErrorCode.INVALID_ARGUMENT].
+     */
+    fun move(from: QueueIndex, to: QueueIndex, uid: Int, isMediaNotification: Boolean): VenxResult<Unit>
+
+    /**
+     * R10: shuffle permutes once and keeps the current row current. App-only: a controller
+     * belonging to somebody else may press play, not change the order this person will hear.
+     */
+    fun setShuffle(uid: Int, isMediaNotification: Boolean, on: Boolean): VenxResult<Unit>
+
+    /** R7: repeat has three states everywhere, and is app-only for the same reason shuffle is. */
+    fun setRepeat(uid: Int, isMediaNotification: Boolean, mode: RepeatMode): VenxResult<Unit>
 
     fun onTrackEnded(generation: Long, trackId: TrackId)
     fun restore(saved: PlaybackSession)

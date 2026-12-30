@@ -17,11 +17,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +44,9 @@ import com.venx.player.ui.state.QueueUiState
 import com.venx.player.ui.theme.Venx
 import com.venx.player.ui.theme.VenxRadius
 import com.venx.player.ui.theme.VenxSize
+import androidx.compose.ui.res.stringResource
+import com.venx.player.android.R
+import com.venx.player.model.RepeatMode
 
 /**
  * S4 Queue: the rows that will play, in the order they will play, with the current row marked.
@@ -53,6 +65,9 @@ fun QueueScreen(
     state: QueueUiState,
     onRemove: (Int) -> Unit = {},
     onPlay: (Int) -> Unit = {},
+    onMove: (Int, Int) -> Unit = { _, _ -> },
+    onShuffle: (Boolean) -> Unit = {},
+    onRepeat: () -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     val c = Venx.colors
@@ -82,6 +97,12 @@ fun QueueScreen(
                         }
                     },
                 )
+                QueueModeBar(
+                    shuffle = state.shuffle,
+                    repeat = state.repeat,
+                    onShuffle = { onShuffle(!state.shuffle) },
+                    onRepeat = onRepeat,
+                )
                 // Opening the queue puts the row that is playing in front of you: a queue that
                 // starts at the top of a long list would hide the one row the screen is about.
                 val playingAt = state.rows.indexOfFirst { it.isCurrent }
@@ -93,8 +114,10 @@ fun QueueScreen(
                         QueueRowItem(
                             row = row,
                             playing = state.playing,
+                            rowCount = state.rows.size,
                             onPlay = { onPlay(row.index) },
                             onRemove = { onRemove(row.index) },
+                            onMove = onMove,
                         )
                     }
                 }
@@ -103,13 +126,74 @@ fun QueueScreen(
     }
 }
 
+/**
+ * The two modes that decide what happens at the end of a row, above the rows they govern.
+ *
+ * Shuffle is a switch and says so by being lit; repeat has three states, so it is one control
+ * that walks them rather than three rows of a menu, and its label always names the state in force
+ * - a control that cycles silently is a control nobody can tell the state of.
+ */
+@Composable
+private fun QueueModeBar(
+    shuffle: Boolean,
+    repeat: RepeatMode,
+    onShuffle: () -> Unit,
+    onRepeat: () -> Unit,
+) {
+    val c = Venx.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ModeChip(
+            label = stringResource(R.string.queue_shuffle),
+            lit = shuffle,
+            onClick = onShuffle,
+        )
+        Spacer(Modifier.width(10.dp))
+        ModeChip(
+            label = when (repeat) {
+                RepeatMode.OFF -> stringResource(R.string.queue_repeat_off)
+                RepeatMode.ALL -> stringResource(R.string.queue_repeat_all)
+                RepeatMode.ONE -> stringResource(R.string.queue_repeat_one)
+            },
+            lit = repeat != RepeatMode.OFF,
+            onClick = onRepeat,
+        )
+    }
+}
+
+@Composable
+private fun ModeChip(label: String, lit: Boolean, onClick: () -> Unit) {
+    val c = Venx.colors
+    Row(
+        Modifier
+            .clickable(onClick = onClick)
+            .background(if (lit) c.surface2 else c.surface, androidx.compose.foundation.shape.RoundedCornerShape(VenxRadius.art))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = Venx.type.caption,
+            color = if (lit) c.accent else c.textMuted,
+        )
+    }
+}
+
+
 @Composable
 private fun QueueRowItem(
     row: QueueRow,
     playing: Boolean,
+    rowCount: Int,
     onPlay: () -> Unit,
     onRemove: () -> Unit,
+    onMove: (Int, Int) -> Unit,
 ) {
+    var menu by remember { mutableStateOf(false) }
     val c = Venx.colors
     val t = Venx.type
     Row(
@@ -158,13 +242,37 @@ private fun QueueRowItem(
                 modifier = Modifier.padding(end = 8.dp),
             )
         }
-        IconButton(onClick = onRemove, modifier = Modifier.size(40.dp)) {
-            Icon(
-                Icons.Rounded.Close,
-                contentDescription = "Remove ${row.track.title} from the queue",
-                tint = c.textFaint,
-                modifier = Modifier.size(18.dp),
-            )
+        // Two things a row can do to the list: leave it, or change place in it. The move is an
+        // explicit command in the row's own menu rather than a drag, the same way the playlist
+        // screen reorders: reachable with a screen reader, and provable in a test without
+        // teaching a test to drag.
+        Box {
+            IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(R.string.queue_move_row),
+                    tint = c.textFaint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (row.index > 0) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.playlists_move_up)) },
+                        onClick = { menu = false; onMove(row.index, row.index - 1) },
+                    )
+                }
+                if (row.index < rowCount - 1) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.playlists_move_down)) },
+                        onClick = { menu = false; onMove(row.index, row.index + 1) },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("Remove from queue") },
+                    onClick = { menu = false; onRemove() },
+                )
+            }
         }
     }
 }

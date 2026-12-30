@@ -316,6 +316,49 @@ class ScreenshotTest {
     }
 
     /**
+     * R10 and R7 on screen: shuffle on, and repeat walked from off to all.
+     *
+     * Both controls change the machine rather than the screen, so the frame after the taps is
+     * evidence that the state came back out of the queue and into the label: a control that lit
+     * up without the queue knowing would look identical in a screenshot taken one frame earlier.
+     */
+    @Test
+    fun theQueueWithShuffleAndRepeat() {
+        openPlayer()
+        compose.onNodeWithContentDescription("Queue").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+        compose.onNodeWithText("Shuffle").performClick()
+        compose.waitForIdle()
+        Thread.sleep(400)
+        compose.onNodeWithText("Repeat off").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_200)
+        capture("28-queue-shuffle-repeat.png")
+    }
+
+    /**
+     * R11 on screen: a row moved by an explicit command in its own menu.
+     *
+     * The menu is opened the way a person opens it, and the move is the row's own command, so the
+     * frame proves the path a thumb takes rather than the machine's ability to reorder a list.
+     */
+    @Test
+    fun theQueueAfterMovingARow() {
+        openPlayer()
+        compose.onNodeWithContentDescription("Queue").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+        compose.onAllNodesWithContentDescription("More")[0].performClick()
+        compose.waitForIdle()
+        Thread.sleep(400)
+        compose.onNodeWithText("Move down").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_200)
+        capture("29-queue-moved.png")
+    }
+
+    /**
      * And the honest empty state: a track with no sidecar beside it says so in words, rather than
      * showing a blank page a person cannot read.
      */

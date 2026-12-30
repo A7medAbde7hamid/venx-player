@@ -3,6 +3,7 @@ package com.venx.player.playback
 import com.venx.player.model.PlaybackSession
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
+import com.venx.player.model.RepeatMode
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
 import com.venx.player.model.VenxResult
@@ -171,6 +172,33 @@ class PlaybackController(
     suspend fun remove(index: QueueIndex, origin: QueueOrigin = QueueOrigin.App): VenxResult<Track?> =
         door.withLock {
             val result = machine.remove(index, origin)
+            syncLocked()
+            result
+        }
+
+    /**
+     * R11: reorders the queue. Through the same door as every other command, so a reorder and the
+     * sync that follows it cannot interleave with a prepare.
+     */
+    suspend fun move(from: QueueIndex, to: QueueIndex, uid: Int, isMediaNotification: Boolean = false): VenxResult<Unit> =
+        door.withLock {
+            val result = machine.move(from, to, uid, isMediaNotification)
+            syncLocked()
+            result
+        }
+
+    /** R10: shuffle, app-only, and the row that is playing stays the row that is playing. */
+    suspend fun setShuffle(on: Boolean, uid: Int, isMediaNotification: Boolean = false): VenxResult<Unit> =
+        door.withLock {
+            val result = machine.setShuffle(uid, isMediaNotification, on)
+            syncLocked()
+            result
+        }
+
+    /** R7: repeat off, all, one. */
+    suspend fun setRepeat(mode: RepeatMode, uid: Int, isMediaNotification: Boolean = false): VenxResult<Unit> =
+        door.withLock {
+            val result = machine.setRepeat(uid, isMediaNotification, mode)
             syncLocked()
             result
         }

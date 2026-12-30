@@ -1082,4 +1082,102 @@ class QueueMachineTest {
         val restoring = QueueMachine(appUid, Random(7))
         assertEquals(ErrorCode.IO, code(restoring.clear(QueueOrigin.App)))
     }
+    // ---- R11: reorder ----
+
+    @Test
+    fun r11_movingARowKeepsTheSongPlayingAndDoesNotRestartIt() {
+        val machine = machineOf(listOf("a", "b", "c", "d"), firstRow = 1)
+        machine.play()
+        machine.onEngineEvent(EngineEvent.Position(PositionMs(42_000)))
+        val generationBefore = machine.generation
+
+        // Row 1 ("b", the one playing) moves to the end.
+        assertTrue(ok(machine.move(QueueIndex(1), QueueIndex(3), appUid, false)))
+
+        val state = machine.state.value
+        assertEquals("the playing track is still the playing track", TrackId("b"), state.current)
+        assertEquals("its row moved with it", QueueIndex(3), state.index)
+        assertTrue("and it is still playing", state.playing)
+        assertEquals("a reorder does not restart the song", PositionMs(42_000), machine.position)
+        assertEquals(
+            "no new generation, so a late ended event still belongs to this row",
+            generationBefore,
+            machine.generation,
+        )
+        assertEquals(listOf("a", "c", "d", "b").map(::TrackId), state.queue)
+    }
+
+    @Test
+    fun r11_withShuffleOffTheOrderIsTheList() {
+        val machine = machineOf(listOf("a", "b", "c", "d"), firstRow = 0)
+
+        assertTrue(ok(machine.move(QueueIndex(0), QueueIndex(2), appUid, false)))
+
+        val state = machine.state.value
+        assertEquals(listOf("b", "c", "a", "d").map(::TrackId), state.queue)
+        assertEquals(
+            "the play order is the queue, not a permutation left over from before the move",
+            listOf(0, 1, 2, 3).map(::QueueIndex),
+            state.order.rows,
+        )
+        assertEquals(QueueIndex(2), state.index)
+        assertEquals(OrderPosition(2), state.orderPosition)
+    }
+
+    @Test
+    fun r11_withShuffleOnTheShuffleIsPreservedAndNotReRolled() {
+        val machine = machineOf(listOf("a", "b", "c", "d"), firstRow = 0)
+        assertTrue(ok(machine.setShuffle(appUid, false, true)))
+        val before = machine.state.value
+        val playing = before.current!!
+
+        // Move the first row to the end: every row it crossed shifts down by one.
+        assertTrue(ok(machine.move(QueueIndex(0), QueueIndex(3), appUid, false)))
+
+        val after = machine.state.value
+        assertEquals("the shuffle still holds every row exactly once", 4, after.order.rows.toSet().size)
+        assertEquals(4, after.order.rows.size)
+        assertEquals("the same song is playing", playing, after.current)
+        assertEquals(
+            "its slot in the shuffled order is where it was, so the shuffle did not change",
+            before.orderPosition,
+            after.orderPosition,
+        )
+        assertEquals(
+            "the row it names is the row it now is",
+            QueueIndex(3),
+            after.order.rowAt(after.orderPosition),
+        )
+    }
+
+    @Test
+    fun r11_movingARowOntoItselfChangesNothing() {
+        val machine = machineOf(listOf("a", "b", "c"), firstRow = 1)
+        val before = machine.state.value
+        assertTrue(ok(machine.move(QueueIndex(1), QueueIndex(1), appUid, false)))
+        assertEquals(before, machine.state.value)
+    }
+
+    @Test
+    fun r11_aRowOutsideTheQueueIsRefusedAndNothingMoves() {
+        val machine = machineOf(listOf("a", "b", "c"), firstRow = 0)
+        val before = machine.state.value
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(machine.move(QueueIndex(0), QueueIndex(9), appUid, false)))
+        // There is no negative case to test: QueueIndex refuses to be built below zero, so a row
+        // that does not exist cannot even be named at this call site.
+        assertEquals(before, machine.state.value)
+    }
+
+    @Test
+    fun r11_reorderIsAppOnly() {
+        val machine = machineOf(listOf("a", "b", "c"), firstRow = 0)
+        assertEquals(ErrorCode.PERMISSION, code(machine.move(QueueIndex(0), QueueIndex(2), foreignUid, false)))
+        assertTrue(ok(machine.move(QueueIndex(0), QueueIndex(2), foreignUid, true)))
+    }
+
+    @Test
+    fun r11_reorderRefusesWhileRestoring() {
+        val restoring = QueueMachine(appUid, Random(7))
+        assertEquals(ErrorCode.IO, code(restoring.move(QueueIndex(0), QueueIndex(1), appUid, false)))
+    }
 }

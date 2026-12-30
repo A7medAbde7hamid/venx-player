@@ -318,6 +318,9 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             state = queue,
             onRemove = session::removeAt,
             onPlay = session::playAt,
+            onMove = session::moveQueueRow,
+            onShuffle = session::setShuffle,
+            onRepeat = session::cycleRepeat,
             onBack = { showQueue = false },
         )
         return

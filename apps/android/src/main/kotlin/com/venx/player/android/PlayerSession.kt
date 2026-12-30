@@ -4,6 +4,7 @@ import com.venx.player.model.Grouping
 import com.venx.player.model.LibraryIndex
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
+import com.venx.player.model.RepeatMode
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
 import com.venx.player.playback.EngineEvent
@@ -60,6 +61,17 @@ class PlayerSession(
 
     private val rows = MutableStateFlow<List<Track>>(emptyList())
     private val scanning = MutableStateFlow(false)
+    /**
+     * The uid the app's own commands carry.
+     *
+     * The queue machine is built with the default app uid of 0 (AppGraph constructs it with no
+     * arguments), and shuffle, repeat and reorder are app-only commands: a controller belonging
+     * to somebody else may press play, not reorder what this person will hear. This constant is
+     * the one place that number is written, so the day the graph is built with a real uid there
+     * is one line to change.
+     */
+    private val APP_UID = 0
+
     private val lastError = MutableStateFlow<PlaybackError?>(null)
 
     private val uiTracks = MutableStateFlow<List<UiTrack>>(emptyList())
@@ -167,6 +179,8 @@ class PlayerSession(
                 },
                 currentIndex = state.index.value,
                 playing = state.playing,
+                shuffle = state.shuffle,
+                repeat = state.repeat,
             )
         }
     }.stateIn(scope, SharingStarted.Eagerly, QueueUiState.Empty)
@@ -390,6 +404,33 @@ class PlayerSession(
     fun removeAt(index: Int) {
         scope.launch { graph.controller.remove(QueueIndex(index)) }
     }
+
+    /**
+     * R11: moves a row. The queue screen reorders by an explicit move in the row's own menu, the
+     * same way the playlist screen does, so the gesture is reachable with a screen reader and
+     * provable in a test.
+     */
+    fun moveQueueRow(from: Int, to: Int) {
+        scope.launch { graph.controller.move(QueueIndex(from), QueueIndex(to), APP_UID) }
+    }
+
+    /** R10: shuffle on or off, from the queue screen. */
+    fun setShuffle(on: Boolean) {
+        scope.launch { graph.controller.setShuffle(on, APP_UID) }
+    }
+
+    /** R7: the three repeat modes, in the order a person expects to walk through them. */
+    fun cycleRepeat() {
+        val next = when (repeatMode()) {
+            RepeatMode.OFF -> RepeatMode.ALL
+            RepeatMode.ALL -> RepeatMode.ONE
+            RepeatMode.ONE -> RepeatMode.OFF
+        }
+        scope.launch { graph.controller.setRepeat(next, APP_UID) }
+    }
+
+    private fun repeatMode(): RepeatMode =
+        (queue.value as? QueueUiState.Rows)?.repeat ?: RepeatMode.OFF
 
     /** Jump to a row and play it: the queue screen's other action. */
     fun playAt(index: Int) {
