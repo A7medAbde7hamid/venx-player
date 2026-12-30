@@ -1,6 +1,8 @@
 package com.venx.player.android
 
 import android.content.Context
+import com.venx.player.data.FavouritesBook
+import com.venx.player.data.FileFavouritesStore
 import com.venx.player.data.FilePlaylistStore
 import com.venx.player.data.PlaylistBook
 import com.venx.player.model.QueueState
@@ -245,6 +247,17 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
      * write path that does not exist yet. [PlaylistStore] is the seam: when that write path
      * lands, playlists move into the schema and nothing above this line changes.
      */
+    /**
+     * Which tracks are favourites.
+     *
+     * A file for the same two reasons the playlists are one: no SQLite driver in this build, and
+     * no library write path to hang a column on. [com.venx.player.data.FavouritesStore] is the
+     * seam for when there is.
+     */
+    val favourites: FavouritesBook = FavouritesBook(
+        store = FileFavouritesStore(File(context.filesDir, "favourites.txt")),
+    )
+
     val playlists: PlaylistBook = PlaylistBook(
         store = FilePlaylistStore(File(context.filesDir, "playlists.txt")),
         now = { System.currentTimeMillis() },
@@ -257,6 +270,7 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
         // Read before the first screen asks: a playlist screen that opened on an empty list and
         // filled a moment later would look like the playlists had been lost and found.
         playlists.restore()
+        favourites.restore()
     }
 
     fun stop() {

@@ -416,6 +416,23 @@ class PlayerSession(
             }
         }.stateIn(scope, SharingStarted.Eagerly, PlaylistUiState.Empty)
 
+    // ---- Favourites ------------------------------------------------------------------------
+
+    /** Bumped after every toggle, for the same reason the playlist counter exists. */
+    private val favouritesVersion = MutableStateFlow(0)
+
+    /** The flagged tracks, as the screen's own ids. A set: the list's order comes from the library. */
+    val favourites: StateFlow<Set<UiTrackId>> = favouritesVersion
+        .map { graph.favourites.all().mapTo(HashSet()) { id -> UiTrackId(id.raw) } }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    fun onToggleFavourite(track: UiTrack) {
+        scope.launch {
+            graph.favourites.toggle(com.venx.player.model.TrackId(track.id.value))
+            favouritesVersion.value++
+        }
+    }
+
     fun onOpenPlaylist(id: String) {
         openPlaylist.value = id
     }
