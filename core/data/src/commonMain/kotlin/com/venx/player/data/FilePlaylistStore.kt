@@ -5,9 +5,6 @@ import com.venx.player.model.TrackId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 /**
  * Playlists as one small text file, beside the SQL store rather than instead of it.
@@ -43,21 +40,10 @@ class FilePlaylistStore(private val file: File) : PlaylistStore {
                 }
             }
         }
-        // Written beside the file and moved into place, so a process that dies inside a save
-        // leaves the previous playlists whole rather than half of these.
-        val temp = File(file.path + ".tmp")
-        temp.writeText(text)
-        try {
-            Files.move(
-                temp.toPath(),
-                file.toPath(),
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE,
-            )
-        } catch (e: AtomicMoveNotSupportedException) {
-            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        }
-        Unit
+        // Written beside the file and moved into place, synced either side of the move, so a
+        // process that dies inside a save leaves the previous playlists whole rather than half
+        // of these, and a power loss cannot leave an empty file with the right name.
+        AtomicFile.write(file, text)
     }
 
     /** Empty when nothing was ever saved. No playlists is a state, not an error. */
