@@ -44,6 +44,11 @@ jobs:
       # read rather than passing on nothing.
       - name: The published privacy policy is still true
         run: python3 tools/ci/product_constraints.py
+      # The parity list's header is the line Main quotes to Ahmed, and the line nobody updates
+      # when a row changes. Derived from the table and failed when it disagrees, so the number
+      # cannot drift again.
+      - name: The parity list's count matches its own table
+        run: python3 tools/ci/parity-count.py
 
   # The runtime half (P1-C13). This runner has the cores and KVM the build box
   # does not, which is the whole reason the adapter's proof lives here.

@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -66,10 +67,14 @@ class FetchedLyricsTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("Dernière danse (Radio Edit)")[0].performClick()
         compose.waitForIdle()
-        Thread.sleep(1_500)
-        compose.onAllNodesWithText("Dernière danse (Radio Edit)")[1].performClick()
-        compose.waitForIdle()
-        Thread.sleep(1_500)
+        // Tapping a library row plays it and opens the player, so the next thing this test needs
+        // is the player's own Lyrics control. It used to tap the track title a second time, in the
+        // mini bar, by its position in a list of nodes - which broke the moment the row above it
+        // moved and the node it picked was off screen. Waiting for the control by name is the same
+        // intent without the assumption.
+        compose.waitUntil(timeoutMillis = 15_000) {
+            compose.onAllNodesWithContentDescription("Lyrics").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithContentDescription("Lyrics").performClick()
         compose.waitForIdle()
 
