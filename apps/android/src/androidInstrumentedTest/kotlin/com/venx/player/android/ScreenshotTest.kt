@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -325,9 +326,16 @@ class ScreenshotTest {
     @Test
     fun theLibraryRowMenu() {
         waitForLibrary()
-        compose.onNodeWithText(clickTarget).performTouchInput { longClick() }
+        // Scroll the row into view first: the first attempt long-pressed a row that was only
+        // partly on screen and the touch never landed ("Failed to inject touch input"), which
+        // is the test failing at the edge of the viewport rather than the menu failing.
+        compose.onNodeWithText(clickTarget).performScrollTo().performTouchInput { longClick() }
         compose.waitForIdle()
         Thread.sleep(800)
+        // A frame of a plain library would look like a screen that works. The menu being there
+        // is the thing the frame is meant to show, so the test says it out loud first.
+        compose.onNodeWithText("Play next").assertExists()
+        compose.onNodeWithText("Add to queue").assertExists()
         capture("30-library-row-menu.png")
     }
 
