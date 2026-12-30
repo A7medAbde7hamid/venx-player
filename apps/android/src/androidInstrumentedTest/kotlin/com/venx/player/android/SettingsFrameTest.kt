@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.venx.player.ui.settings.offeredLanguages
 import org.junit.Assert.assertEquals
@@ -60,15 +61,26 @@ class SettingsFrameTest {
         // nothing, and the screen would stay English while claiming otherwise.
         compose.onNodeWithText("العربية").assertDoesNotExist()
         compose.onNodeWithText("Reduced").assertIsDisplayed()
-        // The diagnostics row does something rather than choosing something, so it is on screen
-        // with no tick: a tick beside it would claim it was one of the choices in force.
-        compose.onNodeWithText("Diagnostics").assertIsDisplayed()
-        compose.onNodeWithText("Share diagnostics").assertIsDisplayed()
         // One tick per section that has a choice, and three of the four sections have one: a
         // screen that ticked nothing would have lost the choice, and one that ticked everything
         // would have lost the question.
         compose.onAllNodesWithContentDescription("Selected").assertCountEquals(3)
         Frames.capture("26-settings.png")
+
+        // The diagnostics row does something rather than choosing something, so it has no tick:
+        // a tick beside it would claim it was one of the choices in force. It is reached the way
+        // a person reaches it, by scrolling - asserting it is on screen without scrolling would
+        // be an assertion about this emulator's height, which is how this test went red in the
+        // mutation job while passing here.
+        compose.onNodeWithText("Diagnostics").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Share diagnostics").performScrollTo().assertIsDisplayed()
+        // The sentence that says what the row hands over, and where it goes, is on the screen
+        // rather than in a permission dialog.
+        compose.onNodeWithText("Device, library and the last crash. You choose where it goes.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("Selected").assertCountEquals(3)
+        Frames.capture("27-settings-diagnostics.png")
     }
 
     /**
