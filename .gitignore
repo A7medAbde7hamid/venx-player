@@ -15,3 +15,5 @@ __pycache__/
 build/
 **/build/
 local.properties
+# The Kotlin compiler session files, written by a local build.
+.kotlin/
