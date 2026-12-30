@@ -1,0 +1,122 @@
+package com.venx.player.data
+
+import com.venx.player.model.Playlist
+import com.venx.player.model.TrackId
+import kotlin.random.Random
+
+/** Where playlists are kept. The file store and the SQL store are both held to this. */
+interface PlaylistStore {
+    suspend fun load(): List<Playlist>
+    suspend fun save(playlists: List<Playlist>)
+}
+
+/**
+ * The playlist operations, and the rules they keep.
+ *
+ * Every mutation writes the whole list through the store before it returns, so what is on
+ * disk is never a partially applied edit and a caller never has to remember to save. The
+ * write is small (a playlist file is names and ids), and doing it eagerly is what lets the
+ * caller treat a returned `true` as "this is now true, including after a kill".
+ *
+ * [now] and [newId] are parameters rather than platform calls so the module stays
+ * platform-free and a test can pin both.
+ */
+class PlaylistBook(
+    private val store: PlaylistStore,
+    private val now: () -> Long,
+    private val newId: () -> String = { "pl-${Random.nextInt(1_000_000, 9_999_999)}" },
+) {
+
+    private var playlists: List<Playlist> = emptyList()
+
+    /** Reads what is on disk. Call once, before anything else. */
+    suspend fun restore(): List<Playlist> {
+        playlists = store.load()
+        return playlists
+    }
+
+    fun all(): List<Playlist> = playlists
+
+    fun byId(id: String): Playlist? = playlists.firstOrNull { it.id == id }
+
+    /**
+     * A new, empty playlist. Null when the name is blank: a nameless playlist is
+     * indistinguishable from the next one in a list, so it is refused at the door rather
+     * than renamed later.
+     */
+    suspend fun create(name: String): Playlist? {
+        val clean = name.trim()
+        if (clean.isEmpty()) return null
+        val at = now()
+        val playlist = Playlist(
+            id = newId(),
+            name = clean,
+            trackIds = emptyList(),
+            createdAtMs = at,
+            updatedAtMs = at,
+        )
+        commit(playlists + playlist)
+        return playlist
+    }
+
+    /** Null when the name is blank or the playlist is gone; the list is unchanged. */
+    suspend fun rename(id: String, name: String): Playlist? {
+        val clean = name.trim()
+        if (clean.isEmpty()) return null
+        return update(id) { it.copy(name = clean) }
+    }
+
+    /**
+     * Appends [tracks] to the end, or inserts them at [at] when it is given.
+     *
+     * [at] is clamped into the list rather than refused: a screen that computed an index
+     * before a change elsewhere should still add the tracks somewhere sensible instead of
+     * losing them. Duplicates are kept, in the order given.
+     */
+    suspend fun add(id: String, tracks: List<TrackId>, at: Int? = null): Playlist? {
+        if (tracks.isEmpty()) return byId(id)
+        return update(id) { playlist ->
+            val index = (at ?: playlist.trackIds.size).coerceIn(0, playlist.trackIds.size)
+            playlist.copy(trackIds = playlist.trackIds.take(index) + tracks + playlist.trackIds.drop(index))
+        }
+    }
+
+    /** Removes one entry, by position, so one of two copies can go without the other. */
+    suspend fun removeAt(id: String, index: Int): Playlist? {
+        val playlist = byId(id) ?: return null
+        if (index !in playlist.trackIds.indices) return null
+        return update(id) { it.copy(trackIds = it.trackIds.filterIndexed { i, _ -> i != index }) }
+    }
+
+    /** Moves the entry at [from] so that it sits at [to] once it has been taken out. */
+    suspend fun move(id: String, from: Int, to: Int): Playlist? {
+        val playlist = byId(id) ?: return null
+        if (from !in playlist.trackIds.indices) return null
+        val target = to.coerceIn(0, playlist.trackIds.lastIndex)
+        if (from == target) return playlist
+        return update(id) { it ->
+            val moving = it.trackIds.toMutableList()
+            val track = moving.removeAt(from)
+            moving.add(target, track)
+            it.copy(trackIds = moving)
+        }
+    }
+
+    suspend fun delete(id: String): Boolean {
+        if (playlists.none { it.id == id }) return false
+        commit(playlists.filterNot { it.id == id })
+        return true
+    }
+
+    private suspend fun update(id: String, change: (Playlist) -> Playlist): Playlist? {
+        val current = byId(id) ?: return null
+        val next = change(current).copy(updatedAtMs = now())
+        commit(playlists.map { if (it.id == id) next else it })
+        return next
+    }
+
+    private suspend fun commit(next: List<Playlist>) {
+        playlists = next
+        store.save(next)
+    }
+}
