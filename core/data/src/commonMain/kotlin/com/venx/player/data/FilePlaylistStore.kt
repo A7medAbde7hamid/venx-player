@@ -1,6 +1,7 @@
 package com.venx.player.data
 
 import com.venx.player.model.Playlist
+import com.venx.player.model.PlaylistTrack
 import com.venx.player.model.TrackId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,7 +17,7 @@ import java.io.File
  *
  * Format, one fact per line, tab separated, with the two free-text fields escaped:
  *   playlist <tab> id <tab> createdAt <tab> updatedAt <tab> name
- *   track <tab> playlistId <tab> trackId
+ *   track <tab> playlistId <tab> trackId <tab> label
  *
  * A `track` line belongs to the last `playlist` line above it, so the file reads in order and
  * a playlist's tracks are contiguous. Escaping covers backslash, tab, carriage return and
@@ -33,10 +34,11 @@ class FilePlaylistStore(private val file: File) : PlaylistStore {
                 append(playlist.createdAtMs).append('\t')
                 append(playlist.updatedAtMs).append('\t')
                 append(escape(playlist.name)).append('\n')
-                for (track in playlist.trackIds) {
+                for (entry in playlist.tracks) {
                     append("track\t")
                     append(escape(playlist.id)).append('\t')
-                    append(escape(track.raw)).append('\n')
+                    append(escape(entry.id.raw)).append('\t')
+                    append(escape(entry.label.orEmpty())).append('\n')
                 }
             }
         }
@@ -62,7 +64,7 @@ class FilePlaylistStore(private val file: File) : PlaylistStore {
                     current = Playlist(
                         id = id,
                         name = name,
-                        trackIds = emptyList(),
+                        tracks = emptyList(),
                         createdAtMs = parts.getOrNull(2)?.toLongOrNull() ?: 0L,
                         updatedAtMs = parts.getOrNull(3)?.toLongOrNull() ?: 0L,
                     )
@@ -71,8 +73,12 @@ class FilePlaylistStore(private val file: File) : PlaylistStore {
                 // damaged line costs one entry, not the file.
                 "track" -> current = current?.let { playlist ->
                     val track = parts.getOrNull(2)?.let(::unescape)
-                    if (track.isNullOrBlank()) playlist
-                    else playlist.copy(trackIds = playlist.trackIds + TrackId(track))
+                    if (track.isNullOrBlank()) {
+                        playlist
+                    } else {
+                        val label = parts.getOrNull(3)?.let(::unescape)?.takeIf { it.isNotBlank() }
+                        playlist.copy(tracks = playlist.tracks + PlaylistTrack(TrackId(track), label))
+                    }
                 }
             }
         }

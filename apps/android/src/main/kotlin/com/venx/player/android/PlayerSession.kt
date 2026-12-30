@@ -16,6 +16,7 @@ import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.state.countOf
 import com.venx.player.ui.state.PlaybackError
 import com.venx.player.ui.state.QueueUiState
+import com.venx.player.ui.state.PlaylistEntryUi
 import com.venx.player.ui.state.PlaylistRow
 import com.venx.player.ui.state.PlaylistUiState
 import com.venx.player.ui.state.QueueRow
@@ -387,7 +388,7 @@ class PlayerSession(
                 if (all.isEmpty()) {
                     PlaylistUiState.Empty
                 } else {
-                    PlaylistUiState.Rows(all.map { PlaylistRow(it.id, it.name, it.trackIds.size) })
+                    PlaylistUiState.Rows(all.map { PlaylistRow(it.id, it.name, it.tracks.size) })
                 }
             } else {
                 val playlist = all.firstOrNull { it.id == openId }
@@ -396,12 +397,20 @@ class PlayerSession(
                     // is the honest answer, not a blank screen with a name on it.
                     PlaylistUiState.Empty
                 } else {
-                    val tracks = playlist.trackIds.mapNotNull { byId[UiTrackId(it.raw)] }
+                    // Every entry, resolved or not. The label travels with the entry so a dead
+                    // row can still say what it used to be.
+                    val entries = playlist.tracks.mapIndexed { index, entry ->
+                        val track = byId[UiTrackId(entry.id.raw)]
+                        PlaylistEntryUi(
+                            index = index,
+                            label = entry.label ?: track?.title.orEmpty(),
+                            track = track,
+                        )
+                    }
                     PlaylistUiState.Open(
                         id = playlist.id,
                         name = playlist.name,
-                        tracks = tracks,
-                        missing = playlist.trackIds.size - tracks.size,
+                        entries = entries,
                     )
                 }
             }
@@ -442,8 +451,15 @@ class PlayerSession(
     /** Adds the given library rows to the end of a playlist, in the order they were given. */
     fun onAddToPlaylist(id: String, tracks: List<UiTrack>) {
         scope.launch {
-            val ids = tracks.map { com.venx.player.model.TrackId(it.id.value) }
-            if (graph.playlists.add(id, ids) != null) playlistVersion.value++
+            // The title at the moment it was added is what the entry keeps, so the row is still
+            // recognisable if the file goes later.
+            val entries = tracks.map {
+                com.venx.player.model.PlaylistTrack(
+                    id = com.venx.player.model.TrackId(it.id.value),
+                    label = it.title,
+                )
+            }
+            if (graph.playlists.add(id, entries) != null) playlistVersion.value++
         }
     }
 
@@ -469,7 +485,10 @@ class PlayerSession(
     fun onPlayPlaylist(id: String) {
         val playlist = graph.playlists.byId(id) ?: return
         val byId = rows.value.associateBy { it.id.raw }
-        val tracks = playlist.trackIds.mapNotNull { byId[it.raw] }
+        // Entries whose file has gone are skipped: they are visible on the screen, so a skip is
+        // not a surprise, and a playlist that refused to play because one song was missing would
+        // be worse than one that plays the rest.
+        val tracks = playlist.tracks.mapNotNull { byId[it.id.raw] }
         if (tracks.isEmpty()) return
         scope.launch {
             graph.controller.set(tracks, QueueIndex(0), QueueOrigin.App)

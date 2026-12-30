@@ -43,14 +43,37 @@ sealed interface LibraryUiState {
 sealed interface PlaylistUiState {
     data object Empty : PlaylistUiState
     data class Rows(val playlists: List<PlaylistRow>) : PlaylistUiState
+
+    /**
+     * One playlist, every entry it holds - including the ones whose file has gone.
+     *
+     * An entry that cannot be resolved still gets a row, because a playlist a person can see the
+     * dead entries in is a playlist they can clean up. A count with no row under it leaves the
+     * warning on screen forever and gives them nothing to remove.
+     */
     data class Open(
         val id: String,
         val name: String,
-        val tracks: List<Track>,
-        /** Entries the library cannot resolve, so the screen can say so instead of hiding them. */
-        val missing: Int = 0,
-    ) : PlaylistUiState
+        val entries: List<PlaylistEntryUi>,
+    ) : PlaylistUiState {
+        val missing: Int get() = entries.count { it.track == null }
+        val size: Int get() = entries.size
+        val playable: List<Track> get() = entries.mapNotNull { it.track }
+    }
 }
+
+/**
+ * One row of an opened playlist.
+ *
+ * [label] is what the entry was called when it was put there, so a row whose file has gone can
+ * still be recognised and removed. [track] is null exactly when the library can no longer resolve
+ * the entry, and that is the whole of the row's difference.
+ */
+data class PlaylistEntryUi(
+    val index: Int,
+    val label: String,
+    val track: Track?,
+)
 
 /** One playlist in the list: its name and how many entries it holds. */
 data class PlaylistRow(

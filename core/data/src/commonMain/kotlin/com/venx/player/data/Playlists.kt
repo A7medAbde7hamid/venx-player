@@ -1,7 +1,7 @@
 package com.venx.player.data
 
 import com.venx.player.model.Playlist
-import com.venx.player.model.TrackId
+import com.venx.player.model.PlaylistTrack
 import kotlin.random.Random
 
 /** Where playlists are kept. The file store and the SQL store are both held to this. */
@@ -51,7 +51,7 @@ class PlaylistBook(
         val playlist = Playlist(
             id = newId(),
             name = clean,
-            trackIds = emptyList(),
+            tracks = emptyList(),
             createdAtMs = at,
             updatedAtMs = at,
         )
@@ -73,32 +73,32 @@ class PlaylistBook(
      * before a change elsewhere should still add the tracks somewhere sensible instead of
      * losing them. Duplicates are kept, in the order given.
      */
-    suspend fun add(id: String, tracks: List<TrackId>, at: Int? = null): Playlist? {
-        if (tracks.isEmpty()) return byId(id)
+    suspend fun add(id: String, entries: List<PlaylistTrack>, at: Int? = null): Playlist? {
+        if (entries.isEmpty()) return byId(id)
         return update(id) { playlist ->
-            val index = (at ?: playlist.trackIds.size).coerceIn(0, playlist.trackIds.size)
-            playlist.copy(trackIds = playlist.trackIds.take(index) + tracks + playlist.trackIds.drop(index))
+            val index = (at ?: playlist.tracks.size).coerceIn(0, playlist.tracks.size)
+            playlist.copy(tracks = playlist.tracks.take(index) + entries + playlist.tracks.drop(index))
         }
     }
 
     /** Removes one entry, by position, so one of two copies can go without the other. */
     suspend fun removeAt(id: String, index: Int): Playlist? {
         val playlist = byId(id) ?: return null
-        if (index !in playlist.trackIds.indices) return null
-        return update(id) { it.copy(trackIds = it.trackIds.filterIndexed { i, _ -> i != index }) }
+        if (index !in playlist.tracks.indices) return null
+        return update(id) { it.copy(tracks = it.tracks.filterIndexed { i, _ -> i != index }) }
     }
 
     /** Moves the entry at [from] so that it sits at [to] once it has been taken out. */
     suspend fun move(id: String, from: Int, to: Int): Playlist? {
         val playlist = byId(id) ?: return null
-        if (from !in playlist.trackIds.indices) return null
-        val target = to.coerceIn(0, playlist.trackIds.lastIndex)
+        if (from !in playlist.tracks.indices) return null
+        val target = to.coerceIn(0, playlist.tracks.lastIndex)
         if (from == target) return playlist
         return update(id) { it ->
-            val moving = it.trackIds.toMutableList()
-            val track = moving.removeAt(from)
-            moving.add(target, track)
-            it.copy(trackIds = moving)
+            val moving = it.tracks.toMutableList()
+            val entry = moving.removeAt(from)
+            moving.add(target, entry)
+            it.copy(tracks = moving)
         }
     }
 

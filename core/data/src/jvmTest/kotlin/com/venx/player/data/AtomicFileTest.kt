@@ -1,5 +1,6 @@
 package com.venx.player.data
 
+import com.venx.player.model.PlaylistTrack
 import com.venx.player.model.TrackId
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -53,7 +54,7 @@ class AtomicFileTest {
                 com.venx.player.model.Playlist(
                     id = "pl-1",
                     name = "Landed",
-                    trackIds = listOf(TrackId("a")),
+                    tracks = listOf(PlaylistTrack(TrackId("a"), "A")),
                     createdAtMs = 1L,
                     updatedAtMs = 1L,
                 ),
@@ -63,6 +64,6 @@ class AtomicFileTest {
 
         val loaded = store.load()
         assertEquals(listOf("Landed"), loaded.map { it.name })
-        assertEquals(listOf(TrackId("a")), loaded.single().trackIds)
+        assertEquals(listOf(TrackId("a")), loaded.single().tracks.map { it.id })
     }
 }

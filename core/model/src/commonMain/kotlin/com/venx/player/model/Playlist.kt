@@ -18,10 +18,19 @@ data class ImportMatch(
 )
 
 /**
+ * One entry in a playlist: which song, and what it was called when it was put there.
+ *
+ * The label is kept because a playlist outlives the library it was built from. When the file
+ * goes, the entry is still an entry, and "Dernière danse" is what lets a person recognise the
+ * dead row well enough to decide to remove it. Null when nothing was known at the time.
+ */
+data class PlaylistTrack(val id: TrackId, val label: String? = null)
+
+/**
  * One playlist: a name and an ordered list of tracks.
  *
  * The list is the order the tracks are heard in, and it is the only place that order lives:
- * [trackIds] position n is the playlist's position n. The SQL schema keeps a `position` column
+ * [tracks] position n is the playlist's position n. The SQL schema keeps a `position` column
  * for the same reason; a store that has to be told the positions can disagree with itself, and
  * one that is given a list cannot.
  *
@@ -35,7 +44,7 @@ data class ImportMatch(
 data class Playlist(
     val id: String,
     val name: String,
-    val trackIds: List<TrackId>,
+    val tracks: List<PlaylistTrack>,
     val createdAtMs: Long,
     val updatedAtMs: Long,
 )

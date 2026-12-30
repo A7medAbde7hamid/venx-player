@@ -1,6 +1,7 @@
 package com.venx.player.data
 
 import com.venx.player.model.Playlist
+import com.venx.player.model.PlaylistTrack
 import com.venx.player.model.TrackId
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -45,13 +46,14 @@ class PlaylistBookTest {
         first.restore()
         val created = first.create("Late night")
         assertNotNull(created)
-        first.add(created!!.id, listOf(TrackId("a"), TrackId("b")))
+        first.add(created!!.id, listOf(PlaylistTrack(TrackId("a"), "A"), PlaylistTrack(TrackId("b"), "B")))
 
         val second = book()
         val loaded = second.restore()
         assertEquals(1, loaded.size)
         assertEquals("Late night", loaded[0].name)
-        assertEquals(listOf(TrackId("a"), TrackId("b")), loaded[0].trackIds)
+        assertEquals(listOf(TrackId("a"), TrackId("b")), loaded[0].tracks.map { it.id })
+        assertEquals("what each entry was called when it was added", listOf("A", "B"), loaded[0].tracks.map { it.label })
         assertEquals(created.id, loaded[0].id)
     }
 
@@ -70,12 +72,12 @@ class PlaylistBookTest {
         val book = book()
         book.restore()
         val id = book.create("Repeat one")!!.id
-        book.add(id, listOf(TrackId("a"), TrackId("a")))
-        assertEquals(listOf(TrackId("a"), TrackId("a")), book.byId(id)!!.trackIds)
+        book.add(id, listOf(PlaylistTrack(TrackId("a")), PlaylistTrack(TrackId("a"))))
+        assertEquals(listOf(TrackId("a"), TrackId("a")), book.byId(id)!!.tracks.map { it.id })
 
         // The second copy can go without the first: removal is by position, not by track.
         book.removeAt(id, 1)
-        assertEquals(listOf(TrackId("a")), book.byId(id)!!.trackIds)
+        assertEquals(listOf(TrackId("a")), book.byId(id)!!.tracks.map { it.id })
     }
 
     @Test
@@ -83,23 +85,23 @@ class PlaylistBookTest {
         val book = book()
         book.restore()
         val id = book.create("Order")!!.id
-        book.add(id, listOf(TrackId("a"), TrackId("b"), TrackId("c"), TrackId("d")))
+        book.add(id, listOf(TrackId("a"), TrackId("b"), TrackId("c"), TrackId("d")).map { PlaylistTrack(it) })
 
         book.move(id, from = 0, to = 2)
         assertEquals(
             listOf(TrackId("b"), TrackId("c"), TrackId("a"), TrackId("d")),
-            book.byId(id)!!.trackIds,
+            book.byId(id)!!.tracks.map { it.id },
         )
         book.move(id, from = 3, to = 0)
         assertEquals(
             listOf(TrackId("d"), TrackId("b"), TrackId("c"), TrackId("a")),
-            book.byId(id)!!.trackIds,
+            book.byId(id)!!.tracks.map { it.id },
         )
         // Out of range is clamped, not thrown: a stale index from a screen must not crash.
         book.move(id, from = 0, to = 99)
         assertEquals(
             listOf(TrackId("b"), TrackId("c"), TrackId("a"), TrackId("d")),
-            book.byId(id)!!.trackIds,
+            book.byId(id)!!.tracks.map { it.id },
         )
     }
 
@@ -108,11 +110,11 @@ class PlaylistBookTest {
         val book = book()
         book.restore()
         val id = book.create("Insert")!!.id
-        book.add(id, listOf(TrackId("a"), TrackId("c")))
-        book.add(id, listOf(TrackId("b")), at = 1)
-        assertEquals(listOf(TrackId("a"), TrackId("b"), TrackId("c")), book.byId(id)!!.trackIds)
-        book.add(id, listOf(TrackId("z")), at = 99)
-        assertEquals(listOf(TrackId("a"), TrackId("b"), TrackId("c"), TrackId("z")), book.byId(id)!!.trackIds)
+        book.add(id, listOf(TrackId("a"), TrackId("c")).map { PlaylistTrack(it) })
+        book.add(id, listOf(PlaylistTrack(TrackId("b"))), at = 1)
+        assertEquals(listOf(TrackId("a"), TrackId("b"), TrackId("c")), book.byId(id)!!.tracks.map { it.id })
+        book.add(id, listOf(PlaylistTrack(TrackId("z"))), at = 99)
+        assertEquals(listOf(TrackId("a"), TrackId("b"), TrackId("c"), TrackId("z")), book.byId(id)!!.tracks.map { it.id })
     }
 
     @Test
@@ -120,11 +122,11 @@ class PlaylistBookTest {
         val book = book()
         book.restore()
         val created = book.create("Old name")!!
-        book.add(created.id, listOf(TrackId("a")))
+        book.add(created.id, listOf(PlaylistTrack(TrackId("a"))))
         clock = 5_000L
         val renamed = book.rename(created.id, "  New name  ")
         assertEquals("New name", renamed!!.name)
-        assertEquals(listOf(TrackId("a")), renamed.trackIds)
+        assertEquals(listOf(TrackId("a")), renamed.tracks.map { it.id })
         assertEquals(1_000L, renamed.createdAtMs)
         assertEquals(5_000L, renamed.updatedAtMs)
     }
@@ -135,12 +137,12 @@ class PlaylistBookTest {
         book.restore()
         val one = book.create("One")!!.id
         val two = book.create("Two")!!.id
-        book.add(one, listOf(TrackId("a")))
-        book.add(two, listOf(TrackId("b")))
+        book.add(one, listOf(PlaylistTrack(TrackId("a"))))
+        book.add(two, listOf(PlaylistTrack(TrackId("b"))))
         assertTrue(book.delete(one))
         assertFalse(book.delete(one))
         assertEquals(listOf("Two"), book.all().map { it.name })
-        assertEquals(listOf(TrackId("b")), book.byId(two)!!.trackIds)
+        assertEquals(listOf(TrackId("b")), book.byId(two)!!.tracks.map { it.id })
     }
 
     @Test
@@ -149,11 +151,11 @@ class PlaylistBookTest {
         val book = book()
         book.restore()
         val id = book.create(awkward)!!.id
-        book.add(id, listOf(TrackId("a")))
+        book.add(id, listOf(PlaylistTrack(TrackId("a"))))
 
         val reopened = book().restore().single()
         assertEquals(awkward.trim(), reopened.name)
-        assertEquals(listOf(TrackId("a")), reopened.trackIds)
+        assertEquals(listOf(TrackId("a")), reopened.tracks.map { it.id })
     }
 
     @Test
@@ -166,7 +168,7 @@ class PlaylistBookTest {
         file.writeText(
             """
             playlist	pl-1	10	20	Good
-            track	pl-1	a
+            track	pl-1	a	A
             track	pl-1
             nonsense line
             playlist	pl-2	30	40	Also good
@@ -175,7 +177,7 @@ class PlaylistBookTest {
         )
         val loaded = book().restore()
         assertEquals(listOf("Good", "Also good"), loaded.map { it.name })
-        assertEquals(listOf(TrackId("a")), loaded[0].trackIds)
-        assertEquals(listOf(TrackId("b")), loaded[1].trackIds)
+        assertEquals(listOf(TrackId("a")), loaded[0].tracks.map { it.id })
+        assertEquals(listOf(TrackId("b")), loaded[1].tracks.map { it.id })
     }
 }

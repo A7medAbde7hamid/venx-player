@@ -10,6 +10,7 @@ import com.venx.player.ui.model.DurationMs
 import com.venx.player.ui.model.Track
 import com.venx.player.ui.model.TrackId
 import com.venx.player.ui.screens.PlaylistsScreen
+import com.venx.player.ui.state.PlaylistEntryUi
 import com.venx.player.ui.state.PlaylistRow
 import com.venx.player.ui.state.PlaylistUiState
 import com.venx.player.ui.theme.VenxTheme
@@ -64,19 +65,20 @@ class PlaylistsScreenFrameTest {
     }
 
     @Test
-    fun anOpenedPlaylistShowsItsOrderAndTheEntriesItLost() {
+    fun anOpenedPlaylistShowsItsOrderAndGivesTheLostEntryARow() {
         compose.activity.setContent {
             VenxTheme(darkTheme = true) {
                 PlaylistsScreen(
                     state = PlaylistUiState.Open(
                         id = "pl-1",
                         name = "Late night",
-                        tracks = listOf(
-                            track("a", "Dernière danse"),
-                            track("b", "Tourner dans le vide"),
-                            track("c", "Love Story"),
+                        entries = listOf(
+                            PlaylistEntryUi(0, "Dernière danse", track("a", "Dernière danse")),
+                            PlaylistEntryUi(1, "Tourner dans le vide", track("b", "Tourner dans le vide")),
+                            // The file went: the row stays, with the name it had when it was added.
+                            PlaylistEntryUi(2, "Love Story", null),
+                            PlaylistEntryUi(3, "Sans lui", track("d", "Sans lui")),
                         ),
-                        missing = 1,
                     ),
                 )
             }
@@ -84,7 +86,10 @@ class PlaylistsScreenFrameTest {
         compose.waitForIdle()
         Thread.sleep(600)
         compose.onNodeWithText("Dernière danse").assertIsDisplayed()
-        compose.onNodeWithText("One of these songs is no longer in your library.").assertIsDisplayed()
+        compose.onNodeWithText("4 songs").assertIsDisplayed()
+        // The dead entry is on screen, named, and said out loud - so it can be removed.
+        compose.onNodeWithText("Love Story").assertIsDisplayed()
+        compose.onNodeWithText("Not found").assertIsDisplayed()
         Frames.capture("24-playlist-open.png")
     }
 
@@ -96,9 +101,9 @@ class PlaylistsScreenFrameTest {
                     state = PlaylistUiState.Open(
                         id = "pl-1",
                         name = "Repeat one",
-                        tracks = listOf(
-                            track("a", "Dernière danse"),
-                            track("a", "Dernière danse"),
+                        entries = listOf(
+                            PlaylistEntryUi(0, "Dernière danse", track("a", "Dernière danse")),
+                            PlaylistEntryUi(1, "Dernière danse", track("a", "Dernière danse")),
                         ),
                     ),
                 )

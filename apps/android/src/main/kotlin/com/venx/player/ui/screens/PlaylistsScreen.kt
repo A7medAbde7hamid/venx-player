@@ -1,8 +1,10 @@
 package com.venx.player.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,10 +47,12 @@ import com.venx.player.ui.components.EmptyState
 import com.venx.player.ui.components.Hairline
 import com.venx.player.ui.components.ScreenHeader
 import com.venx.player.ui.components.VenxPrimaryButton
+import com.venx.player.ui.state.PlaylistEntryUi
 import com.venx.player.ui.state.PlaylistRow
 import com.venx.player.ui.state.PlaylistUiState
 import com.venx.player.ui.model.Track
 import com.venx.player.ui.theme.Venx
+import com.venx.player.ui.theme.VenxRadius
 import com.venx.player.ui.theme.VenxSize
 
 /**
@@ -129,8 +134,8 @@ fun PlaylistsScreen(
                     // which one to believe.
                     subtitle = pluralStringResource(
                         R.plurals.playlists_song_count,
-                        state.tracks.size + state.missing,
-                        state.tracks.size + state.missing,
+                        state.size,
+                        state.size,
                     ),
                     trailing = {
                         IconButton(onClick = onBack) {
@@ -142,7 +147,7 @@ fun PlaylistsScreen(
                         }
                     },
                 )
-                if (state.tracks.isEmpty()) {
+                if (state.entries.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         EmptyState(
                             icon = Icons.Rounded.PlaylistPlay,
@@ -168,16 +173,16 @@ fun PlaylistsScreen(
                                 )
                             }
                         }
-                        itemsIndexed(state.tracks, key = { index, track -> "$index-${track.id.value}" }) { index, track ->
+                        itemsIndexed(state.entries, key = { index, _ -> index }) { _, entry ->
                             PlaylistEntryRow(
-                                position = index + 1,
-                                track = track,
-                                canMoveUp = index > 0,
-                                canMoveDown = index < state.tracks.lastIndex,
-                                onPlay = { onPlayTrack(track) },
-                                onMoveUp = { onMove(index, index - 1) },
-                                onMoveDown = { onMove(index, index + 1) },
-                                onRemove = { onRemove(index) },
+                                position = entry.index + 1,
+                                entry = entry,
+                                canMoveUp = entry.index > 0,
+                                canMoveDown = entry.index < state.entries.lastIndex,
+                                onPlay = { entry.track?.let(onPlayTrack) },
+                                onMoveUp = { onMove(entry.index, entry.index - 1) },
+                                onMoveDown = { onMove(entry.index, entry.index + 1) },
+                                onRemove = { onRemove(entry.index) },
                             )
                         }
                         item {
@@ -314,7 +319,7 @@ private fun PlaylistListRow(
 @Composable
 private fun PlaylistEntryRow(
     position: Int,
-    track: Track,
+    entry: PlaylistEntryUi,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onPlay: () -> Unit,
@@ -323,36 +328,49 @@ private fun PlaylistEntryRow(
     onRemove: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val track = entry.track
+    val c = Venx.colors
     Column {
         Row(
             Modifier
                 .fillMaxWidth()
                 .height(VenxSize.rowHeight)
-                .clickable(onClick = onPlay)
+                .then(if (track != null) Modifier.clickable(onClick = onPlay) else Modifier)
                 .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 position.toString(),
                 style = Venx.type.caption,
-                color = Venx.colors.textFaint,
+                color = c.textFaint,
                 modifier = Modifier.width(24.dp),
             )
-            Artwork(track = track, size = 44.dp)
+            if (track != null) {
+                Artwork(track = track, size = 44.dp)
+            } else {
+                // No artwork and no colour: a dead entry is not a song, and dressing it up as one
+                // would make the row look playable.
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(VenxRadius.art))
+                        .background(c.surface2),
+                )
+            }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    track.title,
+                    text = track?.title ?: entry.label.ifBlank { stringResource(R.string.playlists_missing_title) },
                     style = Venx.type.title.copy(fontSize = 16.sp, lineHeight = 21.sp),
-                    color = Venx.colors.text,
+                    color = if (track != null) c.text else c.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    track.artist ?: "Unknown artist",
+                    text = track?.artist ?: stringResource(R.string.playlists_not_found),
                     style = Venx.type.caption,
-                    color = Venx.colors.textMuted,
+                    color = c.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
