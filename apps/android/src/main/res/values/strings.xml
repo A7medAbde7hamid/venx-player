@@ -7,6 +7,9 @@
          composable, because the Arabic translation lands as one batch once the copy settles and a
          string that is still in the code cannot be translated at all. -->
     <string name="library_favourites">Favourites</string>
+    <string name="library_no_favourites_headline">No favourites yet</string>
+    <string name="library_no_favourites_sentence">Tap the heart beside a song and it appears here, in library order.</string>
+    <string name="library_show_all">Show all songs</string>
     <string name="favourites_add">Add to favourites</string>
     <string name="favourites_remove">Remove from favourites</string>
     <string name="playlists_title">Playlists</string>

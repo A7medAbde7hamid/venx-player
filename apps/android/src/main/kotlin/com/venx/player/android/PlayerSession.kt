@@ -135,6 +135,9 @@ class PlayerSession(
             scanning = isScanning,
             found = uiTracks.value.size,
             query = q,
+            // Read rather than combined: every change to it changes `visible`, so this lambda
+            // runs again and the flag is current by the time it is read.
+            favouritesOnly = favouritesOnly.value,
         )
     }.stateIn(scope, SharingStarted.Eagerly, LibraryUiState.Empty)
 

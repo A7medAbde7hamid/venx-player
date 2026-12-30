@@ -115,6 +115,20 @@ fun LibraryScreen(
                 Spacer(Modifier.height(40.dp))
             }
 
+            LibraryUiState.NoFavourites -> {
+                ScreenHeader(title = "Library")
+                Spacer(Modifier.weight(1f))
+                EmptyState(
+                    icon = Icons.Rounded.Favorite,
+                    headline = stringResource(R.string.library_no_favourites_headline),
+                    sentence = stringResource(R.string.library_no_favourites_sentence),
+                    actionLabel = stringResource(R.string.library_show_all),
+                    onAction = onToggleFavourites,
+                )
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(40.dp))
+            }
+
             LibraryUiState.Empty -> {
                 ScreenHeader(title = "Library")
                 Spacer(Modifier.weight(1f))

@@ -30,6 +30,15 @@ sealed interface LibraryUiState {
      * showing the wrong one a defect rather than a nicety.
      */
     data class NoResults(val query: String) : LibraryUiState
+
+    /**
+     * The favourites filter is on and nothing is flagged.
+     *
+     * Not the same as an empty library, for the same reason [NoResults] is not: "no music yet"
+     * would be a lie about a device full of songs, and it would offer to scan again when what the
+     * person needs is to turn the filter off.
+     */
+    data object NoFavourites : LibraryUiState
 }
 
 /**
@@ -217,9 +226,11 @@ fun libraryUiState(
     scanning: Boolean = false,
     found: Int = tracks.size,
     query: String = "",
+    favouritesOnly: Boolean = false,
 ): LibraryUiState = when {
     scanning -> LibraryUiState.Scanning(found)
     query.isNotBlank() && tracks.isEmpty() -> LibraryUiState.NoResults(query)
+    favouritesOnly && tracks.isEmpty() -> LibraryUiState.NoFavourites
     tracks.isEmpty() -> LibraryUiState.Empty
     else -> LibraryUiState.Populated(
         tracks = tracks,
