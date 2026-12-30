@@ -326,10 +326,15 @@ class ScreenshotTest {
     @Test
     fun theLibraryRowMenu() {
         waitForLibrary()
-        // Scroll the row into view first: the first attempt long-pressed a row that was only
-        // partly on screen and the touch never landed ("Failed to inject touch input"), which
-        // is the test failing at the edge of the viewport rather than the menu failing.
-        compose.onNodeWithText(clickTarget).performScrollTo().performTouchInput { longClick() }
+        // Bring the row fully into frame with the same helper the other frames use. Two earlier
+        // attempts failed here and neither was the menu's fault: the first long-pressed a row
+        // that was only partly on screen ("Failed to inject touch input"), and the second asked
+        // performScrollTo() to do it and that action failed outright. The suite already had a
+        // scroll-to-node-with-a-swipe-fallback for exactly this; use it rather than invent a
+        // third way.
+        scrollRowIntoFrame(clickTarget)
+        compose.onAllNodes(hasText(clickTarget, substring = true))[0]
+            .performTouchInput { longClick() }
         compose.waitForIdle()
         Thread.sleep(800)
         // A frame of a plain library would look like a screen that works. The menu being there
