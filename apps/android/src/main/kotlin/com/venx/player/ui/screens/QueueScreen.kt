@@ -168,10 +168,10 @@ private fun QueueModeBar(
 /**
  * A mode, on or off.
  *
- * The state is carried by a filled dot and by the weight of the label, not by colour. Colour
- * alone is a state half the people looking at it cannot read - in sunlight, in Porcelain, or
- * colour-blind - and the settings screen already answers the same question with a tick rather
- * than a hue. This is the same answer in a smaller shape: on has a mark, off has the plain word.
+ * The state is carried by a leading dot and a semibold label, which is the theme's "on"
+ * convention for a control with no shape of its own (see VenxTheme): a heart fills, a chip gets
+ * a dot. Never colour alone, because colour alone is a state half the people looking at it
+ * cannot read.
  */
 @Composable
 private fun ModeChip(label: String, lit: Boolean, onClick: () -> Unit) {

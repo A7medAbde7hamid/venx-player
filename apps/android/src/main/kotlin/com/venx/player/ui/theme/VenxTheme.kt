@@ -1,5 +1,6 @@
 package com.venx.player.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -231,6 +232,36 @@ object Venx {
  * background, no tinted surfaces), so it will be one more `VenxPalette` value plus a case in
  * [venxPaletteFor]. No values are guessed here.
  */
+/**
+ * The panels Material draws for itself, in this app's colours.
+ *
+ * A menu, a sheet and a chip are drawn by Material, not by this app's own components, and they
+ * take their fill from roles the palette above does not name: `surfaceContainer` and its
+ * neighbours. Left alone they fall back to Material's baseline purple, which is why the row menus
+ * came out lilac against a warm screen. One place, every panel, rather than a colour argument at
+ * every call site - a call site that forgets is a call site that looks like a different app.
+ */
+private fun ColorScheme.withVenxPanels(palette: VenxPalette): ColorScheme = copy(
+    surfaceVariant = palette.surface2,
+    onSurfaceVariant = palette.textMuted,
+    surfaceContainerLowest = palette.bg,
+    surfaceContainerLow = palette.surface,
+    surfaceContainer = palette.surface2,
+    surfaceContainerHigh = palette.surface2,
+    surfaceContainerHighest = palette.surface2,
+    outline = palette.textFaint,
+    outlineVariant = palette.textFaint,
+)
+
+/**
+ * The "on" convention, settled 30 December, so the next chip has an answer before anyone asks.
+ *
+ * A control that has a shape of its own fills when it is on: the heart fills, a shuffle icon
+ * would fill. A control with no shape carries a leading dot and a semibold label. Two shapes of
+ * answer and one rule behind them: a state is never carried by colour alone, because colour alone
+ * is a state half the people looking at it cannot read - in sunlight, on a warm palette, or with
+ * an eye that does not separate the two hues.
+ */
 @Composable
 fun VenxTheme(
     palette: VenxPalette,
@@ -254,7 +285,7 @@ fun VenxTheme(
                     onSurface = palette.text,
                     error = palette.danger,
                     onError = palette.onAccent,
-                )
+                ).withVenxPanels(palette)
             } else {
                 lightColorScheme(
                     primary = palette.accent,
@@ -265,7 +296,7 @@ fun VenxTheme(
                     onSurface = palette.text,
                     error = palette.danger,
                     onError = palette.onAccent,
-                )
+                ).withVenxPanels(palette)
             },
             content = content,
         )

@@ -22,7 +22,7 @@
 | A to Z jump rail | yes | no | **planned**, cheap | cheap: an index over the row list. Search still finds a song faster, but it is in and it costs a day. |
 | Album, artist, folder detail | yes | in | **in** | one screen driven by the grouping |
 | Multi-select and bulk actions | yes | no | **planned** | medium: selection in the screen model, one transaction per action |
-| Add to queue from a row | yes | no | **planned** | small |
+| Add to queue from a row | yes | in | **in** | a long press on a library row: play next, or add to queue. Two commands, because "next" and "later" are different promises. Frame 30 |
 | Missing-file marking and rescan | yes | flag in the schema, no UI | **planned** | small |
 | Undo for delete and remove | yes | no | **planned** | small, and it is the safety net under every destructive action |
 | Duplicate detection | yes | no | **planned**, heavy | heavy, and the only item here that can destroy something. It needs a merge policy, a preview and an undo before it may delete anything, or it ships a way to lose music. |
