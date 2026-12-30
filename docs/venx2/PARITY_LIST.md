@@ -1,10 +1,10 @@
 # VENX 2.0: the parity list
 
-**What this is.** Every feature that could reasonably be called parity, with one verdict each: it is **in** the rebuild today, it is **planned** before 31 January, or it is **not worth doing**. The last group is the one you asked me to argue, so each of those carries its reason, and section 4 pulls out the ones I think are wrong to include even though they look like parity.
+**What this is.** Every feature that could reasonably be called parity, with one verdict each: it is **in** the rebuild today, or it is **planned** before the date. Nothing is being dropped. On 30 December Ahmed put the seventeen I had recommended leaving out back in, knowing the date is tight, so the list is 13 in and 43 planned, and section 9 is now about what those seventeen cost rather than whether to do them.
 
 **How to read the two evidence columns.** *Old app* is `docs/STATUS.md`, the browser build: what was implemented and tried in a browser. Almost none of it was ever verified on a phone, and the file says so in its own title. *Rebuild today* is the code on `main` at `b37803e`, which I read rather than remembered: the screens, the state types, the schema, and the wiring in `AppGraph`. Nothing in either column has been seen working on a phone yet. That is the device pass, and it is the gate on every row marked *in*.
 
-**The count.** 56 items. **13 in**, **26 planned**, **17 not worth doing**.
+**The count.** 56 items. **13 in**, **43 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move.
 
 ---
 
@@ -15,19 +15,19 @@
 | Song list, smooth at thousands of rows | yes | in | **in** | LazyColumn over a paged query |
 | Tabs: songs, albums, artists, folders | yes | in | **in** | four tabs; the old app had five |
 | Genre grouping | yes | no | **planned** | small: one more projection of the same query |
-| Composer grouping | no | no | **not worth doing** | Samsung Music has it; the tag is empty on almost every file he owns |
+| Composer grouping | no | no | **planned**, cheap | cheap: a fourth grouping over the same query. Shown only when the tag has something in it, which on most files it will not. |
 | Search, Arabic-normalised | yes | in | **in** | FTS over folded columns, harakat stripped |
 | Sort, six keys | yes | no | **planned** | small |
 | Filter chips with counts | yes | counts only | **planned** | lands with favourites, which is the only filter that earns a chip |
-| A to Z jump rail | yes | no | **not worth doing** | search finds a song faster, and a rail that misbehaves on a filtered list is worse than none |
+| A to Z jump rail | yes | no | **planned**, cheap | cheap: an index over the row list. Search still finds a song faster, but it is in and it costs a day. |
 | Album, artist, folder detail | yes | in | **in** | one screen driven by the grouping |
 | Multi-select and bulk actions | yes | no | **planned** | medium: selection in the screen model, one transaction per action |
 | Add to queue from a row | yes | no | **planned** | small |
 | Missing-file marking and rescan | yes | flag in the schema, no UI | **planned** | small |
 | Undo for delete and remove | yes | no | **planned** | small, and it is the safety net under every destructive action |
-| Duplicate detection | yes | no | **not worth doing** | it needs a merge policy, and the wrong policy deletes a file he cannot get back |
-| Recently played | yes | data kept, no screen | **not worth doing** | a second screen for a small gain |
-| Listening statistics | yes | data kept, no screen | **not worth doing** | no acceptance criterion, and nobody has asked for it |
+| Duplicate detection | yes | no | **planned**, heavy | heavy, and the only item here that can destroy something. It needs a merge policy, a preview and an undo before it may delete anything, or it ships a way to lose music. |
+| Recently played | yes | data kept, no screen | **planned**, cheap | cheap: the data is already kept in `play_stat`; this is a screen over it. |
+| Listening statistics | yes | data kept, no screen | **planned**, cheap | cheap: the same table, the same kind of screen. |
 
 ## 2. Playback
 
@@ -42,16 +42,16 @@
 | Repeat off, all, one | yes | model and engine only, no control | **planned** | small, same path as shuffle |
 | Background playback, media session, notification, lock screen | code only, never verified | in code, never on a phone | **in** | the device pass decides this one |
 | Headset and Bluetooth controls, unplug pauses | never verified | no | **planned** | MediaSession handles it; it needs a phone and a headset to prove |
-| Gapless | missing | no | **not worth doing** | it needs per-format verification, and a half-done gapless is an audible click between tracks |
+| Gapless | missing | no | **planned**, heavy | heavy: pre-preparing the next track and verifying it per format. Half-done gapless is an audible click, which is worse than the honest gap. |
 | Sleep timer | never verified | no | **planned** | small, and it is a real nightly-listening feature |
-| Playback speed | never verified | no | **not worth doing** | needs a pitch test; few people change it |
-| Volume slider in the app | never verified | system volume | **not worth doing** | the system control is the right one |
-| Seven seek styles | yes | one | **not worth doing** | one seek bar that works beats seven that need a device test each |
-| Equaliser | yes, in the browser | no | **not worth doing** | device audio effects vary per phone, and it is the classic feature that makes a player sound worse |
-| Crossfade | no | no | **not worth doing** | it fights gapless and it is a taste, not a need |
-| Casting | no | no | **not worth doing** | a dependency, a receiver, and a device test, for a feature he has never asked for |
-| Home-screen widget | yes, four sizes | no | **not worth doing before 31 January** | Glance, its own state, its own tests; it is the largest single item on this page |
-| Set as ringtone | no | no | **not worth doing** | one intent and a permission path for something the system already does |
+| Playback speed | never verified | no | **planned**, cheap | cheap: Media3 already does it with pitch preserved; it needs a test that proves the pitch. |
+| Volume slider in the app | never verified | system volume | **planned**, cheap | cheap: an in-app slider over the system stream. |
+| Seven seek styles | yes | one | **planned**, cheap | cheap: components on the token system, one device pass to prove them. |
+| Equaliser | yes, in the browser | no | **planned**, heavy, unprovable before the device pass | heavy and it cannot be proven before a phone: device audio effects differ per handset. Written before the device pass, proven after, and never called done without the phone. |
+| Crossfade | no | no | **planned**, heavy | heavy: it fights gapless, so the two have to be designed together or one quietly undoes the other. |
+| Casting | no | no | **planned**, heavy, unprovable before the device pass | heavy and unprovable before a phone: a dependency, a receiver and a device to prove it on. |
+| Home-screen widget | yes, four sizes | no | **planned**, heavy | heavy: Glance, its own state, its own update path, its own tests, and it can show a stale track if the process dies. |
+| Set as ringtone | no | no | **planned**, cheap | cheap: one intent and one permission path. |
 
 ## 3. Lyrics
 
@@ -68,7 +68,7 @@
 | Item | Old app | Rebuild today | Verdict | Note |
 |---|---|---|---|---|
 | Favourites, tracks | yes | a flag in the model, no column, no UI | **planned** | medium: a column, a toggle, a filter, a chip |
-| Favourites, albums | no | no | **not worth doing** | a second flag and a second screen for a weaker version of the same thing |
+| Favourites, albums | no | no | **planned**, cheap | cheap: a second flag and a second list over the same query. |
 | Playlists: create, rename, add, reorder, delete | yes | the rules and the store are in; no screen yet | **planned** | the largest planned item, and the one he will look for first. Note 1 |
 | Playlist import, .m3u and .m3u8 | yes, four formats | no | **planned** | two formats, not four |
 
@@ -103,46 +103,49 @@
 
 | Item | Old app | Rebuild today | Verdict | Note |
 |---|---|---|---|---|
-| Update check against GitHub Releases | yes | no | **not worth doing** | an installer that fetches code is a decision, not a feature, and SR-19 excludes it |
-| Wi-Fi transfer between phones | no | no | **not worth doing** | an HTTP server inside a music player is an attack surface for a problem a cable already solves |
+| Update check against GitHub Releases | yes | no | **planned**, heavy, decision first | heavy, and not only work: it needs somewhere to publish releases and it changes how he installs the app. The distribution decision goes to Main before the first line of it. |
+| Wi-Fi transfer between phones | no | no | **planned**, heavy | heavy, and the one I would still argue against: an HTTP server inside a music player. It is in, so it gets built behind the security spec's rules rather than beside them. |
 
 ---
 
-## 9. The ones I think are wrong to include
+## 9. The seventeen that went back in, and what each one costs
 
-These are the rows where someone reading a Samsung Music feature list would say "but it has that". I would leave all of them out, and here is why, in the order I would defend them:
+I had recommended leaving all seventeen out. He put them in, with the date unchanged, and he knows it is tight because he was told so plainly before he decided. So this section is not an argument to reopen: it is what each one costs, because the cost is what decides the order they land in and which one slips first if something has to.
 
-1. **The widget.** It is on this list because the old app had four sizes. It is the biggest piece of work here (its own state, its own update path, its own tests, and it can show a stale track if the process dies), and a music player without a widget is not broken. If it comes back, it comes back after 31 January.
-2. **The equaliser.** The old app had one in the browser, where the audio graph is the browser's. On Android it is a device effect: it behaves differently on every phone, it can break the audio session, and the people who touch it once usually leave it flat. High risk, low payoff, and the payoff is a taste.
-3. **Casting.** A dependency, a receiver app, and a device test for something he has never asked for. It also invites a second network path into an app whose promise is that almost nothing leaves the device.
-4. **Gapless.** The old app never had it. Doing it properly means per-format verification and pre-preparing the next track; doing it badly means an audible gap plus a click, which is worse than the honest gap a player has today.
-5. **Listening statistics and recently played.** The data is already kept. Both are screens with no acceptance criterion and no user. They are cheap to add later precisely because the data is there.
-6. **Duplicate detection.** The one feature on this list that can destroy something. It needs a merge policy, a preview, and an undo, and it is not worth any of that before the deadline.
-7. **Playback speed, the volume slider, seven seek styles, composer grouping, album favourites, the A to Z rail.** Each is small, and that is the trap: together they are a week, and none of them is why he opens the app.
-8. **Wi-Fi transfer and the update check.** Both were in the old app and both should stay dead. One is an attack surface; the other is an auto-updater, which is a decision about distribution rather than a feature.
+**The nine that are cheap.** Composer grouping, album favourites, the A to Z rail, the volume slider, set as ringtone, playback speed, listening statistics, recently played, and the seven seek styles. None is a design question, each is a day or less, and together they are about a week. They land before the date.
 
-The one expensive item I do not think we can cut is **Arabic**. The old app had it, he is Arabic-speaking, and a music player that is English-only will read as a downgrade no matter how good the rest is. It is also the item with the most hidden work, because the copy currently lives inside the composables and has to be extracted before a single word can be translated.
+**The eight that are heavy**, each with the thing that makes it heavy:
 
-## 10. What 31 January actually needs
+1. **The widget.** Glance, its own state, its own update path, its own tests, and it can show a stale track if the process dies.
+2. **The equaliser.** Device audio effects that differ per handset, and it can break the audio session. It also cannot be proven before the device pass, so it is written first and proven on the phone afterwards, never called done without it.
+3. **Casting.** A dependency, a receiver and a phone to prove it on, and a second network path inside an app whose promise is that almost nothing leaves the device.
+4. **Gapless.** Pre-preparing the next track and verifying it per format. Half-done gapless is an audible click, which is worse than the honest gap.
+5. **Crossfade.** It fights gapless. The two have to be designed together or one quietly undoes the other.
+6. **Duplicate detection.** The only item here that can destroy something. It needs a merge policy, a preview and an undo before it is allowed to delete anything.
+7. **Wi-Fi transfer.** An HTTP server inside a music player. It is in, so it gets built behind the security spec's rules rather than beside them.
+8. **The update check.** Not only work: it needs somewhere to publish releases and it changes how he installs the app, so the distribution decision comes to Main before the first line of it.
 
-The deadline is a Sunday. The last weekend before it is 30 and 31 January, so anything that needs him to look at the app has to be finished by Friday the 29th.
+**Arabic** stays where it was: in, with the strings coming out of each screen as it is touched, the translation in one batch, and the right-to-left pass last. It is not one of the seventeen and it is still the largest single risk on the page.
 
-The order I would build in, which is also the order I would cut from the bottom:
+## 10. What the date needs
 
-1. **Playlists, then favourites.** The two things a person looks for in the first minute.
-2. **A settings screen and AMOLED.** Arabic is not a phase of its own: the strings come out of each screen as I touch it, starting now, so the extraction rides along with work already happening. The translation goes in as one batch once the copy settles, and the right-to-left pass is the last thing before the device pass.
-3. **Queue reorder, shuffle, repeat.** The queue machine gains a move and two commands.
-4. **The small parity items:** sort, genres, add to queue, undo, missing files, paste lyrics, sleep timer, reduce motion, diagnostics export.
-5. **Backup, then the old app's backup import.** The import only matters if he actually moves off the browser build, which is your call, not mine.
-6. **The catalogue,** if the reference arrives and its terms allow it.
+The deadline is 31 January, a Sunday. The last weekend before it is 30 and 31 January, so anything that needs him to look at the app has to be finished by Friday the 29th.
 
-If the catalogue reference does not arrive, the list still holds: everything above it is independent of it. The one checkpoint that matters for Arabic is mid-January: if the copy is still inside the composables by then, that is the signal to say so, not the 29th.
+Three tiers, in this order, which is the order Main gave him:
 
-## 11. Decided on 30 December
+1. **The twenty-six**, in the order already agreed. Playlists and favourites first, because they are what a person looks for in the first minute, then the settings screen and AMOLED, then queue reorder, shuffle and repeat, then the small parity items, then backup and the old app's import, then the catalogue if the reference arrives and its terms allow it.
+2. **The nine cheap ones**, which land before the date.
+3. **The eight heavy ones**, after the twenty-six.
 
-1. **Arabic is in**, and not offered to him as a choice. The extraction starts now, screen by screen, so it rides along with work already happening instead of becoming a project in the last week. The translation lands as one batch; the right-to-left pass is last.
-2. **All seventeen stay out.** No additions. Two of them matter more than their size and are already on the planned list: undo, because every destructive action needs a way back, and the diagnostics export, because it is the difference between a report that the sound cuts out and a crash log with a code in it. Duplicate detection stays dead, for the reason given above.
-3. **Assume he moves off the browser build.** The old app's import stays on the list, narrowed to playlists and favourites, and only after the new app's own playlists exist. If he has nothing worth carrying, it drops out and the time goes to the tail of item 4.
-4. **The device pass is Sunday 17 January**, the day after his last exam, an hour with the phone and a headset. It is a target until he agrees to it, and it gates every row marked *in*.
+Two constraints ride along with that. The equaliser and casting cannot be verified before the device pass, so they are written before it and proven after it, and neither is called done without a phone. The update check stops at Main for a distribution decision before any of it is built.
 
-The order above holds. Playlists, favourites and a settings screen are what make the first minute feel finished, and they come before anything in the tail of item 4.
+**The report is weekly, one line:** what is in, what is left, and whether the date still looks safe. A slip is reported the moment it looks likely, not at the end of January. Arabic has its own checkpoint in mid-January: if the copy is still inside the composables by then, that is the thing to say out loud.
+
+## 11. Decisions on record
+
+1. **All seventeen are in.** Nothing is cut, the date does not move, and the sequencing above is what gives the most at the date rather than a renegotiation.
+2. **Arabic is in**, with the extraction riding along screen by screen, the translation in one batch, and the right-to-left pass last.
+3. **Assume he moves off the browser build.** The old app's import stays, narrowed to playlists and favourites, and only after the new app's own playlists exist.
+4. **The device pass is Sunday 17 January**, the day after his last exam, an hour with the phone and a headset. It gates every row marked *in*, and it is the only way the equaliser and casting are ever proven.
+5. **The update check waits for a decision** about where releases are published and how he installs the app. It is the one item on the list that is a decision before it is work.
+6. **The report is weekly and one line**, with a slip named as soon as it looks likely.
