@@ -18,7 +18,7 @@
 | Composer grouping | no | no | **planned**, cheap | cheap: a fourth grouping over the same query. Shown only when the tag has something in it, which on most files it will not. |
 | Search, Arabic-normalised | yes | in | **in** | FTS over folded columns, harakat stripped |
 | Sort, six keys | yes | no | **planned** | small |
-| Filter chips with counts | yes | counts only | **planned** | lands with favourites, which is the only filter that earns a chip |
+| Filter chips with counts | yes | the favourites chip | **in** | the favourites filter is the one that earns a chip; the rest are still counts |
 | A to Z jump rail | yes | no | **planned**, cheap | cheap: an index over the row list. Search still finds a song faster, but it is in and it costs a day. |
 | Album, artist, folder detail | yes | in | **in** | one screen driven by the grouping |
 | Multi-select and bulk actions | yes | no | **planned** | medium: selection in the screen model, one transaction per action |
@@ -37,9 +37,9 @@
 | Now-playing screen | yes | in | **in** | |
 | Artwork colour as the accent | yes | no, the accent is fixed gold | **planned** | small: extract once at import, cache it |
 | Queue with remove | yes | in | **in** | |
-| Queue reorder | yes | no | **planned** | medium: the machine has no move, and the machine is the tested core |
-| Shuffle | yes | model and engine only, no control | **planned** | medium: a command through the machine, not a flag on the player |
-| Repeat off, all, one | yes | model and engine only, no control | **planned** | small, same path as shuffle |
+| Queue reorder | yes | in | **in** | a move through the machine, by an explicit command in the row's menu rather than a drag - the same pattern the playlist screen uses. Frame 29 |
+| Shuffle | yes | in | **in** | a command through the machine, not a flag on the player. Permutes once and keeps the playing row playing. Frame 28 |
+| Repeat off, all, one | yes | in | **in** | one control that walks the three states and always names the one in force. Frame 28 |
 | Background playback, media session, notification, lock screen | code only, never verified | in code, never on a phone | **in** | the device pass decides this one |
 | Headset and Bluetooth controls, unplug pauses | never verified | no | **planned** | MediaSession handles it; it needs a phone and a headset to prove |
 | Gapless | missing | no | **planned**, heavy | heavy: pre-preparing the next track and verifying it per format. Half-done gapless is an audible click, which is worse than the honest gap. |
@@ -67,9 +67,9 @@
 
 | Item | Old app | Rebuild today | Verdict | Note |
 |---|---|---|---|---|
-| Favourites, tracks | yes | a flag in the model, no column, no UI | **planned** | medium: a column, a toggle, a filter, a chip |
+| Favourites, tracks | yes | in | **in** | a flag in the store, a heart on the player, a chip on the library and the filter behind it. Frames 24, 25 |
 | Favourites, albums | no | no | **planned**, cheap | cheap: a second flag and a second list over the same query. |
-| Playlists: create, rename, add, reorder, delete | yes | the rules and the store are in; no screen yet | **planned** | the largest planned item, and the one he will look for first. Note 1 |
+| Playlists: create, rename, add, reorder, delete | yes | in | **in** | rules, store and screen. Reorder by an explicit move in the row's menu; drag is the next thing that screen gets. Note 1. Frames 23, 24 |
 | Playlist import, .m3u and .m3u8 | yes, four formats | no | **planned** | two formats, not four |
 
 **Note 1, on duplicates.** The old app silently dropped a track that was already in the playlist: the corpus case `playlist-ops`, step "add t1 again", leaves the list unchanged. That is the composite key at work, and both the behaviour spec F-08b and the traceability matrix call it a defect rather than a behaviour: in 2.0 the track is added again as a new entry, both copies play independently, and a removal takes exactly one of them. The corpus still records the old result and its runner does not yet assert the order, so this divergence is a decision on record, not a bug to be rediscovered in six weeks.
@@ -78,11 +78,11 @@
 
 | Item | Old app | Rebuild today | Verdict | Note |
 |---|---|---|---|---|
-| A settings screen | yes, five sections | none at all | **planned** | medium |
-| Themes: Ink, Porcelain, AMOLED | five | two, following the system | **planned** | AMOLED only, small |
+| A settings screen | yes, five sections | in | **in** | Appearance, Motion, Language, Diagnostics. Frame 26 |
+| Themes: Ink, Porcelain, AMOLED | five | in | **in** | four choices, and the choice drives the palette rather than being stored beside it. Frame 26 |
 | Arabic and English, with RTL | yes | English only, and the copy is written inside the composables | **planned, in as of 30 December** | the extraction rides along with every screen I touch from now on, the translation lands as one batch once the copy settles, and the right-to-left pass is last |
-| Reduce motion | yes | no | **planned** | small |
-| Diagnostics export: crash log, device check | yes | a skeleton in `core:diag` | **planned** | small, and it is what makes a bug report from him worth having |
+| Reduce motion | yes | in | **in** | governs the app's only animation, the lyrics list following the sung line. Frame 26 |
+| Diagnostics export: crash log, device check | yes | in | **in** | the last crash, the phone and the library shape, and a share sheet; nothing leaves the phone except through the sheet he picks, and every path is scrubbed out of the trace. Frames 26, 27 |
 
 ## 6. Data
 

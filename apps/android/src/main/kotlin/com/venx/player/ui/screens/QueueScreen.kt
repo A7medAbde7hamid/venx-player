@@ -165,6 +165,14 @@ private fun QueueModeBar(
     }
 }
 
+/**
+ * A mode, on or off.
+ *
+ * The state is carried by a filled dot and by the weight of the label, not by colour. Colour
+ * alone is a state half the people looking at it cannot read - in sunlight, in Porcelain, or
+ * colour-blind - and the settings screen already answers the same question with a tick rather
+ * than a hue. This is the same answer in a smaller shape: on has a mark, off has the plain word.
+ */
 @Composable
 private fun ModeChip(label: String, lit: Boolean, onClick: () -> Unit) {
     val c = Venx.colors
@@ -175,10 +183,19 @@ private fun ModeChip(label: String, lit: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (lit) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .background(c.accent, androidx.compose.foundation.shape.CircleShape),
+            )
+            Spacer(Modifier.width(7.dp))
+        }
         Text(
             text = label,
             style = Venx.type.caption,
             color = if (lit) c.accent else c.textMuted,
+            fontWeight = if (lit) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
         )
     }
 }
