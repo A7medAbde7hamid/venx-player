@@ -46,10 +46,14 @@ class FavouritesFrameTest {
         compose.activity.setContent {
             VenxTheme(darkTheme = true) {
                 LibraryScreen(
+                    // The list the session hands a screen with the chip on: the flagged rows.
+                    // The narrowing itself happens in PlayerSession and is not what this frame
+                    // proves; what it proves is the chip's state and the flag on the row.
                     state = LibraryUiState.Populated(
-                        tracks = rows,
+                        tracks = rows.filter { it.id.value == "a" },
                         currentTrackId = null,
                         playing = false,
+                        librarySize = rows.size,
                     ),
                     favourites = setOf("a"),
                     favouritesOnly = true,
@@ -63,7 +67,8 @@ class FavouritesFrameTest {
         // The flagged row's heart says what it will do next, which is how a frame proves the
         // flag is on that row rather than merely drawn somewhere.
         compose.onNodeWithContentDescription("Remove from favourites").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Add to favourites").assertIsDisplayed()
+        // With the chip on, the unflagged track is not in the list at all.
+        compose.onNodeWithText("Tourner dans le vide").assertDoesNotExist()
         Frames.capture("25-favourites.png")
     }
 }
