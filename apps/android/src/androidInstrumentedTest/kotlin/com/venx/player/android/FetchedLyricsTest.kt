@@ -1,6 +1,9 @@
 package com.venx.player.android
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -51,6 +54,16 @@ class FetchedLyricsTest {
         compose.waitUntil(timeoutMillis = 30_000) {
             compose.onAllNodesWithText("Dernière danse (Radio Edit)").fetchSemanticsNodes().isNotEmpty()
         }
+        // Scroll the row into frame first. This test used to tap the first node with this title
+        // and assume it was on screen, which was true until the library learned to sort: the row
+        // moved, the tap landed outside the viewport, and the run failed with "Failed to inject
+        // touch input" on a test that had nothing to do with sorting.
+        val row = hasText("Dernière danse (Radio Edit)", substring = true)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodes(hasScrollAction())[0].performScrollToNode(row)
+        compose.waitForIdle()
         compose.onAllNodesWithText("Dernière danse (Radio Edit)")[0].performClick()
         compose.waitForIdle()
         Thread.sleep(1_500)
