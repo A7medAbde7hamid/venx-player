@@ -118,13 +118,15 @@ class BackupRestoreTest {
         compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Back up"))
         compose.waitForIdle()
         compose.onNodeWithText("Back up").assertIsDisplayed()
-        // Two rows say "Restore" once a backup has been read: the row that opens the picker and
-        // the button that applies the plan. Both being there is what the frame is of.
-        compose.onAllNodesWithText("Restore")[0].assertIsDisplayed()
+        // The confirm block sits under the two rows, so the frame is of that: scroll to the one
+        // word only it has, and check that both "Restore" texts are there - the row that opens
+        // the picker and the button that applies the plan.
+        compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Cancel"))
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodesWithText("Restore").fetchSemanticsNodes().size >= 2 &&
                 compose.onAllNodesWithText("Cancel").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Cancel").assertIsDisplayed()
         Frames.capture("50-settings-data.png")
     }
 
