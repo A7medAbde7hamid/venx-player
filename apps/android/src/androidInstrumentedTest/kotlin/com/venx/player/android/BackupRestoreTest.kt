@@ -111,8 +111,12 @@ class BackupRestoreTest {
         val session = PlayerSession(app.graph, app.scope)
 
         waitForLibrary()
-        val row = app.graph.rows().firstOrNull { it.title.isNotBlank() }
-            ?: error("no library row to import against")
+        // Not a row this class already ticked: the other test in here favourites one, and a
+        // favourite that is already ticked is correctly left out of a restore plan - which made
+        // this test fail for the wrong reason.
+        val row = app.graph.rows().firstOrNull {
+            it.title.isNotBlank() && !app.graph.favourites.isFavourite(it.id)
+        } ?: error("no library row to import against")
         val playlistName = "Browser import ${System.nanoTime()}"
         val document = """
             {
