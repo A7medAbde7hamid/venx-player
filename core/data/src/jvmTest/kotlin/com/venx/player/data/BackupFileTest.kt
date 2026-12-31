@@ -111,3 +111,32 @@ class BackupFileTest {
         assertNull((read as BackupRead.Read).backup.settings)
     }
 }
+
+/**
+ * An entry a playlist still shows although its file is gone.
+ *
+ * The playlist keeps the label so the gap is visible. A backup that dropped it would make the
+ * playlist look shorter than it is, and the person would have no way to tell what had gone.
+ */
+class BackupKeepsAnEntryWhoseFileIsGone {
+
+    @Test
+    fun `an entry with no path keeps its label through the file`() {
+        val label = com.venx.player.model.BackupTrack(path = "", title = "Gone", artist = null, durationMs = 0L)
+        val backup = Backup(
+            createdAtMs = 1L,
+            settings = null,
+            favourites = emptyList(),
+            playlists = listOf(
+                BackupPlaylist("p1", "Late night", 1L, 2L, listOf(label)),
+            ),
+            plays = emptyList(),
+            accents = emptyMap(),
+        )
+        val read = BackupFile.parse(BackupFile.write(backup))
+        assertEquals(
+            listOf(label),
+            (read as BackupRead.Read).backup.playlists.single().entries,
+        )
+    }
+}

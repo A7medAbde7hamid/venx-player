@@ -195,15 +195,18 @@ object BackupFile {
     /**
      * A row from its four columns, or null when the line is not one.
      *
-     * All four have to be there. A truncated line is a damaged line, and a row built from a path
-     * alone would be a favourite the person never had - the artist column may be empty, but it has
-     * to exist, because a row this app wrote always has one.
+     * All four columns have to be there: a truncated line is a damaged line, and the artist column
+     * may be empty but it has to exist, because a row this app wrote always has one.
+     *
+     * A row with no path and a title is not damage, though: it is an entry a playlist still shows
+     * although the file is gone, which is written down by its label so the gap survives the
+     * round trip instead of being tidied away.
      */
     private fun trackFrom(parts: List<String>, start: Int): BackupTrack? {
         if (parts.size < start + 4) return null
         val path = unescape(parts.getOrNull(start) ?: return null)
-        if (path.isBlank()) return null
         val title = unescape(parts.getOrNull(start + 1) ?: "")
+        if (path.isBlank() && title.isBlank()) return null
         val artist = unescape(parts.getOrNull(start + 2) ?: "").takeIf { it.isNotEmpty() }
         val duration = parts.getOrNull(start + 3)?.toLongOrNull() ?: 0L
         return BackupTrack(path = path, title = title, artist = artist, durationMs = duration)
