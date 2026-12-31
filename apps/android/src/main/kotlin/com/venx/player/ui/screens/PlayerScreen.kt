@@ -19,15 +19,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.venx.player.playback.SleepChoice
 import com.venx.player.ui.components.Artwork
 import com.venx.player.ui.components.ErrorState
 import com.venx.player.ui.components.PlayerSeekSurface
@@ -49,6 +57,10 @@ import com.venx.player.ui.theme.VenxSize
  * The player block is centred in the space between the top bar and the pinned line, so the empty space
  * is distributed evenly instead of pooling at the bottom. On a short viewport the block keeps
  * centring and the cover shrinks first; nothing is allowed to clip.
+ *
+ * The pinned line carries the sleep timer on its right. A timer that is running says how long is
+ * left and cancels on a tap, because the thing a person wants at 1 a.m. is to be told it is set,
+ * not to go looking for the menu they set it from.
  */
 @Composable
 fun PlayerScreen(
@@ -62,6 +74,9 @@ fun PlayerScreen(
     onBack: () -> Unit = {},
     onQueue: () -> Unit = {},
     onLyrics: () -> Unit = {},
+    sleepLabel: String? = null,
+    onSleep: (SleepChoice) -> Unit = {},
+    onSleepCancel: () -> Unit = {},
 ) {
     val c = Venx.colors
     val t = Venx.type
@@ -178,8 +193,11 @@ fun PlayerScreen(
 
         Row(
             Modifier.fillMaxWidth().padding(bottom = 28.dp),
-            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Equal weights either side keep the status line centred whether or not a sleep
+            // control is beside it.
+            Spacer(Modifier.weight(1f))
             Text(
                 when {
                     error != null -> "Playback stopped"
@@ -193,6 +211,52 @@ fun PlayerScreen(
                 color = c.textFaint,
                 textAlign = TextAlign.Center,
             )
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                SleepControl(
+                    label = sleepLabel,
+                    onPick = onSleep,
+                    onCancel = onSleepCancel,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The sleep timer's one control. It reads "Sleep" when nothing is running and "Sleep 24:59" while
+ * a timer counts down; tapping it while running cancels, because that is the only thing a person
+ * wants from it at that point. The durations are a menu rather than a slider: four lengths is a
+ * choice, and a slider over fifteen to sixty minutes would be a knob with no useful resolution.
+ */
+@Composable
+private fun SleepControl(
+    label: String?,
+    onPick: (SleepChoice) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val c = Venx.colors
+    val t = Venx.type
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(
+            onClick = { if (label != null) onCancel() else open = true },
+            modifier = Modifier.height(40.dp),
+        ) {
+            Text(
+                if (label != null) "Sleep $label" else "Sleep",
+                style = t.caption,
+                // A running timer is a state, and the theme says a state is never carried by hue
+                // alone: the label changes and the weight changes with it.
+                color = if (label != null) c.accent else c.textMuted,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (choice in SleepChoice.entries) {
+                DropdownMenuItem(
+                    text = { Text(choice.label) },
+                    onClick = { open = false; onPick(choice) },
+                )
+            }
         }
     }
 }

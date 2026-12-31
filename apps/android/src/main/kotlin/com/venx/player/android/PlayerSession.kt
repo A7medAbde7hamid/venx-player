@@ -12,6 +12,10 @@ import com.venx.player.model.Track
 import com.venx.player.model.TrackId
 import com.venx.player.playback.EngineEvent
 import com.venx.player.playback.QueueOrigin
+import com.venx.player.playback.SleepChoice
+import com.venx.player.playback.SleepTimer
+import com.venx.player.playback.SleepWatcher
+import com.venx.player.playback.sleepRemainingLabel
 import com.venx.player.ui.model.Track as UiTrack
 import com.venx.player.ui.model.TrackId as UiTrackId
 import com.venx.player.ui.state.GroupRow
@@ -37,6 +41,7 @@ import com.venx.player.lyrics.Timing
 import com.venx.player.ui.state.LyricsUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
@@ -364,7 +369,44 @@ class PlayerSession(
         )
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /**
+     * The sleep timer. The countdown lives in the core as a plain object with time handed in, and
+     * this class only ticks it once a second and shows what it says. The pause goes through the
+     * same controller as every other transport action, so a timer that ends leaves the app in the
+     * state a person would reach by pressing pause themselves.
+     */
+    private val sleepTimer = SleepTimer()
+    private val sleepWatcher = SleepWatcher(sleepTimer) { graph.controller.pause() }
+    private val sleepLabel = MutableStateFlow<String?>(null)
+
+    /** How long is left, as the player shows it, or null when no timer is running. */
+    val sleep: StateFlow<String?> = sleepLabel
+
+    fun onSetSleep(choice: SleepChoice) {
+        sleepTimer.start(choice, System.currentTimeMillis())
+        sleepLabel.value = sleepTimer.remainingMs(System.currentTimeMillis())
+            ?.let(::sleepRemainingLabel)
+    }
+
+    fun onCancelSleep() {
+        sleepTimer.cancel()
+        sleepLabel.value = null
+    }
+
     init {
+        // One ticker for the app's life, a second apart. It is idle work when no timer is set:
+        // one comparison and one nullable read, which is cheaper than starting and cancelling a
+        // job each time somebody picks a duration.
+        scope.launch {
+            while (true) {
+                delay(1_000)
+                val now = System.currentTimeMillis()
+                sleepWatcher.tick(now)
+                val label = sleepTimer.remainingMs(now)?.let(::sleepRemainingLabel)
+                if (sleepLabel.value != label) sleepLabel.value = label
+            }
+        }
+
         // A failure from the engine becomes the player screen's error card. The screen offers one
         // action for it (skip), and dismissing it clears the card without touching the queue.
         scope.launch {

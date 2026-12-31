@@ -208,6 +208,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     }
 
     val library by session.library.collectAsState()
+    val sleepLabel by session.sleep.collectAsState()
     val playlistUndo by session.playlistUndo.collectAsState()
     val groupings by session.groupings.collectAsState()
     var tab by remember { mutableStateOf(LibraryTab.SONGS) }
@@ -334,6 +335,9 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     if (showPlayer && playerState != null) {
         PlayerScreen(
             state = playerState,
+            sleepLabel = sleepLabel,
+            onSleep = session::onSetSleep,
+            onSleepCancel = session::onCancelSleep,
             onPlayPause = session::togglePlay,
             onPrevious = session::previous,
             onNext = session::next,
