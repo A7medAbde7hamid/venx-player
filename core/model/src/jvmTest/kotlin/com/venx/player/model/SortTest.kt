@@ -172,4 +172,15 @@ class SortTest {
         assertEquals(listOf("a", "b"), rows.sortedForLibrary(LibrarySort.ARTIST).map { it.id.raw })
         assertEquals(listOf("a", "b"), rows.reversed().sortedForLibrary(LibrarySort.ARTIST).map { it.id.raw })
     }
+
+    @Test
+    fun `recently played puts the last thing heard first and the never-played last`() {
+        val rows = listOf(
+            track("never", title = "Aaa"),
+            track("old", title = "Bbb").copy(playedAtMs = 1_000L),
+            track("new", title = "Ccc").copy(playedAtMs = 9_000L),
+        )
+        val ordered = rows.sortedForLibrary(LibrarySort.RECENT)
+        assertEquals(listOf("new", "old", "never"), ordered.map { it.id.raw })
+    }
 }

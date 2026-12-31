@@ -4,7 +4,7 @@
 
 **How to read the two evidence columns.** *Old app* is `docs/STATUS.md`, the browser build: what was implemented and tried in a browser. Almost none of it was ever verified on a phone, and the file says so in its own title. *Rebuild today* is the code on `main` at `b37803e`, which I read rather than remembered: the screens, the state types, the schema, and the wiring in `AppGraph`. Nothing in either column has been seen working on a phone yet. That is the device pass, and it is the gate on every row marked *in*.
 
-**The count.** 56 items. **34 in**, **22 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
+**The count.** 56 items. **35 in**, **21 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
 
 ---
 
@@ -26,7 +26,7 @@
 | Missing-file marking and rescan | yes | in | **in** | the last scan's rows are kept in a snapshot file; a row the new scan does not return is shown under "Missing files" as unplayable with the name it had, and a rescan is the way to make it honest again. The snapshot is diffed, not the disk read. Frame 35 |
 | Undo for delete and remove | yes | in | **in** | one bar, two screens. The undo lives with the state that owns the thing - the queue's state, the playlist book - so it outlives the screen, and it restores position: a queue row to its index and its slot in the play order, a playlist entry to its index, a deleted playlist to its place in the list. No countdown anywhere. Frames 33, 34 |
 | Duplicate detection | yes | no | **planned**, heavy | heavy, and the only item here that can destroy something. It needs a merge policy, a preview and an undo before it may delete anything, or it ships a way to lose music. |
-| Recently played | yes | data kept, no screen | **planned**, cheap | cheap: the data is already kept in `play_stat`; this is a screen over it. |
+| Recently played | yes | nothing kept | **in** | the play-count write path from decision 7, and a "Recently played" sort over it. The rebuild was not keeping the data at all - `playCount` was zero on every row, because nothing wrote it - so this row needed the write path before the screen. Frame 46 |
 | Listening statistics | yes | data kept, no screen | **planned**, cheap | cheap: the same table, the same kind of screen. |
 
 ## 2. Playback

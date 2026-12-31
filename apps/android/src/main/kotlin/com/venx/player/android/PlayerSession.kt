@@ -2,6 +2,7 @@ package com.venx.player.android
 
 import com.venx.player.model.Grouping
 import com.venx.player.model.LibraryIndex
+import com.venx.player.model.PlayCounter
 import com.venx.player.model.PlaybackRate
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
@@ -96,6 +97,15 @@ class PlayerSession(
      */
     private val sortVersion = MutableStateFlow(LibrarySort.TITLE)
 
+    /**
+     * Bumped after every recorded play. The rows carry their own count and last-played time, so a
+     * play has to re-run the projection that applies them, exactly as a favourite toggle does.
+     */
+    private val statsVersion = MutableStateFlow(0)
+
+    /** The play-count rule from parity decision 7, one counter for the current play-through. */
+    private val playCounter = PlayCounter()
+
     /** Rows the last scan had and this one did not, for the library to say out loud. */
     private val missing = MutableStateFlow<List<MissingRow>>(emptyList())
 
@@ -109,6 +119,25 @@ class PlayerSession(
     private val index = MutableStateFlow(LibraryIndex.of(emptyList()))
 
     init {
+        // The play counter watches the playhead. It is the only writer of the play counts, and it
+        // writes only when the rule says a play happened, so a scrub or a pause costs nothing.
+        scope.launch {
+            combine(graph.state, graph.controller.position) { state, position ->
+                Triple(state.current, state.playing, position.value)
+            }
+                .collect { (current, playing, positionMs) ->
+                    if (current == null) {
+                        playCounter.reset()
+                        return@collect
+                    }
+                    val track = graph.track(current) ?: return@collect
+                    if (playCounter.observe(current, positionMs, track.duration.value, playing)) {
+                        graph.playStats.record(current, System.currentTimeMillis())
+                        statsVersion.value++
+                    }
+                }
+        }
+
         // The sort is applied once, here, rather than in the screen: the list, the search corpus
         // and the queue a row starts all come from this one ordering, so they cannot disagree
         // about which row is where.
@@ -117,8 +146,18 @@ class PlayerSession(
             // reason sortedForLibrary takes a key function: a few thousand rows sorted by artist
             // would otherwise build a few thousand collation keys on every sort.
             val keys = HashMap<String, String>()
-            combine(rows, sortVersion) { list, sort ->
-                list.sortedForLibrary(sort) { text ->
+            combine(rows, sortVersion, statsVersion) { list, sort, _ ->
+                // The counts are applied before the sort, not inside the screen: the list, the
+                // queue a row starts and the "recently played" order all come from here, and an
+                // order that lived in a screen would disagree with the one the queue uses.
+                val counted = list.map { track ->
+                    val stat = graph.playStats.stat(track.id)
+                    if (stat == null) track else track.copy(
+                        playCount = stat.count,
+                        playedAtMs = stat.lastPlayedMs,
+                    )
+                }
+                counted.sortedForLibrary(sort) { text ->
                     keys.getOrPut(text) { librarySortKey(text) { CollationKeys.of(it) } }
                 }
             }

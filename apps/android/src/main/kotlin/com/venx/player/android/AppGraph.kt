@@ -3,6 +3,8 @@ package com.venx.player.android
 import android.content.Context
 import com.venx.player.data.FavouritesBook
 import com.venx.player.data.FileFavouritesStore
+import com.venx.player.data.FilePlayStatsStore
+import com.venx.player.data.PlayStatsBook
 import com.venx.player.data.FilePlaylistStore
 import com.venx.player.data.FileLibrarySnapshotStore
 import com.venx.player.data.FileSettingsStore
@@ -284,6 +286,15 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
         now = { System.currentTimeMillis() },
     )
 
+    /**
+     * How many times each row has been played, and when it last was. Kept beside the favourites
+     * for the same reason: no library write path yet, so the counts live in their own file and
+     * the interface stays the seam the SQL store will implement later.
+     */
+    val playStats: PlayStatsBook = PlayStatsBook(
+        store = FilePlayStatsStore(File(context.filesDir, "playstats.txt")),
+    )
+
     suspend fun start() {
         controller.start()
         controller.restore(store.load() ?: QueueMachine.emptySession())
@@ -292,6 +303,7 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
         // filled a moment later would look like the playlists had been lost and found.
         playlists.restore()
         favourites.restore()
+        playStats.restore()
         settings.restore()
     }
 

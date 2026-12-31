@@ -3,8 +3,8 @@ package com.venx.player.model
 /**
  * How the library list is ordered.
  *
- * Six keys, which is what the old app offered and what a person can actually tell apart in a list
- * of hundreds. Two of them are not obvious and are written down here because the code cannot say
+ * Seven keys. Six are what the old app offered; the seventh, [RECENT], is the first thing the
+ * listening history is good for, and it is the order a person wants at the end of a day. Two of them are not obvious and are written down here because the code cannot say
  * it: [DATE_ADDED] is newest first, because "recently added" is a question about the top of the
  * list, and [FILE_NAME] falls back to the title for a file whose name the platform did not report.
  */
@@ -14,9 +14,16 @@ enum class LibrarySort {
     ALBUM,
     DURATION,
     DATE_ADDED,
-    FILE_NAME;
+    FILE_NAME,
 
-    /** The words for the control. The one place the six are named for a person. */
+    /**
+     * The last thing heard first. A row that has never been played sorts last rather than first:
+     * "recently played" is a question about the top of the list, and a song nobody has played has
+     * no place at the top of it.
+     */
+    RECENT;
+
+    /** The words for the control. The one place the keys are named for a person. */
     val label: String
         get() = when (this) {
             TITLE -> "Title"
@@ -25,6 +32,7 @@ enum class LibrarySort {
             DURATION -> "Duration"
             DATE_ADDED -> "Date added"
             FILE_NAME -> "File name"
+            RECENT -> "Recently played"
         }
 }
 
@@ -111,6 +119,7 @@ fun List<Track>.sortedForLibrary(
         // Newest first: the question this key answers is "what did I just add".
         LibrarySort.DATE_ADDED -> compareByDescending { it.addedAtMs }
         LibrarySort.FILE_NAME -> compareBy { textKey(it.fileName ?: it.title) }
+        LibrarySort.RECENT -> compareByDescending { it.playedAtMs ?: Long.MIN_VALUE }
     }
     return sortedWith(comparator.then(byTitle).thenBy { it.id.raw })
 }
