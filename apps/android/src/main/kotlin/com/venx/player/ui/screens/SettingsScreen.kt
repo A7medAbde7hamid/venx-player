@@ -71,6 +71,7 @@ fun SettingsScreen(
     onVolume: (Float) -> Unit = {},
     seekStyle: SeekStyle = SeekStyle.Bar,
     onSeekStyle: (SeekStyle) -> Unit = {},
+    onOpenListening: () -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(Venx.colors.bg)) {
@@ -152,6 +153,13 @@ fun SettingsScreen(
             // Not a choice, so no tick: this row does something and says what it will hand over
             // before it does it. The sentence is the promise - nothing leaves the phone until
             // he picks where - and it is on the screen rather than in a permission dialog.
+            Section(stringResource(R.string.settings_listening))
+            ActionRow(
+                label = stringResource(R.string.settings_listening_row),
+                note = stringResource(R.string.settings_listening_note),
+                onClick = onOpenListening,
+            )
+            Spacer(Modifier.height(18.dp))
             Section(stringResource(R.string.settings_diagnostics))
             ActionRow(
                 label = stringResource(R.string.settings_share_diagnostics),

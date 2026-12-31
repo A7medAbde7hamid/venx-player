@@ -293,3 +293,23 @@ data class GroupRow(
     val subtitle: String,
     val trackIds: List<String>,
 )
+
+/**
+ * What the listening screen shows: the totals, the most played rows and the most played artists.
+ *
+ * The rules that produce these - which rows count, how a tie breaks, what an artist's total is -
+ * live in `Listening` in the core and are tested there. This type is only the shape a screen
+ * draws, so a change of layout cannot change what the numbers mean.
+ */
+data class ListeningUiState(
+    val totalPlays: Int,
+    val playedTracks: Int,
+    val tracks: List<ListeningTrackRow>,
+    val artists: List<ListeningArtistRow>,
+) {
+    val empty: Boolean get() = totalPlays == 0
+}
+
+data class ListeningTrackRow(val title: String, val artist: String?, val plays: Int)
+
+data class ListeningArtistRow(val artist: String, val plays: Int, val tracks: Int)

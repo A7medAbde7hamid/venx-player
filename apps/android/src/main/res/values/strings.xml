@@ -75,6 +75,9 @@
     <string name="settings_playback">Playback</string>
     <string name="settings_volume">Volume</string>
     <string name="settings_seek_style">Seek style</string>
+    <string name="settings_listening">Listening</string>
+    <string name="settings_listening_row">Listening statistics</string>
+    <string name="settings_listening_note">What you have played, and what you have played most.</string>
     <plurals name="playlists_song_count">
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>

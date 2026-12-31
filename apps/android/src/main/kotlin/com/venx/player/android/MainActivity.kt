@@ -30,6 +30,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.venx.player.android.session.VenxSessionService
 import com.venx.player.ui.screens.LibraryScreen
+import com.venx.player.ui.screens.ListeningScreen
 import com.venx.player.ui.state.LibraryTab
 import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.screens.PermissionScreen
@@ -153,6 +154,8 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     var showLyrics by remember { mutableStateOf(false) }
     var showPlaylists by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    // Opened from Settings, so the way back is the screen it came from rather than the library.
+    var showListening by remember { mutableStateOf(false) }
 
     // Both permissions are asked for at the same moment and from the same action, because they
     // are the same request from the person's side: let the app show my music, and let it show me
@@ -210,6 +213,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     val library by session.library.collectAsState()
     val sleepLabel by session.sleep.collectAsState()
     val volumeLevel by session.volume.collectAsState()
+    val listening by session.listening.collectAsState()
     val playlistUndo by session.playlistUndo.collectAsState()
     val groupings by session.groupings.collectAsState()
     var tab by remember { mutableStateOf(LibraryTab.SONGS) }
@@ -257,6 +261,14 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         }
     }
 
+    if (showListening) {
+        ListeningScreen(
+            state = listening,
+            onBack = { showListening = false },
+        )
+        return
+    }
+
     if (showSettings) {
         SettingsScreen(
             settings = settings,
@@ -287,6 +299,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
                     ),
                 )
             },
+            onOpenListening = { showListening = true },
             onBack = { showSettings = false },
         )
         return

@@ -26,6 +26,9 @@ import com.venx.player.model.missingFrom
 import com.venx.player.model.snapshotOf
 import com.venx.player.ui.state.MissingRow
 import com.venx.player.ui.state.LibraryUiState
+import com.venx.player.ui.state.ListeningArtistRow
+import com.venx.player.ui.state.ListeningTrackRow
+import com.venx.player.ui.state.ListeningUiState
 import com.venx.player.ui.state.countOf
 import com.venx.player.ui.state.PlaybackError
 import com.venx.player.ui.state.QueueUiState
@@ -85,6 +88,16 @@ class PlayerSession(
      * is one line to change.
      */
     private val APP_UID = 0
+
+    private companion object {
+        /**
+         * How much the screen shows. Ten songs and five artists is a page a person reads; the
+         * whole library sorted by plays is a list they scroll, and the totals at the top already
+         * say how much there is.
+         */
+        const val TOP_SONGS = 10
+        const val TOP_ARTISTS = 5
+    }
 
     private val lastError = MutableStateFlow<PlaybackError?>(null)
 
@@ -169,6 +182,32 @@ class PlayerSession(
                 }
         }
     }
+
+    /**
+     * The listening screen's numbers. Derived from the rows and the counts, so a play shows up
+     * here the moment it is recorded and there is no second copy of anything to keep in step.
+     */
+    val listening: StateFlow<ListeningUiState> = combine(rows, statsVersion) { list, _ ->
+        val played = com.venx.player.model.Listening.played(list, graph.playStats.all())
+        ListeningUiState(
+            totalPlays = com.venx.player.model.Listening.totalPlays(played),
+            playedTracks = played.size,
+            tracks = played.take(TOP_SONGS).map {
+                ListeningTrackRow(
+                    title = it.track.title,
+                    artist = it.track.artist,
+                    plays = it.plays,
+                )
+            },
+            artists = com.venx.player.model.Listening.artists(played).take(TOP_ARTISTS).map {
+                ListeningArtistRow(artist = it.artist, plays = it.plays, tracks = it.trackCount)
+            },
+        )
+    }.stateIn(
+        scope,
+        SharingStarted.Eagerly,
+        ListeningUiState(0, 0, emptyList(), emptyList()),
+    )
 
     /** Bumped after every toggle, for the same reason the playlist counter exists. */
     private val favouritesVersion = MutableStateFlow(0)
