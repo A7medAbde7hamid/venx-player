@@ -10,6 +10,8 @@ on:
       - 'p1-*'
       - 'p2-*'
       - 'p3-*'
+      - 'p4-*'
+      - 'p5-*'
   pull_request:
   workflow_dispatch:
 
@@ -97,6 +99,14 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
+            # Say the script started, and publish it: two runs of this step failed in six minutes
+            # with no frame, no XML and no log, which is indistinguishable from a step that never
+            # began. This marker is the difference between "the emulator never came up" and "the
+            # tests ran and one of them failed", and it is the only one of those two that can be
+            # read from outside a failed run.
+            set +e
+            mkdir -p ci-screenshots
+            printf 'script started %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ci-screenshots/script.log
             # Print the screen the frames will be taken on, so a run that silently falls back to
             # the small default AVD is visible in the log rather than in a 320-pixel PNG.
             adb shell wm size; adb shell wm density
@@ -176,7 +186,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -u
-          pngs=$(find ci-screenshots -name '*.png' -type f 2>/dev/null | sort)
+          pngs=$(find ci-screenshots -type f 2>/dev/null | sort)
           if [ -z "$pngs" ]; then echo "no frames in this run; nothing published to ci-screenshots"; exit 0; fi
           rm -rf /tmp/frames && mkdir -p /tmp/frames
           for f in $pngs; do cp "$f" "/tmp/frames/$(basename "$f")"; done
