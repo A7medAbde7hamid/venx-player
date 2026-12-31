@@ -123,13 +123,18 @@ jobs:
             # process it is revoked from and instrumentation runs inside the app's process.
             # One line, deliberately: the runner does not honour a trailing backslash here, and
             # a continuation reaches gradle as a literal "\" task name (run 14, BUILD FAILED).
-            ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest,com.venx.player.android.ResumeColdStartTest,com.venx.player.android.LyricsScreenFrameTest,com.venx.player.android.PlaylistsScreenFrameTest,com.venx.player.android.FavouritesFrameTest,com.venx.player.android.FavouritesFilterTest,com.venx.player.android.SettingsFrameTest,com.venx.player.android.DiagnosticsExportTest,com.venx.player.android.LibraryMissingFrameTest,com.venx.player.android.FetchedLyricsTest,com.venx.player.android.PlayerSleepFrameTest,com.venx.player.android.PlaybackSpeedTest,com.venx.player.android.VolumeSliderTest,com.venx.player.android.SeekStylesTest,com.venx.player.android.AlbumFavouriteTest,com.venx.player.android.ComposersFrameTest,com.venx.player.android.RecentlyPlayedTest,com.venx.player.android.ListeningScreenFrameTest,com.venx.player.android.RingtoneTest,com.venx.player.android.ArtworkAccentTest,com.venx.player.android.GenreFrameTest,com.venx.player.android.BackupRestoreTest > ci-screenshots/first-run.log 2>&1
-            first_run=$?
-            printf 'gradle finished %s with %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$first_run" >> ci-screenshots/script.log
-            # The output goes to a file rather than through a pipe, and is echoed here afterwards:
-            # every run that used `tee` stopped the moment gradle exited - the shell never reached
-            # the next line, and the step then failed a minute later having published nothing but
-            # the marker. A redirect has no second process to lose.
+            if ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest,com.venx.player.android.ResumeColdStartTest,com.venx.player.android.LyricsScreenFrameTest,com.venx.player.android.PlaylistsScreenFrameTest,com.venx.player.android.FavouritesFrameTest,com.venx.player.android.FavouritesFilterTest,com.venx.player.android.SettingsFrameTest,com.venx.player.android.DiagnosticsExportTest,com.venx.player.android.LibraryMissingFrameTest,com.venx.player.android.FetchedLyricsTest,com.venx.player.android.PlayerSleepFrameTest,com.venx.player.android.PlaybackSpeedTest,com.venx.player.android.VolumeSliderTest,com.venx.player.android.SeekStylesTest,com.venx.player.android.AlbumFavouriteTest,com.venx.player.android.ComposersFrameTest,com.venx.player.android.RecentlyPlayedTest,com.venx.player.android.ListeningScreenFrameTest,com.venx.player.android.RingtoneTest,com.venx.player.android.ArtworkAccentTest,com.venx.player.android.GenreFrameTest,com.venx.player.android.BackupRestoreTest > ci-screenshots/first-run.log 2>&1; then
+              first_run=0
+            else
+              first_run=$?
+            fi
+            # From here on, everything this script says goes into the published log. Writing to the
+            # step's own stdout after gradle exits kills the shell: the runner's pipe is gone by
+            # then, and a broken pipe is a dead script. That is what took the frames from every run
+            # - the marker survived because it was written to a file, and every line after gradle
+            # did not, because it was not.
+            exec >> ci-screenshots/script.log 2>&1
+            printf 'gradle finished %s with %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$first_run"
             tail -n 60 ci-screenshots/first-run.log
             # Keep this run's names before the second invocation overwrites the output
             # directory, and fail if there is nothing to keep rather than losing it quietly.
