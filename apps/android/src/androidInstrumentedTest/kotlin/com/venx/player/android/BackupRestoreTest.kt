@@ -123,11 +123,11 @@ class BackupRestoreTest {
               "app": "venx",
               "version": 1,
               "tracks": [
-                {"key": "Music/old/${'$'}{row.title}.mp3", "title": "${'$'}{row.title}",
+                {"key": "Music/old/${row.title}.mp3", "title": "${row.title}",
                  "artist": ${if (row.artist == null) "null" else "\"${row.artist}\""}, "fav": true, "playCount": 3}
               ],
               "playlists": [
-                {"name": "$playlistName", "trackKeys": ["Music/old/${'$'}{row.title}.mp3"]}
+                {"name": "$playlistName", "trackKeys": ["Music/old/${row.title}.mp3"]}
               ]
             }
         """.trimIndent()
