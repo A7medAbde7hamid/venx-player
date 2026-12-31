@@ -2,6 +2,8 @@ package com.venx.player.android
 
 import android.content.Context
 import com.venx.player.data.FavouritesBook
+import com.venx.player.data.AccentBook
+import com.venx.player.data.FileAccentStore
 import com.venx.player.data.FileFavouritesStore
 import com.venx.player.data.FilePlayStatsStore
 import com.venx.player.data.PlayStatsBook
@@ -11,6 +13,7 @@ import com.venx.player.data.FileSettingsStore
 import com.venx.player.data.SettingsBook
 import com.venx.player.data.PlaylistBook
 import com.venx.player.model.QueueState
+import com.venx.player.model.Accent
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
 import com.venx.player.playback.PlaybackController
@@ -94,6 +97,29 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
 
     /** Every row the last scan remembered. A backup writes these down; nothing else needs them all. */
     fun rows(): List<Track> = tracks.values.toList()
+    /**
+     * The accent the row's own cover suggests, or null when the cover has no colour worth taking.
+     *
+     * The picture is decoded small on purpose: the rule samples every sixteenth pixel, so a
+     * hundred-pixel cover gives it the same answer as the two-thousand-pixel original and costs a
+     * fraction of the memory. The decode itself is [ArtworkLoader]'s, which already keeps covers in
+     * a cache - asking it for a small copy is a miss once per album, not once per play.
+     */
+    suspend fun accentOf(track: Track): Int? {
+        val bitmap = ArtworkLoader.load(context, TrackUris.uriOf(track).toString(), ACCENT_SAMPLE_PX)
+            ?: return null
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= 0 || height <= 0) return null
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        return Accent.from(pixels, width, height)
+    }
+
+    private companion object {
+        /** Small enough to be cheap, large enough that the stride still has pixels to look at. */
+        const val ACCENT_SAMPLE_PX = 96
+    }
 
     private val lyricsReader = SidecarLyricsReader()
 
@@ -289,6 +315,14 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
         now = { System.currentTimeMillis() },
     )
 
+    /**
+     * The accent each album's cover suggested. Kept on disk because the extraction is a read of
+     * every pixel of the picture, and the same cover comes back every time the album plays.
+     */
+    val accents: AccentBook = AccentBook(
+        store = FileAccentStore(File(context.filesDir, "accents.txt")),
+    )
+
     /** Making a song the phone's ringtone: a copy into Ringtones, then a system setting. */
     val ringtone = RingtoneSetter(context)
 
@@ -322,6 +356,7 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
         playlists.restore()
         favourites.restore()
         playStats.restore()
+        accents.restore()
         settings.restore()
     }
 

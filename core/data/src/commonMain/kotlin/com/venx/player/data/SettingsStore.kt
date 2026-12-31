@@ -1,5 +1,6 @@
 package com.venx.player.data
 
+import com.venx.player.model.AccentChoice
 import com.venx.player.model.AppSettings
 import com.venx.player.model.LanguageChoice
 import com.venx.player.model.LibrarySort
@@ -71,6 +72,11 @@ class SettingsBook(private val store: SettingsStore) {
     suspend fun setLibrarySort(sort: LibrarySort) {
         if (sort == settings.librarySort) return
         commit(settings.copy(librarySort = sort))
+    }
+
+    suspend fun setAccent(accent: AccentChoice) {
+        if (accent == settings.accent) return
+        commit(settings.copy(accent = accent))
     }
 
     suspend fun setSeekStyle(style: SeekStyle) {

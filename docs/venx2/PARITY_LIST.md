@@ -35,7 +35,7 @@
 |---|---|---|---|---|
 | Play, pause, next, previous, seek | yes | in | **in** | Media3 behind the tested queue machine |
 | Now-playing screen | yes | in | **in** | |
-| Artwork colour as the accent | yes | no, the accent is fixed gold | **planned** | small: extract once at import, cache it |
+| Artwork colour as the accent | yes | in | **in** | the cover's own pixels decide it, and the choice sits in Settings beside the theme rather than being the only behaviour: a sleeve gives colours no palette would ship, and some of them cannot carry text. The rule - which pixels count, which colour wins, what range the result is held to - is in the core and tested there; the device test proves the path from a real cover inside an MP3 to the colour the app draws in. Cached per album, because the same sleeve comes back every time the album plays. Frame 49 |
 | Queue with remove | yes | in | **in** | |
 | Queue reorder | yes | in | **in** | a move through the machine, by an explicit command in the row's menu rather than a drag - the same pattern the playlist screen uses. Frame 29 |
 | Shuffle | yes | in | **in** | a command through the machine, not a flag on the player. Permutes once and keeps the playing row playing. Frame 28 |

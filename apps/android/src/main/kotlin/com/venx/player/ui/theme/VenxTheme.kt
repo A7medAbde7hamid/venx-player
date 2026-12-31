@@ -44,6 +44,23 @@ data class VenxPalette(
     val info: Color,
 )
 
+/**
+ * The palette with its accent taken from a cover.
+ *
+ * Only the accent moves. The background, the surfaces and the ink stay the theme's own, because a
+ * cover's colour is a good thing to point at and a bad thing to read a page on: a sleeve is picked
+ * by a person for the music, not for its contrast ratio. [onAccent] is then chosen from the
+ * accent's own brightness, so a glyph on a fill taken from a pale cover is still legible.
+ */
+fun VenxPalette.withAccent(argb: Int): VenxPalette {
+    val color = Color(argb)
+    val brightness = 0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
+    return copy(
+        accent = color,
+        onAccent = if (brightness > 0.6f) Color(0xFF101014) else Color(0xFFFFFFFF),
+    )
+}
+
 /** Ink: the dark theme. */
 val InkPalette = VenxPalette(
     isDark = true,

@@ -2,6 +2,7 @@ package com.venx.player.android
 
 import com.venx.player.data.Restore
 import com.venx.player.data.RestorePlan
+import com.venx.player.model.AccentChoice
 import com.venx.player.model.Grouping
 import com.venx.player.model.LibraryIndex
 import com.venx.player.model.PlayCounter
@@ -56,6 +57,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -121,6 +123,19 @@ class PlayerSession(
     /** The play-count rule from parity decision 7, one counter for the current play-through. */
     private val playCounter = PlayCounter()
 
+    /**
+     * The accent the current cover suggests, when the person asked the app to follow the artwork.
+     *
+     * Null is a real answer and not a failure: it is what the theme choice asks for, and it is also
+     * what a cover with no colour in it gives - a black-and-white sleeve, or a file with no picture.
+     * The theme reads null as "keep the palette's own accent", so there is no second flag saying
+     * whether the app is in artwork mode: the colour being absent is enough.
+     */
+    private val artworkAccent = MutableStateFlow<Int?>(null)
+
+    /** The accent the whole app draws in. See [artworkAccent]. */
+    val accent: StateFlow<Int?> = artworkAccent
+
     /** Rows the last scan had and this one did not, for the library to say out loud. */
     private val missing = MutableStateFlow<List<MissingRow>>(emptyList())
 
@@ -150,6 +165,36 @@ class PlayerSession(
                         graph.playStats.record(current, System.currentTimeMillis())
                         statsVersion.value++
                     }
+                }
+        }
+
+        // The accent follows the cover of what is playing, and only when that is what was asked
+        // for. It is computed once per album and then remembered: the extraction reads pixels, and
+        // the same sleeve comes back every time the album plays.
+        scope.launch {
+            combine(
+                graph.state.map { it.current }.distinctUntilChanged(),
+                settings.map { it.accent }.distinctUntilChanged(),
+            ) { current, choice -> current to choice }
+                .collectLatest { (current, choice) ->
+                    if (choice != AccentChoice.ARTWORK) {
+                        artworkAccent.value = null
+                        return@collectLatest
+                    }
+                    val track = current?.let { graph.track(it) }
+                    if (track == null) {
+                        artworkAccent.value = null
+                        return@collectLatest
+                    }
+                    val key = Grouping.albumKeyOf(track)
+                    val remembered = key?.let { graph.accents.get(it) }
+                    if (remembered != null) {
+                        artworkAccent.value = remembered
+                        return@collectLatest
+                    }
+                    val color = graph.accentOf(track)
+                    if (color != null && key != null) graph.accents.put(key, color)
+                    artworkAccent.value = color
                 }
         }
 
@@ -830,7 +875,7 @@ class PlayerSession(
         currentFavourites = graph.favourites.all(),
         currentPlaylistNames = graph.playlists.all().map { it.name },
         currentPlays = graph.playStats.all().associate { it.trackId to it.count },
-        currentAccents = emptyMap(), // TEMP-NO-ACCENTS
+        currentAccents = graph.accents.all(),
         currentSettings = graph.settings.current(),
     )
 
@@ -841,6 +886,20 @@ class PlayerSession(
         playlistVersion.value++
         statsVersion.value++
         settingsVersion.value++
+    }
+
+    /**
+     * Where the accent comes from: the palette, or the cover of what is playing.
+     *
+     * Persisted for the same reason as the seek shape - a theme that forgets itself on relaunch is
+     * a question asked twice - and the value takes effect at once because the theme is read from
+     * this same flow above the first composition.
+     */
+    fun onSetAccent(choice: AccentChoice) {
+        scope.launch {
+            graph.settings.setAccent(choice)
+            settingsVersion.value++
+        }
     }
 
     fun onSetTheme(theme: com.venx.player.model.ThemeChoice) {

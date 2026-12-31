@@ -86,6 +86,9 @@
     <string name="settings_backup_failed">The backup could not be written.</string>
     <string name="settings_restore_failed">That file is not a VENX backup.</string>
     <string name="settings_restore_done">Restored. Nothing was removed.</string>
+    <string name="settings_accent">Accent colour</string>
+    <string name="settings_accent_theme">The theme\'s own</string>
+    <string name="settings_accent_artwork">From the artwork</string>
     <string name="row_set_ringtone">Set as ringtone</string>
     <string name="settings_listening">Listening</string>
     <string name="settings_listening_row">Listening statistics</string>

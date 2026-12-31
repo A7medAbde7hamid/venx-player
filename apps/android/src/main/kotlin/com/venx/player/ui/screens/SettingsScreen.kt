@@ -41,6 +41,7 @@ import com.venx.player.model.AppSettings
 import com.venx.player.model.LanguageChoice
 import androidx.compose.material3.TextButton
 import com.venx.player.ui.components.VenxPrimaryButton
+import com.venx.player.model.AccentChoice
 import com.venx.player.model.SeekStyle
 import com.venx.player.model.ThemeChoice
 import com.venx.player.ui.components.Hairline
@@ -71,6 +72,8 @@ fun SettingsScreen(
     onShareDiagnostics: () -> Unit = {},
     volume: Float = 1f,
     onVolume: (Float) -> Unit = {},
+    accent: AccentChoice = AccentChoice.THEME,
+    onAccent: (AccentChoice) -> Unit = {},
     seekStyle: SeekStyle = SeekStyle.Bar,
     onSeekStyle: (SeekStyle) -> Unit = {},
     onOpenListening: () -> Unit = {},
@@ -119,6 +122,25 @@ fun SettingsScreen(
                 selected = settings.theme == ThemeChoice.AMOLED,
                 onClick = { onTheme(ThemeChoice.AMOLED) },
             )
+
+            Spacer(Modifier.height(18.dp))
+            // The accent's source sits with the theme, because that is what it is: the palette's
+            // own accent, or one taken from the cover of what is playing. Choosing the second is
+            // visible on this very screen - the ticks and the section labels change colour on the
+            // next frame - so there is no separate preview to keep in step with it.
+            Section(stringResource(R.string.settings_accent))
+            for (choice in AccentChoice.entries) {
+                ChoiceRow(
+                    label = stringResource(
+                        when (choice) {
+                            AccentChoice.THEME -> R.string.settings_accent_theme
+                            AccentChoice.ARTWORK -> R.string.settings_accent_artwork
+                        },
+                    ),
+                    selected = choice == accent,
+                    onClick = { onAccent(choice) },
+                )
+            }
 
             Spacer(Modifier.height(18.dp))
             Section(stringResource(R.string.settings_motion))

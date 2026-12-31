@@ -19,6 +19,7 @@ object SettingsLines {
         append("motion\t").append(if (settings.reduceMotion) "REDUCED" else "FULL").append('\n')
         append("sort\t").append(settings.librarySort.name).append('\n')
         append("seek\t").append(settings.seekStyle.name).append('\n')
+        append("accent\t").append(settings.accent.name).append('\n')
     }
 
     fun parse(text: String): AppSettings {
@@ -27,6 +28,7 @@ object SettingsLines {
         var reduceMotion = false
         var librarySort = LibrarySort.TITLE
         var seekStyle = SeekStyle.Bar
+        var accent = AccentChoice.THEME
         for (line in text.lines()) {
             if (line.isBlank()) continue
             val parts = line.split('\t')
@@ -37,6 +39,7 @@ object SettingsLines {
                 "motion" -> reduceMotion = value == "REDUCED"
                 "sort" -> librarySort = LibrarySort.entries.firstOrNull { it.name == value } ?: LibrarySort.TITLE
                 "seek" -> seekStyle = SeekStyle.of(value)
+                "accent" -> accent = AccentChoice.entries.firstOrNull { it.name == value } ?: AccentChoice.THEME
             }
         }
         return AppSettings(
@@ -45,6 +48,7 @@ object SettingsLines {
             reduceMotion = reduceMotion,
             librarySort = librarySort,
             seekStyle = seekStyle,
+            accent = accent,
         )
     }
 }

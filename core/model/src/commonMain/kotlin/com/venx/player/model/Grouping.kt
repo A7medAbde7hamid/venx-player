@@ -24,23 +24,38 @@ object Grouping {
      * artist, which is what keeps a compilation from splitting into one album per track.
      */
     fun albums(tracks: List<Track>): List<AlbumGroup> {
-        val groups = LinkedHashMap<Pair<String, String>, MutableList<Track>>()
+        val groups = LinkedHashMap<String, MutableList<Track>>()
         for (track in tracks) {
-            val album = track.album?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-            val artist = (track.albumArtist ?: track.artist)?.trim()?.takeIf { it.isNotEmpty() } ?: ""
-            groups.getOrPut(album.lowercase() to artist.lowercase()) { mutableListOf() }
-                .add(track)
+            val key = albumKeyOf(track) ?: continue
+            groups.getOrPut(key) { mutableListOf() }.add(track)
         }
-        return groups.map { (_, rows) ->
+        return groups.map { (key, rows) ->
             val first = rows.first()
             AlbumGroup(
-                key = (first.album ?: "").lowercase() + "\u0000" + ((first.albumArtist ?: first.artist) ?: "").lowercase(),
+                key = key,
                 album = first.album ?: "",
                 artist = first.albumArtist ?: first.artist,
                 tracks = rows.inDiscOrder().map { it.id },
                 duration = DurationMs(rows.sumOf { it.duration.value }),
             )
         }.sortedWith(compareBy({ it.album.lowercase() }, { (it.artist ?: "").lowercase() }))
+    }
+
+    /**
+     * The album a row belongs to, as one string: the pairing [albums] groups by.
+     *
+     * It is public because more than one thing has to agree on what "the same album" means. The
+     * cover's colour is cached against this key, so a colour worked out from one track's picture is
+     * found again from any other track on the album - and it would be found wrongly if the cache
+     * keyed by anything looser than the album itself.
+     *
+     * Null when the row has no album title, which is the same rule the album list follows: a file
+     * the tags do not describe is not in an album, so it has no album key to cache a colour under.
+     */
+    fun albumKeyOf(track: Track): String? {
+        val album = track.album?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val artist = (track.albumArtist ?: track.artist)?.trim()?.takeIf { it.isNotEmpty() } ?: ""
+        return album.lowercase() + "\u0000" + artist.lowercase()
     }
 
     /**

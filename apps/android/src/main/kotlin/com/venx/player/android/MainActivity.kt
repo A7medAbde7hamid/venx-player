@@ -51,6 +51,7 @@ import com.venx.player.ui.state.PlaylistUiState
 import com.venx.player.ui.theme.VenxTheme
 import com.venx.player.ui.theme.VenxThemeMode
 import com.venx.player.ui.theme.venxPaletteFor
+import com.venx.player.ui.theme.withAccent
 import com.venx.player.model.LanguageChoice
 import com.venx.player.model.ThemeChoice
 
@@ -114,8 +115,14 @@ class MainActivity : ComponentActivity() {
                 ThemeChoice.SYSTEM ->
                     if (isSystemInDarkTheme()) VenxThemeMode.Ink else VenxThemeMode.Porcelain
             }
+            // The accent follows the cover of what is playing, when that is what the person
+            // asked for. Null is the ordinary case: the palette's own accent, and no cover read.
+            val coverAccent by session.accent.collectAsState()
+            val palette = venxPaletteFor(mode).let { base ->
+                if (coverAccent == null) base else base.withAccent(coverAccent!!)
+            }
             VenxTheme(
-                palette = venxPaletteFor(mode),
+                palette = palette,
                 displayFont = displayFont,
                 bodyFont = bodyFont,
             ) {
@@ -331,6 +338,8 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             volume = volumeLevel,
             seekStyle = settings.seekStyle,
             onSeekStyle = session::onSetSeekStyle,
+            accent = settings.accent,
+            onAccent = session::onSetAccent,
             onVolume = session::onSetVolume,
             onShareDiagnostics = {
                 // Counts come from what the screen is holding rather than from a fresh scan: a

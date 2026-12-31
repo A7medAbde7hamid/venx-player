@@ -72,7 +72,7 @@ object BackupWork {
                 favourites = favourites,
                 playlists = playlists,
                 plays = plays,
-                accents = emptyMap(), // TEMP-NO-ACCENTS
+                accents = graph.accents.all(),
             ),
         )
     }
@@ -105,7 +105,7 @@ object BackupWork {
             )
         }
         for (play in plan.plays) graph.playStats.set(play.id, play.count, play.lastPlayedMs)
-        // TEMP-NO-ACCENTS: the accent store arrives with the artwork slice
+        for ((album, color) in plan.accents) graph.accents.put(album, color)
         plan.settings?.let { graph.settings.replace(it) }
     }
 
