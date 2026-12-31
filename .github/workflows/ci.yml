@@ -107,6 +107,13 @@ jobs:
             set +e
             mkdir -p ci-screenshots
             printf 'script started %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ci-screenshots/script.log
+            # A trace of the whole script, published with the frames. The step's own output is in
+            # a log that cannot be read from here, so without this a step that fails after the
+            # tests have passed - pulling the screenshots, or the cold start - fails invisibly.
+            # Run 52959875841 is the case: 75 tests green, no frame, and no way to see which of
+            # the commands after them was the one that stopped.
+            exec 2> ci-screenshots/trace.log
+            set -x
             # Print the screen the frames will be taken on, so a run that silently falls back to
             # the small default AVD is visible in the log rather than in a 320-pixel PNG.
             adb shell wm size; adb shell wm density
