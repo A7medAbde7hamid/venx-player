@@ -26,6 +26,7 @@ class AudioRowTest {
         folder: String? = "Music/Fairuz/",
         trackNumber: Int = 3,
         addedAtSeconds: Long = 1_703_000_000L,
+        composer: String? = null,
     ) = AudioRow(
         mediaId = mediaId,
         contentUri = "content://media/external/audio/media/$mediaId",
@@ -36,6 +37,7 @@ class AudioRowTest {
         folder = folder,
         trackNumber = trackNumber,
         addedAtSeconds = addedAtSeconds,
+        composer = composer,
     )
 
     @Test
@@ -163,5 +165,15 @@ class AudioRowTest {
         val b = row(mediaId = 11L).toTrack()
         assertEquals(a.title, b.title)
         assertEquals(false, a.id == b.id)
+    }
+
+    @Test
+    fun `the composer sentinel is not a composer`() {
+        // Android writes "<unknown>" into the composer column when a file carries no composer
+        // tag. Passed through, it becomes a composer with half the library under it.
+        assertEquals(null, row(composer = "<unknown>").toTrack().composer)
+        assertEquals(null, row(composer = "   ").toTrack().composer)
+        assertEquals(null, row(composer = null).toTrack().composer)
+        assertEquals("Skread", row(composer = "Skread").toTrack().composer)
     }
 }

@@ -21,6 +21,7 @@ class GroupingTest {
         album: String? = null,
         albumArtist: String? = null,
         folder: String? = "Music/Album/",
+        composer: String? = null,
         trackNo: Int? = null,
         discNo: Int? = null,
         durationMs: Long = 60_000L,
@@ -31,6 +32,7 @@ class GroupingTest {
         album = album,
         albumArtist = albumArtist,
         folder = folder,
+        composer = composer,
         relPath = "content://media/audio/$id",
         duration = DurationMs(durationMs),
         trackNo = trackNo,
@@ -140,5 +142,60 @@ class GroupingTest {
         val groups = Grouping.folders(listOf(track("a", folder = null)))
         assertTrue(groups.isEmpty())
         assertNull(groups.firstOrNull()?.parent)
+    }
+
+    @Test
+    fun `a composer group holds the rows that carry that composer`() {
+        val groups = Grouping.composers(
+            listOf(
+                track("a", title = "Dernière danse", composer = "Skread"),
+                track("b", title = "Tourner dans le vide", composer = "Skread"),
+                track("c", title = "S.O.S", composer = "Other"),
+            ),
+        )
+        assertEquals(listOf("Other", "Skread"), groups.map { it.composer })
+        assertEquals(listOf("a", "b"), groups.last().tracks.map { it.raw })
+    }
+
+    @Test
+    fun `a row with no composer is not in a composer group`() {
+        // The same rule the artist grouping keeps: a tag the file does not carry cannot be
+        // browsed by, and inventing a group called "Unknown" would file half a library there.
+        val groups = Grouping.composers(
+            listOf(
+                track("a", composer = "Skread"),
+                track("b", composer = null),
+                track("c", composer = "   "),
+            ),
+        )
+        assertEquals(1, groups.size)
+        assertEquals(listOf("a"), groups.single().tracks.map { it.raw })
+    }
+
+    @Test
+    fun `two spellings of one composer are one group`() {
+        val groups = Grouping.composers(
+            listOf(
+                track("a", composer = "Skread"),
+                track("b", composer = "skread"),
+                track("c", composer = "SKREAD"),
+            ),
+        )
+        assertEquals(1, groups.size)
+        assertEquals(3, groups.single().tracks.size)
+    }
+
+    @Test
+    fun `a composer's rows read album by album, and in track order inside each`() {
+        val groups = Grouping.composers(
+            listOf(
+                track("c2", album = "Mini World", trackNo = 2, composer = "Skread"),
+                track("a2", album = "Ambient", trackNo = 2, composer = "Skread"),
+                track("a1", album = "Ambient", trackNo = 1, composer = "Skread"),
+                track("c1", album = "Mini World", trackNo = 1, composer = "Skread"),
+            ),
+        )
+        assertEquals(listOf("a1", "a2", "c1", "c2"), groups.single().tracks.map { it.raw })
+        assertEquals(2, groups.single().albumCount)
     }
 }

@@ -23,6 +23,12 @@ data class AudioRow(
     val title: String?,
     val artist: String?,
     val album: String?,
+    /**
+     * The composer column, `MediaStore.Audio.Media.COMPOSER`. Carries the same `<unknown>`
+     * sentinel the artist column does, and is null on the many files that simply have no
+     * composer tag.
+     */
+    val composer: String? = null,
     /** Milliseconds, as `MediaStore.DURATION` reports it. */
     val durationMs: Long,
     /** The folder the file sits in, `MediaStore.RELATIVE_PATH`'s form. */
@@ -43,6 +49,14 @@ const val UNTITLED: String = "Untitled"
 
 /** `MediaStore`'s sentinel for a file whose tags carry no artist. It is not an artist. */
 private const val UNKNOWN_ARTIST = "<unknown>"
+
+/**
+ * The same sentinel on the composer column.
+ *
+ * The two are separate constants on purpose: they mean the same thing today, and a rule that
+ * treats them as one string is a rule that changes both the day one of them needs to change.
+ */
+private const val UNKNOWN_COMPOSER = "<unknown>"
 
 /**
  * The rules, in one place, each with the reason it is a rule rather than a default.
@@ -84,6 +98,7 @@ fun AudioRow.toTrack(): Track {
         title = title?.takeIf { it.isNotBlank() } ?: UNTITLED,
         artist = artist?.takeIf { it.isNotBlank() && it != UNKNOWN_ARTIST },
         album = album?.takeIf { it.isNotBlank() },
+        composer = composer?.takeIf { it.isNotBlank() && it != UNKNOWN_COMPOSER },
         albumArtist = null,
         folder = folder?.takeIf { it.isNotBlank() },
         relPath = contentUri,

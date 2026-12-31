@@ -205,7 +205,11 @@ fun LibraryScreen(
                         }
                     },
                 )
-                LibraryTabs(tab = tab, onTabChange = { openGroup = null; onTabChange(it) })
+                LibraryTabs(
+                    tab = tab,
+                    onTabChange = { openGroup = null; onTabChange(it) },
+                    composers = !groupings[LibraryTab.COMPOSERS].isNullOrEmpty(),
+                )
                 if (tab == LibraryTab.SONGS) {
                     SearchField(value = state.query, onValueChange = onQueryChange)
                     FavouritesChip(
@@ -357,15 +361,22 @@ fun LibraryScreen(
  * selected destination is the accent colour; the rest are muted, so the eye lands on where it is.
  */
 @Composable
-private fun LibraryTabs(tab: LibraryTab, onTabChange: (LibraryTab) -> Unit) {
+private fun LibraryTabs(
+    tab: LibraryTab,
+    onTabChange: (LibraryTab) -> Unit,
+    composers: Boolean = false,
+) {
     val c = Venx.colors
     val t = Venx.type
-    val labels = listOf(
-        LibraryTab.SONGS to "Songs",
-        LibraryTab.ALBUMS to "Albums",
-        LibraryTab.ARTISTS to "Artists",
-        LibraryTab.FOLDERS to "Folders",
-    )
+    val labels = buildList {
+        add(LibraryTab.SONGS to "Songs")
+        add(LibraryTab.ALBUMS to "Albums")
+        add(LibraryTab.ARTISTS to "Artists")
+        // Offered only when at least one row carries a composer tag. A tab that opens on
+        // nothing is the app promising a view it cannot fill.
+        if (composers) add(LibraryTab.COMPOSERS to "Composers")
+        add(LibraryTab.FOLDERS to "Folders")
+    }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp),

@@ -26,6 +26,12 @@ data class Track(
      * one; the lyrics lookup then has nothing to look for and says so.
      */
     val fileName: String? = null,
+    /**
+     * The composer tag, when the file carries one. Null is the ordinary case: most popular music
+     * has no composer, and a composer group called "<unknown>" would collect half a library under
+     * a name nobody chose - the same mistake the artist tag already avoids.
+     */
+    val composer: String? = null,
 )
 
 data class FolderGroup(
@@ -41,6 +47,13 @@ data class AlbumGroup(
     val artist: String?,
     val tracks: List<TrackId>,
     val duration: DurationMs,
+)
+
+/** One composer, and the rows whose composer tag carries that name. */
+data class ComposerGroup(
+    val composer: String,
+    val tracks: List<TrackId>,
+    val albumCount: Int,
 )
 
 data class ArtistGroup(

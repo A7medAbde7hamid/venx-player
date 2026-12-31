@@ -1,7 +1,7 @@
 package com.venx.player.model
 
 /**
- * The library, grouped the ways a person browses it: by album, by artist, by folder.
+ * The library, grouped the ways a person browses it: by album, by artist, by folder, by composer.
  *
  * These are rules, not queries, so they live here and are tested without a database or a phone.
  * Every one of them is the same shape - fold the rows into groups, order the groups, order the
@@ -88,6 +88,38 @@ object Grouping {
                 tracks = rows.sortedWith(compareBy({ it.trackNo ?: Int.MAX_VALUE }, { it.title.lowercase() })).map { it.id },
             )
         }.sortedBy { it.folder.lowercase() }
+    }
+
+    /**
+     * Composers, ordered by name.
+     *
+     * Only rows that carry a composer are in this list. The tab itself is only offered when this
+     * returns something, so a library with no composer tags does not grow a tab that opens on an
+     * empty screen - the parity list's own condition for this feature.
+     *
+     * A composer's rows are ordered by album and then by track, because that is how a body of
+     * work reads: the albums in order, each one heard in order.
+     */
+    fun composers(tracks: List<Track>): List<ComposerGroup> {
+        val groups = LinkedHashMap<String, MutableList<Track>>()
+        for (track in tracks) {
+            val composer = track.composer?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+            groups.getOrPut(composer.lowercase()) { mutableListOf() }.add(track)
+        }
+        return groups.map { (_, rows) ->
+            ComposerGroup(
+                composer = rows.first().composer ?: "",
+                tracks = rows.sortedWith(
+                    compareBy(
+                        { (it.album ?: "").lowercase() },
+                        { it.discNo ?: 1 },
+                        { it.trackNo ?: Int.MAX_VALUE },
+                        { it.title.lowercase() },
+                    ),
+                ).map { it.id },
+                albumCount = rows.mapNotNull { it.album?.lowercase() }.distinct().size,
+            )
+        }.sortedBy { it.composer.lowercase() }
     }
 
     /**

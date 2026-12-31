@@ -339,6 +339,16 @@ class PlayerSession(
                     trackIds = ids(group.tracks),
                 )
             },
+            // Only when the tags carry composers at all: a tab that opens on an empty screen is
+            // a promise the library cannot keep.
+            LibraryTab.COMPOSERS to Grouping.composers(list).map { group ->
+                GroupRow(
+                    key = group.composer.lowercase(),
+                    title = group.composer,
+                    subtitle = "${countOf(group.albumCount, "album")} · ${countOf(group.tracks.size, "track")}",
+                    trackIds = ids(group.tracks),
+                )
+            },
             LibraryTab.FOLDERS to Grouping.folders(list).map { group ->
                 GroupRow(
                     key = group.folder,

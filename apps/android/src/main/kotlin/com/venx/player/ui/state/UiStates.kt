@@ -278,7 +278,7 @@ fun libraryUiState(
 }
 
 /** The four ways the library can be browsed. Songs is the flat list the app opens on. */
-enum class LibraryTab { SONGS, ALBUMS, ARTISTS, FOLDERS }
+enum class LibraryTab { SONGS, ALBUMS, ARTISTS, FOLDERS, COMPOSERS }
 
 /**
  * One group in the library: an album, an artist or a folder.
