@@ -4,7 +4,7 @@
 
 **How to read the two evidence columns.** *Old app* is `docs/STATUS.md`, the browser build: what was implemented and tried in a browser. Almost none of it was ever verified on a phone, and the file says so in its own title. *Rebuild today* is the code on `main` at `b37803e`, which I read rather than remembered: the screens, the state types, the schema, and the wiring in `AppGraph`. Nothing in either column has been seen working on a phone yet. That is the device pass, and it is the gate on every row marked *in*.
 
-**The count.** 56 items. **29 in**, **27 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
+**The count.** 56 items. **30 in**, **26 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
 
 ---
 
@@ -44,7 +44,7 @@
 | Headset and Bluetooth controls, unplug pauses | never verified | no | **planned** | MediaSession handles it; it needs a phone and a headset to prove |
 | Gapless | missing | no | **planned**, heavy | heavy: pre-preparing the next track and verifying it per format. Half-done gapless is an audible click, which is worse than the honest gap. |
 | Sleep timer | never verified | in | **in** | four lengths and Off on the player's pinned line, a countdown you can see and tap to cancel, and the pause goes through the same controller as the transport. Frame 36 |
-| Playback speed | never verified | no | **planned**, cheap | cheap: Media3 already does it with pitch preserved; it needs a test that proves the pitch. |
+| Playback speed | never verified | in | **in** | seven rates from 0.5x to 2x on the player's pinned line; the engine takes speed and pitch together and the pitch is asserted, not assumed. Frame 37 |
 | Volume slider in the app | never verified | system volume | **planned**, cheap | cheap: an in-app slider over the system stream. |
 | Seven seek styles | yes | one | **planned**, cheap | cheap: components on the token system, one device pass to prove them. |
 | Equaliser | yes, in the browser | no | **planned**, heavy, unprovable before the device pass | heavy and it cannot be proven before a phone: device audio effects differ per handset. Written before the device pass, proven after, and never called done without the phone. |

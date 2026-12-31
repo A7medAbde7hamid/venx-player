@@ -61,7 +61,6 @@ class QueueMachine(
     private var endedGeneration: Long = -1
     private var endedTrack: TrackId? = null
     private var rejectionValue: Int = 0
-    private var speedValue: PlaybackRate = PlaybackRate(1f)
     private var gateOpenValue: Boolean = false
     private var settledBySetValue: Boolean = false
     private var lastValue: QueueTransition? = null
@@ -76,7 +75,7 @@ class QueueMachine(
     val position: PositionMs get() = positionValue
 
 
-    val speed: PlaybackRate get() = speedValue
+    val speed: PlaybackRate get() = stateValue.speed
 
 
     /** Commands refused for want of permission. R4 counts every rejection. */
@@ -461,7 +460,7 @@ class QueueMachine(
                 }
             }
             is QueueTransition.Repeat -> commit(stateValue.copy(repeat = transition.mode), positionValue)
-            is QueueTransition.Speed -> speedValue = transition.rate
+            is QueueTransition.Speed -> commit(stateValue.copy(speed = transition.rate), positionValue)
             is QueueTransition.Remove -> reduceRemove(transition)
             is QueueTransition.Move -> reduceMove(transition)
             is QueueTransition.Restore -> reduceRestore(transition)

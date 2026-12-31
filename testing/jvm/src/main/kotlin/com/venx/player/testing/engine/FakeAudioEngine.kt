@@ -47,6 +47,7 @@ class FakeAudioEngine(
     private var position: Long = 0
     private var length: Long = 0
     private var playing = false
+    @Volatile private var rateValue = com.venx.player.model.PlaybackRate(1f)
     private var released = false
     private var ticker: Job? = null
 
@@ -122,6 +123,12 @@ class FakeAudioEngine(
         val id = track?.id ?: return
         _events.tryEmit(EngineEvent.Ended(generation, id))
     }
+
+    override suspend fun setRate(rate: com.venx.player.model.PlaybackRate) {
+        rateValue = rate
+    }
+
+    override val rate: com.venx.player.model.PlaybackRate get() = rateValue
 
     override fun release() {
         released = true

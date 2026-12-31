@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.QueueMusic
@@ -58,7 +59,9 @@ import com.venx.player.ui.theme.VenxSize
  * is distributed evenly instead of pooling at the bottom. On a short viewport the block keeps
  * centring and the cover shrinks first; nothing is allowed to clip.
  *
- * The pinned line carries the sleep timer on its right. A timer that is running says how long is
+ * The pinned line carries the rate on its left and the sleep timer on its right, with the status
+ * between them: three things a person checks at a glance and rarely touches, kept off the
+ * transport row where a mistimed thumb lands on play. A timer that is running says how long is
  * left and cancels on a tap, because the thing a person wants at 1 a.m. is to be told it is set,
  * not to go looking for the menu they set it from.
  */
@@ -77,6 +80,7 @@ fun PlayerScreen(
     sleepLabel: String? = null,
     onSleep: (SleepChoice) -> Unit = {},
     onSleepCancel: () -> Unit = {},
+    onSpeed: (Float) -> Unit = {},
 ) {
     val c = Venx.colors
     val t = Venx.type
@@ -197,7 +201,9 @@ fun PlayerScreen(
         ) {
             // Equal weights either side keep the status line centred whether or not a sleep
             // control is beside it.
-            Spacer(Modifier.weight(1f))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                SpeedControl(rate = state.rate, onPick = onSpeed)
+            }
             Text(
                 when {
                     error != null -> "Playback stopped"
@@ -255,6 +261,58 @@ private fun SleepControl(
                 DropdownMenuItem(
                     text = { Text(choice.label) },
                     onClick = { open = false; onPick(choice) },
+                )
+            }
+        }
+    }
+}
+
+/** The rates the menu offers. Half speed for learning a phrase, double for skimming. */
+private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+
+/**
+ * "1×" rather than "1.0×", and "1.25×" rather than "1.2×": the number is the whole label, so it
+ * says the rate exactly and never rounds it into something the player is not doing.
+ */
+fun speedLabel(rate: Float): String {
+    val text = if (rate == rate.toInt().toFloat()) rate.toInt().toString() else rate.toString()
+    return "$text\u00d7"
+}
+
+/**
+ * The rate control. It sits on the pinned line rather than in the transport row: a rate is set
+ * once and then left alone, and a control nobody presses must not sit where the thumb goes.
+ */
+@Composable
+private fun SpeedControl(rate: Float, onPick: (Float) -> Unit) {
+    val c = Venx.colors
+    val t = Venx.type
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.height(40.dp)) {
+            Text(
+                speedLabel(rate),
+                style = t.caption,
+                // Anything but normal speed is a state, so it is named and weighted, not only
+                // tinted.
+                color = if (rate != 1f) c.accent else c.textMuted,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (option in SPEEDS) {
+                DropdownMenuItem(
+                    text = { Text(speedLabel(option)) },
+                    trailingIcon = {
+                        if (option == rate) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = c.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
+                    onClick = { open = false; onPick(option) },
                 )
             }
         }

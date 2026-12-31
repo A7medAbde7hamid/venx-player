@@ -188,6 +188,8 @@ data class PlayerScreenState(
     val queuePosition: Int,
     val queueSize: Int,
     val error: PlaybackError? = null,
+    /** The playback rate, 1.0 being normal. The screen shows it, so it comes from the state. */
+    val rate: Float = 1f,
 ) {
     val progress: Float get() = progressFraction(position.value, duration.value)
 }
@@ -235,6 +237,7 @@ fun playerScreenState(
         queuePosition = index + 1,
         queueSize = state.queue.size.coerceAtLeast(1),
         error = error,
+        rate = state.speed,
     )
 }
 

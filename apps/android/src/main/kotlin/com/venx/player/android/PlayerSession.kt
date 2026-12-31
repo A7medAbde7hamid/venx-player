@@ -2,6 +2,7 @@ package com.venx.player.android
 
 import com.venx.player.model.Grouping
 import com.venx.player.model.LibraryIndex
+import com.venx.player.model.PlaybackRate
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.LibrarySort
@@ -518,6 +519,14 @@ class PlayerSession(
     /** R10: shuffle on or off, from the queue screen. */
     fun setShuffle(on: Boolean) {
         scope.launch { graph.controller.setShuffle(on, APP_UID) }
+    }
+
+    /**
+     * R4 with 4.9: the playback rate. App-only, so it goes through the controller's own door with
+     * the app's uid, exactly as shuffle and repeat do.
+     */
+    fun onSetSpeed(rate: Float) {
+        scope.launch { graph.controller.setSpeed(PlaybackRate(rate), APP_UID) }
     }
 
     /** R7: the three repeat modes, in the order a person expects to walk through them. */

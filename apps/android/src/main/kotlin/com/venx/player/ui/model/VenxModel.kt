@@ -51,6 +51,8 @@ data class QueueState(
     val playing: Boolean = false,
     val loading: Boolean = false,
     val current: TrackId? = null,
+    /** The playback rate, 1.0 being normal. Carried so a screen can show what the player is doing. */
+    val speed: Float = 1f,
 ) {
     val hasTrack: Boolean get() = current != null
 }

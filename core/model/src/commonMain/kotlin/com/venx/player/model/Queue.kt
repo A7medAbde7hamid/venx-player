@@ -56,6 +56,12 @@ data class QueueState(
      * because the snackbar went with the screen.
      */
     val lastRemoved: RemovedRow? = null,
+    /**
+     * The rate the queue plays at. It lives in the state rather than beside it because a
+     * person who sets 1.5x and opens the player again must see 1.5x: a value the machine
+     * holds privately is a value every screen has to guess at.
+     */
+    val speed: PlaybackRate = PlaybackRate(1f),
 ) {
     val current: TrackId? get() = queue.getOrNull(index.value)
 

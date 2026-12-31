@@ -72,6 +72,7 @@ fun CoreQueueState.toUiQueueState(): UiQueueState {
         playing = playing,
         loading = loading,
         current = uiQueue.getOrNull(uiIndex),
+        speed = speed.value,
     )
 }
 

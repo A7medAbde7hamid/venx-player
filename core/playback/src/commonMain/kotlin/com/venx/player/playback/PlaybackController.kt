@@ -1,6 +1,7 @@
 package com.venx.player.playback
 
 import com.venx.player.model.PlaybackSession
+import com.venx.player.model.PlaybackRate
 import com.venx.player.model.PositionMs
 import com.venx.player.model.QueueIndex
 import com.venx.player.model.RepeatMode
@@ -52,6 +53,13 @@ class PlaybackController(
      * row is a fresh start and not a resume.
      */
     private var pendingRestorePosition: PositionMs? = null
+
+    /**
+     * The rate last handed to the engine. The machine's speed is applied here, in the same
+     * sync that prepares and starts playback, so a rate set while nothing is prepared is
+     * already in force by the time the first row starts.
+     */
+    private var appliedRate: PlaybackRate? = null
     private var eventsJob: Job? = null
     private var stateJob: Job? = null
 
@@ -195,6 +203,17 @@ class PlaybackController(
             result
         }
 
+    /**
+     * R4 with 4.9: speed, app-only. Through the door like every other command, and followed by
+     * the same sync, which is what carries the new rate to the engine.
+     */
+    suspend fun setSpeed(rate: PlaybackRate, uid: Int, isMediaNotification: Boolean = false): VenxResult<Unit> =
+        door.withLock {
+            val result = machine.setSpeed(uid, isMediaNotification, rate)
+            syncLocked()
+            result
+        }
+
     /** R7: repeat off, all, one. */
     suspend fun setRepeat(mode: RepeatMode, uid: Int, isMediaNotification: Boolean = false): VenxResult<Unit> =
         door.withLock {
@@ -266,6 +285,13 @@ class PlaybackController(
                 _position.value = at
                 engine.seekTo(at)
             }
+        }
+        // The rate follows the machine for the same reason: it is state, not an event, so it is
+        // applied wherever the state is, including on the sync that a restore ends with.
+        val rate = machine.speed
+        if (appliedRate != rate) {
+            appliedRate = rate
+            engine.setRate(rate)
         }
         // The transport follows the machine, and only after a prepare: an engine with
         // nothing prepared has nothing to play.

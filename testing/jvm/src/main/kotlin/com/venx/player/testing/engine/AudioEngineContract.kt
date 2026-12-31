@@ -214,6 +214,18 @@ abstract class AudioEngineContract {
     }
 
     @Test
+    fun theRateStartsAtNormalSpeedAndRoundTrips() = runBlocking {
+        val scope = freshScope()
+        val engine = newEngine(scope)
+        assertEquals("an engine starts at normal speed", 1f, engine.rate.value, 0f)
+        call { engine.setRate(com.venx.player.model.PlaybackRate(1.5f)) }
+        assertEquals("the rate the engine reports is the rate it was given", 1.5f, engine.rate.value, 0f)
+        call { engine.setRate(com.venx.player.model.PlaybackRate(0.75f)) }
+        assertEquals(0.75f, engine.rate.value, 0f)
+        call { engine.release() }
+    }
+
+    @Test
     fun releaseStopsEvents() = runBlocking {
         val scope = freshScope()
         val engine = newEngine(scope)

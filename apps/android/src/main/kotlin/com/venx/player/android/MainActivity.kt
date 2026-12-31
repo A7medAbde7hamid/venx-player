@@ -338,6 +338,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             sleepLabel = sleepLabel,
             onSleep = session::onSetSleep,
             onSleepCancel = session::onCancelSleep,
+            onSpeed = session::onSetSpeed,
             onPlayPause = session::togglePlay,
             onPrevious = session::previous,
             onNext = session::next,

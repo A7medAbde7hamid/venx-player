@@ -1,5 +1,6 @@
 package com.venx.player.playback
 
+import com.venx.player.model.PlaybackRate
 import com.venx.player.model.PositionMs
 import com.venx.player.model.Track
 import com.venx.player.model.VenxResult
@@ -23,5 +24,20 @@ interface AudioEngine {
     suspend fun play()
     suspend fun pause()
     suspend fun seekTo(position: PositionMs)
+
+    /**
+     * The playback rate. Pitch is preserved: this is a speed change, not a transposition, and an
+     * engine that sped a voice up into a chipmunk would be doing something the control never
+     * promised.
+     */
+    suspend fun setRate(rate: PlaybackRate)
+
+    /**
+     * The rate the engine is actually running at. Read back from the engine rather than echoed
+     * from the last call, so a test can prove the setting landed instead of proving that a field
+     * was assigned.
+     */
+    val rate: PlaybackRate
+
     fun release()
 }

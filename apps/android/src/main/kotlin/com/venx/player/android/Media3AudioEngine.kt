@@ -9,10 +9,12 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.venx.player.model.DurationMs
 import com.venx.player.model.ErrorCode
+import com.venx.player.model.PlaybackRate
 import com.venx.player.model.PositionMs
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
@@ -132,6 +134,21 @@ class Media3AudioEngine(
         }
         _events.tryEmit(EngineEvent.Position(PositionMs(clamped)))
     }
+
+    /**
+     * Speed, with the pitch held where it was. Media3 takes both in one object, and the second
+     * number is the whole promise of this control: 1.0f is "same voice, faster", and anything
+     * else is a transposition nobody asked for.
+     */
+    override suspend fun setRate(rate: PlaybackRate) {
+        if (released) return
+        onLooper { player.setPlaybackParameters(PlaybackParameters(rate.value, PITCH_UNCHANGED)) }
+    }
+
+    override val rate: PlaybackRate get() = PlaybackRate(playbackParameters.speed)
+
+    /** The player's own parameters, for the suite that proves the pitch never moved. */
+    internal val playbackParameters: PlaybackParameters get() = call { player.playbackParameters }
 
     override fun release() {
         if (released) return
@@ -261,6 +278,8 @@ class Media3AudioEngine(
     }
 
     private companion object {
+        /** Media3's pitch multiplier. 1f keeps the voice where it was. */
+        const val PITCH_UNCHANGED = 1f
         const val POSITION_INTERVAL_MS = 200L
         const val THREAD_NAME = "venx-media3"
     }
