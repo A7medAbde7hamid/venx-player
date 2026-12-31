@@ -94,6 +94,11 @@ class VolumeSliderTest {
         // The number moves with the slider, so the level is not carried by the thumb's position
         // alone.
         compose.onNodeWithText("35%").assertIsDisplayed()
+        // Scrolled to the slider itself before the frame, not to its label. The first capture of
+        // this frame stopped at the label with the control below the fold, which is a picture
+        // that proves the section exists and nothing about the thing the section is for.
+        compose.onNodeWithContentDescription("Playback volume").performScrollTo().assertIsDisplayed()
+        compose.waitForIdle()
         Frames.capture("38-settings-volume.png")
     }
 }
