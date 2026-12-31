@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +46,7 @@ import com.venx.player.ui.components.PlayerSeekSurface
 import com.venx.player.ui.components.SeekRing
 import com.venx.player.ui.components.ScreenHeader
 import com.venx.player.ui.theme.Venx
+import com.venx.player.ui.theme.VenxRadius
 import com.venx.player.ui.theme.VenxSize
 
 /**
@@ -239,6 +240,7 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
  * position and nothing else, and a person who has just walked into a quiet room wants to know
  * whether it is at 40 or 60 before pressing play.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun VolumeRow(level: Float, onLevel: (Float) -> Unit) {
     val c = Venx.colors
@@ -259,14 +261,36 @@ private fun VolumeRow(level: Float, onLevel: (Float) -> Unit) {
                 color = c.textMuted,
             )
         }
+        // The thumb and the track are the app's own, not Material's: a 13dp round thumb on a 3dp
+        // line, the same pair the seek bar draws, so the two sliders in this app read as one
+        // family rather than as one of ours and one of somebody else's.
         Slider(
             value = level,
             onValueChange = onLevel,
-            colors = SliderDefaults.colors(
-                thumbColor = c.accent,
-                activeTrackColor = c.accent,
-                inactiveTrackColor = c.surface3,
-            ),
+            thumb = {
+                Box(
+                    Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(c.accent),
+                )
+            },
+            track = { state ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(VenxRadius.pill))
+                        .background(c.lineStrong),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(state.value.coerceIn(0f, 1f))
+                            .height(3.dp)
+                            .background(c.accent),
+                    )
+                }
+            },
             modifier = Modifier.fillMaxWidth().semantics {
                 contentDescription = volumeDescription
             },
