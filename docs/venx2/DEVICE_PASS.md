@@ -10,5 +10,6 @@ The device pass on 17 January is where each of these is photographed and struck 
 | Slice | On main at | What is proven | What is owed |
 |---|---|---|---|
 
-Nothing yet. Every slice on `main` so far has a frame in `docs/venx2/frames/` and was looked at
-before it landed.
+Nothing yet. Every slice on `main` so far has a frame that was looked at before it landed; the
+frames are delivered as pictures rather than committed here, because a repository that carries a
+copy of every screenshot stops being a repository of the app.
