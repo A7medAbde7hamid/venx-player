@@ -27,21 +27,34 @@ import java.nio.file.StandardOpenOption
 internal object AtomicFile {
 
     fun write(file: File, text: String) {
-        val temp = File(file.path + ".tmp")
-        FileOutputStream(temp).use { out ->
-            out.write(text.toByteArray(Charsets.UTF_8))
-            out.flush()
-            out.fd.sync()
-        }
+        // The temporary name is unique per write, not `<file>.tmp`. A fixed name means two
+        // writers - two sessions in one process, a save racing a save - share one temporary
+        // file, and the second rename fails with NoSuchFileException because the first already
+        // moved it. That is not a theoretical race: it took out ten instrumented tests the first
+        // time a store was written often enough for two writers to overlap.
+        val temp = File(file.path + ".tmp." + java.util.UUID.randomUUID())
+        var moved = false
         try {
-            Files.move(
-                temp.toPath(),
-                file.toPath(),
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE,
-            )
-        } catch (e: AtomicMoveNotSupportedException) {
-            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            FileOutputStream(temp).use { out ->
+                out.write(text.toByteArray(Charsets.UTF_8))
+                out.flush()
+                out.fd.sync()
+            }
+            try {
+                Files.move(
+                    temp.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (e: AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+            moved = true
+        } finally {
+            // A write that failed leaves no debris behind: the next reader would otherwise see
+            // a temporary file that looks like a store.
+            if (!moved) temp.delete()
         }
         syncDirectory(file.parentFile)
     }
