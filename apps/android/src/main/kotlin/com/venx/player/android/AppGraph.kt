@@ -60,6 +60,9 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
     // why this slice persists to a file instead.
     val store: QueueStore = FileQueueStore(context)
     val controller = PlaybackController(machine, engine, { id -> tracks[id] }, scope)
+
+    /** The phone's own media volume, which the app's slider moves rather than duplicating. */
+    val volume = SystemVolume(context)
     val persister = SessionPersister(machine, store, scope)
 
     /** What the screen renders. */

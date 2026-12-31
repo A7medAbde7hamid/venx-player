@@ -2,6 +2,7 @@ package com.venx.player.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,7 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.sp
 import com.venx.player.android.R
 import com.venx.player.model.AppSettings
@@ -52,6 +58,8 @@ fun SettingsScreen(
     onLanguage: (LanguageChoice) -> Unit = {},
     onReduceMotion: (Boolean) -> Unit = {},
     onShareDiagnostics: () -> Unit = {},
+    volume: Float = 1f,
+    onVolume: (Float) -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(Venx.colors.bg)) {
@@ -120,6 +128,11 @@ fun SettingsScreen(
                     onClick = { onLanguage(language) },
                 )
             }
+            Spacer(Modifier.height(18.dp))
+            // Volume is not a choice either: it is a level, and a level wants a slider that
+            // shows where it is rather than a row that opens something else.
+            Section(stringResource(R.string.settings_playback))
+            VolumeRow(level = volume, onLevel = onVolume)
             Spacer(Modifier.height(18.dp))
             // Not a choice, so no tick: this row does something and says what it will hand over
             // before it does it. The sentence is the promise - nothing leaves the phone until
@@ -204,3 +217,49 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
         Hairline()
     }
 }
+
+/**
+ * The volume slider, over the phone's own media stream.
+ *
+ * It shows the percentage as a number as well as by position: a slider alone is a state carried by
+ * position and nothing else, and a person who has just walked into a quiet room wants to know
+ * whether it is at 40 or 60 before pressing play.
+ */
+@Composable
+private fun VolumeRow(level: Float, onLevel: (Float) -> Unit) {
+    val c = Venx.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.settings_volume),
+                style = Venx.type.title.copy(fontSize = 16.sp, lineHeight = 21.sp),
+                color = c.text,
+            )
+            Text(
+                text = "${(level * 100).roundToInt()}%",
+                style = Venx.type.caption,
+                color = c.textMuted,
+            )
+        }
+        Slider(
+            value = level,
+            onValueChange = onLevel,
+            colors = SliderDefaults.colors(
+                thumbColor = c.accent,
+                activeTrackColor = c.accent,
+                inactiveTrackColor = c.surface3,
+            ),
+            modifier = Modifier.fillMaxWidth().semantics {
+                contentDescription = volumeDescription
+            },
+        )
+    }
+    Hairline()
+}
+
+/** The slider's name for a screen reader and for a test, which both need one that does not move. */
+private const val volumeDescription = "Playback volume"

@@ -209,6 +209,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
 
     val library by session.library.collectAsState()
     val sleepLabel by session.sleep.collectAsState()
+    val volumeLevel by session.volume.collectAsState()
     val playlistUndo by session.playlistUndo.collectAsState()
     val groupings by session.groupings.collectAsState()
     var tab by remember { mutableStateOf(LibraryTab.SONGS) }
@@ -265,6 +266,8 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             onTheme = session::onSetTheme,
             onLanguage = session::onSetLanguage,
             onReduceMotion = session::onSetReduceMotion,
+            volume = volumeLevel,
+            onVolume = session::onSetVolume,
             onShareDiagnostics = {
                 // Counts come from what the screen is holding rather than from a fresh scan: a
                 // report that quietly started a library scan would be a report that changes the

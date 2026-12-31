@@ -72,6 +72,8 @@
     <string name="playlists_name_taken">A playlist already has that name.</string>
     <string name="playlists_missing_title">Song no longer here</string>
     <string name="playlists_not_found">Not found</string>
+    <string name="settings_playback">Playback</string>
+    <string name="settings_volume">Volume</string>
     <plurals name="playlists_song_count">
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>

@@ -384,6 +384,20 @@ class PlayerSession(
     /** How long is left, as the player shows it, or null when no timer is running. */
     val sleep: StateFlow<String?> = sleepLabel
 
+    private val volumeLevel = MutableStateFlow(graph.volume.level())
+
+    /** The phone's media volume, 0f to 1f, as the settings slider shows it. */
+    val volume: StateFlow<Float> = volumeLevel
+
+    /**
+     * Moves the system stream and then reads the level back rather than trusting the value that
+     * was asked for: a phone in Do Not Disturb will refuse, and the slider must show what the
+     * phone actually did instead of what the finger said.
+     */
+    fun onSetVolume(fraction: Float) {
+        volumeLevel.value = graph.volume.setLevel(fraction)
+    }
+
     /** The ticker, alive only while a countdown is. Null means nothing is running. */
     private var sleepTicker: Job? = null
 
