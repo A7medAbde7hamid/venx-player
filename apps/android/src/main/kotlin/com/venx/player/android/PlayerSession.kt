@@ -479,6 +479,14 @@ class PlayerSession(
                     trackIds = ids(group.tracks),
                 )
             },
+            LibraryTab.GENRES to Grouping.genres(list).map { group ->
+                GroupRow(
+                    key = group.genre.lowercase(),
+                    title = group.genre,
+                    subtitle = "${countOf(group.artistCount, "artist")} · ${countOf(group.tracks.size, "track")}",
+                    trackIds = ids(group.tracks),
+                )
+            },
             LibraryTab.FOLDERS to Grouping.folders(list).map { group ->
                 GroupRow(
                     key = group.folder,

@@ -4,7 +4,7 @@
 
 **How to read the two evidence columns.** *Old app* is `docs/STATUS.md`, the browser build: what was implemented and tried in a browser. Almost none of it was ever verified on a phone, and the file says so in its own title. *Rebuild today* is the code on `main` at `b37803e`, which I read rather than remembered: the screens, the state types, the schema, and the wiring in `AppGraph`. Nothing in either column has been seen working on a phone yet. That is the device pass, and it is the gate on every row marked *in*.
 
-**The count.** 56 items. **37 in**, **19 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
+**The count.** 56 items. **38 in**, **18 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
 
 ---
 
@@ -14,7 +14,7 @@
 |---|---|---|---|---|
 | Song list, smooth at thousands of rows | yes | in | **in** | LazyColumn over a paged query |
 | Tabs: songs, albums, artists, folders | yes | in | **in** | four tabs; the old app had five |
-| Genre grouping | yes | no | **planned** | small: one more projection of the same query |
+| Genre grouping | yes | in | **in** | the genre tag is read from MediaStore, `"<unknown>"` is not a genre, and the tab appears only when a row carries the tag. Inside a genre the rows read artist, then album, then track. Frame 49 |
 | Composer grouping | no | in | **in** | the composer tag is read from MediaStore, `"<unknown>"` is not a composer, and the tab appears only when at least one row carries the tag - a tab that opens on an empty screen is a promise the library cannot keep. Frame 45 |
 | Search, Arabic-normalised | yes | in | **in** | FTS over folded columns, harakat stripped |
 | Sort, six keys | yes | in | **in** | title, artist, album, duration, date added, file name; remembered in the settings file; the order is total so the list does not reshuffle between launches. Frame 31 |

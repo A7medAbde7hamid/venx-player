@@ -32,6 +32,11 @@ data class Track(
      * a name nobody chose - the same mistake the artist tag already avoids.
      */
     val composer: String? = null,
+    /**
+     * The genre tag, when the file carries one. Null is the ordinary case for a rip nobody
+     * tagged, and a genre group called "<unknown>" would be the app inventing a shelf.
+     */
+    val genre: String? = null,
 )
 
 data class FolderGroup(
@@ -50,6 +55,13 @@ data class AlbumGroup(
 )
 
 /** One composer, and the rows whose composer tag carries that name. */
+/** One genre, and the rows whose genre tag carries that name. */
+data class GenreGroup(
+    val genre: String,
+    val tracks: List<TrackId>,
+    val artistCount: Int,
+)
+
 data class ComposerGroup(
     val composer: String,
     val tracks: List<TrackId>,

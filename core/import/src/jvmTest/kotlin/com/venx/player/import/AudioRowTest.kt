@@ -27,6 +27,7 @@ class AudioRowTest {
         trackNumber: Int = 3,
         addedAtSeconds: Long = 1_703_000_000L,
         composer: String? = null,
+        genre: String? = null,
     ) = AudioRow(
         mediaId = mediaId,
         contentUri = "content://media/external/audio/media/$mediaId",
@@ -38,6 +39,7 @@ class AudioRowTest {
         trackNumber = trackNumber,
         addedAtSeconds = addedAtSeconds,
         composer = composer,
+        genre = genre,
     )
 
     @Test
@@ -175,5 +177,12 @@ class AudioRowTest {
         assertEquals(null, row(composer = "   ").toTrack().composer)
         assertEquals(null, row(composer = null).toTrack().composer)
         assertEquals("Skread", row(composer = "Skread").toTrack().composer)
+    }
+
+    @Test
+    fun `the genre sentinel is not a genre`() {
+        assertEquals(null, row(genre = "<unknown>").toTrack().genre)
+        assertEquals(null, row(genre = " ").toTrack().genre)
+        assertEquals("Chanson", row(genre = "Chanson").toTrack().genre)
     }
 }

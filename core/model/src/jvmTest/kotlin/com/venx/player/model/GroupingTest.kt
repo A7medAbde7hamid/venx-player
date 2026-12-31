@@ -22,6 +22,7 @@ class GroupingTest {
         albumArtist: String? = null,
         folder: String? = "Music/Album/",
         composer: String? = null,
+        genre: String? = null,
         trackNo: Int? = null,
         discNo: Int? = null,
         durationMs: Long = 60_000L,
@@ -33,6 +34,7 @@ class GroupingTest {
         albumArtist = albumArtist,
         folder = folder,
         composer = composer,
+        genre = genre,
         relPath = "content://media/audio/$id",
         duration = DurationMs(durationMs),
         trackNo = trackNo,
@@ -197,5 +199,41 @@ class GroupingTest {
         )
         assertEquals(listOf("a1", "a2", "c1", "c2"), groups.single().tracks.map { it.raw })
         assertEquals(2, groups.single().albumCount)
+    }
+
+    @Test
+    fun `a genre group holds the rows that carry that genre`() {
+        val groups = Grouping.genres(
+            listOf(
+                track("a", artist = "Indila", genre = "Chanson"),
+                track("b", artist = "Fairuz", genre = "Chanson"),
+                track("c", artist = "Indila", genre = "Pop"),
+            ),
+        )
+        assertEquals(listOf("Chanson", "Pop"), groups.map { it.genre })
+        assertEquals(2, groups.first().tracks.size)
+        assertEquals(2, groups.first().artistCount)
+        assertEquals(1, groups.last().artistCount)
+    }
+
+    @Test
+    fun `a row with no genre is in no genre group`() {
+        val groups = Grouping.genres(
+            listOf(track("a", genre = "Pop"), track("b", genre = null), track("c", genre = "  ")),
+        )
+        assertEquals(1, groups.size)
+        assertEquals(listOf("a"), groups.single().tracks.map { it.raw })
+    }
+
+    @Test
+    fun `a genre reads artist by artist, then album, then track`() {
+        val groups = Grouping.genres(
+            listOf(
+                track("c", artist = "Indila", album = "Mini World", trackNo = 2, genre = "Chanson"),
+                track("b", artist = "Indila", album = "Mini World", trackNo = 1, genre = "Chanson"),
+                track("a", artist = "Fairuz", album = "Maarifti", trackNo = 1, genre = "Chanson"),
+            ),
+        )
+        assertEquals(listOf("a", "b", "c"), groups.single().tracks.map { it.raw })
     }
 }

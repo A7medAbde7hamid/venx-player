@@ -1,7 +1,8 @@
 package com.venx.player.model
 
 /**
- * The library, grouped the ways a person browses it: by album, by artist, by folder, by composer.
+ * The library, grouped the ways a person browses it: by album, by artist, by folder, by composer,
+ * by genre.
  *
  * These are rules, not queries, so they live here and are tested without a database or a phone.
  * Every one of them is the same shape - fold the rows into groups, order the groups, order the
@@ -120,6 +121,40 @@ object Grouping {
                 albumCount = rows.mapNotNull { it.album?.lowercase() }.distinct().size,
             )
         }.sortedBy { it.composer.lowercase() }
+    }
+
+    /**
+     * Genres, ordered by name.
+     *
+     * Only rows that carry a genre are in this list, and the tab that shows it is offered only
+     * when there is at least one - the same rule the composer grouping keeps, for the same reason:
+     * most files are tagged with an artist and an album and nothing else.
+     *
+     * Inside a genre the rows are ordered by artist and then by album, which is how a person
+     * browses a genre: the names first, then what each of them did in it.
+     */
+    fun genres(tracks: List<Track>): List<GenreGroup> {
+        val groups = LinkedHashMap<String, MutableList<Track>>()
+        for (track in tracks) {
+            val genre = track.genre?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+            groups.getOrPut(genre.lowercase()) { mutableListOf() }.add(track)
+        }
+        return groups.map { (_, rows) ->
+            GenreGroup(
+                genre = rows.first().genre ?: "",
+                tracks = rows.sortedWith(
+                    compareBy(
+                        { (it.artist ?: "").lowercase() },
+                        { (it.album ?: "").lowercase() },
+                        { it.discNo ?: 1 },
+                        { it.trackNo ?: Int.MAX_VALUE },
+                        { it.title.lowercase() },
+                    ),
+                ).map { it.id },
+                artistCount = rows.mapNotNull { it.artist?.trim()?.lowercase()?.takeIf { name -> name.isNotEmpty() } }
+                    .distinct().size,
+            )
+        }.sortedBy { it.genre.lowercase() }
     }
 
     /**

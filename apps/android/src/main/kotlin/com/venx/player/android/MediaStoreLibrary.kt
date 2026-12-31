@@ -31,6 +31,7 @@ object MediaStoreLibrary {
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.COMPOSER,
+            MediaStore.Audio.Media.GENRE,
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.RELATIVE_PATH,
             MediaStore.Audio.Media.TRACK,
@@ -51,6 +52,7 @@ object MediaStoreLibrary {
                 val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                 val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                 val composerCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.COMPOSER)
+                val genreCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.GENRE)
                 val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 val pathCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH)
                 val trackCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
@@ -67,6 +69,7 @@ object MediaStoreLibrary {
                         artist = cursor.getString(artistCol),
                         album = cursor.getString(albumCol),
                         composer = cursor.getString(composerCol),
+                        genre = cursor.getString(genreCol),
                         durationMs = cursor.getLong(durationCol),
                         folder = cursor.getString(pathCol),
                         trackNumber = cursor.getInt(trackCol),

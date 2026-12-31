@@ -29,6 +29,8 @@ data class AudioRow(
      * composer tag.
      */
     val composer: String? = null,
+    /** The genre column, `MediaStore.Audio.Media.GENRE`. Null on the many files with no genre. */
+    val genre: String? = null,
     /** Milliseconds, as `MediaStore.DURATION` reports it. */
     val durationMs: Long,
     /** The folder the file sits in, `MediaStore.RELATIVE_PATH`'s form. */
@@ -57,6 +59,9 @@ private const val UNKNOWN_ARTIST = "<unknown>"
  * treats them as one string is a rule that changes both the day one of them needs to change.
  */
 private const val UNKNOWN_COMPOSER = "<unknown>"
+
+/** And on the genre column, which carries the same sentinel for the same reason. */
+private const val UNKNOWN_GENRE = "<unknown>"
 
 /**
  * The rules, in one place, each with the reason it is a rule rather than a default.
@@ -99,6 +104,7 @@ fun AudioRow.toTrack(): Track {
         artist = artist?.takeIf { it.isNotBlank() && it != UNKNOWN_ARTIST },
         album = album?.takeIf { it.isNotBlank() },
         composer = composer?.takeIf { it.isNotBlank() && it != UNKNOWN_COMPOSER },
+        genre = genre?.takeIf { it.isNotBlank() && it != UNKNOWN_GENRE },
         albumArtist = null,
         folder = folder?.takeIf { it.isNotBlank() },
         relPath = contentUri,

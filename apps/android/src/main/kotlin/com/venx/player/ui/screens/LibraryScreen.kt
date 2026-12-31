@@ -212,6 +212,7 @@ fun LibraryScreen(
                     tab = tab,
                     onTabChange = { openGroup = null; onTabChange(it) },
                     composers = !groupings[LibraryTab.COMPOSERS].isNullOrEmpty(),
+                    genres = !groupings[LibraryTab.GENRES].isNullOrEmpty(),
                 )
                 if (notice != null) {
                     // The result of an action that leaves the screen - a ringtone set, or a
@@ -390,6 +391,7 @@ private fun LibraryTabs(
     tab: LibraryTab,
     onTabChange: (LibraryTab) -> Unit,
     composers: Boolean = false,
+    genres: Boolean = false,
 ) {
     val c = Venx.colors
     val t = Venx.type
@@ -400,6 +402,8 @@ private fun LibraryTabs(
         // Offered only when at least one row carries a composer tag. A tab that opens on
         // nothing is the app promising a view it cannot fill.
         if (composers) add(LibraryTab.COMPOSERS to "Composers")
+        // Same rule for genres: offered only when a row carries the tag.
+        if (genres) add(LibraryTab.GENRES to "Genres")
         add(LibraryTab.FOLDERS to "Folders")
     }
     Row(
