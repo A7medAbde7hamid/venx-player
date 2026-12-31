@@ -79,6 +79,9 @@
     <string name="settings_backup">Back up</string>
     <string name="settings_backup_note">Favourites, playlists, play counts and settings, in one file you choose where to keep. The music itself is your files, backed up with the phone.</string>
     <string name="settings_restore">Restore</string>
+    <string name="settings_import_old">Import the old app\'s backup</string>
+    <string name="settings_import_old_note">Brings the playlists and favourites out of the browser build\'s backup file. Nothing on this phone is removed.</string>
+    <string name="settings_import_old_failed">That is not a backup from the old app: </string>
     <string name="settings_restore_note">Adds what is in a backup file. Nothing on this phone is removed.</string>
     <string name="settings_restore_confirm">Restore</string>
     <string name="settings_restore_cancel">Cancel</string>

@@ -12,6 +12,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
 import com.venx.player.data.RestorePlan
+import com.venx.player.model.OldBackup
+import com.venx.player.model.OldBackupRead
 import com.venx.player.model.BackupRead
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -231,6 +233,37 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         }
     }
 
+    // The browser build's file, read through the same picker and planned the same way. Its rows
+    // carry no length and a path from another machine, so they are matched by title and artist -
+    // which is why the summary can say what it will add before anything is written.
+    val pickOldBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                }.getOrNull()
+            }
+            if (text == null) {
+                restorePlan = null
+                dataMessage = context.getString(R.string.settings_restore_failed)
+                return@launch
+            }
+            when (val read = OldBackup.parse(text)) {
+                is OldBackupRead.Read -> {
+                    restorePlan = session.restorePlan(read.backup)
+                    dataMessage = null
+                }
+                is OldBackupRead.NotOne -> {
+                    restorePlan = null
+                    dataMessage = context.getString(R.string.settings_import_old_failed) + read.reason
+                }
+            }
+        }
+    }
+
     // The scan runs when the permission is first held, and again when the screen asks for it.
     var scanToken by remember { mutableStateOf(0) }
     LaunchedEffect(granted, scanToken) {
@@ -352,6 +385,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             onOpenListening = { showListening = true },
             onBackup = { saveBackup.launch("venx-backup.txt") },
             onPickRestore = { pickRestore.launch(arrayOf("text/plain", "application/octet-stream")) },
+            onPickOldBackup = { pickOldBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
             restoreSummary = restorePlan?.summary(),
             onConfirmRestore = {
                 val plan = restorePlan

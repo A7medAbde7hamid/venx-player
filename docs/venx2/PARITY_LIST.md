@@ -4,7 +4,7 @@
 
 **How to read the two evidence columns.** *Old app* is `docs/STATUS.md`, the browser build: what was implemented and tried in a browser. Almost none of it was ever verified on a phone, and the file says so in its own title. *Rebuild today* is the code on `main` at `b37803e`, which I read rather than remembered: the screens, the state types, the schema, and the wiring in `AppGraph`. Nothing in either column has been seen working on a phone yet. That is the device pass, and it is the gate on every row marked *in*.
 
-**The count.** 56 items. **38 in**, **18 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
+**The count.** 56 items. **39 in**, **17 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
 
 ---
 
@@ -88,7 +88,7 @@
 
 | Item | Old app | Rebuild today | Verdict | Note |
 |---|---|---|---|---|
-| Backup and restore | yes | no | **planned** | medium |
+| Backup and restore | yes | in | **in** | one file, written where the person chooses through the system's save dialog: favourites, playlists and their order, play counts, album colours and the settings. A row is written down as what a person recognises it by - where it lives, title, artist, length - not this phone's media id, because the point of a backup is the next phone. A restore is planned and shown before it writes, and it only adds: a playlist whose name is already here is left alone, a count only moves up, an entry whose file is gone keeps its label. Frame 50 |
 | Import the old app's backup file | not applicable | no | **planned, narrowed 30 December** | playlists and favourites only, not the whole old format, and only after the new app's own playlists exist |
 | Storage that cannot be half-written | yes, by checksum | in, by transaction | **in** | replaced, not rebuilt |
 
