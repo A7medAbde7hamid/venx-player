@@ -65,6 +65,33 @@ class PlaylistBook(
         return playlist
     }
 
+    /**
+     * A playlist from a backup, with the name and the order it had there.
+     *
+     * Separate from [create] + [add] because those stamp the moment they run: a restored playlist
+     * that says it was made this morning, when it was made two years ago, is a playlist whose
+     * dates lie. Nothing here checks for a duplicate name - the restore plan already decided what
+     * is new, and a second check would be a second answer to the same question.
+     */
+    suspend fun import(
+        name: String,
+        entries: List<PlaylistTrack>,
+        createdAtMs: Long,
+        updatedAtMs: Long,
+    ): Playlist? {
+        val clean = name.trim()
+        if (clean.isEmpty()) return null
+        val playlist = Playlist(
+            id = newId(),
+            name = clean,
+            tracks = entries,
+            createdAtMs = createdAtMs,
+            updatedAtMs = updatedAtMs,
+        )
+        commit(playlists + playlist)
+        return playlist
+    }
+
     /** Null when the name is blank or the playlist is gone; the list is unchanged. */
     suspend fun rename(id: String, name: String): Playlist? {
         val clean = name.trim()

@@ -1,0 +1,126 @@
+package com.venx.player.android
+
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.platform.app.InstrumentationRegistry
+import com.venx.player.model.BackupRead
+import com.venx.player.model.PlaylistTrack
+import com.venx.player.model.TrackId
+import com.venx.player.ui.screens.SettingsScreen
+import com.venx.player.ui.settings.offeredLanguages
+import com.venx.player.ui.theme.VenxTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * The backup, on the phone it was written on: out to a file, back in, with the row it names found
+ * again by the library that is here.
+ *
+ * The two dialogs are the one thing this cannot drive - the save and open sheets belong to the
+ * system, and a test that clicked through them would be testing Android. So the file's text is
+ * taken from the app's own backup code and read back by its own reader, which is the whole of what
+ * could be wrong; the frame is of the Settings section that offers both.
+ */
+class BackupRestoreTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    companion object {
+        @BeforeClass
+        @JvmStatic
+        fun seedTheDevice() {
+            DeviceAudio.seed()
+        }
+    }
+
+    @Test
+    fun aBackupComesBackAndTheRowItNamesIsFoundAgain() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val app = context.applicationContext as VenxApplication
+        val session = PlayerSession(app.graph, app.scope)
+
+        waitForLibrary()
+        val row = app.graph.rows().firstOrNull { it.album != null }
+            ?: error("no library row to back up")
+        val playlistName = "Backup test ${System.nanoTime()}"
+
+        app.graph.favourites.set(row.id, true)
+        app.graph.playlists.create(playlistName)?.let { playlist ->
+            app.graph.playlists.add(playlist.id, listOf(PlaylistTrack(row.id, row.title)))
+        }
+        app.graph.playStats.set(row.id, 4, 1_000L)
+
+        val text = session.backupText()
+        assertTrue("the file says what it is", text.startsWith("venx-backup\t1"))
+        assertTrue("the favourite is in it", text.contains("fav\t"))
+
+        val read = BackupWork.parse(text)
+        assertTrue("the backup reads back: $read", read is BackupRead.Read)
+        val backup = (read as BackupRead.Read).backup
+        assertTrue("the playlist is in it", backup.playlists.any { it.name == playlistName })
+        assertEquals("the play count is in it", 4, backup.plays.first { it.track.title == row.title }.count)
+
+        // Nothing to add, because everything in the file is already on this phone.
+        assertTrue("a backup of this phone has nothing to restore", session.restorePlan(backup).isEmpty)
+
+        // Take the favourite away, and the restore puts it back - that is the round trip.
+        app.graph.favourites.set(row.id, false)
+        val plan = session.restorePlan(backup)
+        assertTrue("the missing favourite is in the plan", row.id in plan.favourites)
+        session.applyRestore(plan)
+        assertTrue("the favourite is back", app.graph.favourites.isFavourite(row.id))
+        assertFalse(
+            "the playlist was not duplicated",
+            app.graph.playlists.all().count { it.name == playlistName } > 1,
+        )
+    }
+
+    @Test
+    fun theSettingsSectionSaysWhatARestoreWillDo() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.activity.setContent {
+            VenxTheme(darkTheme = true) {
+                SettingsScreen(
+                    settings = com.venx.player.model.AppSettings(),
+                    languages = offeredLanguages(context),
+                    restoreSummary = "This will add 2 favourites, 1 playlist, 3 play counts. " +
+                        "Nothing is removed.",
+                )
+            }
+        }
+        compose.waitForIdle()
+        Thread.sleep(600)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Data").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (compose.onAllNodesWithText("Back up").fetchSemanticsNodes().isEmpty()) {
+            compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Back up"))
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Back up").assertIsDisplayed()
+        compose.onNodeWithText("Restore").assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("Cancel").fetchSemanticsNodes().isNotEmpty()
+        }
+        Frames.capture("50-settings-data.png")
+    }
+
+    private fun waitForLibrary() {
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
+    }
+}

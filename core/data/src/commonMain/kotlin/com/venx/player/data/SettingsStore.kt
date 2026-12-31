@@ -4,6 +4,7 @@ import com.venx.player.model.AppSettings
 import com.venx.player.model.LanguageChoice
 import com.venx.player.model.LibrarySort
 import com.venx.player.model.SeekStyle
+import com.venx.player.model.SettingsLines
 import com.venx.player.model.ThemeChoice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,45 +26,13 @@ interface SettingsStore {
 class FileSettingsStore(private val file: File) : SettingsStore {
 
     override suspend fun save(settings: AppSettings) = withContext(Dispatchers.IO) {
-        AtomicFile.write(
-            file,
-            buildString {
-                append("theme\t").append(settings.theme.name).append('\n')
-                append("language\t").append(settings.language.name).append('\n')
-                append("motion\t").append(if (settings.reduceMotion) "REDUCED" else "FULL").append('\n')
-                append("sort\t").append(settings.librarySort.name).append('\n')
-                append("seek\t").append(settings.seekStyle.name).append('\n')
-            },
-        )
+        AtomicFile.write(file, SettingsLines.write(settings))
         Unit
     }
 
     override suspend fun load(): AppSettings = withContext(Dispatchers.IO) {
         if (!file.isFile) return@withContext AppSettings()
-        var theme = ThemeChoice.SYSTEM
-        var language = LanguageChoice.SYSTEM
-        var reduceMotion = false
-        var librarySort = LibrarySort.TITLE
-        var seekStyle = SeekStyle.Bar
-        for (line in file.readLines()) {
-            if (line.isBlank()) continue
-            val parts = line.split('\t')
-            val value = parts.getOrNull(1)?.trim()
-            when (parts[0]) {
-                "theme" -> theme = ThemeChoice.entries.firstOrNull { it.name == value } ?: ThemeChoice.SYSTEM
-                "language" -> language = LanguageChoice.entries.firstOrNull { it.name == value } ?: LanguageChoice.SYSTEM
-                "motion" -> reduceMotion = value == "REDUCED"
-                "sort" -> librarySort = LibrarySort.entries.firstOrNull { it.name == value } ?: LibrarySort.TITLE
-                "seek" -> seekStyle = SeekStyle.of(value)
-            }
-        }
-        AppSettings(
-            theme = theme,
-            language = language,
-            reduceMotion = reduceMotion,
-            librarySort = librarySort,
-            seekStyle = seekStyle,
-        )
+        SettingsLines.parse(file.readText())
     }
 }
 
@@ -107,6 +76,17 @@ class SettingsBook(private val store: SettingsStore) {
     suspend fun setSeekStyle(style: SeekStyle) {
         if (style == settings.seekStyle) return
         commit(settings.copy(seekStyle = style))
+    }
+
+    /**
+     * Settings from a backup, applied as one change.
+     *
+     * One write rather than five setters, because a restore that set the theme, saved, then died
+     * before the language would leave the phone holding half of another phone's settings.
+     */
+    suspend fun replace(next: AppSettings) {
+        if (next == settings) return
+        commit(next)
     }
 
     private suspend fun commit(next: AppSettings) {

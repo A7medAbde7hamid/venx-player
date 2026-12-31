@@ -92,6 +92,9 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
      */
     fun track(id: TrackId): Track? = tracks[id]
 
+    /** Every row the last scan remembered. A backup writes these down; nothing else needs them all. */
+    fun rows(): List<Track> = tracks.values.toList()
+
     private val lyricsReader = SidecarLyricsReader()
 
     /** The folder the person granted for lyrics, and whether it can still be read. */

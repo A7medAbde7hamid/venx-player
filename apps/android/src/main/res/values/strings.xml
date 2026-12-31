@@ -75,6 +75,17 @@
     <string name="settings_playback">Playback</string>
     <string name="settings_volume">Volume</string>
     <string name="settings_seek_style">Seek style</string>
+    <string name="settings_data">Data</string>
+    <string name="settings_backup">Back up</string>
+    <string name="settings_backup_note">Favourites, playlists, play counts and settings, in one file you choose where to keep. The music itself is your files, backed up with the phone.</string>
+    <string name="settings_restore">Restore</string>
+    <string name="settings_restore_note">Adds what is in a backup file. Nothing on this phone is removed.</string>
+    <string name="settings_restore_confirm">Restore</string>
+    <string name="settings_restore_cancel">Cancel</string>
+    <string name="settings_backup_saved">Backup written.</string>
+    <string name="settings_backup_failed">The backup could not be written.</string>
+    <string name="settings_restore_failed">That file is not a VENX backup.</string>
+    <string name="settings_restore_done">Restored. Nothing was removed.</string>
     <string name="row_set_ringtone">Set as ringtone</string>
     <string name="settings_listening">Listening</string>
     <string name="settings_listening_row">Listening statistics</string>

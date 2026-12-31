@@ -1,5 +1,7 @@
 package com.venx.player.android
 
+import com.venx.player.data.Restore
+import com.venx.player.data.RestorePlan
 import com.venx.player.model.Grouping
 import com.venx.player.model.LibraryIndex
 import com.venx.player.model.PlayCounter
@@ -806,6 +808,38 @@ class PlayerSession(
             graph.settings.setSeekStyle(style)
             settingsVersion.value++
         }
+    }
+
+    /**
+     * This phone's backup as text.
+     *
+     * Reading the library rows here rather than in the caller keeps the one thing that could be
+     * wrong about a backup - which rows it names - next to the code that knows what a row is.
+     */
+    suspend fun backupText(): String = BackupWork.writeText(graph, System.currentTimeMillis())
+
+    /**
+     * What restoring [backup] would add, worked out against this phone before anything is written.
+     *
+     * The plan is shown before it is applied: a restore writes into data the person did not make
+     * on this phone, and a person restoring a backup is usually already having a bad day.
+     */
+    fun restorePlan(backup: com.venx.player.model.Backup): RestorePlan = Restore.plan(
+        backup = backup,
+        library = graph.rows(),
+        currentFavourites = graph.favourites.all(),
+        currentPlaylistNames = graph.playlists.all().map { it.name },
+        currentPlays = graph.playStats.all().associate { it.trackId to it.count },
+        currentAccents = emptyMap(), // TEMP-NO-ACCENTS
+    )
+
+    /** Applies a plan the person has seen. Everything in it is additive. */
+    suspend fun applyRestore(plan: RestorePlan) {
+        BackupWork.apply(graph, plan)
+        favouritesVersion.value++
+        playlistVersion.value++
+        statsVersion.value++
+        settingsVersion.value++
     }
 
     fun onSetTheme(theme: com.venx.player.model.ThemeChoice) {

@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.sp
 import com.venx.player.android.R
 import com.venx.player.model.AppSettings
 import com.venx.player.model.LanguageChoice
+import androidx.compose.material3.TextButton
+import com.venx.player.ui.components.VenxPrimaryButton
 import com.venx.player.model.SeekStyle
 import com.venx.player.model.ThemeChoice
 import com.venx.player.ui.components.Hairline
@@ -72,6 +74,14 @@ fun SettingsScreen(
     seekStyle: SeekStyle = SeekStyle.Bar,
     onSeekStyle: (SeekStyle) -> Unit = {},
     onOpenListening: () -> Unit = {},
+    onBackup: () -> Unit = {},
+    onPickRestore: () -> Unit = {},
+    /** The line a restore would print, when a backup has been read and not yet applied. */
+    restoreSummary: String? = null,
+    onConfirmRestore: () -> Unit = {},
+    onCancelRestore: () -> Unit = {},
+    /** What the last backup or restore said it did. */
+    dataMessage: String? = null,
     onBack: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(Venx.colors.bg)) {

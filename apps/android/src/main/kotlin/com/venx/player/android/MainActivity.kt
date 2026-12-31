@@ -10,6 +10,12 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.rememberCoroutineScope
+import com.venx.player.data.RestorePlan
+import com.venx.player.model.BackupRead
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -182,6 +188,49 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     }
 
 
+    // The backup and its restore. A backup is written where the person says - a folder, a drive,
+    // the downloads - through the system's own save dialog, and a restore is read back the same
+    // way. Both are the person's own file, which is why neither goes through a server.
+    val scope = rememberCoroutineScope()
+    var restorePlan by remember { mutableStateOf<RestorePlan?>(null) }
+    var dataMessage by remember { mutableStateOf<String?>(null) }
+
+    val saveBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val written = runCatching {
+                val text = session.backupText()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.encodeToByteArray()) }
+                        ?: error("the place chosen could not be written")
+                }
+            }.isSuccess
+            dataMessage = context.getString(
+                if (written) R.string.settings_backup_saved else R.string.settings_backup_failed,
+            )
+        }
+    }
+
+    val pickRestore = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            when (val read = BackupWork.read(context, uri)) {
+                is BackupRead.Read -> {
+                    restorePlan = session.restorePlan(read.backup)
+                    dataMessage = null
+                }
+                is BackupRead.NotABackup -> {
+                    restorePlan = null
+                    dataMessage = read.reason
+                }
+            }
+        }
+    }
+
     // The scan runs when the permission is first held, and again when the screen asks for it.
     var scanToken by remember { mutableStateOf(0) }
     LaunchedEffect(granted, scanToken) {
@@ -301,6 +350,21 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
                 )
             },
             onOpenListening = { showListening = true },
+            onBackup = { saveBackup.launch("venx-backup.txt") },
+            onPickRestore = { pickRestore.launch(arrayOf("text/plain", "application/octet-stream")) },
+            restoreSummary = restorePlan?.summary(),
+            onConfirmRestore = {
+                val plan = restorePlan
+                restorePlan = null
+                if (plan != null) {
+                    scope.launch {
+                        session.applyRestore(plan)
+                        dataMessage = context.getString(R.string.settings_restore_done)
+                    }
+                }
+            },
+            onCancelRestore = { restorePlan = null },
+            dataMessage = dataMessage,
             onBack = { showSettings = false },
         )
         return

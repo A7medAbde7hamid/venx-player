@@ -87,6 +87,20 @@ class PlayStatsBook(private val store: PlayStatsStore) {
 
     fun stat(trackId: TrackId): PlayStat? = stats[trackId]
 
+    /**
+     * A count and a last-played time from a backup.
+     *
+     * Not [record]: that counts one play that just happened. This sets what the other phone knew,
+     * and the restore plan has already decided it is higher than what is here - so it only ever
+     * moves a count up, and a count already higher stays where it is.
+     */
+    suspend fun set(trackId: TrackId, count: Int, lastPlayedMs: Long) {
+        val previous = stats[trackId]
+        if (previous != null && previous.count >= count) return
+        stats[trackId] = PlayStat(trackId, count, lastPlayedMs)
+        store.save(all())
+    }
+
     /** One more play of [trackId], at [atMs]. Returns what the row now says. */
     suspend fun record(trackId: TrackId, atMs: Long): PlayStat {
         val previous = stats[trackId]
