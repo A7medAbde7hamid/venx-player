@@ -168,36 +168,6 @@ class PlayerSession(
                 }
         }
 
-        // The accent follows the cover of what is playing, and only when that is what was asked
-        // for. It is computed once per album and then remembered: the extraction reads pixels, and
-        // the same sleeve comes back every time the album plays.
-        scope.launch {
-            combine(
-                graph.state.map { it.current }.distinctUntilChanged(),
-                settings.map { it.accent }.distinctUntilChanged(),
-            ) { current, choice -> current to choice }
-                .collectLatest { (current, choice) ->
-                    if (choice != AccentChoice.ARTWORK) {
-                        artworkAccent.value = null
-                        return@collectLatest
-                    }
-                    val track = current?.let { graph.track(it) }
-                    if (track == null) {
-                        artworkAccent.value = null
-                        return@collectLatest
-                    }
-                    val key = Grouping.albumKeyOf(track)
-                    val remembered = key?.let { graph.accents.get(it) }
-                    if (remembered != null) {
-                        artworkAccent.value = remembered
-                        return@collectLatest
-                    }
-                    val color = graph.accentOf(track)
-                    if (color != null && key != null) graph.accents.put(key, color)
-                    artworkAccent.value = color
-                }
-        }
-
         // The sort is applied once, here, rather than in the screen: the list, the search corpus
         // and the queue a row starts all come from this one ordering, so they cannot disagree
         // about which row is where.
@@ -839,6 +809,46 @@ class PlayerSession(
         .map { graph.settings.current() }
         .stateIn(scope, SharingStarted.Eagerly, com.venx.player.model.AppSettings())
 
+    /**
+     * The accent follows the cover of what is playing, when that is what was asked for.
+     *
+     * Declared after [settings] on purpose, and started here rather than in the init block: the
+     * collector reads that flow, and a collector started before the flow it reads exists is a null
+     * at the first emission - which is a crash at launch, and was: the app died on every start
+     * with a NullPointerException inside this map, before any screen drew.
+     *
+     * The colour is computed once per album and then remembered: the extraction reads pixels, and
+     * the same sleeve comes back every time the album plays.
+     */
+    private fun startAccentCollector() {
+        scope.launch {
+            combine(
+                graph.state.map { it.current }.distinctUntilChanged(),
+                settings.map { it.accent }.distinctUntilChanged(),
+            ) { current, choice -> current to choice }
+                .collectLatest { (current, choice) ->
+                    if (choice != AccentChoice.ARTWORK) {
+                        artworkAccent.value = null
+                        return@collectLatest
+                    }
+                    val track = current?.let { graph.track(it) }
+                    if (track == null) {
+                        artworkAccent.value = null
+                        return@collectLatest
+                    }
+                    val key = Grouping.albumKeyOf(track)
+                    val remembered = key?.let { graph.accents.get(it) }
+                    if (remembered != null) {
+                        artworkAccent.value = remembered
+                        return@collectLatest
+                    }
+                    val color = graph.accentOf(track)
+                    if (color != null && key != null) graph.accents.put(key, color)
+                    artworkAccent.value = color
+                }
+        }
+    }
+
     /** The library's order, remembered like the theme and the language. */
     fun onSetLibrarySort(sort: LibrarySort) {
         scope.launch {
@@ -930,6 +940,7 @@ class PlayerSession(
         // Declared after `settings`, so the collector cannot run before the flow it reads exists.
         // A restore therefore lands here and the library is in the stored order on the first frame.
         scope.launch { settings.collect { sortVersion.value = it.librarySort } }
+        startAccentCollector()
     }
 
     val favourites: StateFlow<Set<UiTrackId>> = favouriteIds
