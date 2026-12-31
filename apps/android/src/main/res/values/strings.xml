@@ -74,6 +74,7 @@
     <string name="playlists_not_found">Not found</string>
     <string name="settings_playback">Playback</string>
     <string name="settings_volume">Volume</string>
+    <string name="settings_seek_style">Seek style</string>
     <plurals name="playlists_song_count">
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>

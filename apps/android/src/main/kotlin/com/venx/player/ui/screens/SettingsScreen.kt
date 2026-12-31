@@ -34,8 +34,10 @@ import androidx.compose.ui.unit.sp
 import com.venx.player.android.R
 import com.venx.player.model.AppSettings
 import com.venx.player.model.LanguageChoice
+import com.venx.player.model.SeekStyle
 import com.venx.player.model.ThemeChoice
 import com.venx.player.ui.components.Hairline
+import com.venx.player.ui.components.PlayerSeekSurface
 import com.venx.player.ui.components.ScreenHeader
 import com.venx.player.ui.theme.Venx
 import com.venx.player.ui.theme.VenxSize
@@ -60,6 +62,8 @@ fun SettingsScreen(
     onShareDiagnostics: () -> Unit = {},
     volume: Float = 1f,
     onVolume: (Float) -> Unit = {},
+    seekStyle: SeekStyle = SeekStyle.Bar,
+    onSeekStyle: (SeekStyle) -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(Venx.colors.bg)) {
@@ -133,6 +137,10 @@ fun SettingsScreen(
             // shows where it is rather than a row that opens something else.
             Section(stringResource(R.string.settings_playback))
             VolumeRow(level = volume, onLevel = onVolume)
+            // The seek styles, with the one in force drawn above the list. A shape is easier to
+            // pick from than to read about, and the preview is the same component the player
+            // uses rather than a picture of it.
+            SeekStyleRow(chosen = seekStyle, onChoose = onSeekStyle)
             Spacer(Modifier.height(18.dp))
             // Not a choice, so no tick: this row does something and says what it will hand over
             // before it does it. The sentence is the promise - nothing leaves the phone until
@@ -263,3 +271,35 @@ private fun VolumeRow(level: Float, onLevel: (Float) -> Unit) {
 
 /** The slider's name for a screen reader and for a test, which both need one that does not move. */
 private const val volumeDescription = "Playback volume"
+
+/**
+ * The seek styles: the chosen shape drawn at a fixed point in a track, then the list of shapes.
+ *
+ * The preview is drawn by the player's own seek surface, so what a person picks here is what they
+ * will see there. A drawn picture of a style would be a second implementation to keep in step.
+ */
+@Composable
+private fun SeekStyleRow(chosen: SeekStyle, onChoose: (SeekStyle) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
+        Text(
+            text = stringResource(R.string.settings_seek_style),
+            style = Venx.type.title.copy(fontSize = 16.sp, lineHeight = 21.sp),
+            color = Venx.colors.text,
+        )
+        Spacer(Modifier.height(10.dp))
+        PlayerSeekSurface(
+            style = chosen,
+            progress = 0.4f,
+            elapsed = "1:24",
+            total = "3:35",
+        )
+        Spacer(Modifier.height(4.dp))
+    }
+    for (style in SeekStyle.entries) {
+        ChoiceRow(
+            label = style.label,
+            selected = style == chosen,
+            onClick = { onChoose(style) },
+        )
+    }
+}

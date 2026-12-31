@@ -267,6 +267,8 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             onLanguage = session::onSetLanguage,
             onReduceMotion = session::onSetReduceMotion,
             volume = volumeLevel,
+            seekStyle = settings.seekStyle,
+            onSeekStyle = session::onSetSeekStyle,
             onVolume = session::onSetVolume,
             onShareDiagnostics = {
                 // Counts come from what the screen is holding rather than from a fresh scan: a
@@ -339,6 +341,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         PlayerScreen(
             state = playerState,
             sleepLabel = sleepLabel,
+            seekStyle = settings.seekStyle,
             onSleep = session::onSetSleep,
             onSleepCancel = session::onCancelSleep,
             onSpeed = session::onSetSpeed,

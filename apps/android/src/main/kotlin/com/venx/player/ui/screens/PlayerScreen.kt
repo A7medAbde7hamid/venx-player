@@ -36,11 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.venx.player.model.SeekStyle
 import com.venx.player.playback.SleepChoice
 import com.venx.player.ui.components.Artwork
 import com.venx.player.ui.components.ErrorState
 import com.venx.player.ui.components.PlayerSeekSurface
-import com.venx.player.ui.components.SeekStyle
 import com.venx.player.ui.components.TransportControls
 import com.venx.player.ui.formatTime
 import com.venx.player.ui.state.PlayerScreenState
@@ -68,7 +68,7 @@ import com.venx.player.ui.theme.VenxSize
 @Composable
 fun PlayerScreen(
     state: PlayerScreenState,
-    seekStyle: SeekStyle = SeekStyle.Line,
+    seekStyle: SeekStyle = SeekStyle.Bar,
     onPlayPause: () -> Unit = {},
     onPrevious: () -> Unit = {},
     onNext: () -> Unit = {},

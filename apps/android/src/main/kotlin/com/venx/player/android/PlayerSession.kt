@@ -652,6 +652,14 @@ class PlayerSession(
         }
     }
 
+    /** The shape of the seek band. Persisted, because a shape lost on relaunch is a question asked twice. */
+    fun onSetSeekStyle(style: com.venx.player.model.SeekStyle) {
+        scope.launch {
+            graph.settings.setSeekStyle(style)
+            settingsVersion.value++
+        }
+    }
+
     fun onSetTheme(theme: com.venx.player.model.ThemeChoice) {
         scope.launch {
             graph.settings.setTheme(theme)

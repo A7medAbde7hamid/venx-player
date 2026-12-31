@@ -81,6 +81,7 @@ import com.venx.player.android.ArtworkLoader
 import com.venx.player.ui.model.Track
 import com.venx.player.ui.formatTime
 import com.venx.player.android.R
+import com.venx.player.model.SeekStyle
 import com.venx.player.ui.theme.Venx
 import com.venx.player.ui.theme.VenxArtwork
 import com.venx.player.ui.theme.VenxRadius
@@ -403,29 +404,22 @@ fun PlayerBar(
     }
 }
 
-/**
- * The one seek surface the player uses. A Ring or an Arc is added as another [SeekStyle] and
- * another branch here; no screen changes and the transport does not move.
- */
-enum class SeekStyle { Line }
-
 @Composable
 fun PlayerSeekSurface(
-    style: SeekStyle = SeekStyle.Line,
+    style: SeekStyle = SeekStyle.Bar,
     progress: Float,
     elapsed: String,
     total: String,
     enabled: Boolean = true,
     onSeek: (Float) -> Unit = {},
 ) {
-    when (style) {
-        SeekStyle.Line -> SeekLine(progress, elapsed, total, enabled, onSeek)
-    }
+    SeekLine(style, progress, elapsed, total, enabled, onSeek)
 }
 
 /** SeekLine: tap to seek, drag to scrub. The elapsed and total times sit under it. */
 @Composable
 fun SeekLine(
+    style: SeekStyle = SeekStyle.Bar,
     progress: Float,
     elapsed: String,
     total: String,
@@ -462,23 +456,14 @@ fun SeekLine(
                 },
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(VenxRadius.pill))
-                    .background(c.lineStrong),
+            // One band, five shapes: the style decides what is drawn here and nothing else, so
+            // the drag above and the times below are shared by every one of them.
+            SeekBand(
+                style = style,
+                fraction = fraction,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Box(
-                Modifier
-                    .fillMaxWidth(fraction)
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(VenxRadius.pill))
-                    .background(fill),
-            )
-            Box(Modifier.fillMaxWidth(fraction).height(24.dp), contentAlignment = Alignment.CenterEnd) {
-                Box(Modifier.size(13.dp).clip(CircleShape).background(fill))
-            }
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             Text(elapsed, style = Venx.type.caption, color = c.textMuted)

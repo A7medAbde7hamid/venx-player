@@ -3,6 +3,7 @@ package com.venx.player.data
 import com.venx.player.model.AppSettings
 import com.venx.player.model.LanguageChoice
 import com.venx.player.model.LibrarySort
+import com.venx.player.model.SeekStyle
 import com.venx.player.model.ThemeChoice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,6 +32,7 @@ class FileSettingsStore(private val file: File) : SettingsStore {
                 append("language\t").append(settings.language.name).append('\n')
                 append("motion\t").append(if (settings.reduceMotion) "REDUCED" else "FULL").append('\n')
                 append("sort\t").append(settings.librarySort.name).append('\n')
+                append("seek\t").append(settings.seekStyle.name).append('\n')
             },
         )
         Unit
@@ -42,6 +44,7 @@ class FileSettingsStore(private val file: File) : SettingsStore {
         var language = LanguageChoice.SYSTEM
         var reduceMotion = false
         var librarySort = LibrarySort.TITLE
+        var seekStyle = SeekStyle.Bar
         for (line in file.readLines()) {
             if (line.isBlank()) continue
             val parts = line.split('\t')
@@ -51,9 +54,16 @@ class FileSettingsStore(private val file: File) : SettingsStore {
                 "language" -> language = LanguageChoice.entries.firstOrNull { it.name == value } ?: LanguageChoice.SYSTEM
                 "motion" -> reduceMotion = value == "REDUCED"
                 "sort" -> librarySort = LibrarySort.entries.firstOrNull { it.name == value } ?: LibrarySort.TITLE
+                "seek" -> seekStyle = SeekStyle.of(value)
             }
         }
-        AppSettings(theme = theme, language = language, reduceMotion = reduceMotion, librarySort = librarySort)
+        AppSettings(
+            theme = theme,
+            language = language,
+            reduceMotion = reduceMotion,
+            librarySort = librarySort,
+            seekStyle = seekStyle,
+        )
     }
 }
 
@@ -92,6 +102,11 @@ class SettingsBook(private val store: SettingsStore) {
     suspend fun setLibrarySort(sort: LibrarySort) {
         if (sort == settings.librarySort) return
         commit(settings.copy(librarySort = sort))
+    }
+
+    suspend fun setSeekStyle(style: SeekStyle) {
+        if (style == settings.seekStyle) return
+        commit(settings.copy(seekStyle = style))
     }
 
     private suspend fun commit(next: AppSettings) {
