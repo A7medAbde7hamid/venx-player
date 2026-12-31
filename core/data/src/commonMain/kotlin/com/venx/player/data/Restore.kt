@@ -94,12 +94,19 @@ object Restore {
     ): RestorePlan {
         val byPath = HashMap<String, Track>()
         val byName = HashMap<String, Track>()
+        // A second index without the length, for the rows whose length nobody wrote down - every
+        // row in the browser build's backup. Two files can share a title and an artist, so this
+        // index keeps the first of them rather than pretending the match is exact.
+        val byNameOnly = HashMap<String, Track>()
         for (track in library) {
             byPath[track.relPath] = track
             byName[nameKey(track.title, track.artist, track.duration.value)] = track
+            byNameOnly.getOrPut(nameKey(track.title, track.artist, 0L)) { track }
         }
         fun resolve(row: BackupTrack): Track? =
-            byPath[row.path] ?: byName[nameKey(row.title, row.artist, row.durationMs)]
+            byPath[row.path]
+                ?: byName[nameKey(row.title, row.artist, row.durationMs)]
+                ?: byNameOnly[nameKey(row.title, row.artist, 0L)]
 
         val favourites = backup.favourites.mapNotNull { resolve(it)?.id }
             .filter { it !in currentFavourites }

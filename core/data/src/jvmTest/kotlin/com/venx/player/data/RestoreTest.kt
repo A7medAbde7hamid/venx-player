@@ -81,6 +81,21 @@ class RestoreTest {
     }
 
     @Test
+    fun `a row with no length is found by title and artist alone`() {
+        // Every row in the browser build's backup is like this: the old app never kept a length.
+        val fromOldApp = row(path = "Music/old/whatever.mp3").copy(durationMs = 0L)
+        val plan = Restore.plan(
+            backup(favourites = listOf(fromOldApp)),
+            listOf(here),
+            emptySet(),
+            emptyList(),
+            emptyMap(),
+            emptyMap(),
+        )
+        assertEquals(listOf(here.id), plan.favourites)
+    }
+
+    @Test
     fun `a row that is not on this phone is not ticked and does not throw`() {
         val absent = row(path = "Music/Someone Else/02 Other song.mp3").copy(title = "Other song")
         val plan = Restore.plan(backup(favourites = listOf(absent)), listOf(here), emptySet(), emptyList(), emptyMap(), emptyMap())
