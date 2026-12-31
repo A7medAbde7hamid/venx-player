@@ -76,7 +76,7 @@ class BackupRestoreTest {
         assertEquals(
             "the play count is in it",
             before + 4,
-            backup.plays.first { it.track.title == row.title }.count,
+            backup.plays.first { it.track.path == row.relPath }.count,
         )
 
         // Nothing to add, because everything in the file is already on this phone.
@@ -118,9 +118,12 @@ class BackupRestoreTest {
         compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Back up"))
         compose.waitForIdle()
         compose.onNodeWithText("Back up").assertIsDisplayed()
-        compose.onNodeWithText("Restore").assertIsDisplayed()
+        // Two rows say "Restore" once a backup has been read: the row that opens the picker and
+        // the button that applies the plan. Both being there is what the frame is of.
+        compose.onAllNodesWithText("Restore")[0].assertIsDisplayed()
         compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodesWithText("Cancel").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Restore").fetchSemanticsNodes().size >= 2 &&
+                compose.onAllNodesWithText("Cancel").fetchSemanticsNodes().isNotEmpty()
         }
         Frames.capture("50-settings-data.png")
     }

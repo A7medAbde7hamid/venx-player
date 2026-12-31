@@ -160,6 +160,55 @@ fun SettingsScreen(
             // uses rather than a picture of it.
             SeekStyleRow(chosen = seekStyle, onChoose = onSeekStyle)
             Spacer(Modifier.height(18.dp))
+            // Data: the things this app knows that the phone's own backup does not - which rows
+            // are favourites, what the playlists are, how often each song was played, the
+            // settings. The library itself is the person's files and goes with the phone.
+            Section(stringResource(R.string.settings_data))
+            ActionRow(
+                label = stringResource(R.string.settings_backup),
+                note = stringResource(R.string.settings_backup_note),
+                onClick = onBackup,
+            )
+            ActionRow(
+                label = stringResource(R.string.settings_restore),
+                note = stringResource(R.string.settings_restore_note),
+                onClick = onPickRestore,
+            )
+            if (restoreSummary != null) {
+                // Nothing is written until this is answered, and the sentence says the one thing
+                // that matters about a restore: it only adds.
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    Text(
+                        text = restoreSummary,
+                        style = Venx.type.body,
+                        color = Venx.colors.text,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        VenxPrimaryButton(
+                            text = stringResource(R.string.settings_restore_confirm),
+                            onClick = onConfirmRestore,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        TextButton(onClick = onCancelRestore) {
+                            Text(
+                                text = stringResource(R.string.settings_restore_cancel),
+                                color = Venx.colors.textMuted,
+                            )
+                        }
+                    }
+                }
+            }
+            if (dataMessage != null) {
+                Text(
+                    text = dataMessage,
+                    style = Venx.type.caption,
+                    color = Venx.colors.textMuted,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                )
+            }
+            Spacer(Modifier.height(18.dp))
             // Not a choice, so no tick: this row does something and says what it will hand over
             // before it does it. The sentence is the promise - nothing leaves the phone until
             // he picks where - and it is on the screen rather than in a permission dialog.
