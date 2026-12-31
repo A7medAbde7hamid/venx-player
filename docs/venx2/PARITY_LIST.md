@@ -68,7 +68,7 @@
 | Item | Old app | Rebuild today | Verdict | Note |
 |---|---|---|---|---|
 | Favourites, tracks | yes | in | **in** | a flag in the store, a heart on the player, a chip on the library and the filter behind it. Frames 24, 25 |
-| Favourites, albums | no | no | **planned**, cheap | cheap: a second flag and a second list over the same query. |
+| Favourites, albums | no | no | **planned**, cheap | cheap: a second flag and a second list over the same query. Half of it is built: an album's header now marks every song in it at once (frame 43). The row's own definition - a flag on the album itself and a list of favourite albums - is not built. |
 | Playlists: create, rename, add, reorder, delete | yes | in | **in** | rules, store and screen. Reorder by an explicit move in the row's menu; drag is the next thing that screen gets. Note 1. Frames 23, 24 |
 | Playlist import, .m3u and .m3u8 | yes, four formats | no | **planned** | two formats, not four |
 

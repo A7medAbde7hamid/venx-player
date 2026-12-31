@@ -705,6 +705,20 @@ class PlayerSession(
 
     val showingFavourites: StateFlow<Boolean> = favouritesOnly
 
+    /**
+     * A whole group at once: an album, an artist or a folder. Every row is set to the same answer
+     * rather than flipped, so pressing it twice on a group that was half-favourited lands where
+     * the heart says it will.
+     */
+    fun onSetGroupFavourite(ids: List<String>, favourite: Boolean) {
+        scope.launch {
+            for (id in ids) {
+                graph.favourites.set(com.venx.player.model.TrackId(id), favourite)
+            }
+            favouritesVersion.value++
+        }
+    }
+
     fun onToggleFavourite(track: UiTrack) {
         scope.launch {
             graph.favourites.toggle(com.venx.player.model.TrackId(track.id.value))

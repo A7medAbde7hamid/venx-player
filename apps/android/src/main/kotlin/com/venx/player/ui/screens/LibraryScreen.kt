@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import com.venx.player.ui.state.GroupRow
 import com.venx.player.ui.state.LibraryTab
 import com.venx.player.ui.state.countOf
@@ -101,6 +102,7 @@ fun LibraryScreen(
     favouriteCount: Int = 0,
     onToggleFavourites: () -> Unit = {},
     onToggleFavourite: (Track) -> Unit = {},
+    onSetGroupFavourite: (List<String>, Boolean) -> Unit = { _, _ -> },
 ) {
     val c = Venx.colors
     var openGroup by remember { mutableStateOf<GroupRow?>(null) }
@@ -219,9 +221,18 @@ fun LibraryScreen(
                     // One group, in the order it is heard in. The rows are resolved from the
                     // library the screen already has, so a group cannot show a track that is not
                     // in the library or hide one that is.
+                    // Every song here already a favourite? Then the one control on this header
+                    // takes them all back out, and until then it puts them all in. One control
+                    // rather than two, so the header never offers an action that would do nothing.
+                    val allFavourite = open.trackIds.isNotEmpty() &&
+                        open.trackIds.all { it in favourites }
                     GroupHeader(
                         title = open.title,
                         subtitle = open.subtitle,
+                        favourite = allFavourite,
+                        onToggleFavourite = {
+                            onSetGroupFavourite(open.trackIds, !allFavourite)
+                        },
                         onBack = { openGroup = null },
                     )
                     val byId = remember(state.tracks) { state.tracks.associateBy { it.id.value } }
@@ -583,7 +594,13 @@ private fun GroupRowItem(group: GroupRow, onClick: () -> Unit) {
 
 /** The header of one open group, with the way back to the list it came from. */
 @Composable
-private fun GroupHeader(title: String, subtitle: String, onBack: () -> Unit) {
+private fun GroupHeader(
+    title: String,
+    subtitle: String,
+    favourite: Boolean,
+    onToggleFavourite: () -> Unit,
+    onBack: () -> Unit,
+) {
     val c = Venx.colors
     val t = Venx.type
     Row(
@@ -596,6 +613,20 @@ private fun GroupHeader(title: String, subtitle: String, onBack: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(title, style = t.title, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = t.caption, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        // The whole group at once. A person who likes an album should not have to press eleven
+        // hearts to say so, and the filled heart says which way the next press will go.
+        IconButton(onClick = onToggleFavourite, modifier = Modifier.size(48.dp)) {
+            Icon(
+                if (favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                contentDescription = if (favourite) {
+                    "Remove every song here from favourites"
+                } else {
+                    "Add every song here to favourites"
+                },
+                tint = if (favourite) c.accent else c.textMuted,
+                modifier = Modifier.size(22.dp),
+            )
         }
     }
 }

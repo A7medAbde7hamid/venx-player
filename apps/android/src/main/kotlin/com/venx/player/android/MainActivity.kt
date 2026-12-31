@@ -386,5 +386,6 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         favouriteCount = favouriteCount,
         onToggleFavourites = session::onToggleFavouritesFilter,
         onToggleFavourite = session::onToggleFavourite,
+        onSetGroupFavourite = session::onSetGroupFavourite,
     )
 }
