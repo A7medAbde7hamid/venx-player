@@ -67,11 +67,15 @@ class FetchedLyricsTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("Dernière danse (Radio Edit)")[0].performClick()
         compose.waitForIdle()
-        // Tapping a library row plays it and opens the player, so the next thing this test needs
-        // is the player's own Lyrics control. It used to tap the track title a second time, in the
-        // mini bar, by its position in a list of nodes - which broke the moment the row above it
-        // moved and the node it picked was off screen. Waiting for the control by name is the same
-        // intent without the assumption.
+        // Tapping a library row plays it and shows the bar; the bar is what opens the player. It
+        // used to be tapped by its position in a list of nodes carrying the track's title, which
+        // broke the moment the row above it moved and the node it picked was off screen. The bar
+        // now carries its own name, so this asks for the bar rather than for a title's second copy.
+        compose.waitUntil(timeoutMillis = 15_000) {
+            compose.onAllNodesWithContentDescription("Open the player").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Open the player").performClick()
+        compose.waitForIdle()
         compose.waitUntil(timeoutMillis = 15_000) {
             compose.onAllNodesWithContentDescription("Lyrics").fetchSemanticsNodes().isNotEmpty()
         }

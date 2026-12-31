@@ -56,6 +56,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -359,6 +361,10 @@ fun PlayerBar(
             Modifier
                 .fillMaxWidth()
                 .height(72.dp)
+                // The bar opens the player, and says so: a control whose whole surface is a tap
+                // needs a name for a screen reader, and a name is also what lets a test reach the
+                // bar itself instead of guessing which of the screen's copies of a title it wants.
+                .semantics { contentDescription = "Open the player" }
                 .clickable(onClick = onOpen)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
