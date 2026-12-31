@@ -103,6 +103,9 @@ fun LibraryScreen(
     onToggleFavourites: () -> Unit = {},
     onToggleFavourite: (Track) -> Unit = {},
     onSetGroupFavourite: (List<String>, Boolean) -> Unit = { _, _ -> },
+    onSetRingtone: (Track) -> Unit = {},
+    notice: String? = null,
+    onDismissNotice: () -> Unit = {},
 ) {
     val c = Venx.colors
     var openGroup by remember { mutableStateOf<GroupRow?>(null) }
@@ -210,6 +213,26 @@ fun LibraryScreen(
                     onTabChange = { openGroup = null; onTabChange(it) },
                     composers = !groupings[LibraryTab.COMPOSERS].isNullOrEmpty(),
                 )
+                if (notice != null) {
+                    // The result of an action that leaves the screen - a ringtone set, or a
+                    // permission the phone wants first. A silent action on a row would leave a
+                    // person unsure whether anything happened at all.
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onDismissNotice)
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = notice,
+                            style = Venx.type.caption,
+                            color = c.accent,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("Dismiss", style = Venx.type.caption, color = c.textMuted)
+                    }
+                }
                 if (tab == LibraryTab.SONGS) {
                     SearchField(value = state.query, onValueChange = onQueryChange)
                     FavouritesChip(
@@ -251,6 +274,7 @@ fun LibraryScreen(
                                 onToggleFavourite = { onToggleFavourite(track) },
                                 onPlayNext = { onPlayNext(track) },
                                 onAddToQueue = { onAddToQueue(track) },
+                                onSetRingtone = { onSetRingtone(track) },
                             )
                         }
                     }
@@ -280,6 +304,7 @@ fun LibraryScreen(
                                 onToggleFavourite = { onToggleFavourite(track) },
                                 onPlayNext = { onPlayNext(track) },
                                 onAddToQueue = { onAddToQueue(track) },
+                                onSetRingtone = { onSetRingtone(track) },
                             )
                         }
                         if (state.missing.isNotEmpty()) {

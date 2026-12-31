@@ -75,6 +75,7 @@
     <string name="settings_playback">Playback</string>
     <string name="settings_volume">Volume</string>
     <string name="settings_seek_style">Seek style</string>
+    <string name="row_set_ringtone">Set as ringtone</string>
     <string name="settings_listening">Listening</string>
     <string name="settings_listening_row">Listening statistics</string>
     <string name="settings_listening_note">What you have played, and what you have played most.</string>

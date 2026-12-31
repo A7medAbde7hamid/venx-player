@@ -209,6 +209,58 @@ class PlayerSession(
         ListeningUiState(0, 0, emptyList(), emptyList()),
     )
 
+    /**
+     * The last thing an action had to say, for a row that does something off this screen. Null
+     * when there is nothing to say, which is most of the time.
+     */
+    private val noticeFlow = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = noticeFlow
+
+    /** The one Android screen that grants WRITE_SETTINGS, for the screen that asked. */
+    fun ringtonePermissionIntent() = graph.ringtone.permissionIntent()
+
+    fun dismissNotice() {
+        noticeFlow.value = null
+    }
+
+    /**
+     * Set as ringtone: copy the song into the phone's Ringtones, then make it the default.
+     *
+     * [onNeedsPermission] is the one screen in Android that grants WRITE_SETTINGS. It is called
+     * rather than started here so the screen that asked is the screen the person comes back to.
+     */
+    fun onSetRingtone(track: UiTrack, onNeedsPermission: () -> Unit) {
+        scope.launch {
+            val core = rows.value.firstOrNull { it.id.raw == track.id.value }
+            val source = core?.let { graph.openTrack(it) }
+            if (core == null || source == null) {
+                noticeFlow.value = "That file is not on the phone any more."
+                return@launch
+            }
+            val name = core.fileName ?: (core.title + ".mp3")
+            when (val outcome = graph.ringtone.set(source, name, mimeTypeOf(core.relPath))) {
+                is com.venx.player.android.RingtoneSetter.Outcome.Done ->
+                    noticeFlow.value = "\"${core.title}\" is now your ringtone."
+                is com.venx.player.android.RingtoneSetter.Outcome.NeedsPermission -> {
+                    noticeFlow.value = "Allow Venx to change system settings, then set it again."
+                    onNeedsPermission()
+                }
+                is com.venx.player.android.RingtoneSetter.Outcome.Failed ->
+                    noticeFlow.value = outcome.reason
+                com.venx.player.android.RingtoneSetter.Outcome.Unsupported ->
+                    noticeFlow.value = "This phone needs storage access the app does not ask for."
+            }
+        }
+    }
+
+    private fun mimeTypeOf(path: String): String = when (path.substringAfterLast('.', "").lowercase()) {
+        "wav" -> "audio/wav"
+        "flac" -> "audio/flac"
+        "ogg", "opus" -> "audio/ogg"
+        "m4a", "aac" -> "audio/mp4"
+        else -> "audio/mpeg"
+    }
+
     /** Bumped after every toggle, for the same reason the playlist counter exists. */
     private val favouritesVersion = MutableStateFlow(0)
 

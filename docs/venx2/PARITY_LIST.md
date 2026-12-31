@@ -4,7 +4,7 @@
 
 **How to read the two evidence columns.** *Old app* is `docs/STATUS.md`, the browser build: what was implemented and tried in a browser. Almost none of it was ever verified on a phone, and the file says so in its own title. *Rebuild today* is the code on `main` at `b37803e`, which I read rather than remembered: the screens, the state types, the schema, and the wiring in `AppGraph`. Nothing in either column has been seen working on a phone yet. That is the device pass, and it is the gate on every row marked *in*.
 
-**The count.** 56 items. **36 in**, **20 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
+**The count.** 56 items. **37 in**, **19 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
 
 ---
 
@@ -51,7 +51,7 @@
 | Crossfade | no | no | **planned**, heavy | heavy: it fights gapless, so the two have to be designed together or one quietly undoes the other. |
 | Casting | no | no | **planned**, heavy, unprovable before the device pass | heavy and unprovable before a phone: a dependency, a receiver and a device to prove it on. |
 | Home-screen widget | yes, four sizes | no | **planned**, heavy | heavy: Glance, its own state, its own update path, its own tests, and it can show a stale track if the process dies. |
-| Set as ringtone | no | no | **planned**, cheap | cheap: one intent and one permission path. |
+| Set as ringtone | no | in | **in** | the row's menu copies the song into the phone's Ringtones collection through MediaStore - marked as a ringtone and not as music, so no player lists it twice - then makes it the default, or sends the person to the one Android screen that grants WRITE_SETTINGS and says so on the library until it is done. Frame 48. Below Android 10 it says the app cannot write a ringtone rather than asking for storage access it does not otherwise want. |
 
 ## 3. Lyrics
 

@@ -248,11 +248,12 @@ fun TrackRow(
     onToggleFavourite: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
+    onSetRingtone: (() -> Unit)? = null,
 ) {
     val c = Venx.colors
     val t = Venx.type
     var menu by remember { mutableStateOf(false) }
-    val hasMenu = onPlayNext != null || onAddToQueue != null
+    val hasMenu = onPlayNext != null || onAddToQueue != null || onSetRingtone != null
     Column {
         Row(
             Modifier
@@ -331,6 +332,12 @@ fun TrackRow(
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.row_add_to_queue)) },
                                 onClick = { menu = false; onAddToQueue() },
+                            )
+                        }
+                        if (onSetRingtone != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.row_set_ringtone)) },
+                                onClick = { menu = false; onSetRingtone() },
                             )
                         }
                     }

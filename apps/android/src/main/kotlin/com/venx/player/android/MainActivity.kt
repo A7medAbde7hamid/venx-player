@@ -214,6 +214,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     val sleepLabel by session.sleep.collectAsState()
     val volumeLevel by session.volume.collectAsState()
     val listening by session.listening.collectAsState()
+    val notice by session.notice.collectAsState()
     val playlistUndo by session.playlistUndo.collectAsState()
     val groupings by session.groupings.collectAsState()
     var tab by remember { mutableStateOf(LibraryTab.SONGS) }
@@ -400,5 +401,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         onToggleFavourites = session::onToggleFavouritesFilter,
         onToggleFavourite = session::onToggleFavourite,
         onSetGroupFavourite = session::onSetGroupFavourite,
+        onSetRingtone = { track -> session.onSetRingtone(track) { context.startActivity(session.ringtonePermissionIntent()) } },
+        notice = notice,
     )
 }

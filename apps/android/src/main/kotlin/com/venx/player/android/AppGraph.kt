@@ -286,6 +286,21 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
         now = { System.currentTimeMillis() },
     )
 
+    /** Making a song the phone's ringtone: a copy into Ringtones, then a system setting. */
+    val ringtone = RingtoneSetter(context)
+
+    /**
+     * The bytes behind a row, opened the way the engine opens them.
+     *
+     * Null rather than throwing when the file has gone: the row can outlive its file between
+     * scans, and "the file is not there" is an answer a screen can show.
+     */
+    fun openTrack(track: com.venx.player.model.Track): java.io.InputStream? = try {
+        context.contentResolver.openInputStream(android.net.Uri.parse(track.relPath))
+    } catch (e: Exception) {
+        null
+    }
+
     /**
      * How many times each row has been played, and when it last was. Kept beside the favourites
      * for the same reason: no library write path yet, so the counts live in their own file and
