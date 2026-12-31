@@ -197,6 +197,14 @@ fun SettingsScreen(
                 note = stringResource(R.string.settings_restore_note),
                 onClick = onPickRestore,
             )
+            // The browser build's own file. A separate row because it is a different promise: it
+            // brings playlists and favourites and leaves the rest of that file behind, and a row
+            // that claimed to restore everything would be lying about what it read.
+            ActionRow(
+                label = stringResource(R.string.settings_import_old),
+                note = stringResource(R.string.settings_import_old_note),
+                onClick = onPickOldBackup,
+            )
             if (restoreSummary != null) {
                 // Nothing is written until this is answered, and the sentence says the one thing
                 // that matters about a restore: it only adds.
