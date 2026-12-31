@@ -485,7 +485,10 @@ private fun JumpRail(
         modifier
             .fillMaxHeight()
             .padding(end = 2.dp, top = 8.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.Center,
+        // Spread over the column's whole height rather than gathered in the middle: a section
+        // index that floats in the centre of a short list looks like two letters that fell there,
+        // and a person cannot tell whether the top letter is the first section or the middle one.
+        verticalArrangement = Arrangement.SpaceEvenly,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         for (section in sections) {
