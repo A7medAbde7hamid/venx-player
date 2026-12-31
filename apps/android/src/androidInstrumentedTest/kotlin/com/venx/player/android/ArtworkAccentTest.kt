@@ -172,7 +172,12 @@ class ArtworkAccentTest {
                     album = cursor.getString(3),
                     albumArtist = cursor.getString(4),
                     folder = null,
-                    relPath = "media:$id",
+                    // The library scan calls a row's path its content URI, so that is what the
+                    // artwork reader is given - a file path built from the id would be a file
+                    // that does not exist, and the cover would be missing for the wrong reason.
+                    relPath = android.content.ContentUris
+                        .withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                        .toString(),
                     duration = com.venx.player.model.DurationMs(0L),
                     trackNo = null,
                     discNo = null,
