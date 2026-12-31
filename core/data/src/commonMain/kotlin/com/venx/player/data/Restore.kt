@@ -90,6 +90,7 @@ object Restore {
         currentPlaylistNames: List<String>,
         currentPlays: Map<TrackId, Int>,
         currentAccents: Map<String, Int>,
+        currentSettings: AppSettings? = null,
     ): RestorePlan {
         val byPath = HashMap<String, Track>()
         val byName = HashMap<String, Track>()
@@ -128,7 +129,10 @@ object Restore {
             entriesUnplaced = playlists.sumOf { it.unplaced.size },
             plays = plays,
             accents = backup.accents.filterKeys { it !in currentAccents },
-            settings = backup.settings,
+            // Settings that are already the ones here are not a change, so they are not in the
+            // plan: a restore of your own backup should say it has nothing to do, not offer to
+            // set the theme to the theme it is already on.
+            settings = backup.settings?.takeIf { it != currentSettings },
         )
     }
 

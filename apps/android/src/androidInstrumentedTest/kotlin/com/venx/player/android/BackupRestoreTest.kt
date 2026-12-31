@@ -60,7 +60,10 @@ class BackupRestoreTest {
         app.graph.playlists.create(playlistName)?.let { playlist ->
             app.graph.playlists.add(playlist.id, listOf(PlaylistTrack(row.id, row.title)))
         }
-        app.graph.playStats.set(row.id, 4, 1_000L)
+        // The phone is not fresh: other classes in this run play the same rows, so a count is
+        // set above whatever is already there rather than at a number a test would like.
+        val before = app.graph.playStats.stat(row.id)?.count ?: 0
+        app.graph.playStats.set(row.id, before + 4, 1_000L)
 
         val text = session.backupText()
         assertTrue("the file says what it is", text.startsWith("venx-backup\t1"))
@@ -70,7 +73,11 @@ class BackupRestoreTest {
         assertTrue("the backup reads back: $read", read is BackupRead.Read)
         val backup = (read as BackupRead.Read).backup
         assertTrue("the playlist is in it", backup.playlists.any { it.name == playlistName })
-        assertEquals("the play count is in it", 4, backup.plays.first { it.track.title == row.title }.count)
+        assertEquals(
+            "the play count is in it",
+            before + 4,
+            backup.plays.first { it.track.title == row.title }.count,
+        )
 
         // Nothing to add, because everything in the file is already on this phone.
         assertTrue("a backup of this phone has nothing to restore", session.restorePlan(backup).isEmpty)
@@ -102,12 +109,13 @@ class BackupRestoreTest {
         }
         compose.waitForIdle()
         Thread.sleep(600)
+        // The section is far down a scrolling screen, so waiting for its own heading would wait
+        // for something that is not composed until it is scrolled to. Wait for the top of the
+        // screen instead, then scroll the way a person does.
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("Data").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()
         }
-        if (compose.onAllNodesWithText("Back up").fetchSemanticsNodes().isEmpty()) {
-            compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Back up"))
-        }
+        compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Back up"))
         compose.waitForIdle()
         compose.onNodeWithText("Back up").assertIsDisplayed()
         compose.onNodeWithText("Restore").assertIsDisplayed()

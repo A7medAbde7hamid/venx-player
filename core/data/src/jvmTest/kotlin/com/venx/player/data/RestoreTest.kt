@@ -8,6 +8,7 @@ import com.venx.player.model.DurationMs
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -150,6 +151,38 @@ class RestoreTest {
             mapOf("a" to 99),
         )
         assertEquals(mapOf("b" to 2), plan.accents)
+    }
+
+    @Test
+    fun `settings that are already here are not in the plan`() {
+        val settings = com.venx.player.model.AppSettings(theme = com.venx.player.model.ThemeChoice.INK)
+        val plan = Restore.plan(
+            backup(favourites = emptyList()).copy(settings = settings),
+            listOf(here),
+            emptySet(),
+            emptyList(),
+            emptyMap(),
+            emptyMap(),
+            currentSettings = settings,
+        )
+        assertNull(plan.settings)
+        assertTrue("a restore of this phone's own backup has nothing to do", plan.isEmpty)
+    }
+
+    @Test
+    fun `settings that differ are in the plan`() {
+        val mine = com.venx.player.model.AppSettings(theme = com.venx.player.model.ThemeChoice.INK)
+        val theirs = com.venx.player.model.AppSettings(theme = com.venx.player.model.ThemeChoice.AMOLED)
+        val plan = Restore.plan(
+            backup(favourites = emptyList()).copy(settings = theirs),
+            listOf(here),
+            emptySet(),
+            emptyList(),
+            emptyMap(),
+            emptyMap(),
+            currentSettings = mine,
+        )
+        assertEquals(theirs, plan.settings)
     }
 
     @Test

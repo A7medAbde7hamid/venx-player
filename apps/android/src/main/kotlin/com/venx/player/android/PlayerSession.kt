@@ -831,6 +831,7 @@ class PlayerSession(
         currentPlaylistNames = graph.playlists.all().map { it.name },
         currentPlays = graph.playStats.all().associate { it.trackId to it.count },
         currentAccents = emptyMap(), // TEMP-NO-ACCENTS
+        currentSettings = graph.settings.current(),
     )
 
     /** Applies a plan the person has seen. Everything in it is additive. */
