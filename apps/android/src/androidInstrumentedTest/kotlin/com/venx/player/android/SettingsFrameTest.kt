@@ -61,10 +61,10 @@ class SettingsFrameTest {
         // nothing, and the screen would stay English while claiming otherwise.
         compose.onNodeWithText("العربية").assertDoesNotExist()
         compose.onNodeWithText("Reduced").assertIsDisplayed()
-        // One tick per section that has a choice, and three of the four sections have one: a
-        // screen that ticked nothing would have lost the choice, and one that ticked everything
-        // would have lost the question.
-        compose.onAllNodesWithContentDescription("Selected").assertCountEquals(3)
+        // One tick per section that has a choice, and four of the five sections have one now that
+        // the seek styles are a list of shapes: a screen that ticked nothing would have lost the
+        // choice, and one that ticked everything would have lost the question.
+        compose.onAllNodesWithContentDescription("Selected").assertCountEquals(4)
         Frames.capture("26-settings.png")
 
         // The diagnostics row does something rather than choosing something, so it has no tick:
@@ -79,7 +79,7 @@ class SettingsFrameTest {
         compose.onNodeWithText("Device, library and the last crash. You choose where it goes.")
             .performScrollTo()
             .assertIsDisplayed()
-        compose.onAllNodesWithContentDescription("Selected").assertCountEquals(3)
+        compose.onAllNodesWithContentDescription("Selected").assertCountEquals(4)
         Frames.capture("27-settings-diagnostics.png")
     }
 
