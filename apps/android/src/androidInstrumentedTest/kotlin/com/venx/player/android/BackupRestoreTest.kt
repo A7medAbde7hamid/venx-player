@@ -118,16 +118,19 @@ class BackupRestoreTest {
             it.title.isNotBlank() && !app.graph.favourites.isFavourite(it.id)
         } ?: error("no library row to import against")
         val playlistName = "Browser import ${System.nanoTime()}"
+        // The title goes into a JSON string, so it is escaped for one: a file whose document is
+        // malformed proves nothing about the importer.
+        val title = row.title.replace("\\", "\\\\").replace("\"", "\\\"")
         val document = """
             {
               "app": "venx",
               "version": 1,
               "tracks": [
-                {"key": "Music/old/${row.title}.mp3", "title": "${row.title}",
+                {"key": "Music/old/$title.mp3", "title": "$title",
                  "artist": ${if (row.artist == null) "null" else "\"${row.artist}\""}, "fav": true, "playCount": 3}
               ],
               "playlists": [
-                {"name": "$playlistName", "trackKeys": ["Music/old/${row.title}.mp3"]}
+                {"name": "$playlistName", "trackKeys": ["Music/old/$title.mp3"]}
               ]
             }
         """.trimIndent()
@@ -135,7 +138,10 @@ class BackupRestoreTest {
         val read = OldBackup.parse(document)
         assertTrue("the old file reads: $read", read is OldBackupRead.Read)
         val plan = session.restorePlan((read as OldBackupRead.Read).backup)
-        assertTrue("the row is found by name, not by the old path", row.id in plan.favourites)
+        assertTrue(
+            "the row is found by name, not by the old path: title='$title' artist='${row.artist}' plan=${plan.favourites}",
+            row.id in plan.favourites,
+        )
         assertEquals("the playlist is new here", listOf(playlistName), plan.playlists.map { it.name })
         assertEquals("and its entry was placed", listOf(row.id), plan.playlists.single().entries)
 
