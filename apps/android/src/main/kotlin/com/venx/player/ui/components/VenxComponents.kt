@@ -477,6 +477,8 @@ fun SeekLine(
 fun TransportControls(
     playing: Boolean,
     enabled: Boolean = true,
+    /** Non-null draws the ring style's progress circle around the play button. */
+    ringProgress: Float? = null,
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -491,20 +493,31 @@ fun TransportControls(
             Icon(Icons.Rounded.SkipPrevious, "Previous", tint = c.text, modifier = Modifier.size(30.dp))
         }
         Spacer(Modifier.width(16.dp))
-        Box(
-            Modifier
-                .size(VenxSize.play)
-                .clip(CircleShape)
-                .background(if (enabled) c.accent else c.surface3)
-                .clickable(enabled = enabled, onClick = onPlayPause),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (playing) "Pause" else "Play",
-                tint = if (enabled) c.onAccent else c.textFaint,
-                modifier = Modifier.size(34.dp),
-            )
+        val button: @Composable () -> Unit = {
+            Box(
+                Modifier
+                    .size(VenxSize.play)
+                    .clip(CircleShape)
+                    .background(if (enabled) c.accent else c.surface3)
+                    .clickable(enabled = enabled, onClick = onPlayPause),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (playing) "Pause" else "Play",
+                    tint = if (enabled) c.onAccent else c.textFaint,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+        }
+        if (ringProgress != null) {
+            // The ring is the sixth style and the only one off the band: it wraps the play
+            // button, with room left around it so the circle never touches the button's edge.
+            SeekRing(progress = ringProgress, diameter = VenxSize.play + 20.dp, enabled = enabled) {
+                button()
+            }
+        } else {
+            button()
         }
         Spacer(Modifier.width(16.dp))
         IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {

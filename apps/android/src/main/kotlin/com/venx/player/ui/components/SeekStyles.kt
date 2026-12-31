@@ -1,6 +1,9 @@
 package com.venx.player.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -48,6 +51,10 @@ fun SeekBand(
             SeekStyle.Wave -> drawWave(f, played, rest)
             SeekStyle.Blocks -> drawBlocks(f, played, rest)
             SeekStyle.Tape -> drawTape(f, played, rest)
+            // The ring is drawn around the play button, not in this band. The band still draws
+            // the plain line, because the drag surface and the times are the same for every
+            // style and a band that vanished would take the control with it.
+            SeekStyle.Ring -> drawBar(f, played, rest)
         }
     }
 }
@@ -169,4 +176,56 @@ private fun DrawScope.drawTape(fraction: Float, played: Color, rest: Color) {
         size = Size(4.dp.toPx(), 16.dp.toPx()),
         cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
     )
+}
+
+/**
+ * The ring: a progress circle around the play button, and the one shape in the family that lives
+ * on another surface.
+ *
+ * It keeps the family's two rules anyway. The drag is still the band below, and the dot sits on
+ * the circle at the same angle the arc was swept to, so the thumb and the filled arc cannot
+ * disagree about where the playhead is.
+ */
+@Composable
+fun SeekRing(
+    progress: Float,
+    diameter: androidx.compose.ui.unit.Dp,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val c = Venx.colors
+    val played = if (enabled) c.accent else c.textFaint
+    val rest = c.lineStrong
+    val f = progress.coerceIn(0f, 1f)
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(diameter),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(diameter)) {
+            val stroke = 3.dp.toPx()
+            val radius = (size.minDimension - stroke) / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(rest, radius = radius, center = center, style = Stroke(width = stroke))
+            drawArc(
+                color = played,
+                startAngle = -90f,
+                sweepAngle = 360f * f,
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2f, radius * 2f),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            // The same angle the arc ends at, so the dot is on the ring rather than near it.
+            val angle = Math.toRadians((-90f + 360f * f).toDouble())
+            drawCircle(
+                played,
+                radius = 4.dp.toPx(),
+                center = Offset(
+                    center.x + (radius * kotlin.math.cos(angle)).toFloat(),
+                    center.y + (radius * kotlin.math.sin(angle)).toFloat(),
+                ),
+            )
+        }
+        content()
+    }
 }

@@ -188,6 +188,7 @@ fun PlayerScreen(
                 TransportControls(
                     playing = state.playing,
                     enabled = error == null,
+                    ringProgress = if (seekStyle == SeekStyle.Ring) state.progress else null,
                     onPlayPause = onPlayPause,
                     onPrevious = onPrevious,
                     onNext = onNext,

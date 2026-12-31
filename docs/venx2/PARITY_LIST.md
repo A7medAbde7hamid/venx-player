@@ -46,7 +46,7 @@
 | Sleep timer | never verified | in | **in** | four lengths and Off on the player's pinned line, a countdown you can see and tap to cancel, and the pause goes through the same controller as the transport. Frame 36 |
 | Playback speed | never verified | in | **in** | seven rates from 0.5x to 2x on the player's pinned line; the engine takes speed and pitch together and the pitch is asserted, not assumed. Frame 37 |
 | Volume slider in the app | never verified | in | **in** | a slider in Settings that moves the phone's own media stream, with the percentage beside it, and the level read back from the phone rather than trusted. Frame 38 |
-| Seek styles | yes | one | **in** | five shapes (Bar, Arc, Wave, Blocks, Tape) in one band with one drag, picked in Settings with the chosen shape drawn as its own preview. The old app's sixth, a ring on the play button, is not in yet - see the note below. Frames 39-42 |
+| Seek styles | yes | one | **in** | six shapes: Bar, Arc, Wave, Blocks and Tape in one band with one drag, and Ring around the play button. Picked in Settings, with the chosen shape drawn as its own preview. Frames 39-42, 44. The old app shipped eight; Ahmed had dial and bigtime removed on 30 December, leaving these six - so this row said seven for a day and was wrong. |
 | Equaliser | yes, in the browser | no | **planned**, heavy, unprovable before the device pass | heavy and it cannot be proven before a phone: device audio effects differ per handset. Written before the device pass, proven after, and never called done without the phone. |
 | Crossfade | no | no | **planned**, heavy | heavy: it fights gapless, so the two have to be designed together or one quietly undoes the other. |
 | Casting | no | no | **planned**, heavy, unprovable before the device pass | heavy and unprovable before a phone: a dependency, a receiver and a device to prove it on. |
@@ -112,7 +112,7 @@
 
 I had recommended leaving all seventeen out. He put them in, with the date unchanged, and he knows it is tight because he was told so plainly before he decided. So this section is not an argument to reopen: it is what each one costs, because the cost is what decides the order they land in and which one slips first if something has to.
 
-**The nine that are cheap.** Composer grouping, album favourites, the A to Z rail, the volume slider, set as ringtone, playback speed, listening statistics, recently played, and the seven seek styles. None is a design question, each is a day or less, and together they are about a week. They land before the date.
+**The nine that are cheap.** Composer grouping, album favourites, the A to Z rail, the volume slider, set as ringtone, playback speed, listening statistics, recently played, and the six seek styles. None is a design question, each is a day or less, and together they are about a week. They land before the date.
 
 **The eight that are heavy**, each with the thing that makes it heavy:
 

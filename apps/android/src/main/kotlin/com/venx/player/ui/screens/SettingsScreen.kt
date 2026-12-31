@@ -1,6 +1,9 @@
 package com.venx.player.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material.icons.rounded.Check
@@ -25,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +43,7 @@ import com.venx.player.model.SeekStyle
 import com.venx.player.model.ThemeChoice
 import com.venx.player.ui.components.Hairline
 import com.venx.player.ui.components.PlayerSeekSurface
+import com.venx.player.ui.components.SeekRing
 import com.venx.player.ui.components.ScreenHeader
 import com.venx.player.ui.theme.Venx
 import com.venx.player.ui.theme.VenxSize
@@ -293,6 +299,29 @@ private fun SeekStyleRow(chosen: SeekStyle, onChoose: (SeekStyle) -> Unit) {
             elapsed = "1:24",
             total = "3:35",
         )
+        if (chosen == SeekStyle.Ring) {
+            // The ring lives on the play button, so the preview has to show it there or the
+            // preview would be a picture of a different control than the one being chosen.
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                SeekRing(progress = 0.4f, diameter = VenxSize.play + 20.dp) {
+                    Box(
+                        Modifier
+                            .size(VenxSize.play)
+                            .clip(CircleShape)
+                            .background(Venx.colors.accent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            tint = Venx.colors.onAccent,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(4.dp))
     }
     for (style in SeekStyle.entries) {

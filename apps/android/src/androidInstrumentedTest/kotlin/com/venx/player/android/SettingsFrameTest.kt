@@ -1,8 +1,9 @@
 package com.venx.player.android
 
 import androidx.activity.compose.setContent
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -61,10 +62,16 @@ class SettingsFrameTest {
         // nothing, and the screen would stay English while claiming otherwise.
         compose.onNodeWithText("العربية").assertDoesNotExist()
         compose.onNodeWithText("Reduced").assertIsDisplayed()
-        // One tick per section that has a choice, and four of the five sections have one now that
-        // the seek styles are a list of shapes: a screen that ticked nothing would have lost the
-        // choice, and one that ticked everything would have lost the question.
-        compose.onAllNodesWithContentDescription("Selected").assertCountEquals(4)
+        // Which rows are ticked, named one by one rather than counted. A count breaks the day a
+        // new list of choices arrives - it did, when the seek styles landed - and a count also
+        // passes when the wrong row is ticked and the right one is not. The set does neither.
+        assertTicked(
+            ticked = listOf("AMOLED", "Reduced", "English", "Bar"),
+            unticked = listOf(
+                "Ink", "Porcelain", "Animated", "Follow the phone",
+                "Arc", "Wave", "Blocks", "Tape", "Ring",
+            ),
+        )
         Frames.capture("26-settings.png")
 
         // The diagnostics row does something rather than choosing something, so it has no tick:
@@ -79,7 +86,10 @@ class SettingsFrameTest {
         compose.onNodeWithText("Device, library and the last crash. You choose where it goes.")
             .performScrollTo()
             .assertIsDisplayed()
-        compose.onAllNodesWithContentDescription("Selected").assertCountEquals(4)
+        assertTicked(
+            ticked = listOf("AMOLED", "Reduced", "English", "Bar"),
+            unticked = listOf("Ink", "Porcelain", "Animated", "Follow the phone"),
+        )
         Frames.capture("27-settings-diagnostics.png")
     }
 
@@ -103,5 +113,25 @@ class SettingsFrameTest {
             "ar" in packaged,
             LanguageChoice.ARABIC in offered,
         )
+    }
+
+    /**
+     * The rows that carry a tick, named rather than counted, and every other row named as one that
+     * must not.
+     *
+     * A ticked row is a clickable row whose semantics merge its label and the tick's description,
+     * so one matcher asks both questions at once: this label, with a tick in it.
+     */
+    private fun assertTicked(ticked: List<String>, unticked: List<String>) {
+        for (label in ticked) {
+            compose.onNode(hasText(label) and hasContentDescription("Selected"))
+                .assertExists("\"$label\" should carry the tick")
+        }
+        for (label in unticked) {
+            // No message argument: assertDoesNotExist takes none, and a label in the failure
+            // output would come from the matcher anyway.
+            compose.onNode(hasText(label) and hasContentDescription("Selected"))
+                .assertDoesNotExist()
+        }
     }
 }

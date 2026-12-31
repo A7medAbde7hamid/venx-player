@@ -76,6 +76,7 @@ class SeekStylesTest {
             SeekStyle.Wave to "40-seek-wave.png",
             SeekStyle.Blocks to "41-seek-blocks.png",
             SeekStyle.Tape to "42-seek-tape.png",
+            SeekStyle.Ring to "44-seek-ring.png",
         )
         for ((shape, frame) in frames) {
             style.value = shape

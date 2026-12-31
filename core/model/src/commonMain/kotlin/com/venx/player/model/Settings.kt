@@ -41,6 +41,7 @@ enum class SeekStyle(val label: String) {
     Wave("Wave"),
     Blocks("Blocks"),
     Tape("Tape"),
+    Ring("Ring"),
     ;
 
     companion object {
