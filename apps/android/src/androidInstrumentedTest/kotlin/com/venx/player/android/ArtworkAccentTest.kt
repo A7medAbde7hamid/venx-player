@@ -111,6 +111,13 @@ class ArtworkAccentTest {
         // Settings is reached the way a person reaches it, from the library's own header.
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.waitForIdle()
+        // The accent row is below the palette rows, so it is scrolled to rather than assumed to
+        // be composed - the same rule every frame test here follows, and the reason this test
+        // failed its first three runs.
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("From the artwork"))
         compose.onNodeWithText("From the artwork").performClick()
         compose.waitForIdle()
         Thread.sleep(800)
@@ -124,6 +131,7 @@ class ArtworkAccentTest {
         // draws in it without being told anything.
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForIdle()
+        waitForLibrary()
         openPlayer()
         Thread.sleep(1_200)
 
