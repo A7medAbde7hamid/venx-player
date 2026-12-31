@@ -41,6 +41,7 @@ import com.venx.player.lyrics.Timing
 import com.venx.player.ui.state.LyricsUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
@@ -382,31 +383,40 @@ class PlayerSession(
     /** How long is left, as the player shows it, or null when no timer is running. */
     val sleep: StateFlow<String?> = sleepLabel
 
+    /** The ticker, alive only while a countdown is. Null means nothing is running. */
+    private var sleepTicker: Job? = null
+
     fun onSetSleep(choice: SleepChoice) {
+        sleepTicker?.cancel()
+        sleepTicker = null
         sleepTimer.start(choice, System.currentTimeMillis())
         sleepLabel.value = sleepTimer.remainingMs(System.currentTimeMillis())
             ?.let(::sleepRemainingLabel)
+        if (!sleepTimer.active) return
+        // The ticker exists only while the countdown does. A coroutine waking once a second for
+        // the life of the app is a cost that never shows up in a test and always shows up in a
+        // battery report, and the case it would cost most in is the one this feature is for: a
+        // phone playing for hours with the screen off.
+        sleepTicker = scope.launch {
+            while (true) {
+                delay(1_000)
+                val now = System.currentTimeMillis()
+                val fired = sleepWatcher.tick(now)
+                sleepLabel.value = sleepTimer.remainingMs(now)?.let(::sleepRemainingLabel)
+                // Fired, or cancelled from under it: either way this tick was the last one.
+                if (fired || !sleepTimer.active) break
+            }
+        }
     }
 
     fun onCancelSleep() {
+        sleepTicker?.cancel()
+        sleepTicker = null
         sleepTimer.cancel()
         sleepLabel.value = null
     }
 
     init {
-        // One ticker for the app's life, a second apart. It is idle work when no timer is set:
-        // one comparison and one nullable read, which is cheaper than starting and cancelling a
-        // job each time somebody picks a duration.
-        scope.launch {
-            while (true) {
-                delay(1_000)
-                val now = System.currentTimeMillis()
-                sleepWatcher.tick(now)
-                val label = sleepTimer.remainingMs(now)?.let(::sleepRemainingLabel)
-                if (sleepLabel.value != label) sleepLabel.value = label
-            }
-        }
-
         // A failure from the engine becomes the player screen's error card. The screen offers one
         // action for it (skip), and dismissing it clears the card without touching the queue.
         scope.launch {
