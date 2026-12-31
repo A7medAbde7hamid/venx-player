@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import com.venx.player.model.BackupRead
+import com.venx.player.model.OldBackup
+import com.venx.player.model.OldBackupRead
 import com.venx.player.model.PlaylistTrack
 import com.venx.player.model.TrackId
 import com.venx.player.ui.screens.SettingsScreen
@@ -92,6 +94,51 @@ class BackupRestoreTest {
             "the playlist was not duplicated",
             app.graph.playlists.all().count { it.name == playlistName } > 1,
         )
+    }
+
+
+    /**
+     * The browser build's file, imported on this phone.
+     *
+     * Its rows are keyed by a path from another machine and carry no length, so the only thing
+     * that can find them is the title and artist - which is the whole risk in this import, and
+     * the reason the test asserts that a row from that file is ticked by the id this phone gave it.
+     */
+    @Test
+    fun theOldAppsFileBringsItsPlaylistAcrossByName() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val app = context.applicationContext as VenxApplication
+        val session = PlayerSession(app.graph, app.scope)
+
+        waitForLibrary()
+        val row = app.graph.rows().firstOrNull { it.title.isNotBlank() }
+            ?: error("no library row to import against")
+        val playlistName = "Browser import ${System.nanoTime()}"
+        val document = """
+            {
+              "app": "venx",
+              "version": 1,
+              "tracks": [
+                {"key": "Music/old/${'$'}{row.title}.mp3", "title": "${'$'}{row.title}",
+                 "artist": ${if (row.artist == null) "null" else "\"${row.artist}\""}, "fav": true, "playCount": 3}
+              ],
+              "playlists": [
+                {"name": "$playlistName", "trackKeys": ["Music/old/${'$'}{row.title}.mp3"]}
+              ]
+            }
+        """.trimIndent()
+
+        val read = OldBackup.parse(document)
+        assertTrue("the old file reads: $read", read is OldBackupRead.Read)
+        val plan = session.restorePlan((read as OldBackupRead.Read).backup)
+        assertTrue("the row is found by name, not by the old path", row.id in plan.favourites)
+        assertEquals("the playlist is new here", listOf(playlistName), plan.playlists.map { it.name })
+        assertEquals("and its entry was placed", listOf(row.id), plan.playlists.single().entries)
+
+        session.applyRestore(plan)
+        assertTrue("the favourite landed", app.graph.favourites.isFavourite(row.id))
+        val imported = app.graph.playlists.all().first { it.name == playlistName }
+        assertEquals(listOf(row.id), imported.tracks.map { it.id })
     }
 
     @Test

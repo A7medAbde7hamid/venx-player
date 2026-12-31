@@ -79,6 +79,7 @@ fun SettingsScreen(
     onOpenListening: () -> Unit = {},
     onBackup: () -> Unit = {},
     onPickRestore: () -> Unit = {},
+    onPickOldBackup: () -> Unit = {},
     /** The line a restore would print, when a backup has been read and not yet applied. */
     restoreSummary: String? = null,
     onConfirmRestore: () -> Unit = {},
