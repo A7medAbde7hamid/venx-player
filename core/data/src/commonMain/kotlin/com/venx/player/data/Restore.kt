@@ -156,8 +156,13 @@ object Restore {
      * What makes two rows "the same song": the title and artist without case, and the length to the
      * second. The length is in the key on purpose - a person with two mixes of one title wants the
      * one that is four minutes long, not whichever the scan saw first.
+     *
+     * A length of zero is not a length: it is a file that never carried one, which is every row in
+     * the browser build's backup. Those rows are matched on title and artist alone, because the
+     * alternative is refusing to restore a playlist from a file that was written correctly.
      */
-    private fun nameKey(title: String, artist: String?, durationMs: Long): String =
-        title.trim().lowercase() + "\u0000" + (artist ?: "").trim().lowercase() +
-            "\u0000" + (durationMs / 1000)
+    private fun nameKey(title: String, artist: String?, durationMs: Long): String {
+        val base = title.trim().lowercase() + "\u0000" + (artist ?: "").trim().lowercase()
+        return if (durationMs <= 0L) base else base + "\u0000" + (durationMs / 1000)
+    }
 }
