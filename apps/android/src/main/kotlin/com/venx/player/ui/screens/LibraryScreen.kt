@@ -249,15 +249,12 @@ fun LibraryScreen(
                     val listState = rememberLazyListState()
                     val sections = remember(state.tracks) { state.tracks.sectionsBy { it.title } }
                     val scope = rememberCoroutineScope()
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                    // End padding the width of the rail: the letters are drawn over the list's
-                    // edge, and a duration under a letter is a column that looks broken for the
-                    // whole length of a real library.
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(end = 18.dp),
-                    ) {
+                    // The rail is a column beside the list, not a layer over it. As an overlay its
+                    // letters were positioned against the viewport, so on a short list they landed
+                    // on the rows' text and on a long one they sat on the durations. Beside the
+                    // list it can only ever be beside the rows, whatever the list is doing.
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxHeight()) {
                         items(state.tracks, key = { it.id.value }) { track ->
                             TrackRow(
                                 track = track,
@@ -272,12 +269,28 @@ fun LibraryScreen(
                         }
                         if (state.missing.isNotEmpty()) {
                             item {
-                                Text(
-                                    text = stringResource(R.string.library_missing_section),
-                                    style = Venx.type.caption,
-                                    color = c.textMuted,
-                                    modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp),
-                                )
+                                // The heading carries the action. A person who has just been told
+                                // that files are missing reads this row looking for what to do
+                                // about it, and the answer belongs where the question is.
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.library_missing_section),
+                                        style = Venx.type.caption,
+                                        color = c.textMuted,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.library_rescan),
+                                        style = Venx.type.caption,
+                                        color = c.accent,
+                                        modifier = Modifier.clickable(onClick = onScanAgain),
+                                    )
+                                }
                             }
                             items(state.missing, key = { "missing-" + it.id }) { gone ->
                                 MissingRowItem(
@@ -291,7 +304,6 @@ fun LibraryScreen(
                     JumpRail(
                         sections = sections,
                         reduceMotion = reduceMotion,
-                        modifier = Modifier.align(Alignment.CenterEnd),
                         onJump = { index ->
                             // A rail is a jump, so it goes where it was asked instantly when
                             // motion is reduced and glides otherwise - the same rule the lyrics

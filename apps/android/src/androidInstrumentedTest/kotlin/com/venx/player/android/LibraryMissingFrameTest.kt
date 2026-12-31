@@ -62,6 +62,11 @@ class LibraryMissingFrameTest {
         compose.onNodeWithText("Missing files").assertIsDisplayed()
         compose.onNodeWithText("يا مسافر وحدك").assertIsDisplayed()
         compose.onNodeWithText("Not found").assertIsDisplayed()
+        // The action belongs where the question is: a person told that files are missing reads
+        // this row looking for what to do about it. Asserted rather than assumed, because the
+        // first version of this screen drew the heading and no action at all and the frame was
+        // the only thing that caught it.
+        compose.onNodeWithText("Rescan the library").assertIsDisplayed()
         Frames.capture("35-library-missing.png")
     }
 }
