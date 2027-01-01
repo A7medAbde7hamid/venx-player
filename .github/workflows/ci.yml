@@ -18,6 +18,7 @@ on:
       - 'p9-*'
       - 'p10-*'
       - 'p11-*'
+      - 'p12-*'
   pull_request:
   workflow_dispatch:
 
