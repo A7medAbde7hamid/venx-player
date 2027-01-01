@@ -44,6 +44,8 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import com.venx.player.ui.state.GroupRow
 import com.venx.player.ui.state.LibraryTab
 import com.venx.player.ui.state.countOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.venx.player.ui.components.Hairline
 import com.venx.player.ui.theme.VenxRadius
@@ -442,20 +444,37 @@ private fun LibraryTabs(
         if (genres) add(LibraryTab.GENRES to "Genres")
         add(LibraryTab.FOLDERS to "Folders")
     }
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        labels.forEach { (value, label) ->
-            Text(
-                text = label,
-                style = t.caption,
-                color = if (value == tab) c.accent else c.textMuted,
-                modifier = Modifier
-                    .clickable { onTabChange(value) }
-                    .padding(vertical = 8.dp),
-            )
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            labels.forEach { (value, label) ->
+                val on = value == tab
+                Column(Modifier.clickable { onTabChange(value) }) {
+                    // 0.2.281's .tabbar-top: 14px, weight 500, 12 above and 11 below; the chosen
+                    // one is the text colour at weight 600 with a 2px accent rule on the strip's
+                    // own hairline. Not the accent in the text: in the reference the colour on a
+                    // tab is the person's position in the library, and the accent is the rule.
+                    Text(
+                        text = label,
+                        style = t.caption.copy(
+                            fontSize = 14.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = if (on) c.text else c.textMuted,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 11.dp),
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .background(if (on) c.accent else Color.Transparent),
+                    )
+                }
+            }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
     }
 }
 

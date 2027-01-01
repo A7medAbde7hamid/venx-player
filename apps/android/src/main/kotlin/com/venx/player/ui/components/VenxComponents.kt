@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.venx.player.android.ArtworkLoader
 import com.venx.player.ui.model.Track
@@ -146,24 +147,40 @@ fun ScreenHeader(
     subtitle: String? = null,
     trailing: @Composable (RowScope.() -> Unit)? = null,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 12.dp, top = 28.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = Venx.type.displayM, color = Venx.colors.text)
-            if (subtitle != null) {
+    Column(Modifier.fillMaxWidth().background(Venx.colors.bg)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                // 0.2.281's .topbar-title: 22px, weight 600, tracking -.02em, and nothing above
+                // it - the eyebrow is hidden in the reference, so the screen is named once.
                 Text(
-                    subtitle,
-                    style = Venx.type.caption,
-                    color = Venx.colors.textMuted,
-                    modifier = Modifier.padding(top = 2.dp),
+                    title,
+                    style = Venx.type.displayM.copy(
+                        fontSize = 22.sp,
+                        lineHeight = 26.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.02).em,
+                    ),
+                    color = Venx.colors.text,
                 )
+                if (subtitle != null) {
+                    Text(
+                        subtitle,
+                        style = Venx.type.caption,
+                        color = Venx.colors.textMuted,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
+            trailing?.invoke(this)
         }
-        trailing?.invoke(this)
+        // .topbar's own border: 1px of the line colour, the full width. It is what stops the
+        // first row of a list scrolling under the title from reading as part of it.
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Venx.colors.line))
     }
 }
 
