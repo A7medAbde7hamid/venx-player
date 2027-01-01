@@ -507,7 +507,10 @@ fun VenxBottomNav(selected: NavDestination, onSelect: (NavDestination) -> Unit) 
                     .weight(1f)
                     .clickable { onSelect(destination) }
                     .padding(vertical = 4.dp)
-                    .semantics { contentDescription = destination.label },
+                    // "Settings tab", not "Settings": the library's header has its own Settings
+                    // button, and two nodes with one name is a screen reader with a choice and a
+                    // test with an ambiguity. The bar's items are destinations, so they say so.
+                    .semantics { contentDescription = destination.label + " tab" },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
