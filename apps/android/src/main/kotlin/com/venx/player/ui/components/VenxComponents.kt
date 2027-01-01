@@ -26,6 +26,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -408,6 +412,72 @@ fun TrackRow(
  * It floats rather than sitting flush because that is what the reference does: a bar that spans
  * the screen edge to edge reads as part of the phone's chrome, and the old app's does not.
  */
+/** The four places the app has, as the old app's bottom bar has them. */
+enum class NavDestination { LIBRARY, SEARCH, FAVOURITES, SETTINGS }
+
+/** What each destination is called. */
+val NavDestination.label: String
+    get() = when (this) {
+        NavDestination.LIBRARY -> "Library"
+        NavDestination.SEARCH -> "Search"
+        NavDestination.FAVOURITES -> "Favourites"
+        NavDestination.SETTINGS -> "Settings"
+    }
+
+/**
+ * The bottom bar: four destinations, icon over label, the active one in the accent.
+ *
+ * Glass, with its top corners rounded, because it is a surface over the list rather than a piece
+ * of the phone's chrome - and the mini bar floats directly above it, so the two read as one stack
+ * at the bottom of every screen. It was the single biggest thing the old app had and this one did
+ * not: without it every screen reads as a page with nowhere to go.
+ */
+@Composable
+fun VenxBottomNav(selected: NavDestination, onSelect: (NavDestination) -> Unit) {
+    val c = Venx.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .glass(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp), strength = 0.20f, opacity = 0.84f)
+            .padding(top = 6.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (destination in NavDestination.entries) {
+            val active = destination == selected
+            val tint = if (active) c.accent else c.textMuted
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clickable { onSelect(destination) }
+                    .padding(vertical = 4.dp)
+                    .semantics { contentDescription = destination.label },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    imageVector = destination.icon(),
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(23.dp),
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = destination.label,
+                    style = Venx.type.micro.copy(fontSize = 10.sp, letterSpacing = 0.sp),
+                    color = tint,
+                )
+            }
+        }
+    }
+}
+
+private fun NavDestination.icon(): ImageVector = when (this) {
+    NavDestination.LIBRARY -> Icons.Rounded.LibraryMusic
+    NavDestination.SEARCH -> Icons.Rounded.Search
+    NavDestination.FAVOURITES -> Icons.Rounded.Favorite
+    NavDestination.SETTINGS -> Icons.Rounded.Settings
+}
+
 /**
  * The app's glass.
  *
@@ -813,6 +883,7 @@ fun SkeletonRow(widthFraction: Float) {
 fun SearchField(
     value: String,
     onValueChange: (String) -> Unit,
+    focusRequester: FocusRequester? = null,
     placeholder: String = "Search your library",
 ) {
     val c = Venx.colors
@@ -834,7 +905,9 @@ fun SearchField(
             singleLine = true,
             textStyle = Venx.type.body.copy(color = c.text),
             cursorBrush = SolidColor(c.text),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
             decorationBox = { inner ->
                 if (value.isEmpty()) {
                     Text(placeholder, style = Venx.type.body, color = c.textFaint)

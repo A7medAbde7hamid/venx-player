@@ -21,8 +21,11 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -97,6 +100,8 @@ fun LibraryScreen(
     sort: LibrarySort = LibrarySort.TITLE,
     onSort: (LibrarySort) -> Unit = {},
     reduceMotion: Boolean = false,
+    /** True when the person arrived from the Search destination and wants the field, not the list. */
+    focusSearch: Boolean = false,
     onPlayPause: () -> Unit = {},
     onNext: () -> Unit = {},
     onScanAgain: () -> Unit = {},
@@ -132,6 +137,15 @@ fun LibraryScreen(
     onDismissNotice: () -> Unit = {},
 ) {
     val c = Venx.colors
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(focusSearch) {
+        if (focusSearch) {
+            // A beat, so the field exists before it is asked for: the destination is chosen from
+            // the bar and this screen is built in the same frame.
+            kotlinx.coroutines.delay(120)
+            runCatching { searchFocus.requestFocus() }
+        }
+    }
     var openGroup by remember { mutableStateOf<GroupRow?>(null) }
     Column(
         Modifier
@@ -270,7 +284,7 @@ fun LibraryScreen(
                     }
                 }
                 if (tab == LibraryTab.SONGS) {
-                    SearchField(value = state.query, onValueChange = onQueryChange)
+                    SearchField(value = state.query, onValueChange = onQueryChange, focusRequester = searchFocus)
                     FavouritesChip(
                         count = favouriteCount,
                         selected = favouritesOnly,

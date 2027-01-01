@@ -19,6 +19,12 @@ import kotlinx.coroutines.withContext
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import com.venx.player.ui.components.NavDestination
+import com.venx.player.ui.components.VenxBottomNav
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -182,7 +188,10 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var showPlaylists by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+    // Which of the four destinations the shell is showing. Settings is one of them now rather
+    // than a screen drawn over the library, so the bottom bar and the mini bar stay put while a
+    // person is in it - the old app never hides them.
+    var nav by remember { mutableStateOf(NavDestination.LIBRARY) }
     var showDuplicates by remember { mutableStateOf(false) }
     // Opened from Settings, so the way back is the screen it came from rather than the library.
     var showListening by remember { mutableStateOf(false) }
@@ -395,62 +404,6 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         return
     }
 
-    if (showSettings) {
-        SettingsScreen(
-            settings = settings,
-            // Derived from what this build can actually show, so a language without strings is
-            // not offered at all rather than offered and ignored.
-            languages = offeredLanguages(context),
-            onTheme = session::onSetTheme,
-            onLanguage = session::onSetLanguage,
-            onReduceMotion = session::onSetReduceMotion,
-            volume = volumeLevel,
-            seekStyle = settings.seekStyle,
-            onSeekStyle = session::onSetSeekStyle,
-            accent = settings.accent,
-            onAccent = session::onSetAccent,
-            onVolume = session::onSetVolume,
-            onShareDiagnostics = {
-                // Counts come from what the screen is holding rather than from a fresh scan: a
-                // report that quietly started a library scan would be a report that changes the
-                // thing it is describing.
-                val state = library
-                val tracks = if (state is LibraryUiState.Populated) state.librarySize else 0
-                DiagnosticsExport.share(
-                    context,
-                    DiagnosticsExport.facts(
-                        context = context,
-                        settings = settings,
-                        libraryTracks = tracks,
-                        libraryMissing = 0,
-                        lastErrorCode = session.lastErrorCode(),
-                        lyrics = session.lyricsTallyLine(),
-                    ),
-                )
-            },
-            onOpenListening = { showListening = true },
-            onBackup = { saveBackup.launch("venx-backup.txt") },
-            onPickRestore = { pickRestore.launch(arrayOf("text/plain", "application/octet-stream")) },
-            restoreSummary = restorePlan?.summary(),
-            onConfirmRestore = {
-                val plan = restorePlan
-                restorePlan = null
-                if (plan != null) {
-                    scope.launch {
-                        session.applyRestore(plan)
-                        dataMessage = context.getString(R.string.settings_restore_done)
-                    }
-                }
-            },
-            onCancelRestore = { restorePlan = null },
-            dataMessage = dataMessage,
-            onOpenDuplicates = { showDuplicates = true },
-            onImportOldBackup = { oldBackupLauncher.launch(arrayOf("*/*")) },
-            onBack = { showSettings = false },
-        )
-        return
-    }
-
     // Playlists sit above the library and below the player: opened from the library's header,
     // closed back to it, and a song started from one opens the player like any other song.
     if (showPlaylists) {
@@ -520,8 +473,68 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         return
     }
 
-    LibraryScreen(
-        state = library,
+    // The shell: a destination above, the bottom bar below, and the mini bar floating over the
+    // bottom of the content. Everything a person lives in sits inside this, so the bar never
+    // disappears on them - which is what the old app does and this one did not.
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) {
+            when (nav) {
+                NavDestination.SETTINGS ->
+            SettingsScreen(
+                    settings = settings,
+                    // Derived from what this build can actually show, so a language without strings is
+                    // not offered at all rather than offered and ignored.
+                    languages = offeredLanguages(context),
+                    onTheme = session::onSetTheme,
+                    onLanguage = session::onSetLanguage,
+                    onReduceMotion = session::onSetReduceMotion,
+                    volume = volumeLevel,
+                    seekStyle = settings.seekStyle,
+                    onSeekStyle = session::onSetSeekStyle,
+                    accent = settings.accent,
+                    onAccent = session::onSetAccent,
+                    onVolume = session::onSetVolume,
+                    onShareDiagnostics = {
+                        // Counts come from what the screen is holding rather than from a fresh scan: a
+                        // report that quietly started a library scan would be a report that changes the
+                        // thing it is describing.
+                        val state = library
+                        val tracks = if (state is LibraryUiState.Populated) state.librarySize else 0
+                        DiagnosticsExport.share(
+                            context,
+                            DiagnosticsExport.facts(
+                                context = context,
+                                settings = settings,
+                                libraryTracks = tracks,
+                                libraryMissing = 0,
+                                lastErrorCode = session.lastErrorCode(),
+                                lyrics = session.lyricsTallyLine(),
+                            ),
+                        )
+                    },
+                    onOpenListening = { showListening = true },
+                    onBackup = { saveBackup.launch("venx-backup.txt") },
+                    onPickRestore = { pickRestore.launch(arrayOf("text/plain", "application/octet-stream")) },
+                    restoreSummary = restorePlan?.summary(),
+                    onConfirmRestore = {
+                        val plan = restorePlan
+                        restorePlan = null
+                        if (plan != null) {
+                            scope.launch {
+                                session.applyRestore(plan)
+                                dataMessage = context.getString(R.string.settings_restore_done)
+                            }
+                        }
+                    },
+                    onCancelRestore = { restorePlan = null },
+                    dataMessage = dataMessage,
+                    onOpenDuplicates = { showDuplicates = true },
+                    onImportOldBackup = { oldBackupLauncher.launch(arrayOf("*/*")) },
+                    onBack = { nav = NavDestination.LIBRARY },
+                )
+                else -> LibraryScreen(
+                    state = library,
+                    focusSearch = nav == NavDestination.SEARCH,
         groupings = groupings,
         tab = tab,
         onTabChange = { tab = it },
@@ -554,7 +567,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         onQueryChange = session::onQueryChange,
         onOpenPlayer = { showPlayer = true },
         onOpenPlaylists = { showPlaylists = true },
-        onOpenSettings = { showSettings = true },
+        onOpenSettings = { nav = NavDestination.SETTINGS },
         favourites = favourites.mapTo(HashSet()) { it.value },
         favouritesOnly = favouritesOnly,
         favouriteCount = favouriteCount,
@@ -566,5 +579,19 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         onSetGroupFavourite = session::onSetGroupFavourite,
         onSetRingtone = { track -> session.onSetRingtone(track) { context.startActivity(session.ringtonePermissionIntent()) } },
         notice = notice,
-    )
+                )
+            }
+        }
+        VenxBottomNav(
+            selected = nav,
+            onSelect = { chosen ->
+                // The favourites filter follows the destination rather than being a separate
+                // switch that can disagree with it: choosing Favourites narrows the list, leaving
+                // it widens the list again.
+                if (chosen == NavDestination.FAVOURITES && !favouritesOnly) session.onToggleFavouritesFilter()
+                if (chosen == NavDestination.LIBRARY && favouritesOnly) session.onToggleFavouritesFilter()
+                nav = chosen
+            },
+        )
+    }
 }
