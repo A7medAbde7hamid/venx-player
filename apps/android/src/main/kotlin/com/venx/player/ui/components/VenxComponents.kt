@@ -395,7 +395,17 @@ fun TrackRow(
     }
 }
 
-/** PlayerBar: collapsed on every screen that carries it. */
+/**
+ * PlayerBar: the bar that floats above the tab strip on every screen that carries it.
+ *
+ * 0.2.281's own bar, from app.css and familiar.css: .playerbar is 12px in from each side, 58 tall,
+ * radius 14, a glass surface with a 1px line, and its progress is a 2px rule inside the bar that
+ * starts where the cover ends rather than running under the whole width. The cover is 42 with a
+ * 9 corner and a 1px inset ring; the title is 13.5 and the artist 11.5.
+ *
+ * It floats rather than sitting flush because that is what the reference does: a bar that spans
+ * the screen edge to edge reads as part of the phone's chrome, and the old app's does not.
+ */
 @Composable
 fun PlayerBar(
     track: Track,
@@ -407,54 +417,79 @@ fun PlayerBar(
 ) {
     val c = Venx.colors
     val t = Venx.type
-    Column(Modifier.fillMaxWidth().background(c.surface)) {
-        Hairline()
-        Box(Modifier.fillMaxWidth().height(2.dp).background(c.surface3)) {
-            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(c.accent))
-        }
-        Row(
+    val shape = RoundedCornerShape(14.dp)
+    Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 6.dp)) {
+        Column(
             Modifier
                 .fillMaxWidth()
-                .height(72.dp)
-                // The bar opens the player, and says so: a control whose whole surface is a tap
-                // needs a name for a screen reader, and a name is also what lets a test reach the
-                // bar itself instead of guessing which of the screen's copies of a title it wants.
-                .semantics { contentDescription = "Open the player" }
-                .clickable(onClick = onOpen)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .clip(shape)
+                .background(c.surface.copy(alpha = 0.94f))
+                .border(1.dp, c.line, shape),
         ) {
-            Artwork(track = track, size = 44.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    track.title,
-                    style = t.bodyStrong,
-                    color = c.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    track.artist ?: "Unknown artist",
-                    style = t.caption,
-                    color = c.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            IconButton(onClick = onPlayPause, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (playing) "Pause" else "Play",
-                    tint = c.text,
-                    modifier = Modifier.size(26.dp),
-                )
-            }
-            IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.SkipNext, "Next", tint = c.text, modifier = Modifier.size(26.dp))
+            Box(Modifier.fillMaxWidth().height(58.dp)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(58.dp)
+                        // The bar opens the player, and says so: a control whose whole surface is
+                        // a tap needs a name for a screen reader, and a name is also what lets a
+                        // test reach the bar itself instead of guessing which of the screen's
+                        // copies of a title it wants.
+                        .semantics { contentDescription = "Open the player" }
+                        .clickable(onClick = onOpen)
+                        .padding(start = 7.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Artwork(track = track, size = 42.dp, corner = 9.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            track.title,
+                            style = t.bodyStrong.copy(fontSize = 13.5.sp, lineHeight = 17.sp),
+                            color = c.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            track.artist ?: "Unknown artist",
+                            style = t.caption.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                            color = c.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(onClick = onPlayPause, modifier = Modifier.size(44.dp)) {
+                        Icon(
+                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (playing) "Pause" else "Play",
+                            tint = c.text,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Rounded.SkipNext, "Next", tint = c.text, modifier = Modifier.size(24.dp))
+                    }
+                }
+                // .pb-progress: from the cover's right edge to the bar's right edge, 2px, and the
+                // accent fills it. Not across the whole width, because the cover is not part of
+                // the song's length.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(start = 59.dp)
+                        .height(2.dp)
+                        .background(Color.White.copy(alpha = 0.10f)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(progress.coerceIn(0f, 1f))
+                            .height(2.dp)
+                            .background(c.accent),
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(8.dp))
     }
 }
 
