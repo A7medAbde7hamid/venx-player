@@ -25,6 +25,12 @@
 #   0  the break was applied and every failing test is one that asserts on the generation
 set -u
 
+# Everything this script says goes into mutation.log as well as into the step's own output, and
+# the step's output cannot be read from outside a failed run. The verdict lines - which tests
+# failed, and whether they are the ones this mutation explains - are the whole result, and they
+# used to exist only in a log nobody could open. The file is published to the ci-mutation branch.
+exec > >(tee -a mutation.log) 2>&1
+
 ADAPTER="apps/android/src/main/kotlin/com/venx/player/android/Media3AudioEngine.kt"
 ORIGINAL="this.generation = generation"
 MUTANT="this.generation = 0L"
@@ -44,7 +50,8 @@ if ! grep -q "${MUTANT}" "${ADAPTER}"; then
 fi
 grep -n "${MUTANT}" "${ADAPTER}"
 
-./gradlew --no-daemon :apps:android:connectedDebugAndroidTest > mutation.log 2>&1
+# Its output is already going into mutation.log through the tee above.
+./gradlew --no-daemon :apps:android:connectedDebugAndroidTest
 status=$?
 
 # The failure text goes to stdout as well as to the log. Sealing the one piece of

@@ -193,6 +193,28 @@ jobs:
           name: adapter-mutation-log
           if-no-files-found: ignore
           path: mutation.log
+      # The mutation log leaves CI through its own branch, for the same reason the frames do:
+      # an artifact cannot be opened from a chat, and the verdict lines in this log are the
+      # whole result of the job. A separate branch, not ci-screenshots, so two jobs never
+      # force-push over each other.
+      - name: Publish the mutation log to ci-mutation
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          if [ ! -f mutation.log ]; then echo "no mutation.log in this run; nothing published"; exit 0; fi
+          rm -rf /tmp/mutpub && mkdir -p /tmp/mutpub
+          cp mutation.log /tmp/mutpub/
+          printf '%s\n' "${GITHUB_SHA}" > /tmp/mutpub/BUILD_SHA
+          cd /tmp/mutpub
+          git init -q -b ci-mutation
+          git config user.name "VENX Build Agent"
+          git config user.email "agent@venx.local"
+          git add -A
+          git commit -qm "mutation log from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-mutation
+          echo "published mutation.log at ${GITHUB_SHA}"
 
   # A debug APK that names the commit it was built from, uploaded rather than built by hand.
   # Debug builds already read the short SHA into the version name, so the artifact name and

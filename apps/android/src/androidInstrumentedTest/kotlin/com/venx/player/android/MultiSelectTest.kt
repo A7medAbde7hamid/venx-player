@@ -58,8 +58,11 @@ class MultiSelectTest {
         }
         compose.waitForIdle()
 
-        val rows = app.graph.rows().take(3)
-        assertTrue("the library has at least three rows", rows.size == 3)
+        // Rows that are not already flagged. This class shares a process with the rest of the
+        // suite in the adapter-mutation job, so a row some earlier class favourited would make
+        // the "not picked" half of this test prove nothing at all.
+        val rows = app.graph.rows().filterNot { app.graph.favourites.isFavourite(it.id) }.take(3)
+        assertEquals("three rows that are not already favourite", 3, rows.size)
         val before = (session.queue.value as? com.venx.player.ui.state.QueueUiState.Rows)?.rows?.size ?: 0
 
         session.startSelection(ui(rows[0]))
@@ -117,9 +120,11 @@ class MultiSelectTest {
                 )
             }
         }
-        compose.waitForIdle()
-        Thread.sleep(600)
-
+        // Waited for rather than slept through: the bar appears with the first tick, and a fixed
+        // sleep is a test that passes on an idle machine and fails on a loaded one.
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("2 selected").fetchSemanticsNodes().isNotEmpty()
+        }
         // The count is the promise the bulk action keeps: two ticked rows, and a bar that says so.
         compose.onNodeWithText("2 selected").assertIsDisplayed()
         // Two of the four rows are picked, so the ticks are counted rather than found: a single
