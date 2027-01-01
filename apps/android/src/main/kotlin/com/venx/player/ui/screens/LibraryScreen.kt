@@ -40,6 +40,7 @@ import com.venx.player.ui.components.SearchField
 import com.venx.player.ui.components.glass
 import com.venx.player.ui.components.SkeletonRow
 import com.venx.player.ui.components.TrackRow
+import com.venx.player.ui.components.EnterOnChange
 import com.venx.player.ui.components.VenxUndoBar
 import com.venx.player.ui.formatTotal
 import androidx.compose.foundation.clickable
@@ -352,10 +353,14 @@ fun LibraryScreen(
                         }
                     }
                 } else if (tab != LibraryTab.SONGS) {
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                    // The view transition from 0.2.281: the list arrives rather than replacing
+                    // its predecessor. Keyed by the tab, so switching tabs is what re-runs it.
+                    EnterOnChange(tab, Modifier.weight(1f).fillMaxWidth(), reduceMotion) {
+                    LazyColumn(Modifier.fillMaxSize()) {
                         items(groups, key = { it.key }) { group ->
                             GroupRowItem(group = group, onClick = { openGroup = group })
                         }
+                    }
                     }
                 } else {
                     val listState = rememberLazyListState()
@@ -365,7 +370,8 @@ fun LibraryScreen(
                     // letters were positioned against the viewport, so on a short list they landed
                     // on the rows' text and on a long one they sat on the durations. Beside the
                     // list it can only ever be beside the rows, whatever the list is doing.
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                    EnterOnChange(tab, Modifier.weight(1f).fillMaxWidth(), reduceMotion) {
+                    Row(Modifier.fillMaxSize()) {
                     LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxHeight()) {
                         items(state.tracks, key = { it.id.value }) { track ->
                             TrackRow(
@@ -431,6 +437,7 @@ fun LibraryScreen(
                             }
                         },
                     )
+                    }
                     }
                 }
                 if (playerBar != null) {
