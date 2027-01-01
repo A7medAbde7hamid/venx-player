@@ -261,12 +261,15 @@ fun LibraryScreen(
                     }
                 }
                 if (tab == LibraryTab.SONGS) {
-                    SearchField(value = state.query, onValueChange = onQueryChange)
+                    // Favourites first, above the search field: it is a way of narrowing the
+                    // list that a person reaches for before they start typing, and it was under
+                    // the field, where it read as a footnote to the search.
                     FavouritesChip(
                         count = favouriteCount,
                         selected = favouritesOnly,
                         onClick = onToggleFavourites,
                     )
+                    SearchField(value = state.query, onValueChange = onQueryChange)
                 }
                 if (selection.isNotEmpty()) {
                     // The bar replaces the tabs while a selection is open: the list is what the
