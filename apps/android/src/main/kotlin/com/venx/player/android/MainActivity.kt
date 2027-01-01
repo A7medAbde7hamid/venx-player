@@ -18,7 +18,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -121,8 +120,11 @@ class MainActivity : ComponentActivity() {
                 ThemeChoice.INK -> VenxThemeMode.Ink
                 ThemeChoice.PORCELAIN -> VenxThemeMode.Porcelain
                 ThemeChoice.AMOLED -> VenxThemeMode.Amoled
-                ThemeChoice.SYSTEM ->
-                    if (isSystemInDarkTheme()) VenxThemeMode.Ink else VenxThemeMode.Porcelain
+                // The phone's own light or dark setting does not choose the palette. The app
+                // has one look, and a phone in light mode was handing back the gold theme that
+                // was rejected by name. An explicit Porcelain or Amoled choice in Settings still
+                // works; what is gone is the system setting deciding it.
+                ThemeChoice.SYSTEM -> VenxThemeMode.Ink
             }
             // The accent follows the cover of what is playing, when that is what the person
             // asked for. Null is the ordinary case: the palette's own accent, and no cover read.
