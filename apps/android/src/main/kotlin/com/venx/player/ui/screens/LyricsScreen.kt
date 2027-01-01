@@ -2,6 +2,7 @@ package com.venx.player.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
@@ -80,16 +81,20 @@ private fun LyricsTimingBar(
 ) {
     val c = Venx.colors
     Row(
+        // Centred, as one group: the controls were pushed to the right edge by a label that took
+        // the rest of the row, which read as a stray minus and plus in the corner rather than as
+        // one thing a person can adjust.
         Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 16.dp, bottom = 8.dp),
+            .padding(horizontal = 24.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "Timing",
             style = Venx.type.caption,
             color = c.textMuted,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.padding(end = 12.dp),
         )
         TimingStep(label = "\u2212", description = "Show the lyrics earlier", enabled = offsetMs > -MAX_LYRICS_OFFSET_MS) {
             onNudge(-LYRICS_OFFSET_STEP_MS)
@@ -284,15 +289,31 @@ fun LyricsScreen(
             }
 
             is LyricsUiState.Lines -> {
-                ScreenHeader(
-                    title = "Lyrics",
-                    subtitle = state.title,
-                    trailing = {
-                        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close lyrics", tint = c.textMuted)
-                        }
-                    },
-                )
+                // The row says which song these are the words of. It said "Lyrics" - a label
+                // for the screen the person had already opened - above the one fact worth
+                // having there, so the song's name was the smaller line and the row had no
+                // purpose a person could name.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 8.dp, top = 10.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = state.title,
+                            style = t.title,
+                            color = c.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text("Lyrics", style = t.micro, color = c.textFaint)
+                    }
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close lyrics", tint = c.textMuted)
+                    }
+                }
                 // The person's own adjustment, applied to when a line becomes current: a
                 // positive offset shows the words later, which is what someone reaches for when
                 // the lyrics run ahead of the singing. The file's own [offset:] tag is already
@@ -330,7 +351,10 @@ fun LyricsScreen(
                                 isCurrent -> c.accent
                                 else -> c.textMuted
                             },
-                            textAlign = TextAlign.Start,
+                            // Centred: a lyric is a line of a song, not a paragraph of text,
+                            // and a ragged right edge down the middle of the screen is what he
+                            // called wrong about this page.
+                            textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(
