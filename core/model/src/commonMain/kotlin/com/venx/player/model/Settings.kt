@@ -33,7 +33,7 @@ data class AppSettings(
      * song - and it is a choice rather than the only behaviour, because a cover's colour is not
      * always a good one to put text on.
      */
-    val accent: AccentChoice = AccentChoice.THEME,
+    val accent: AccentChoice = AccentChoice.ARTWORK,
 )
 
 /**
