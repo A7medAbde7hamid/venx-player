@@ -359,19 +359,20 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     // of the app instead of back to the screen they came from. The order below is the order the
     // screens are stacked in this function, top first, so one press closes one screen and a
     // person walking in three deep walks out three presses.
-    val anyScreenOpen = showLyrics || showListening || showDuplicates || showSettings ||
-        showPlaylists || showQueue || showPlayer
+    val anyScreenOpen = showLyrics || showListening || showDuplicates ||
+        showPlaylists || showQueue || showPlayer || nav != NavDestination.LIBRARY
     BackHandler(enabled = anyScreenOpen) {
         when {
             showLyrics -> showLyrics = false
             showListening -> showListening = false
             showDuplicates -> showDuplicates = false
-            showSettings -> showSettings = false
             // Inside a playlist the first press returns to the list of them, the second to the
             // library: the same two steps its own arrow takes.
             showPlaylists -> if (playlists is PlaylistUiState.Open) session.onClosePlaylist() else showPlaylists = false
             showQueue -> showQueue = false
             showPlayer -> showPlayer = false
+            // The last press inside the shell returns to the library before it leaves the app.
+            nav != NavDestination.LIBRARY -> nav = NavDestination.LIBRARY
         }
     }
 
