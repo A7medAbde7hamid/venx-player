@@ -4,7 +4,7 @@
 
 **How to read the two evidence columns.** *Old app* is `docs/STATUS.md`, the browser build: what was implemented and tried in a browser. Almost none of it was ever verified on a phone, and the file says so in its own title. *Rebuild today* is the code on `main` at `b37803e`, which I read rather than remembered: the screens, the state types, the schema, and the wiring in `AppGraph`. Nothing in either column has been seen working on a phone yet. That is the device pass, and it is the gate on every row marked *in*.
 
-**The count.** 56 items. **45 in**, **11 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
+**The count.** 56 items. **46 in**, **10 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
 
 ---
 
@@ -89,7 +89,7 @@
 | Item | Old app | Rebuild today | Verdict | Note |
 |---|---|---|---|---|
 | Backup and restore | yes | in | **in** | one file, written where the person chooses through the system's save dialog: favourites, playlists and their order, play counts, album colours and the settings. A row is written down as what a person recognises it by - where it lives, title, artist, length - not this phone's media id, because the point of a backup is the next phone. A restore is planned and shown before it writes, and it only adds: a playlist whose name is already here is left alone, a count only moves up, an entry whose file is gone keeps its label. Frame 50 |
-| Import the old app's backup file | not applicable | no | **planned, narrowed 30 December** | playlists and favourites only, not the whole old format, and only after the new app's own playlists exist |
+| Import the old app's backup file | not applicable | in, playlists and favourites | **in** | the file the old app wrote, `{app:"venx", version:1, tracks, playlists}`, read by a small strict JSON reader in the data module because this project has no JSON library. Only favourites and playlists are taken, in the order they were made; keys are matched by path and then by file name, an entry whose file is gone keeps its name, and a playlist whose name is already here is left alone rather than merged. Settings, play counts, months and covers stay where they are. |
 | Storage that cannot be half-written | yes, by checksum | in, by transaction | **in** | replaced, not rebuilt |
 
 ## 7. Catalogue

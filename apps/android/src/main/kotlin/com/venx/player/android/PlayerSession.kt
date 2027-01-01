@@ -1,6 +1,7 @@
 package com.venx.player.android
 
 import com.venx.player.data.M3uImport
+import com.venx.player.data.OldBackupImport
 import com.venx.player.data.Restore
 import com.venx.player.data.RestorePlan
 import com.venx.player.model.AccentChoice
@@ -1212,6 +1213,53 @@ class PlayerSession(
      * with a label and no track, the same way a playlist entry whose file went is kept, because
      * an import that quietly drops half a list is worse than one that says what it could not find.
      */
+    /**
+     * The old app's own backup file, read for the two things the parity row promises: favourites
+     * and playlists, in the order they were made.
+     *
+     * Nothing else in the file is taken. Settings, play counts, months and covers stay where they
+     * are, because a narrower import is one a person can check against what they remember, and a
+     * file that is not a version-1 VENX backup is refused rather than guessed at.
+     */
+    fun importOldBackup(fileName: String, text: String?) {
+        if (text == null) {
+            noticeFlow.value = "That file could not be read."
+            return
+        }
+        val backup = OldBackupImport.read(text)
+        if (backup == null) {
+            noticeFlow.value = "That is not a backup this app can read."
+            return
+        }
+        scope.launch {
+            val plan = withContext(Dispatchers.Default) { OldBackupImport.plan(backup, graph.rows()) }
+            if (plan.isEmpty) {
+                noticeFlow.value = "That backup names no song this phone has."
+                return@launch
+            }
+            if (plan.favourites.isNotEmpty()) {
+                graph.favourites.setAll(plan.favourites, true)
+                favouritesVersion.value++
+            }
+            val existing = graph.playlists.all().map { it.name }.toSet()
+            var created = 0
+            for (playlist in plan.playlists) {
+                // A playlist whose name is already here is left alone: merging two playlists
+                // with one name would make a third that nobody made.
+                if (playlist.name in existing) continue
+                val at = System.currentTimeMillis()
+                if (graph.playlists.import(playlist.name, playlist.entries, at, at) != null) created++
+            }
+            if (created > 0) playlistVersion.value++
+            noticeFlow.value = buildString {
+                append("Imported ${plan.favourites.size} favourites and $created playlists.")
+                if (plan.missingEntries > 0) {
+                    append(" ${plan.missingEntries} entries had no file on this phone and kept their names.")
+                }
+            }
+        }
+    }
+
     fun importPlaylist(fileName: String, text: String?) {
         if (text == null) {
             noticeFlow.value = "That file could not be read."

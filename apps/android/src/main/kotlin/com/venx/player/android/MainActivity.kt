@@ -216,6 +216,23 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     // way. Both are the person's own file, which is why neither goes through a server.
     val scope = rememberCoroutineScope()
 
+    // The old app's backup file: JSON, read through the system's picker like the playlist.
+    val oldBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                }
+                val name = runCatching { uri.lastPathSegment }.getOrNull() ?: "backup.json"
+                session.importOldBackup(name, text)
+            }
+        }
+    }
+
     // A .m3u playlist, read through the system's own picker. Any type is offered because a
     // playlist has no reliable MIME type on Android: some file managers say audio/x-mpegurl,
     // some say text/plain, and some say nothing at all. The extension is checked after the
@@ -428,6 +445,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             onCancelRestore = { restorePlan = null },
             dataMessage = dataMessage,
             onOpenDuplicates = { showDuplicates = true },
+            onImportOldBackup = { oldBackupLauncher.launch(arrayOf("*/*")) },
             onBack = { showSettings = false },
         )
         return

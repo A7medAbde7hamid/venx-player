@@ -78,6 +78,7 @@ fun SettingsScreen(
     onSeekStyle: (SeekStyle) -> Unit = {},
     onOpenListening: () -> Unit = {},
     onOpenDuplicates: () -> Unit = {},
+    onImportOldBackup: () -> Unit = {},
     onBackup: () -> Unit = {},
     onPickRestore: () -> Unit = {},
     /** The line a restore would print, when a backup has been read and not yet applied. */
@@ -104,6 +105,7 @@ fun SettingsScreen(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Section("Library")
             ChoiceRow(label = "Duplicates", selected = false, onClick = onOpenDuplicates)
+            ChoiceRow(label = "Import the old app's backup", selected = false, onClick = onImportOldBackup)
             Section(stringResource(R.string.settings_appearance))
             ChoiceRow(
                 label = stringResource(R.string.settings_theme_system),
