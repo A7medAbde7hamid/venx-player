@@ -157,7 +157,13 @@ class MultiSelectTest {
         // player bar from an earlier test takes the space the fourth row needs - so the two rows
         // that must NOT be ticked are counted after scrolling to where they can both be seen.
         // Counting them at the top was an assertion about this emulator's height.
-        val list = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Alpha")))
+        // The list is found by its scroll action alone. It used to be found by "has a row called
+        // Alpha in it", which stopped being true the moment the rows grew to 76: scrolling to
+        // Delta takes Alpha out of the composed window, so the matcher that identifies the list
+        // no longer matched the list, and the scroll failed with "the node is no longer in the
+        // tree" - a failure about the matcher, not about the screen. There is one scrollable in
+        // this screen, and it is the list.
+        val list = compose.onAllNodes(hasScrollAction())[0]
         list.performScrollToNode(hasText("Delta"))
         compose.onAllNodesWithContentDescription("Not selected").assertCountEquals(2)
         list.performScrollToNode(hasText("Alpha"))
