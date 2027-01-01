@@ -3,6 +3,11 @@ package com.venx.player.ui.components
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
@@ -392,6 +397,40 @@ fun TrackRow(
             }
         }
         Hairline()
+    }
+}
+
+/**
+ * The reference's view transition: the content fades in from nine pixels below, over 280ms.
+ *
+ * 0.2.281 has exactly this on every view change - `@keyframes viewIn{from{opacity:0;transform:
+ * translateY(9px)}to{opacity:1;transform:none}}`, at .42s, cut to .28s by familiar.css - and the
+ * owner asked for the transitions in the same sentence as the layout. It is what makes a tab
+ * change read as arriving somewhere rather than as the list being replaced.
+ *
+ * [key] is what the change is: a new value re-runs the animation. Reduce motion turns it off
+ * entirely, which the settings screen already offers.
+ */
+@Composable
+fun EnterOnChange(
+    key: Any,
+    modifier: Modifier = Modifier,
+    reduceMotion: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val progress = remember(key) { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(key) {
+        if (!reduceMotion) {
+            progress.animateTo(1f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
+        }
+    }
+    Box(
+        modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * 9.dp.toPx()
+        },
+    ) {
+        content()
     }
 }
 
