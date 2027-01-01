@@ -1,6 +1,8 @@
 package com.venx.player.android
 
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -58,7 +60,7 @@ class MultiSelectTest {
 
         val rows = app.graph.rows().take(3)
         assertTrue("the library has at least three rows", rows.size == 3)
-        val before = session.queue.value
+        val before = (session.queue.value as? com.venx.player.ui.state.QueueUiState.Rows)?.rows?.size ?: 0
 
         session.startSelection(ui(rows[0]))
         session.toggleSelection(ui(rows[1]))
@@ -66,11 +68,13 @@ class MultiSelectTest {
         assertEquals("three rows picked", 3, session.selected.value.size)
 
         session.onBulkAddToQueue()
-        compose.waitUntil(timeoutMillis = 10_000) { session.queue.value != before }
-        assertTrue(
-            "the selection is cleared when the action lands",
-            session.selected.value.isEmpty(),
-        )
+        compose.waitUntil(timeoutMillis = 10_000) {
+            val now = (session.queue.value as? com.venx.player.ui.state.QueueUiState.Rows)?.rows?.size ?: 0
+            now == before + 3
+        }
+        // The selection is cleared by the same coroutine that queues the rows, so it is waited for
+        // rather than asserted straight after the queue changes: those are two moments, not one.
+        compose.waitUntil(timeoutMillis = 10_000) { session.selected.value.isEmpty() }
 
         // And the flag, in one write, for the whole selection.
         session.startSelection(ui(rows[0]))
@@ -118,8 +122,10 @@ class MultiSelectTest {
 
         // The count is the promise the bulk action keeps: two ticked rows, and a bar that says so.
         compose.onNodeWithText("2 selected").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Selected").assertExists()
-        compose.onNodeWithContentDescription("Not selected").assertExists()
+        // Two of the four rows are picked, so the ticks are counted rather than found: a single
+        // node lookup would fail on two, and passing with one would be the bug this test is for.
+        compose.onAllNodesWithContentDescription("Selected").assertCountEquals(2)
+        compose.onAllNodesWithContentDescription("Not selected").assertCountEquals(2)
         compose.onNodeWithText("Play next").assertIsDisplayed()
         compose.onNodeWithText("Add to queue").assertIsDisplayed()
         compose.onNodeWithText("Favourite").assertIsDisplayed()
