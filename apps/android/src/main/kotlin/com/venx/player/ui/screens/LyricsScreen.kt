@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.venx.player.ui.components.EmptyState
 import com.venx.player.ui.components.ScreenHeader
+import com.venx.player.ui.components.glass
 import com.venx.player.lyrics.fetch.MAX_LYRICS_OFFSET_MS
 import com.venx.player.lyrics.fetch.LYRICS_OFFSET_STEP_MS
 import com.venx.player.lyrics.currentLineIndex
@@ -81,12 +83,13 @@ private fun LyricsTimingBar(
 ) {
     val c = Venx.colors
     Row(
-        // Centred, as one group: the controls were pushed to the right edge by a label that took
-        // the rest of the row, which read as a stray minus and plus in the corner rather than as
-        // one thing a person can adjust.
+        // A pill at the bottom of the words, the way the old app has it: the timing control is
+        // something a person reaches for while reading, so it floats over the end of the list
+        // rather than sitting in a row at the top of the screen where the reading starts.
         Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 4.dp),
+            .padding(horizontal = 24.dp)
+            .glass(RoundedCornerShape(50), strength = 0.22f, opacity = 0.72f)
+            .padding(horizontal = 14.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -318,13 +321,7 @@ fun LyricsScreen(
                 // positive offset shows the words later, which is what someone reaches for when
                 // the lyrics run ahead of the singing. The file's own [offset:] tag is already
                 // inside the timings; this sits on top of it.
-                if (state.synced) {
-                    LyricsTimingBar(
-                        offsetMs = offsetMs,
-                        onNudge = onNudgeTiming,
-                        onReset = onResetTiming,
-                    )
-                }
+
                 val current = remember(state.lines, state.starts, positionMs, offsetMs) {
                     currentLineIndex(state.starts, positionMs - offsetMs)
                 }
@@ -368,6 +365,17 @@ fun LyricsScreen(
                         )
                     }
                     item { Spacer(Modifier.height(48.dp)) }
+                }
+                if (state.synced) {
+                    // Centred under the words and above the bottom edge: the pill belongs to the
+                    // reading, so it sits at the end of it.
+                    Box(Modifier.fillMaxWidth().padding(bottom = 18.dp), contentAlignment = Alignment.Center) {
+                        LyricsTimingBar(
+                            offsetMs = offsetMs,
+                            onNudge = onNudgeTiming,
+                            onReset = onResetTiming,
+                        )
+                    }
                 }
             }
         }

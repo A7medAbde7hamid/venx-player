@@ -555,8 +555,8 @@ private fun NavDestination.icon(): ImageVector = when (this) {
 @Composable
 fun Modifier.glass(
     shape: Shape = RoundedCornerShape(VenxRadius.md),
-    strength: Float = 0.16f,
-    opacity: Float = 0.66f,
+    strength: Float = 0.24f,
+    opacity: Float = 0.58f,
 ): Modifier {
     val c = Venx.colors
     val tint = c.accent

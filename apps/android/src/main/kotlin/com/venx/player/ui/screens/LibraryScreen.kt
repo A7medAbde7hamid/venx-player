@@ -151,9 +151,10 @@ fun LibraryScreen(
     Column(
         Modifier
             .fillMaxSize()
-            // The same wash the player takes, at a third of the strength: the library is a list
-            // to read, and the colour is there to say which song is playing, not to be read.
-            .background(Brush.verticalGradient(artworkWash(c.accent, c.bg, strength = 0.34f))),
+            // The same wash the player takes, at just over half strength: the list still has to
+            // be read, but the tint is the thing he asked for and at a third of the strength it
+            // was only visible in the accents, not on the screen.
+            .background(Brush.verticalGradient(artworkWash(c.accent, c.bg, strength = 0.55f))),
     ) {
         when (state) {
             is LibraryUiState.Scanning -> {
@@ -519,10 +520,13 @@ private fun LibraryTabs(
                         color = if (on) c.text else c.textMuted,
                         modifier = Modifier.padding(top = 12.dp, bottom = 11.dp),
                     )
+                    // Three points tall rather than two, and it runs the width of its tab: at two
+                    // it read as a dark hairline at arm's length even when the accent under it was
+                    // the sleeve's own gold. An accent that cannot be seen is not carrying anything.
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(2.dp)
+                            .height(3.dp)
                             .background(if (on) c.accent else Color.Transparent),
                     )
                 }
