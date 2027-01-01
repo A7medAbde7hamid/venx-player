@@ -34,3 +34,4 @@ com.venx.player.android.GenreFrameTest
 com.venx.player.android.BackupRestoreTest
 com.venx.player.android.MultiSelectTest
 !com.venx.player.android.LibraryScanDeniedTest
+com.venx.player.android.HeadsetControlsTest
