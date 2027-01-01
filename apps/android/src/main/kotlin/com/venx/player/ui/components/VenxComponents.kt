@@ -73,6 +73,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.clip
@@ -475,6 +483,123 @@ fun EnterOnChange(
  * It floats rather than sitting flush because that is what the reference does: a bar that spans
  * the screen edge to edge reads as part of the phone's chrome, and the old app's does not.
  */
+
+/**
+ * The transport glyphs, drawn rather than borrowed.
+ *
+ * The Material set is angular: pointed arrowheads, square bar ends, straight diagonals on the
+ * shuffle. His reference is round throughout - flowing curved arrows with round caps, a looped
+ * repeat with rounded corners, triangles with rounded points beside a rounded bar, and pause bars
+ * with fully rounded ends. Drawn here so the caps, joins and points are ours to round, at the
+ * reference's lighter weight.
+ */
+enum class TransportGlyph { Shuffle, Previous, Play, Pause, Next, Repeat, RepeatOne }
+
+@Composable
+fun TransportIcon(glyph: TransportGlyph, tint: Color, size: Dp = 24.dp) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = w * 0.075f
+        val cap = StrokeCap.Round
+        val join = StrokeJoin.Round
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(
+            color = tint,
+            start = Offset(x1 * w, y1 * h),
+            end = Offset(x2 * w, y2 * h),
+            strokeWidth = stroke,
+            cap = cap,
+        )
+        when (glyph) {
+            TransportGlyph.Shuffle -> {
+                // Two flowing arrows crossing: a curve up and a curve down, each with a round
+                // arrowhead, rather than the two straight diagonals Material draws.
+                val up = Path().apply {
+                    moveTo(0.16f * w, 0.72f * h)
+                    cubicTo(0.34f * w, 0.72f * h, 0.40f * w, 0.30f * h, 0.60f * w, 0.30f * h)
+                    lineTo(0.80f * w, 0.30f * h)
+                }
+                val down = Path().apply {
+                    moveTo(0.16f * w, 0.30f * h)
+                    cubicTo(0.34f * w, 0.30f * h, 0.40f * w, 0.72f * h, 0.60f * w, 0.72f * h)
+                    lineTo(0.80f * w, 0.72f * h)
+                }
+                for (path in listOf(up, down)) {
+                    drawPath(path, tint, style = Stroke(width = stroke, cap = cap, join = join))
+                }
+                for (y in listOf(0.30f, 0.72f)) {
+                    val head = Path().apply {
+                        moveTo(0.70f * w, (y - 0.13f) * h)
+                        lineTo(0.84f * w, y * h)
+                        lineTo(0.70f * w, (y + 0.13f) * h)
+                    }
+                    drawPath(head, tint, style = Stroke(width = stroke, cap = cap, join = join))
+                }
+            }
+            TransportGlyph.Previous, TransportGlyph.Next -> {
+                val mirror = glyph == TransportGlyph.Next
+                val barX = if (mirror) 0.80f else 0.20f
+                val tipX = if (mirror) 0.74f else 0.26f
+                val backX = if (mirror) 0.30f else 0.70f
+                line(barX, 0.26f, barX, 0.74f)
+                val triangle = Path().apply {
+                    moveTo(backX * w, 0.24f * h)
+                    lineTo(tipX * w, 0.50f * h)
+                    lineTo(backX * w, 0.76f * h)
+                    close()
+                }
+                drawPath(triangle, tint, style = Stroke(width = stroke * 1.5f, cap = cap, join = join))
+            }
+            TransportGlyph.Play -> {
+                val triangle = Path().apply {
+                    moveTo(0.32f * w, 0.22f * h)
+                    lineTo(0.78f * w, 0.50f * h)
+                    lineTo(0.32f * w, 0.78f * h)
+                    close()
+                }
+                drawPath(triangle, tint, style = Stroke(width = stroke * 1.5f, cap = cap, join = join))
+            }
+            TransportGlyph.Pause -> {
+                val barW = w * 0.13f
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(0.30f * w, 0.22f * h),
+                    size = Size(barW, 0.56f * h),
+                    cornerRadius = CornerRadius(barW / 2f),
+                )
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(0.57f * w, 0.22f * h),
+                    size = Size(barW, 0.56f * h),
+                    cornerRadius = CornerRadius(barW / 2f),
+                )
+            }
+            TransportGlyph.Repeat, TransportGlyph.RepeatOne -> {
+                val loop = Path().apply {
+                    moveTo(0.30f * w, 0.30f * h)
+                    lineTo(0.70f * w, 0.30f * h)
+                    cubicTo(0.84f * w, 0.30f * h, 0.84f * w, 0.50f * h, 0.70f * w, 0.50f * h)
+                    lineTo(0.30f * w, 0.50f * h)
+                    cubicTo(0.16f * w, 0.50f * h, 0.16f * w, 0.70f * h, 0.30f * w, 0.70f * h)
+                    lineTo(0.70f * w, 0.70f * h)
+                }
+                drawPath(loop, tint, style = Stroke(width = stroke, cap = cap, join = join))
+                val head = Path().apply {
+                    moveTo(0.62f * w, 0.20f * h)
+                    lineTo(0.78f * w, 0.30f * h)
+                    lineTo(0.62f * w, 0.40f * h)
+                }
+                drawPath(head, tint, style = Stroke(width = stroke, cap = cap, join = join))
+                if (glyph == TransportGlyph.RepeatOne) {
+                    // A small rounded 1 in the middle of the loop.
+                    line(0.48f * w, 0.36f * h, 0.52f * w, 0.32f * h)
+                    line(0.52f * w, 0.32f * h, 0.52f * w, 0.44f * h)
+                }
+            }
+        }
+    }
+}
+
 /** The four places the app has, as the old app's bottom bar has them. */
 enum class NavDestination { LIBRARY, SEARCH, FAVOURITES, SETTINGS }
 
@@ -635,12 +760,15 @@ fun PlayerBar(
                         )
                     }
                     IconButton(onClick = onPlayPause, modifier = Modifier.size(44.dp)) {
-                        Icon(
-                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (playing) "Pause" else "Play",
-                            tint = c.text,
-                            modifier = Modifier.size(24.dp),
-                        )
+                        // The same drawn glyph as the player's, so the one state change reads the
+                        // same wherever it is toggled.
+                        Box(Modifier.semantics { contentDescription = if (playing) "Pause" else "Play" }) {
+                            TransportIcon(
+                                glyph = if (playing) TransportGlyph.Pause else TransportGlyph.Play,
+                                tint = c.text,
+                                size = 22.dp,
+                            )
+                        }
                     }
                     IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) {
                         Icon(Icons.Rounded.SkipNext, "Next", tint = c.text, modifier = Modifier.size(24.dp))
@@ -765,16 +893,21 @@ fun TransportControls(
     ) {
         if (onShuffle != null) {
             IconButton(onClick = onShuffle, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.Rounded.Shuffle,
-                    contentDescription = if (shuffle) "Shuffle on" else "Shuffle off",
-                    tint = if (shuffle) c.accent else c.textMuted,
-                    modifier = Modifier.size(22.dp),
-                )
+                Box(Modifier.semantics {
+                    contentDescription = if (shuffle) "Shuffle on" else "Shuffle off"
+                }) {
+                    TransportIcon(
+                        glyph = TransportGlyph.Shuffle,
+                        tint = if (shuffle) c.accent else c.textMuted,
+                        size = 23.dp,
+                    )
+                }
             }
         }
         IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
-            Icon(Icons.Rounded.SkipPrevious, "Previous", tint = c.text, modifier = Modifier.size(28.dp))
+            Box(Modifier.semantics { contentDescription = "Previous" }) {
+                TransportIcon(glyph = TransportGlyph.Previous, tint = c.text, size = 26.dp)
+            }
         }
         // A plain icon, the same weight as the four beside it: the reference's transport is
         // five white glyphs on the sleeve's wash, with no filled disc under the middle one. The
@@ -787,12 +920,13 @@ fun TransportControls(
                     .clickable(enabled = enabled, onClick = onPlayPause),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (playing) "Pause" else "Play",
-                    tint = if (enabled) c.text else c.textFaint,
-                    modifier = Modifier.size(38.dp),
-                )
+                Box(Modifier.semantics { contentDescription = if (playing) "Pause" else "Play" }) {
+                    TransportIcon(
+                        glyph = if (playing) TransportGlyph.Pause else TransportGlyph.Play,
+                        tint = if (enabled) c.text else c.textFaint,
+                        size = 30.dp,
+                    )
+                }
             }
         }
         if (ringProgress != null) {
@@ -805,22 +939,19 @@ fun TransportControls(
             button()
         }
         IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
-            Icon(Icons.Rounded.SkipNext, "Next", tint = c.text, modifier = Modifier.size(28.dp))
+            Box(Modifier.semantics { contentDescription = "Next" }) {
+                TransportIcon(glyph = TransportGlyph.Next, tint = c.text, size = 26.dp)
+            }
         }
         if (onRepeat != null) {
             IconButton(onClick = onRepeat, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    when (repeat) {
-                        com.venx.player.model.RepeatMode.ONE -> Icons.Rounded.RepeatOne
-                        else -> Icons.Rounded.Repeat
-                    },
-                    contentDescription = when (repeat) {
-                        com.venx.player.model.RepeatMode.OFF -> "Repeat off"
-                        com.venx.player.model.RepeatMode.ALL -> "Repeat all"
-                        com.venx.player.model.RepeatMode.ONE -> "Repeat one"
+                TransportIcon(
+                    glyph = when (repeat) {
+                        com.venx.player.model.RepeatMode.ONE -> TransportGlyph.RepeatOne
+                        else -> TransportGlyph.Repeat
                     },
                     tint = if (repeat == com.venx.player.model.RepeatMode.OFF) c.textMuted else c.accent,
-                    modifier = Modifier.size(22.dp),
+                    size = 23.dp,
                 )
             }
         }

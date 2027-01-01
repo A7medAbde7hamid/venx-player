@@ -33,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -170,6 +172,16 @@ fun PlayerScreen(
                 error != null -> minOf(npCover * 0.48f, maxHeight * 0.42f)
                 else -> minOf(npCover, maxHeight * 0.62f)
             }
+            // The sleeve grows into the space around it when the song is playing and gives it
+            // back when it pauses: 0.54 of the width paused against 0.68 playing, in the frames
+            // he sent, with the words below staying where they are. The extracted colour is held
+            // in the theme, so the wash does not recompute as the sleeve moves.
+            val sleeveScale by animateFloatAsState(
+                targetValue = if (state.playing) 1f else 0.79f,
+                animationSpec = tween(durationMillis = 250),
+                label = "sleeve",
+            )
+            val sleeve = cover * sleeveScale
             Column(
                 // At least the viewport tall, so the block centres; scrolls rather than clips
                 // if a future state needs more room than the screen has.
@@ -183,7 +195,7 @@ fun PlayerScreen(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Artwork(
                         track = state.track,
-                        size = cover,
+                        size = sleeve,
                         corner = 20.dp,
                     )
                 }
@@ -242,7 +254,7 @@ fun PlayerScreen(
                 // the five glyphs line up with the cover's edges, which is what makes the block
                 // read as one object instead of a row stretched across the phone.
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.width(cover)) {
+                Box(Modifier.width(sleeve)) {
                 TransportControls(
                     playing = state.playing,
                     enabled = error == null,
