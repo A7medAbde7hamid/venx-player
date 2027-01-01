@@ -128,10 +128,14 @@ fun PlayerScreen(
             // 0.2.281: width min(74vw, 320px) and a 10 corner. On a short viewport the cover
             // still gives way first, because the words and the transport matter more than it does.
             val npCover = minOf(maxWidth * VenxSize.npCoverFraction, VenxSize.npCoverMax)
+            // The give-way factor is measured against the height, not multiplied into the
+            // cover: a fixed 0.62 was tuned for the old 280 cover, and once the cover became
+            // 74vw the same factor shrank it to 41% of the width on a 360x800 phone - smaller
+            // than the app it copies. Against the height it only bites on a short viewport,
+            // which is what the branch is for.
             val cover = when {
-                !dense -> npCover
-                error != null -> npCover * 0.48f
-                else -> npCover * 0.62f
+                error != null -> minOf(npCover * 0.48f, maxHeight * 0.42f)
+                else -> minOf(npCover, maxHeight * 0.62f)
             }
             Column(
                 // At least the viewport tall, so the block centres; scrolls rather than clips
