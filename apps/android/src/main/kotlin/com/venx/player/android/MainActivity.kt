@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
 import com.venx.player.data.RestorePlan
@@ -350,6 +351,29 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     val favouritesOnly by session.showingFavourites.collectAsState()
     val favouriteCount by session.favouriteCount.collectAsState()
     val selection by session.selected.collectAsState()
+
+    // The phone's own back gesture, on every screen.
+    //
+    // Every screen here is a flag drawn over the library, and none of them answered the back
+    // gesture: pressing it on the lyrics, the player, settings or the queue took the person out
+    // of the app instead of back to the screen they came from. The order below is the order the
+    // screens are stacked in this function, top first, so one press closes one screen and a
+    // person walking in three deep walks out three presses.
+    val anyScreenOpen = showLyrics || showListening || showDuplicates || showSettings ||
+        showPlaylists || showQueue || showPlayer
+    BackHandler(enabled = anyScreenOpen) {
+        when {
+            showLyrics -> showLyrics = false
+            showListening -> showListening = false
+            showDuplicates -> showDuplicates = false
+            showSettings -> showSettings = false
+            // Inside a playlist the first press returns to the list of them, the second to the
+            // library: the same two steps its own arrow takes.
+            showPlaylists -> if (playlists is PlaylistUiState.Open) session.onClosePlaylist() else showPlaylists = false
+            showQueue -> showQueue = false
+            showPlayer -> showPlayer = false
+        }
+    }
 
     // Lyrics sit above the player, opened from it: closing them goes back to it.
     if (showLyrics) {

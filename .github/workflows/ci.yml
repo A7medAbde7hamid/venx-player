@@ -35,6 +35,7 @@ on:
       - 'p33-*'
       - 'p26-*'
       - 'p27-*'
+      - 'p28-*'
   pull_request:
   workflow_dispatch:
 
