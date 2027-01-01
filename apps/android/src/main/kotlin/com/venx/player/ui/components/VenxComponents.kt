@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -737,21 +740,38 @@ fun TransportControls(
     enabled: Boolean = true,
     /** Non-null draws the ring style's progress circle around the play button. */
     ringProgress: Float? = null,
+    /** Whether the queue is playing in a shuffled order, shown on the shuffle control. */
+    shuffle: Boolean = false,
+    /** What happens at the end of the queue, shown on the repeat control. */
+    repeat: com.venx.player.model.RepeatMode = com.venx.player.model.RepeatMode.OFF,
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    onShuffle: (() -> Unit)? = null,
+    onRepeat: (() -> Unit)? = null,
 ) {
     val c = Venx.colors
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
+        // Five controls, evenly spread, as the old app has them: shuffle and repeat are the two
+        // modes a person reaches for while a song plays, and a player that hid them one screen
+        // away was the wrong shape. The play button stays the largest thing in the row.
+        horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onShuffle != null) {
+            IconButton(onClick = onShuffle, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.Rounded.Shuffle,
+                    contentDescription = if (shuffle) "Shuffle on" else "Shuffle off",
+                    tint = if (shuffle) c.accent else c.textMuted,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
         IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Rounded.SkipPrevious, "Previous", tint = c.text, modifier = Modifier.size(28.dp))
         }
-        // .np-controls: gap 26 between the three.
-        Spacer(Modifier.width(26.dp))
         val button: @Composable () -> Unit = {
             Box(
                 Modifier
@@ -778,9 +798,25 @@ fun TransportControls(
         } else {
             button()
         }
-        Spacer(Modifier.width(26.dp))
         IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Rounded.SkipNext, "Next", tint = c.text, modifier = Modifier.size(28.dp))
+        }
+        if (onRepeat != null) {
+            IconButton(onClick = onRepeat, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    when (repeat) {
+                        com.venx.player.model.RepeatMode.ONE -> Icons.Rounded.RepeatOne
+                        else -> Icons.Rounded.Repeat
+                    },
+                    contentDescription = when (repeat) {
+                        com.venx.player.model.RepeatMode.OFF -> "Repeat off"
+                        com.venx.player.model.RepeatMode.ALL -> "Repeat all"
+                        com.venx.player.model.RepeatMode.ONE -> "Repeat one"
+                    },
+                    tint = if (repeat == com.venx.player.model.RepeatMode.OFF) c.textMuted else c.accent,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }

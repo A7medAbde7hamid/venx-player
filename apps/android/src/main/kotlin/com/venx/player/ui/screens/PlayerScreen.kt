@@ -86,6 +86,11 @@ fun PlayerScreen(
     onQueue: () -> Unit = {},
     onLyrics: () -> Unit = {},
     sleepLabel: String? = null,
+    /** Whether the queue is shuffled, and what it does at the end: the player shows both. */
+    shuffle: Boolean = false,
+    repeat: com.venx.player.model.RepeatMode = com.venx.player.model.RepeatMode.OFF,
+    onShuffle: (() -> Unit)? = null,
+    onRepeat: (() -> Unit)? = null,
     onSleep: (SleepChoice) -> Unit = {},
     onSleepCancel: () -> Unit = {},
     onSpeed: (Float) -> Unit = {},
@@ -215,9 +220,13 @@ fun PlayerScreen(
                     playing = state.playing,
                     enabled = error == null,
                     ringProgress = if (seekStyle == SeekStyle.Ring) state.progress else null,
+                    shuffle = shuffle,
+                    repeat = repeat,
                     onPlayPause = onPlayPause,
                     onPrevious = onPrevious,
                     onNext = onNext,
+                    onShuffle = onShuffle,
+                    onRepeat = onRepeat,
                 )
             }
         }

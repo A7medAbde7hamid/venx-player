@@ -642,8 +642,12 @@ private fun JumpRail(
         // On the right edge, over the end of the rows rather than over their artwork: the rail is
         // a column of letters and a thumb reaches it from the edge, which is the only place a
         // person's thumb already is when they are scrolling.
+        // A width of its own, so the letters cannot be laid out past the screen's edge: the rail
+        // was sized by its text and the last pixel of it fell outside the row, which the frame
+        // showed as a column of half letters against the right edge.
         modifier
             .fillMaxHeight()
+            .width(20.dp)
             .padding(end = 2.dp, top = 8.dp, bottom = 8.dp),
         // Spread over the column's whole height rather than gathered in the middle: a section
         // index that floats in the centre of a short list looks like two letters that fell there,
@@ -658,7 +662,7 @@ private fun JumpRail(
                 color = c.textMuted,
                 modifier = Modifier
                     .clickable { onJump(section.firstIndex) }
-                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                    .padding(horizontal = 2.dp, vertical = 1.dp),
             )
         }
     }

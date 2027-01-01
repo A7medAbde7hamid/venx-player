@@ -45,6 +45,7 @@ import com.venx.player.ui.screens.DuplicatesScreen
 import com.venx.player.ui.screens.LibraryScreen
 import com.venx.player.ui.screens.ListeningScreen
 import com.venx.player.ui.state.LibraryTab
+import com.venx.player.ui.state.QueueUiState
 import com.venx.player.ui.state.LyricsLookupRun
 import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.screens.PermissionScreen
@@ -491,6 +492,10 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
                 session.dismissError()
                 session.next()
             },
+            shuffle = (queue as? QueueUiState.Rows)?.shuffle ?: false,
+            repeat = (queue as? QueueUiState.Rows)?.repeat ?: com.venx.player.model.RepeatMode.OFF,
+            onShuffle = { session.setShuffle(!((queue as? QueueUiState.Rows)?.shuffle ?: false)) },
+            onRepeat = session::cycleRepeat,
             onQueue = { showQueue = true },
             onLyrics = { showLyrics = true },
             onBack = { showPlayer = false },
