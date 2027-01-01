@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -486,7 +487,19 @@ private fun PlayerMoreSheet(
             Spacer(Modifier.width(14.dp))
             Text("Volume", style = t.body, color = c.text)
             Spacer(Modifier.width(14.dp))
-            Slider(value = volume, onValueChange = onVolume, modifier = Modifier.weight(1f))
+            // The slider takes the app's accent, not Material's own: a pink thumb in a screen
+            // that is otherwise the sleeve's colour is exactly the fixed brand accent he called
+            // a defect.
+            Slider(
+                value = volume,
+                onValueChange = onVolume,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                colors = SliderDefaults.colors(
+                    thumbColor = c.accent,
+                    activeTrackColor = c.accent,
+                    inactiveTrackColor = c.line,
+                ),
+            )
         }
         Spacer(Modifier.height(18.dp))
     }
