@@ -37,6 +37,12 @@ data class VenxPalette(
     val textMuted: Color,
     val textFaint: Color,
     val accent: Color,
+    /**
+     * The second colour of the accent pair, for the places where one accent would have to do two
+     * jobs: the pair is what keeps the screen from reading as a single-colour tint. It is a
+     * partner, not a second primary - nothing that carries meaning may be mint only.
+     */
+    val accent2: Color,
     val onAccent: Color,
     val ok: Color,
     val warn: Color,
@@ -61,21 +67,28 @@ fun VenxPalette.withAccent(argb: Int): VenxPalette {
     )
 }
 
-/** Ink: the dark theme. */
+/**
+ * Ink: the dark theme, and the one the app ships as. Duotone - a near-black base with the accent
+ * as a pair, pink carrying the state (the chosen tab, the chosen chip, the track that is playing,
+ * the seek fill) and mint as its partner. Nothing about the layout, the measurements or the motion
+ * comes from here; this is colour only.
+ */
 val InkPalette = VenxPalette(
     isDark = true,
-    bg = Color(0xFF0E0E12),
-    bgDeep = Color(0xFF08080B),
-    surface = Color(0xFF15151B),
-    surface2 = Color(0xFF1C1C24),
-    surface3 = Color(0xFF24242E),
-    line = Color(0x17F2EEE5),
-    lineStrong = Color(0x29F2EEE5),
-    text = Color(0xFFF2EEE5),
-    textMuted = Color(0xFFA9A396),
-    textFaint = Color(0xFF6F6859),
-    accent = Color(0xFFC9A227),
-    onAccent = Color(0xFF0E0E12),
+    bg = Color(0xFF101014),
+    bgDeep = Color(0xFF0B0B0F),
+    surface = Color(0xFF17171E),
+    surface2 = Color(0xFF1E1E27),
+    surface3 = Color(0xFF262631),
+    line = Color(0x17FFFFFF),
+    lineStrong = Color(0x30FFFFFF),
+    text = Color(0xFFFFFFFF),
+    textMuted = Color(0xFFD6D6E0),
+    textFaint = Color(0xFF9A9AA6),
+    accent = Color(0xFFFF3D81),
+    accent2 = Color(0xFF2BE2A8),
+    // Dark ink on the pink: 5.64:1. White on it is 3.37:1 and would fail as text.
+    onAccent = Color(0xFF101014),
     ok = Color(0xFF6FBF73),
     warn = Color(0xFFE0A33A),
     danger = Color(0xFFD8624B),
@@ -96,6 +109,10 @@ val PorcelainPalette = VenxPalette(
     textMuted = Color(0xFF5E574A),
     textFaint = Color(0xFF7A7264),
     accent = Color(0xFF7E6311),
+    // The light theme keeps its own accent for now: the pair was chosen on a near-black base,
+    // and the same pink does not carry on cream (2.8:1 against #F2EEE5). Repainting the light
+    // theme from the same pair is a separate decision, not an oversight.
+    accent2 = Color(0xFF0F8F68),
     onAccent = Color(0xFF0E0E12),
     ok = Color(0xFF2F7A36),
     warn = Color(0xFF8A5A0B),
@@ -112,16 +129,17 @@ val AmoledPalette = VenxPalette(
     isDark = true,
     bg = Color(0xFF000000),
     bgDeep = Color(0xFF000000),
-    surface = Color(0xFF0A0A0C),
-    surface2 = Color(0xFF131319),
-    surface3 = Color(0xFF1D1D25),
-    line = Color(0x1CF2EEE5),
-    lineStrong = Color(0x2EF2EEE5),
-    text = Color(0xFFF2EEE5),
-    textMuted = Color(0xFFA9A396),
-    textFaint = Color(0xFF736C5C),
-    accent = Color(0xFFC9A227),
-    onAccent = Color(0xFF0E0E12),
+    surface = Color(0xFF0C0C10),
+    surface2 = Color(0xFF15151A),
+    surface3 = Color(0xFF1E1E24),
+    line = Color(0x1CFFFFFF),
+    lineStrong = Color(0x30FFFFFF),
+    text = Color(0xFFFFFFFF),
+    textMuted = Color(0xFFD6D6E0),
+    textFaint = Color(0xFF9A9AA6),
+    accent = Color(0xFFFF3D81),
+    accent2 = Color(0xFF2BE2A8),
+    onAccent = Color(0xFF101014),
     ok = Color(0xFF6FBF73),
     warn = Color(0xFFE0A33A),
     danger = Color(0xFFD8624B),
