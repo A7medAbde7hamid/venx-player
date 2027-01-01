@@ -26,6 +26,26 @@ sealed interface CachedLyrics {
     data class Unreachable(val atEpochMs: Long) : CachedLyrics
 }
 
+/**
+ * How many songs the app has already decided about, by what it decided.
+ *
+ * The counts exist so the app can say it out loud: a song parked as "the service has nothing" is
+ * believed for thirty days, and a song whose request failed is left alone for an hour. Neither is
+ * a thing a person can see on a screen that only ever says "no lyrics for this track".
+ */
+data class LyricsTally(
+    val withWords: Int = 0,
+    val absent: Int = 0,
+    val unreachable: Int = 0,
+) {
+    val total: Int get() = withWords + absent + unreachable
+
+    /** One line for the diagnostics report. Counts only: no song, no file, no folder. */
+    fun describe(): String =
+        "lyrics: $withWords with words, $absent with none (asked again after 30 days), " +
+            "$unreachable failed (retried within the hour)"
+}
+
 /** Where [CachedLyrics] live. One entry per song key. */
 interface LyricsCache {
 
@@ -35,6 +55,9 @@ interface LyricsCache {
 
     /** Forget one song, for when a person asks for its lyrics again by hand. */
     fun forget(key: String)
+
+    /** What the cache holds, counted by kind. */
+    fun tally(): LyricsTally
 }
 
 /**
@@ -89,6 +112,30 @@ class FileLyricsCache(private val dir: File) : LyricsCache {
         fileFor(key).delete()
     }
 
+    /**
+     * One small read per entry, header line only. Called when a person asks for diagnostics,
+     * not on a screen's path, so a directory walk here costs nothing anybody waits on.
+     */
+    override fun tally(): LyricsTally {
+        val files = dir.listFiles { file -> file.isFile && file.name.endsWith(".lrc") } ?: return LyricsTally()
+        var withWords = 0
+        var absent = 0
+        var unreachable = 0
+        for (file in files) {
+            val header = try {
+                file.useLines { lines -> lines.firstOrNull() }
+            } catch (e: Exception) {
+                null
+            } ?: continue
+            when (header.split('\t').getOrNull(1)) {
+                "text" -> withWords++
+                "absent" -> absent++
+                "unreachable" -> unreachable++
+            }
+        }
+        return LyricsTally(withWords, absent, unreachable)
+    }
+
     private fun fileFor(key: String): File {
         val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
         val name = digest.joinToString("") { byte -> "%02x".format(byte) }
@@ -129,4 +176,10 @@ class MemoryLyricsCache : LyricsCache {
     override fun forget(key: String) {
         entries.remove(key)
     }
+
+    override fun tally(): LyricsTally = LyricsTally(
+        withWords = entries.values.count { it is CachedLyrics.Text },
+        absent = entries.values.count { it is CachedLyrics.Absent },
+        unreachable = entries.values.count { it is CachedLyrics.Unreachable },
+    )
 }

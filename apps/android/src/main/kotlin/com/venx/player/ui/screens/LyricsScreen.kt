@@ -40,6 +40,7 @@ import com.venx.player.ui.components.ScreenHeader
 import com.venx.player.lyrics.fetch.MAX_LYRICS_OFFSET_MS
 import com.venx.player.lyrics.fetch.LYRICS_OFFSET_STEP_MS
 import com.venx.player.lyrics.currentLineIndex
+import com.venx.player.lyrics.LyricsLookup
 import com.venx.player.ui.state.LyricsUiState
 import com.venx.player.ui.theme.Venx
 
@@ -146,6 +147,9 @@ private fun formatOffset(offsetMs: Long): String {
     return "$sign${tenths / 10}.${tenths % 10}s"
 }
 
+private fun dayAndMonth(epochMs: Long): String =
+    java.text.SimpleDateFormat("d MMMM", java.util.Locale.getDefault()).format(java.util.Date(epochMs))
+
 @Composable
 fun LyricsScreen(
     state: LyricsUiState,
@@ -153,7 +157,9 @@ fun LyricsScreen(
     folderLost: Boolean = false,
     offsetMs: Long = 0L,
     reduceMotion: Boolean = false,
+    lookUpInFlight: Boolean = false,
     onSeek: (Long) -> Unit = {},
+    onLookUp: () -> Unit = {},
     onChooseFolder: () -> Unit = {},
     onNudgeTiming: (Long) -> Unit = {},
     onResetTiming: () -> Unit = {},
@@ -178,33 +184,71 @@ fun LyricsScreen(
                 Spacer(Modifier.height(40.dp))
             }
 
-            LyricsUiState.None -> {
+            is LyricsUiState.None -> {
                 ScreenHeader(title = "Lyrics")
                 Spacer(Modifier.weight(1f))
+                // The words say which of the states this is, because the old copy said the app
+                // had looked beside the song and online for every case - including the ones
+                // where it had never asked at all. The automatic fetch is the promise; a file
+                // in a folder is the fallback, and it is a line of text rather than a button so
+                // that nobody is told to go and find lyric files themselves.
+                val standing = state.standing
+                val lookedAt = standing.atEpochMs?.let { when (standing.lookup) {
+                    LyricsLookup.NOTHING -> "Checked on ${dayAndMonth(it)}, and the lyrics service has nothing for it."
+                    LyricsLookup.FAILED -> "The request failed on ${dayAndMonth(it)}. It is tried again on its own within the hour."
+                    else -> null
+                } }
+                var headline = "No lyrics for this track"
+                var sentence = "This file does not name its artist, so there is nothing to search for."
+                var action = "Look up now"
+                var onAction: () -> Unit = onLookUp
+                if (folderLost) {
+                    // A grant can be revoked, a folder deleted, a card removed. Saying which one
+                    // it is matters: this is not "the song has no lyrics".
+                    headline = "Your lyrics folder is no longer reachable"
+                    sentence = "Choose it again, or choose the folder your music is in."
+                    action = "Choose the folder"
+                    onAction = onChooseFolder
+                } else {
+                    when (standing.lookup) {
+                        LyricsLookup.NOT_ASKED -> {
+                            sentence = "VENX fetches lyrics for your songs automatically. " +
+                                "This one has not been looked up yet."
+                        }
+                        LyricsLookup.NOTHING -> {
+                            sentence = lookedAt ?: "The lyrics service has nothing for this song."
+                        }
+                        LyricsLookup.FAILED -> {
+                            headline = "The lyrics service did not answer"
+                            sentence = lookedAt ?: "The request did not get through."
+                            action = "Try again"
+                        }
+                        LyricsLookup.CANNOT_ASK -> {
+                            action = "Choose the folder"
+                            onAction = onChooseFolder
+                        }
+                    }
+                }
+                if (lookUpInFlight) {
+                    headline = "Looking for lyrics"
+                    sentence = "Asking the lyrics service for this song."
+                    action = "Looking…"
+                    onAction = {}
+                }
                 EmptyState(
                     icon = Icons.Rounded.Lyrics,
-                    headline = if (folderLost) "Your lyrics folder is no longer reachable" else "No lyrics for this track",
-                    sentence = if (folderLost) {
-                        // A grant can be revoked, a folder deleted, a card removed. Saying which
-                        // one it is matters: this is not "the song has no lyrics".
-                        "Vex had a folder for your lyrics and cannot read it any more. Choose it " +
-                            "again, or choose the folder your music is in."
-                    } else {
-                        "Vex looked beside the song and online, and found none. A .lrc or .txt file " +
-                            "with the same name as the audio file, in the same folder, always wins " +
-                            "over anything online. Android does not let an app read your music " +
-                            "folder on its own, so choose it once and Vex will look there too."
-                    },
-                    actionLabel = "Choose my music folder",
-                    onAction = onChooseFolder,
+                    headline = headline,
+                    sentence = sentence,
+                    actionLabel = action,
+                    onAction = onAction,
                 )
                 Text(
-                    text = "Not now",
+                    text = if (folderLost) "Not now" else "I keep .lrc files beside my music",
                     style = Venx.type.caption,
                     color = c.textMuted,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = onBack)
+                        .clickable(onClick = if (folderLost) onBack else onChooseFolder)
                         .padding(20.dp),
                     textAlign = TextAlign.Center,
                 )

@@ -40,6 +40,7 @@ object DiagnosticsExport {
         libraryTracks: Int,
         libraryMissing: Int,
         lastErrorCode: String?,
+        lyrics: String? = null,
     ): DiagnosticsFacts {
         val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
         val versionName = packageInfo.versionName ?: "unknown"
@@ -63,6 +64,7 @@ object DiagnosticsExport {
             language = settings.language.name,
             motionReduced = settings.reduceMotion,
             lastErrorCode = lastErrorCode,
+            lyrics = lyrics,
             lastCrash = CrashLog.last(context),
         )
     }

@@ -55,6 +55,63 @@ class AutoLyricsFetcherTest {
     ) = AutoLyricsFetcher(source, cache, clock, recorder.pause, policy, local)
 
     @Test
+    fun aPersonAskingAgainIsNotRefusedByTheAppsOwnParking() = runTest {
+        // The quiet rules are rules about asking on the app's own initiative. A hand on the
+        // button outranks them: the answer is asked for again and the cache is rewritten.
+        val cache = MemoryLyricsCache()
+        val clock = Clock()
+        val source = FakeSource(answer = SourceAnswer.NotFound)
+        assertEquals(FetchOutcome.NOT_FOUND, fetcher(source, cache, clock).fetch(song))
+        assertEquals(
+            "the automatic pass is refused by the month-long memory",
+            FetchOutcome.KNOWN_ABSENT,
+            fetcher(source, cache, clock).fetch(song),
+        )
+        assertEquals(1, source.asked.size)
+
+        val found = FakeSource(answer = SourceAnswer.Found("[00:01.00]line"))
+        val asked = fetcher(found, cache, clock).fetch(song, overrideParking = true)
+        assertEquals(FetchOutcome.FETCHED, asked)
+        assertEquals("the person's own request went out", 1, found.asked.size)
+        assertEquals(
+            "and it replaced the old answer in the cache",
+            CachedLyrics.Text::class.java,
+            cache.read(LyricsQuery.of(song.title, song.artist, song.album)!!.key)!!::class.java,
+        )
+    }
+
+    @Test
+    fun aHandAskedRequestStillKeepsTheGapBetweenRequests() = runTest {
+        val clock = Clock()
+        val recorder = Recorder()
+        val source = FakeSource(answer = SourceAnswer.NotFound)
+        val subject = fetcher(source, MemoryLyricsCache(), clock, recorder)
+        subject.fetch(song)
+        subject.fetch(song, overrideParking = true)
+        assertEquals("the second request waited out the gap", 1, recorder.pauses.size)
+    }
+
+    @Test
+    fun aHandAskedRequestIsNotStoppedByTheHourlyCeiling() = runTest {
+        val clock = Clock()
+        val source = FakeSource(answer = SourceAnswer.NotFound)
+        val cache = MemoryLyricsCache()
+        // A policy whose window is already full: the automatic pass defers, the person's does not.
+        val policy = FetchPolicy(minGapMs = 0, maxPerWindow = 1, windowMs = hour)
+        val subject = fetcher(source, cache, clock, policy = policy)
+        subject.fetch(SongForLyrics("One", "Artist"))
+        assertEquals(
+            FetchOutcome.DEFERRED_RATE_LIMIT,
+            subject.fetch(SongForLyrics("Two", "Artist")),
+        )
+        assertEquals(
+            FetchOutcome.NOT_FOUND,
+            subject.fetch(SongForLyrics("Three", "Artist"), overrideParking = true),
+        )
+        assertEquals(2, source.asked.size)
+    }
+
+    @Test
     fun theRequestCarriesTheThreeFieldsThePolicyNamesAndNothingElse() = runTest {
         val source = FakeSource(answer = SourceAnswer.Found("[00:01.00]line"))
         fetcher(source).fetch(song)

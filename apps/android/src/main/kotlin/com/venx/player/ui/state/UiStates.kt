@@ -5,6 +5,7 @@ import com.venx.player.ui.model.EngineEvent
 import com.venx.player.ui.model.ErrorCode
 import com.venx.player.ui.model.PositionMs
 import com.venx.player.ui.model.QueueState
+import com.venx.player.lyrics.LyricsStanding
 import com.venx.player.ui.model.Track
 import com.venx.player.ui.model.TrackId
 import com.venx.player.ui.progressFraction
@@ -139,8 +140,12 @@ sealed interface LyricsUiState {
     /** Nothing is playing, so there is nothing to have lyrics for. */
     data object NoTrack : LyricsUiState
 
-    /** The track is playing and no lyric file beside it belongs to it. */
-    data object None : LyricsUiState
+    /**
+     * Nothing to show, and [standing] says why: whether the app has asked about this song, what
+     * came back, and when. The screen used to have one empty state for all of it, and the copy
+     * claimed a search that in most cases had never happened.
+     */
+    data class None(val standing: LyricsStanding) : LyricsUiState
 
     /**
      * Lines to show. [starts] is the same length as [lines]; an entry is the line's start in
@@ -153,6 +158,20 @@ sealed interface LyricsUiState {
         val starts: List<Long?>,
         val synced: Boolean,
     ) : LyricsUiState
+}
+
+/**
+ * What the hand-asked lookup is doing, for the one line the screen puts under the words.
+ *
+ * [Answered] carries the track it was asked about, so the line cannot appear under a song the
+ * person has since skipped to.
+ */
+sealed interface LyricsLookupRun {
+    data object Idle : LyricsLookupRun
+
+    data object Looking : LyricsLookupRun
+
+    data class Answered(val trackId: String, val found: Boolean, val failed: Boolean) : LyricsLookupRun
 }
 
 data class QueueRow(

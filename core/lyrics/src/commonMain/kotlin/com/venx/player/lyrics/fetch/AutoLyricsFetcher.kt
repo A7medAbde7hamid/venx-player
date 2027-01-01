@@ -10,11 +10,20 @@ package com.venx.player.lyrics.fetch
  */
 data class FetchPolicy(
     /** The least time between two requests, so a library that lands at once is not a burst. */
-    val minGapMs: Long = 1_500,
+    val minGapMs: Long = 800,
     /** The window the ceiling is counted over. */
     val windowMs: Long = 3_600_000,
-    /** The most requests inside one window. Beyond it the work waits for a later start. */
-    val maxPerWindow: Int = 200,
+    /**
+     * The most requests inside one window. Beyond it the work waits for a later start.
+     *
+     * 200 was chosen for a library of a few hundred songs and it stopped being true the first
+     * time the app met a real one: 878 tracks meant the first four launches each looked up 200
+     * songs and left the rest unasked, and a song nobody had reached was indistinguishable on
+     * screen from a song the service had nothing for. At one request every 800 ms - 75 a minute,
+     * inside the ~90 a minute LRCLIB documents for an identified client - a library that size is
+     * covered in about twelve minutes, once, in the background.
+     */
+    val maxPerWindow: Int = 1_200,
     /** How long "the source has nothing for this song" is believed. */
     val absentTtlMs: Long = 30L * 24 * 60 * 60 * 1000,
     /** How long a failed request is left alone before it is worth trying again. */
@@ -102,36 +111,49 @@ class AutoLyricsFetcher(
     private var lastRequestAt: Long? = null
     private val requestTimes = ArrayDeque<Long>()
 
-    /** Fetch for one song. Returns what happened; never throws for a network or cache reason. */
-    suspend fun fetch(song: SongForLyrics): FetchOutcome {
+    /**
+     * Fetch for one song. Returns what happened; never throws for a network or cache reason.
+     *
+     * [overrideParking] is for the one case where a person asked for this song themselves: the
+     * app's own quiet rules - "we asked a month ago and there was nothing", "the request failed
+     * an hour ago", "this window's ceiling is spent" - were all written to stop the app asking
+     * again on its own, and none of them is a reason to refuse the one request somebody made.
+     * The gap between requests is still kept, so a hand on the button cannot become a burst.
+     */
+    suspend fun fetch(song: SongForLyrics, overrideParking: Boolean = false): FetchOutcome {
         val query = LyricsQuery.of(song.title, song.artist, song.album) ?: return FetchOutcome.SKIPPED_NO_TAGS
 
-        when (val cached = cache.read(query.key)) {
-            is CachedLyrics.Text -> return FetchOutcome.ALREADY_CACHED
-            is CachedLyrics.Absent -> {
-                if (now() - cached.atEpochMs < policy.absentTtlMs) return FetchOutcome.KNOWN_ABSENT
+        if (!overrideParking) {
+            when (val cached = cache.read(query.key)) {
+                is CachedLyrics.Text -> return FetchOutcome.ALREADY_CACHED
+                is CachedLyrics.Absent -> {
+                    if (now() - cached.atEpochMs < policy.absentTtlMs) return FetchOutcome.KNOWN_ABSENT
+                }
+                is CachedLyrics.Unreachable -> {
+                    if (now() - cached.atEpochMs < policy.unreachableTtlMs) return FetchOutcome.CACHED_UNREACHABLE
+                }
+                null -> Unit
             }
-            is CachedLyrics.Unreachable -> {
-                if (now() - cached.atEpochMs < policy.unreachableTtlMs) return FetchOutcome.CACHED_UNREACHABLE
+
+            val local = try {
+                hasLocalLyrics(query)
+            } catch (e: Exception) {
+                false
             }
-            null -> Unit
+            if (local) return FetchOutcome.SKIPPED_LOCAL
+
+            // The ceiling is checked before the gap is waited out: a song that cannot be asked for
+            // in this window should not cost the caller a delay first.
+            val moment = now()
+            while (requestTimes.isNotEmpty() && moment - requestTimes.first() >= policy.windowMs) {
+                requestTimes.removeFirst()
+            }
+            if (requestTimes.size >= policy.maxPerWindow) return FetchOutcome.DEFERRED_RATE_LIMIT
         }
 
-        val local = try {
-            hasLocalLyrics(query)
-        } catch (e: Exception) {
-            false
-        }
-        if (local) return FetchOutcome.SKIPPED_LOCAL
-
-        // The ceiling is checked before the gap is waited out: a song that cannot be asked for
-        // in this window should not cost the caller a delay first.
+        // The gap is kept even for a request somebody asked for by hand: one tap is one request,
+        // and a hand that taps five times is still not a burst.
         val moment = now()
-        while (requestTimes.isNotEmpty() && moment - requestTimes.first() >= policy.windowMs) {
-            requestTimes.removeFirst()
-        }
-        if (requestTimes.size >= policy.maxPerWindow) return FetchOutcome.DEFERRED_RATE_LIMIT
-
         lastRequestAt?.let { last ->
             val elapsed = moment - last
             if (elapsed < policy.minGapMs) {

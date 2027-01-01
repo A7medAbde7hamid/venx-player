@@ -7,7 +7,10 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import com.venx.player.ui.screens.LyricsScreen
+import com.venx.player.lyrics.LyricsLookup
+import com.venx.player.lyrics.LyricsStanding
 import com.venx.player.ui.state.LyricsUiState
 import com.venx.player.ui.theme.VenxTheme
 import org.junit.Assert.assertEquals
@@ -160,6 +163,56 @@ class LyricsScreenFrameTest {
     }
 
     /**
+     * The empty state that used to say the app had looked and found nothing - for every song,
+     * including the ones nobody had asked about. This is what a person sees before anything has
+     * been looked up: the automatic fetch is the promise, and the button is the one action that
+     * makes "not looked up yet" something they can end.
+     */
+    @Test
+    fun theLyricsBeforeAnyLookupSayTheyHaveNotBeenLookedUpYet() {
+        compose.activity.setContent {
+            VenxTheme(darkTheme = true) {
+                LyricsScreen(
+                    state = LyricsUiState.None(LyricsStanding(LyricsLookup.NOT_ASKED)),
+                    onLookUp = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.waitUntil(timeoutMillis = 10_000, conditionDescription = "the empty state is on screen") {
+            compose.onAllNodesWithText("Look up now").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("No lyrics for this track").assertIsDisplayed()
+        compose.onNodeWithText("Look up now").assertIsDisplayed()
+        Frames.capture("52-lyrics-not-looked-up.png")
+    }
+
+    /**
+     * After a lookup that came back empty: the same screen, but it says the service was asked and
+     * when, so "nothing there" is no longer the same words as "nobody looked".
+     */
+    @Test
+    fun theLyricsAfterALookupThatFoundNothingSayWhenItLooked() {
+        val lookedAt = java.util.Calendar.getInstance().apply {
+            set(2027, java.util.Calendar.JANUARY, 1, 11, 30)
+        }.timeInMillis
+        compose.activity.setContent {
+            VenxTheme(darkTheme = true) {
+                LyricsScreen(
+                    state = LyricsUiState.None(LyricsStanding(LyricsLookup.NOTHING, lookedAt)),
+                    onLookUp = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.waitUntil(timeoutMillis = 10_000, conditionDescription = "the looked-up state is on screen") {
+            compose.onAllNodesWithText("Look again").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Look again").assertIsDisplayed()
+        Frames.capture("53-lyrics-looked-up-nothing.png")
+    }
+
+    /**
      * The grant went away - revoked in Settings, the card removed, the folder deleted. This is not
      * "this song has no lyrics", and the screen has to say which one it is.
      */
@@ -168,7 +221,7 @@ class LyricsScreenFrameTest {
         compose.activity.setContent {
             VenxTheme(darkTheme = true) {
                 LyricsScreen(
-                    state = LyricsUiState.None,
+                    state = LyricsUiState.None(LyricsStanding(LyricsLookup.NOT_ASKED)),
                     folderLost = true,
                 )
             }

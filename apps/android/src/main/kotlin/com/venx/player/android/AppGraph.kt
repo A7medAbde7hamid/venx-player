@@ -22,6 +22,9 @@ import com.venx.player.playback.QueueStore
 import com.venx.player.playback.SessionPersister
 import com.venx.player.lyrics.LyricsRequest
 import com.venx.player.lyrics.LyricsResult
+import com.venx.player.lyrics.LyricsStanding
+import com.venx.player.lyrics.fetch.FetchOutcome
+import com.venx.player.lyrics.fetch.LyricsTally
 import com.venx.player.lyrics.UnavailableReason
 import com.venx.player.lyrics.SidecarDirectory
 import com.venx.player.lyrics.SidecarLyricsReader
@@ -200,6 +203,70 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
     }
 
     /**
+     * What the app can say about a song it has no lyrics for.
+     *
+     * The screen used to have one empty state, which meant a song the service had lyrics for and a
+     * song nobody had asked about read the same. This is the difference, read from the one place
+     * that records it: the cache entry for the song.
+     */
+    fun lyricsStanding(track: Track): LyricsStanding {
+        val query = LyricsQuery.of(track.title, track.artist, track.album)
+        return LyricsStanding.of(
+            cached = query?.let { lyricsCache.read(it.key) },
+            canAsk = query != null,
+        )
+    }
+
+    /**
+     * Look up this one song because a person asked, not because the library changed.
+     *
+     * It goes through the same fetcher as the quiet pass, with the parking overridden: the app's
+     * own rules about when not to ask again are rules about asking on its own, and the person in
+     * front of the screen has just asked. A recorded source is honoured here too, so a test can
+     * drive this without a third party.
+     */
+    suspend fun fetchLyricsNow(track: Track): FetchOutcome = withContext(Dispatchers.IO) {
+        val source = LyricsTestHooks.source
+        val fetcher = if (source == null) {
+            lyricsFetcher
+        } else {
+            AutoLyricsFetcher(
+                source = source,
+                cache = lyricsCache,
+                now = { System.currentTimeMillis() },
+                pause = { ms -> delay(ms) },
+                policy = FetchPolicy(),
+            )
+        }
+        val outcome = fetcher.fetch(
+            SongForLyrics(
+                title = track.title,
+                artist = track.artist,
+                album = track.album,
+                durationMs = track.duration.value,
+            ),
+            overrideParking = true,
+        )
+        recountLyrics()
+        outcome
+    }
+
+    /**
+     * Counted after each pass over the library and after a hand-asked lookup, and kept, so a
+     * diagnostics report never waits on a directory walk - and never claims a count it did not
+     * take: null means nothing has been counted since this process started.
+     */
+    @Volatile
+    private var lastLyricsTally: LyricsTally? = null
+
+    private suspend fun recountLyrics(): LyricsTally = withContext(Dispatchers.IO) {
+        lyricsCache.tally().also { lastLyricsTally = it }
+    }
+
+    /** What the last count said, or null when nothing has been counted since launch. */
+    fun lyricsTallyNow(): LyricsTally? = lastLyricsTally
+
+    /**
      * What the app calls itself to a lyrics service.
      *
      * LRCLIB asks clients to identify themselves with a name, a version and a link, and this is
@@ -260,7 +327,9 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
                 durationMs = track.duration.value,
             )
         }
-        fetcher.fetchAll(songs)
+        val report = fetcher.fetchAll(songs)
+        recountLyrics()
+        report
     }
 
     /**

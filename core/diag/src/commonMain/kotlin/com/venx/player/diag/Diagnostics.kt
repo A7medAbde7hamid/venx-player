@@ -24,6 +24,8 @@ data class DiagnosticsFacts(
     val motionReduced: Boolean,
     val lastErrorCode: String?,
     val lastCrash: String?,
+    /** How many songs the app has already decided about. Null when nothing was counted. */
+    val lyrics: String? = null,
 )
 
 /**
@@ -45,6 +47,7 @@ fun renderDiagnostics(facts: DiagnosticsFacts): String = buildString {
     appendLine("library: ${facts.libraryTracks} tracks$missing")
     appendLine("theme: ${facts.theme} · language: ${facts.language} · motion: ${if (facts.motionReduced) "reduced" else "full"}")
     appendLine("last error: ${facts.lastErrorCode ?: "none"}")
+    facts.lyrics?.let { appendLine(it) }
     val crash = facts.lastCrash?.trim()
     if (crash.isNullOrEmpty()) {
         appendLine("last crash: none recorded")

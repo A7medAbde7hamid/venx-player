@@ -46,7 +46,9 @@ import com.venx.player.ui.state.libraryUiState
 import com.venx.player.ui.state.playerBarState
 import com.venx.player.ui.state.playerScreenState
 import com.venx.player.lyrics.LyricsResult
+import com.venx.player.lyrics.fetch.FetchOutcome
 import com.venx.player.lyrics.Timing
+import com.venx.player.ui.state.LyricsLookupRun
 import com.venx.player.ui.state.LyricsUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -400,6 +402,44 @@ class PlayerSession(
         reloadLyrics()
     }
 
+    private val lookup = MutableStateFlow<LyricsLookupRun>(LyricsLookupRun.Idle)
+
+    /** What the last hand-asked lookup is doing, for the line under the empty state. */
+    val lyricsLookup: StateFlow<LyricsLookupRun> = lookup
+
+    /**
+     * Look up the song that is playing because a person asked, not because the library changed.
+     *
+     * The automatic pass is the app's own business and runs when a scan lands. This is the one
+     * place a person can say "now, for this song", and it is what makes the difference between
+     * "there are no lyrics" and "nobody has looked" a thing they can act on rather than a thing
+     * they have to guess at.
+     */
+    fun lookUpLyrics() {
+        if (lookup.value is LyricsLookupRun.Looking) return
+        val id = graph.state.value.current ?: return
+        val track = graph.track(id) ?: return
+        lookup.value = LyricsLookupRun.Looking
+        scope.launch {
+            val outcome = graph.fetchLyricsNow(track)
+            lookup.value = LyricsLookupRun.Answered(
+                trackId = id.raw,
+                found = outcome == FetchOutcome.FETCHED || outcome == FetchOutcome.ALREADY_CACHED,
+                failed = outcome == FetchOutcome.UNREACHABLE || outcome == FetchOutcome.DEFERRED_RATE_LIMIT,
+            )
+            reloadLyrics()
+        }
+    }
+
+    /**
+     * One line for the diagnostics report: how many songs the app has already decided about.
+     *
+     * Counts only - no song, no file, no folder - and it says so when nothing has been counted
+     * since the process started rather than reporting zeros it did not measure.
+     */
+    fun lyricsTallyLine(): String =
+        graph.lyricsTallyNow()?.describe() ?: "lyrics: not counted since launch"
+
     /**
      * The lyrics for the track that is playing, read from the file beside it.
      *
@@ -427,7 +467,7 @@ class PlayerSession(
                     starts = result.lyrics.lines.map { it.startMs },
                     synced = result.lyrics.timing == Timing.SYNCED,
                 )
-                is LyricsResult.Unavailable -> LyricsUiState.None
+                is LyricsResult.Unavailable -> LyricsUiState.None(graph.lyricsStanding(track))
             }
         }
     }.stateIn(scope, SharingStarted.Eagerly, LyricsUiState.NoTrack)

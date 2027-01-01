@@ -38,6 +38,7 @@ import com.venx.player.android.session.VenxSessionService
 import com.venx.player.ui.screens.LibraryScreen
 import com.venx.player.ui.screens.ListeningScreen
 import com.venx.player.ui.state.LibraryTab
+import com.venx.player.ui.state.LyricsLookupRun
 import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.screens.PermissionScreen
 import com.venx.player.ui.screens.PlayerScreen
@@ -284,6 +285,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     var tab by remember { mutableStateOf(LibraryTab.SONGS) }
     val queue by session.queue.collectAsState()
     val lyrics by session.lyrics.collectAsState()
+    val lyricsLookup by session.lyricsLookup.collectAsState()
     val lyricsFolder by session.lyricsFolder.collectAsState()
     val lyricsOffset by session.lyricsOffset.collectAsState()
     val playhead by session.position.collectAsState()
@@ -303,7 +305,9 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             folderLost = lyricsFolder is LyricsFolder.Grant.Lost,
             offsetMs = lyricsOffset,
             reduceMotion = settings.reduceMotion,
+            lookUpInFlight = lyricsLookup is LyricsLookupRun.Looking,
             onSeek = session::seekTo,
+            onLookUp = session::lookUpLyrics,
             onChooseFolder = { folderLauncher.launch(null) },
             onNudgeTiming = session::nudgeLyricsTiming,
             onResetTiming = session::resetLyricsTiming,
@@ -364,6 +368,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
                         libraryTracks = tracks,
                         libraryMissing = 0,
                         lastErrorCode = session.lastErrorCode(),
+                        lyrics = session.lyricsTallyLine(),
                     ),
                 )
             },
