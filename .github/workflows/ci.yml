@@ -157,7 +157,20 @@ jobs:
           git config user.email "agent@venx.local"
           git add -A
           git commit -qm "frames from ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-screenshots
+          # Three attempts, because this push has failed once for no reason the step could show:
+          # run 53122104281's publish step exited 1 after a run that had already produced its
+          # frames, and the branch kept the previous commit. A transient failure here costs a whole
+          # slice its evidence, so it is retried and then said out loud.
+          pushed=0
+          for attempt in 1 2 3; do
+            if git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-screenshots; then
+              pushed=1
+              break
+            fi
+            echo "push attempt ${attempt} failed; retrying"
+            sleep $((attempt * 10))
+          done
+          if [ "${pushed}" -ne 1 ]; then echo "the frames could not be pushed to ci-screenshots after three attempts"; exit 1; fi
           echo "published $(printf '%s\n' "$pngs" | wc -l) frame(s) to ci-screenshots at ${GITHUB_SHA}"
 
   # A suite that only proves the fake can fail proves nothing about the adapter.
@@ -213,7 +226,16 @@ jobs:
           git config user.email "agent@venx.local"
           git add -A
           git commit -qm "mutation log from ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-mutation
+          pushed=0
+          for attempt in 1 2 3; do
+            if git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-mutation; then
+              pushed=1
+              break
+            fi
+            echo "push attempt ${attempt} failed; retrying"
+            sleep $((attempt * 10))
+          done
+          if [ "${pushed}" -ne 1 ]; then echo "the mutation log could not be pushed to ci-mutation after three attempts"; exit 1; fi
           echo "published mutation.log at ${GITHUB_SHA}"
 
   # A debug APK that names the commit it was built from, uploaded rather than built by hand.

@@ -53,7 +53,11 @@ class SettingsFrameTest {
         Thread.sleep(600)
 
         compose.onNodeWithText("Appearance").assertIsDisplayed()
-        compose.onNodeWithText("Language").assertIsDisplayed()
+        // Scrolled to, not assumed: with a player bar on screen the settings list is shorter
+        // than the emulator and this row moves below the fold. Asserting it without scrolling
+        // was an assertion about the screen height, and it is what made this test red in the
+        // adapter-mutation job while passing on its own.
+        compose.onNodeWithText("Language").performScrollTo().assertIsDisplayed()
         // Every palette is offered, including the two the app could not reach before.
         for (label in listOf("Ink", "Porcelain", "AMOLED")) {
             compose.onNodeWithText(label).assertIsDisplayed()

@@ -4,6 +4,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -62,16 +63,23 @@ class MultiSelectTest {
         }
         compose.waitForIdle()
 
-        // Rows that are not already flagged. This class shares a process with the rest of the
-        // suite in the adapter-mutation job, so a row some earlier class favourited would make
-        // the "not picked" half of this test prove nothing at all.
-        val rows = app.graph.rows().filterNot { app.graph.favourites.isFavourite(it.id) }.take(3)
-        assertEquals("three rows that are not already favourite", 3, rows.size)
+        // The rows come from the session's own library, not from the graph's remembered tracks:
+        // a bulk action filters the ids it was given against the session's list, so a track the
+        // graph knows about but this scan did not list would be picked and then silently dropped,
+        // and the action would apply to fewer rows than the bar promised.
+        // And not already flagged, because this class shares a process with the rest of the suite
+        // in the adapter-mutation job: a row an earlier class favourited would make the "not
+        // picked" half of this test prove nothing.
+        val rows = (session.library.value as? LibraryUiState.Populated)?.tracks
+            .orEmpty()
+            .filterNot { app.graph.favourites.isFavourite(com.venx.player.model.TrackId(it.id.value)) }
+            .take(3)
+        assertEquals("three rows in the library that are not already favourite", 3, rows.size)
         val before = (session.queue.value as? com.venx.player.ui.state.QueueUiState.Rows)?.rows?.size ?: 0
 
-        session.startSelection(ui(rows[0]))
-        session.toggleSelection(ui(rows[1]))
-        session.toggleSelection(ui(rows[2]))
+        session.startSelection(rows[0])
+        session.toggleSelection(rows[1])
+        session.toggleSelection(rows[2])
         assertEquals("three rows picked", 3, session.selected.value.size)
 
         session.onBulkAddToQueue()
@@ -90,18 +98,20 @@ class MultiSelectTest {
         ) { session.selected.value.isEmpty() }
 
         // And the flag, in one write, for the whole selection.
-        session.startSelection(ui(rows[0]))
-        session.toggleSelection(ui(rows[1]))
+        session.startSelection(rows[0])
+        session.toggleSelection(rows[1])
         session.onBulkFavourite()
         compose.waitUntil(
             timeoutMillis = 10_000,
             conditionDescription = "both picked rows carry the flag",
         ) {
-            rows.take(2).all { app.graph.favourites.isFavourite(it.id) }
+            rows.take(2).all {
+                app.graph.favourites.isFavourite(com.venx.player.model.TrackId(it.id.value))
+            }
         }
         assertTrue(
             "the row that was not picked is untouched",
-            !app.graph.favourites.isFavourite(rows[2].id),
+            !app.graph.favourites.isFavourite(com.venx.player.model.TrackId(rows[2].id.value)),
         )
     }
 
@@ -143,7 +153,15 @@ class MultiSelectTest {
         // Two of the four rows are picked, so the ticks are counted rather than found: a single
         // node lookup would fail on two, and passing with one would be the bug this test is for.
         compose.onAllNodesWithContentDescription("Selected").assertCountEquals(2)
+        // The list shows three rows or four depending on what else the app has on screen - a
+        // player bar from an earlier test takes the space the fourth row needs - so the two rows
+        // that must NOT be ticked are counted after scrolling to where they can both be seen.
+        // Counting them at the top was an assertion about this emulator's height.
+        val list = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Alpha")))
+        list.performScrollToNode(hasText("Delta"))
         compose.onAllNodesWithContentDescription("Not selected").assertCountEquals(2)
+        list.performScrollToNode(hasText("Alpha"))
+        compose.onNodeWithText("2 selected").assertIsDisplayed()
         compose.onNodeWithText("Play next").assertIsDisplayed()
         compose.onNodeWithText("Add to queue").assertIsDisplayed()
         compose.onNodeWithText("Favourite").assertIsDisplayed()
@@ -151,13 +169,4 @@ class MultiSelectTest {
         Frames.capture("51-library-selection.png")
     }
 
-    private fun ui(track: com.venx.player.model.Track) = com.venx.player.ui.model.Track(
-        id = TrackId(track.id.raw),
-        title = track.title,
-        relativePath = track.relPath,
-        duration = DurationMs(track.duration.value),
-        addedAt = track.addedAtMs,
-        artist = track.artist,
-        album = track.album,
-    )
 }
