@@ -189,13 +189,22 @@ fun venxTypography(display: FontFamily, body: FontFamily): VenxTypography {
 
 /** Placeholder cover art gradients. Real artwork replaces these when the repository lands. */
 object VenxArtwork {
+    /**
+     * The tints a row without a cover is drawn in.
+     *
+     * Taken from the accent pair rather than picked by hand, because a placeholder in a colour
+     * the app no longer uses is a second palette nobody chose: the old set was muted violet,
+     * teal, brown and olive, and beside pink and mint it read as artwork from another app. Each
+     * pair is a deep base with the accent mixed in, kept dark enough that a cover, when there is
+     * one, is still the loudest thing in the list - the rule the accents themselves keep.
+     */
     val gradients: List<Pair<Color, Color>> = listOf(
-        Color(0xFF2B2340) to Color(0xFF6C4E7A),
-        Color(0xFF20303A) to Color(0xFF3E6B72),
-        Color(0xFF3A2A22) to Color(0xFF7A5A3C),
-        Color(0xFF1F2A33) to Color(0xFF4A5C6B),
-        Color(0xFF33222B) to Color(0xFF6E4552),
-        Color(0xFF26261E) to Color(0xFF5C5A3A),
+        Color(0xFF2A1020) to Color(0xFF7A1E45),
+        Color(0xFF0F2A22) to Color(0xFF1E6B52),
+        Color(0xFF241028) to Color(0xFF5A1E52),
+        Color(0xFF10202A) to Color(0xFF1E4E6B),
+        Color(0xFF2A1024) to Color(0xFF6B1E4E),
+        Color(0xFF12261F) to Color(0xFF2A5E48),
     )
 }
 
@@ -248,7 +257,7 @@ object VenxRadius {
 }
 
 val LocalVenxPalette = staticCompositionLocalOf { InkPalette }
-val LocalVenxTypography = staticCompositionLocalOf { venxTypography(FontFamily.Serif, FontFamily.SansSerif) }
+val LocalVenxTypography = staticCompositionLocalOf { venxTypography(FontFamily.SansSerif, FontFamily.SansSerif) }
 
 object Venx {
     val colors: VenxPalette
@@ -306,7 +315,7 @@ private fun ColorScheme.withVenxPanels(palette: VenxPalette): ColorScheme = copy
 @Composable
 fun VenxTheme(
     palette: VenxPalette,
-    displayFont: FontFamily = FontFamily.Serif,
+    displayFont: FontFamily = FontFamily.SansSerif,
     bodyFont: FontFamily = FontFamily.SansSerif,
     content: @Composable () -> Unit,
 ) {
@@ -361,7 +370,7 @@ fun venxPaletteFor(mode: VenxThemeMode): VenxPalette = when (mode) {
 @Composable
 fun VenxTheme(
     darkTheme: Boolean,
-    displayFont: FontFamily = FontFamily.Serif,
+    displayFont: FontFamily = FontFamily.SansSerif,
     bodyFont: FontFamily = FontFamily.SansSerif,
     content: @Composable () -> Unit,
 ) = VenxTheme(
