@@ -406,8 +406,20 @@ fun VenxTheme(
     bodyFont: FontFamily = FontFamily.SansSerif,
     content: @Composable () -> Unit,
 ) = VenxTheme(
-    palette = venxPaletteFor(if (darkTheme) VenxThemeMode.Ink else VenxThemeMode.Porcelain),
+    // The neutral accent, not the palette's pink: this is the palette the app draws in when no
+    // cover is giving it a colour, and a frame of it has to show what a person actually sees.
+    palette = venxPaletteFor(if (darkTheme) VenxThemeMode.Ink else VenxThemeMode.Porcelain)
+        .withAccent(NEUTRAL_ACCENT),
     displayFont = displayFont,
     bodyFont = bodyFont,
     content = content,
 )
+
+/**
+ * The accent the app draws in when there is no cover to take one from: a slate blue.
+ *
+ * Pink is the duotone's state colour and it belongs to a screen that has a sleeve behind it. A
+ * track with no cover was painting every state in the app in that pink, which is the one colour
+ * Ahmed opened the night by rejecting.
+ */
+const val NEUTRAL_ACCENT: Int = 0xFF6E86C8.toInt()

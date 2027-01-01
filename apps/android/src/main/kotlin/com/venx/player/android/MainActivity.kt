@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
             // slate blue - rather than the palette's pink. Pink is the duotone's state colour,
             // and a coverless track was painting every state on the screen in the exact colour
             // Ahmed opened tonight by rejecting.
-            val palette = venxPaletteFor(mode).withAccent(coverAccent ?: NEUTRAL_ACCENT)
+            val palette = venxPaletteFor(mode).withAccent(coverAccent ?: com.venx.player.ui.theme.NEUTRAL_ACCENT)
             VenxTheme(
                 palette = palette,
                 displayFont = displayFont,
@@ -181,9 +181,6 @@ private fun permissionsToAskFor(): Array<String> =
 
 private fun hasAudioPermission(context: android.content.Context): Boolean =
     ContextCompat.checkSelfPermission(context, audioPermission()) == PackageManager.PERMISSION_GRANTED
-
-/** The accent the app draws in when there is no cover to take one from: a slate blue, not pink. */
-private const val NEUTRAL_ACCENT = 0xFF6E86C8.toInt()
 
 @Composable
 private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppSettings) {
