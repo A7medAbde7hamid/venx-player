@@ -101,11 +101,15 @@ class MainActivity : ComponentActivity() {
         val graph = app.graph
         session = PlayerSession(graph, app.scope)
 
-        val displayFont = FontFamily(Font(R.font.instrument_serif_regular))
+        // One face for the whole app. familiar.css sets --f-display to the UI face, so the old
+        // app's familiar pass draws its headings in Inter Tight like everything else; keeping the
+        // serif here was overriding the theme's own default and leaving the title as the one
+        // element that still looked like a different app.
         val bodyFont = FontFamily(
             Font(R.font.inter_tight_regular, FontWeight.Normal),
             Font(R.font.inter_tight_semibold, FontWeight.SemiBold),
         )
+        val displayFont = bodyFont
 
         sessionController = MediaController.Builder(
             this,
