@@ -228,6 +228,12 @@ object VenxSize {
     val controlLg = 52.dp
     val play = 64.dp
     val cover = 280.dp
+    /** 0.2.281's now-playing cover: min(74vw, 320px), with a 10 corner. */
+    val npCoverMax = 320.dp
+    val npCoverFraction = 0.74f
+    val npCoverCorner = 10.dp
+    /** .np-controls .playbtn: 62x62, with 26 between the transport buttons. */
+    val playLarge = 62.dp
     // 0.2.281's own row: a 52px cover and 7px above and below it, so 66. The list is the
     // screen a person spends their time in, and the reference gives each row a cover big
     // enough to recognise at a glance rather than a line of text with a thumbnail beside it.

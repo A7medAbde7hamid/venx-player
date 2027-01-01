@@ -36,6 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.font.FontWeight
 import com.venx.player.model.SeekStyle
 import com.venx.player.playback.SleepChoice
 import com.venx.player.ui.components.Artwork
@@ -122,10 +125,13 @@ fun PlayerScreen(
             val dense = maxHeight < 700.dp
             // The cover gives way first: smaller on a short viewport, smaller again when the
             // error card takes the space the cover would have used.
+            // 0.2.281: width min(74vw, 320px) and a 10 corner. On a short viewport the cover
+            // still gives way first, because the words and the transport matter more than it does.
+            val npCover = minOf(maxWidth * VenxSize.npCoverFraction, VenxSize.npCoverMax)
             val cover = when {
-                !dense -> VenxSize.cover
-                error != null -> VenxSize.cover * 0.48f
-                else -> VenxSize.cover * 0.62f
+                !dense -> npCover
+                error != null -> npCover * 0.48f
+                else -> npCover * 0.62f
             }
             Column(
                 // At least the viewport tall, so the block centres; scrolls rather than clips
@@ -141,32 +147,38 @@ fun PlayerScreen(
                     Artwork(
                         track = state.track,
                         size = cover,
-                        corner = VenxRadius.lg,
+                        corner = VenxSize.npCoverCorner,
                     )
                 }
-                Spacer(Modifier.height(if (dense) 20.dp else 36.dp))
+                Spacer(Modifier.height(if (dense) 16.dp else 22.dp))
                 // Centred under the artwork, as the owner asked: the cover is the anchor and the
                 // words sit under it rather than starting at the left margin.
                 Text(
                     state.track.title,
-                    style = t.displayL,
+                    // .np-title: 20px, weight 600, -.01em, line-height 1.3.
+                    style = t.displayL.copy(
+                        fontSize = 20.sp,
+                        lineHeight = 26.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.01).em,
+                    ),
                     color = c.text,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     listOfNotNull(state.track.artist, state.track.album).joinToString(" · "),
-                    style = t.body,
+                    style = t.body.copy(fontSize = 13.5.sp),
                     color = c.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(if (dense) 12.dp else 24.dp))
+                Spacer(Modifier.height(if (dense) 14.dp else 20.dp))
                 if (error != null) {
                     ErrorState(
                         code = errorCodeLabel(error.code),
@@ -184,7 +196,7 @@ fun PlayerScreen(
                     enabled = error == null,
                     onSeek = { fraction -> onSeek((fraction * state.duration.value).toLong()) },
                 )
-                Spacer(Modifier.height(if (dense) 12.dp else 16.dp))
+                Spacer(Modifier.height(if (dense) 12.dp else 14.dp))
                 TransportControls(
                     playing = state.playing,
                     enabled = error == null,
