@@ -66,7 +66,15 @@ import com.venx.player.model.ThemeChoice
  */
 class MainActivity : ComponentActivity() {
 
-    private lateinit var session: PlayerSession
+    /**
+     * The one session the screens read and act through.
+     *
+     * `internal` rather than `private` for one reason: an instrumented test has to drive the same
+     * object the app uses. A second `PlayerSession` built inside a test is not the app's - its
+     * library list stays empty until something scans into it - so a bulk action through it finds
+     * no rows, does nothing, and the test measures its own construction instead of the app.
+     */
+    internal lateinit var session: PlayerSession
 
     /**
      * A controller on this app's own session, held for as long as the Activity is.

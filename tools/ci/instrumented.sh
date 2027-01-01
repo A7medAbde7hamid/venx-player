@@ -55,6 +55,11 @@ tail -n 80 ci-screenshots/first-run.log >> ci-screenshots/script.log
 mkdir -p ci-test-results/1
 if cp apps/android/build/outputs/androidTest-results/connected/debug/*.xml ci-test-results/1/ 2>/dev/null; then
   mark "kept $(ls ci-test-results/1/*.xml | wc -l) XML file(s) from the first run"
+  # And a copy into the published directory: gradle's console prints the exception and not the
+  # line of the test that threw it, so a red run without the XML can only be guessed at. The
+  # stack trace in here names the test's own line.
+  mkdir -p ci-screenshots/test-results
+  cp ci-test-results/1/*.xml ci-screenshots/test-results/ 2>/dev/null || true
 else
   mark "no instrumented XML after the first run"
 fi
