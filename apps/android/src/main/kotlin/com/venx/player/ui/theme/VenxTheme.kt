@@ -261,7 +261,9 @@ object VenxSize {
     // 0.2.281's own row: a 52px cover and 7px above and below it, so 66. The list is the
     // screen a person spends their time in, and the reference gives each row a cover big
     // enough to recognise at a glance rather than a line of text with a thumbnail beside it.
-    val rowHeight = 66.dp
+    // 76, from the old app's own rows: the list is where a person spends their time, and 66
+    // read cramped beside it. The cover stays the size it is - the space went to air.
+    val rowHeight = 76.dp
     /** The cover inside a library row, and its corner. 0.2.281: .track-art 52px, radius 6. */
     val rowArt = 52.dp
     val rowArtCorner = 6.dp

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.material.icons.rounded.Settings
@@ -327,14 +328,20 @@ fun TrackRow(
                 Text(
                     track.title,
                     // 0.2.281: .track-name 14.5px, weight 450, and .track-sub 12px.
-                    style = t.title.copy(fontSize = 14.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.Normal),
+                    style = t.title.copy(fontSize = 14.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold),
                     color = if (isCurrent) c.accent else c.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
+                // Artist and album on one line, truncated together: the old app's rows carry
+                // both, and the album is often the only thing that tells two versions of the same
+                // song apart at a glance.
                 Text(
-                    track.artist ?: "Unknown artist",
+                    listOfNotNull(
+                        track.artist ?: "Unknown artist",
+                        track.album?.takeIf { it.isNotBlank() },
+                    ).joinToString(" \u00b7 "),
                     style = t.caption.copy(fontSize = 12.sp),
                     color = c.textMuted,
                     maxLines = 1,
@@ -362,6 +369,16 @@ fun TrackRow(
             // was told. Short titles never showed it; the long fixture exists to.
             Spacer(Modifier.width(16.dp))
             Text(formatTime(track.duration), style = t.caption.copy(fontSize = 12.sp), color = c.textFaint)
+            if (hasMenu) {
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        Icons.Rounded.MoreVert,
+                        contentDescription = "More",
+                        tint = c.textMuted,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
             if (hasMenu) {
                 Box {
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
