@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -451,7 +452,15 @@ private fun LibraryTabs(
         ) {
             labels.forEach { (value, label) ->
                 val on = value == tab
-                Column(Modifier.clickable { onTabChange(value) }) {
+                // IntrinsicSize.Max because a Row measures its unweighted children with an
+                // unbounded width: the 2dp rule under the label is fillMaxWidth, and without a
+                // bounded column each tab took the whole screen and pushed the rest of the strip
+                // off the edge - which is exactly what the first run of this slice did.
+                Column(
+                    Modifier
+                        .width(IntrinsicSize.Max)
+                        .clickable { onTabChange(value) },
+                ) {
                     // 0.2.281's .tabbar-top: 14px, weight 500, 12 above and 11 below; the chosen
                     // one is the text colour at weight 600 with a 2px accent rule on the strip's
                     // own hairline. Not the accent in the text: in the reference the colour on a
