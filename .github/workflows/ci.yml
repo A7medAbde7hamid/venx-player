@@ -25,6 +25,7 @@ on:
       - 'p15-*'
       - 'p17-*'
       - 'p18-*'
+      - 'p19-*'
       - 'p20-*'
   pull_request:
   workflow_dispatch:
