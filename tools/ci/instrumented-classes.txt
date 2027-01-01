@@ -1,0 +1,36 @@
+# The instrumented test classes, one per line. Nothing here runs by accident: the emulator job
+# takes an explicit class list, so a class that is not named in this file does not run anywhere
+# and says nothing about it - the run comes back green and the test simply never happened.
+# tools/ci/instrumented-list.py reads this file and fails when it and the source tree disagree,
+# in either direction.
+#
+# A line starting with `!` is a class that only means something in the second invocation, the
+# one that runs after the permission has been revoked with `adb shell pm revoke`.
+com.venx.player.android.Media3AudioEngineContractTest
+com.venx.player.android.MainActivityLaunchTest
+com.venx.player.android.LibraryScanTest
+com.venx.player.android.ScreenshotTest
+com.venx.player.android.SessionNotificationTest
+com.venx.player.android.ResumeColdStartTest
+com.venx.player.android.LyricsScreenFrameTest
+com.venx.player.android.PlaylistsScreenFrameTest
+com.venx.player.android.FavouritesFrameTest
+com.venx.player.android.FavouritesFilterTest
+com.venx.player.android.SettingsFrameTest
+com.venx.player.android.DiagnosticsExportTest
+com.venx.player.android.LibraryMissingFrameTest
+com.venx.player.android.FetchedLyricsTest
+com.venx.player.android.PlayerSleepFrameTest
+com.venx.player.android.PlaybackSpeedTest
+com.venx.player.android.VolumeSliderTest
+com.venx.player.android.SeekStylesTest
+com.venx.player.android.AlbumFavouriteTest
+com.venx.player.android.ComposersFrameTest
+com.venx.player.android.RecentlyPlayedTest
+com.venx.player.android.ListeningScreenFrameTest
+com.venx.player.android.RingtoneTest
+com.venx.player.android.ArtworkAccentTest
+com.venx.player.android.GenreFrameTest
+com.venx.player.android.BackupRestoreTest
+com.venx.player.android.MultiSelectTest
+!com.venx.player.android.LibraryScanDeniedTest
