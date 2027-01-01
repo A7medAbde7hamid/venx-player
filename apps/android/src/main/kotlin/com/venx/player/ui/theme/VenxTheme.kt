@@ -219,7 +219,13 @@ object VenxSize {
     val controlLg = 52.dp
     val play = 64.dp
     val cover = 280.dp
-    val rowHeight = 64.dp
+    // 0.2.281's own row: a 52px cover and 7px above and below it, so 66. The list is the
+    // screen a person spends their time in, and the reference gives each row a cover big
+    // enough to recognise at a glance rather than a line of text with a thumbnail beside it.
+    val rowHeight = 66.dp
+    /** The cover inside a library row, and its corner. 0.2.281: .track-art 52px, radius 6. */
+    val rowArt = 52.dp
+    val rowArtCorner = 6.dp
 }
 
 /** tokens.json v2.1.0 §motion. All of it collapses to [reduced] when reduce-motion is on. */

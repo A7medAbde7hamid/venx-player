@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -72,6 +71,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -289,13 +289,14 @@ fun TrackRow(
                 )
                 Spacer(Modifier.width(14.dp))
             } else {
-                Artwork(track = track, size = 44.dp)
+                Artwork(track = track, size = VenxSize.rowArt, corner = VenxSize.rowArtCorner)
                 Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(
                     track.title,
-                    style = t.title.copy(fontSize = 16.sp, lineHeight = 21.sp),
+                    // 0.2.281: .track-name 14.5px, weight 450, and .track-sub 12px.
+                    style = t.title.copy(fontSize = 14.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.Normal),
                     color = if (isCurrent) c.accent else c.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -303,20 +304,11 @@ fun TrackRow(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     track.artist ?: "Unknown artist",
-                    style = t.caption,
+                    style = t.caption.copy(fontSize = 12.sp),
                     color = c.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-            if (isCurrent && isPlaying) {
-                Icon(
-                    Icons.Rounded.GraphicEq,
-                    contentDescription = "Playing",
-                    tint = c.accent,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(10.dp))
             }
             // The heart sits before the duration, on the rows that carry one. A row with no
             // callback has no heart rather than a disabled one: a control that cannot act is
@@ -338,7 +330,7 @@ fun TrackRow(
             // the numbers, which reads as a broken column even though the layout is doing what it
             // was told. Short titles never showed it; the long fixture exists to.
             Spacer(Modifier.width(16.dp))
-            Text(formatTime(track.duration), style = t.caption, color = c.textFaint)
+            Text(formatTime(track.duration), style = t.caption.copy(fontSize = 12.sp), color = c.textFaint)
             if (hasMenu) {
                 Box {
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
