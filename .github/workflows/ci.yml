@@ -305,5 +305,17 @@ jobs:
           git config user.email "agent@venx.local"
           git add -A
           git commit -qm "debug APK from ${GITHUB_SHA}"
-          git push -f "$remote" HEAD:refs/heads/ci-apk
-          echo "published $(basename "$apk") to ci-apk at ${GITHUB_SHA}"
+          # Two runs can finish within seconds of each other and both force-push this branch. A
+          # force push still takes the ref lock, so the second one can be rejected outright
+          # ("cannot lock ref"). The APK is already built and named at this point, so a rejected
+          # push is a retry, not a failed build: three attempts, a few seconds apart.
+          for attempt in 1 2 3; do
+            if git push -f "$remote" HEAD:refs/heads/ci-apk; then
+              echo "published $(basename "$apk") to ci-apk at ${GITHUB_SHA} (attempt ${attempt})"
+              exit 0
+            fi
+            echo "push to ci-apk refused on attempt ${attempt}; retrying"
+            sleep $((attempt * 5))
+          done
+          echo "could not publish the APK to ci-apk after three attempts"
+          exit 1
