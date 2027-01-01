@@ -52,7 +52,11 @@ class SettingsFrameTest {
         compose.waitForIdle()
         Thread.sleep(600)
 
-        compose.onNodeWithText("Appearance").assertIsDisplayed()
+        // Scrolled to rather than assumed displayed: this class shares a process with the whole
+        // suite in the adapter-mutation job, where a player bar from an earlier test shortens the
+        // settings list. Asserting a row is on screen without scrolling to it is an assertion
+        // about the height of the device, and it failed there twice with two different rows.
+        compose.onNodeWithText("Appearance").performScrollTo().assertIsDisplayed()
         // Scrolled to, not assumed: with a player bar on screen the settings list is shorter
         // than the emulator and this row moves below the fold. Asserting it without scrolling
         // was an assertion about the screen height, and it is what made this test red in the
@@ -60,12 +64,12 @@ class SettingsFrameTest {
         compose.onNodeWithText("Language").performScrollTo().assertIsDisplayed()
         // Every palette is offered, including the two the app could not reach before.
         for (label in listOf("Ink", "Porcelain", "AMOLED")) {
-            compose.onNodeWithText(label).assertIsDisplayed()
+            compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         }
         // A language with no strings is not offered: the row would be a tick that changes
         // nothing, and the screen would stay English while claiming otherwise.
         compose.onNodeWithText("العربية").assertDoesNotExist()
-        compose.onNodeWithText("Reduced").assertIsDisplayed()
+        compose.onNodeWithText("Reduced").performScrollTo().assertIsDisplayed()
         // Which rows are ticked, named one by one rather than counted. A count breaks the day a
         // new list of choices arrives - it did, when the seek styles landed - and a count also
         // passes when the wrong row is ticked and the right one is not. The set does neither.
