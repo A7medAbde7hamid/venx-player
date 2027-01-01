@@ -13,6 +13,7 @@ import com.venx.player.model.LibrarySort
 import com.venx.player.model.librarySortKey
 import com.venx.player.model.sortedForLibrary
 import com.venx.player.model.RepeatMode
+import com.venx.player.model.PlaylistTrack
 import com.venx.player.model.Track
 import com.venx.player.model.TrackId
 import com.venx.player.playback.EngineEvent
@@ -737,6 +738,89 @@ class PlayerSession(
     fun addToQueue(track: UiTrack) {
         val row = rows.value.firstOrNull { it.id.raw == track.id.value } ?: return
         scope.launch { graph.controller.append(row) }
+    }
+
+    // ---- Selection -------------------------------------------------------------------------
+
+    /**
+     * The rows a bulk action will apply to, as the screen's own ids.
+     *
+     * Kept here rather than in the screen because every action it feeds - the queue, the
+     * favourites file, a playlist - is a command through the session, and a selection that lived
+     * in a screen would have to be handed back for each one.
+     */
+    private val selection = MutableStateFlow<Set<String>>(emptySet())
+
+    val selected: StateFlow<Set<String>> = selection
+
+    /** Long-pressing a row's menu offers this: the row becomes the first of a selection. */
+    fun startSelection(track: UiTrack) {
+        selection.value = setOf(track.id.value)
+    }
+
+    /** A tap in selection mode. The last row leaving the selection leaves the mode. */
+    fun toggleSelection(track: UiTrack) {
+        val id = track.id.value
+        val now = if (id in selection.value) selection.value - id else selection.value + id
+        selection.value = now
+    }
+
+    fun clearSelection() {
+        selection.value = emptySet()
+    }
+
+    /** The rows in the selection, in the order the library holds them. */
+    private fun selectedRows(): List<Track> {
+        val ids = selection.value
+        if (ids.isEmpty()) return emptyList()
+        return rows.value.filter { it.id.raw in ids }
+    }
+
+    /** All of them play next, in library order, in one command each but one coroutine. */
+    fun onBulkPlayNext() {
+        val chosen = selectedRows()
+        if (chosen.isEmpty()) return
+        scope.launch {
+            for (row in chosen) graph.controller.insert(row)
+            selection.value = emptySet()
+        }
+    }
+
+    /** All of them at the end of the queue. */
+    fun onBulkAddToQueue() {
+        val chosen = selectedRows()
+        if (chosen.isEmpty()) return
+        scope.launch {
+            for (row in chosen) graph.controller.append(row)
+            selection.value = emptySet()
+        }
+    }
+
+    /**
+     * The whole selection flagged, or unflagged when every row in it already is.
+     *
+     * One write, not one per row: see [com.venx.player.data.FavouritesBook.setAll].
+     */
+    fun onBulkFavourite() {
+        val chosen = selectedRows()
+        if (chosen.isEmpty()) return
+        val allFlagged = chosen.all { graph.favourites.isFavourite(it.id) }
+        scope.launch {
+            graph.favourites.setAll(chosen.map { it.id }, !allFlagged)
+            favouritesVersion.value++
+            selection.value = emptySet()
+        }
+    }
+
+    /** The whole selection into one playlist, at the end, in the order the library holds them. */
+    fun onBulkAddToPlaylist(playlistId: String) {
+        val chosen = selectedRows()
+        if (chosen.isEmpty()) return
+        scope.launch {
+            val entries = chosen.map { PlaylistTrack(it.id, it.title) }
+            if (graph.playlists.add(playlistId, entries) != null) playlistVersion.value++
+            selection.value = emptySet()
+        }
     }
 
     /** Jump to a row and play it: the queue screen's other action. */

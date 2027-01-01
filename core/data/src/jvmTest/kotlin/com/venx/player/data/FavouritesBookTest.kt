@@ -95,3 +95,57 @@ class FavouritesBookTest {
         assertEquals(setOf(TrackId("a"), TrackId("b")), book().restore())
     }
 }
+
+/** A bulk change is one write, not one per row: half a selection on disk is not a state. */
+class FavouritesBulkTest {
+
+    private class CountingStore(private val inner: FavouritesStore = MemoryFavourites()) : FavouritesStore {
+        var saves = 0
+        override suspend fun load(): Set<TrackId> = inner.load()
+        override suspend fun save(favourites: Set<TrackId>) {
+            saves++
+            inner.save(favourites)
+        }
+    }
+
+    private class MemoryFavourites : FavouritesStore {
+        private var set: Set<TrackId> = emptySet()
+        override suspend fun load(): Set<TrackId> = set
+        override suspend fun save(favourites: Set<TrackId>) { set = favourites }
+    }
+
+    @Test
+    fun `many rows are flagged in one save`() = runBlocking {
+        val store = CountingStore()
+        val book = FavouritesBook(store)
+        book.restore()
+        val ids = (1..5).map { TrackId("media:$it") }
+        book.setAll(ids, true)
+        assertEquals(1, store.saves)
+        assertEquals(ids.toSet(), book.all())
+    }
+
+    @Test
+    fun `many rows are cleared in one save`() = runBlocking {
+        val store = CountingStore()
+        val book = FavouritesBook(store)
+        book.restore()
+        val ids = (1..5).map { TrackId("media:$it") }
+        book.setAll(ids, true)
+        val before = store.saves
+        book.setAll(ids, false)
+        assertEquals(before + 1, store.saves)
+        assertTrue(book.all().isEmpty())
+    }
+
+    @Test
+    fun `a bulk change that changes nothing does not write`() = runBlocking {
+        val store = CountingStore()
+        val book = FavouritesBook(store)
+        book.restore()
+        book.setAll((1..3).map { TrackId("media:$it") }, true)
+        val before = store.saves
+        book.setAll((1..3).map { TrackId("media:$it") }, true)
+        assertEquals(before, store.saves)
+    }
+}

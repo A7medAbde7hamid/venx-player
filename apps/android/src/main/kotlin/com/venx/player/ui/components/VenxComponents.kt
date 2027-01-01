@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -249,11 +251,15 @@ fun TrackRow(
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
     onSetRingtone: (() -> Unit)? = null,
+    /** True or false while a selection is being made; null when the screen is not selecting. */
+    selected: Boolean? = null,
+    onSelect: (() -> Unit)? = null,
 ) {
     val c = Venx.colors
     val t = Venx.type
     var menu by remember { mutableStateOf(false) }
-    val hasMenu = onPlayNext != null || onAddToQueue != null || onSetRingtone != null
+    val hasMenu = onPlayNext != null || onAddToQueue != null || onSetRingtone != null || onSelect != null
+    val selecting = selected != null
     Column {
         Row(
             Modifier
@@ -270,8 +276,22 @@ fun TrackRow(
                 .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(track = track, size = 44.dp)
-            Spacer(Modifier.width(14.dp))
+            // In a selection the row leads with a tick, where the cover was: the covers of a
+            // dozen rows are not what a person is looking at while choosing between them.
+            if (selecting) {
+                Icon(
+                    imageVector = if (selected == true) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = stringResource(
+                        if (selected == true) R.string.library_selected else R.string.library_not_selected,
+                    ),
+                    tint = if (selected == true) c.accent else c.textMuted,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.width(14.dp))
+            } else {
+                Artwork(track = track, size = 44.dp)
+                Spacer(Modifier.width(14.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     track.title,
@@ -301,7 +321,7 @@ fun TrackRow(
             // The heart sits before the duration, on the rows that carry one. A row with no
             // callback has no heart rather than a disabled one: a control that cannot act is
             // noise in a list of hundreds.
-            if (onToggleFavourite != null) {
+            if (onToggleFavourite != null && !selecting) {
                 IconButton(onClick = onToggleFavourite, modifier = Modifier.size(40.dp)) {
                     Icon(
                         imageVector = if (favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -332,6 +352,12 @@ fun TrackRow(
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.row_add_to_queue)) },
                                 onClick = { menu = false; onAddToQueue() },
+                            )
+                        }
+                        if (onSelect != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.library_select)) },
+                                onClick = { menu = false; onSelect() },
                             )
                         }
                         if (onSetRingtone != null) {

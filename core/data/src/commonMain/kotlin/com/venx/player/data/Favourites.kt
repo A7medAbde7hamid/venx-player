@@ -52,6 +52,20 @@ class FavouritesBook(
         commit(if (favourite) favourites + id else favourites - id)
     }
 
+    /**
+     * The flag for many rows at once, in one write.
+     *
+     * A bulk action that wrote per row would leave half of a selection on disk if the process
+     * died in the middle, and would rewrite the whole file once per row on the way. One commit
+     * means the set is either all in or all out.
+     */
+    suspend fun setAll(ids: Collection<TrackId>, favourite: Boolean) {
+        if (ids.isEmpty()) return
+        val next = if (favourite) favourites + ids else favourites - ids.toSet()
+        if (next == favourites) return
+        commit(next)
+    }
+
     private suspend fun commit(next: Set<TrackId>) {
         favourites = next
         store.save(next)

@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -104,6 +105,18 @@ fun LibraryScreen(
     onToggleFavourite: (Track) -> Unit = {},
     onSetGroupFavourite: (List<String>, Boolean) -> Unit = { _, _ -> },
     onSetRingtone: (Track) -> Unit = {},
+    selection: Set<String> = emptySet(),
+    onStartSelection: (Track) -> Unit = {},
+    onToggleSelection: (Track) -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onBulkPlayNext: () -> Unit = {},
+    onBulkAddToQueue: () -> Unit = {},
+    onBulkFavourite: () -> Unit = {},
+    onBulkAddToPlaylist: (String) -> Unit = {},
+    /** The playlists a bulk action can file into, as id and name. */
+    playlistChoices: List<Pair<String, String>> = emptyList(),
+    /** Whether every row in the selection is already a favourite, so the bar offers the way out. */
+    selectionAllFavourite: Boolean = false,
     notice: String? = null,
     onDismissNotice: () -> Unit = {},
 ) {
@@ -242,6 +255,21 @@ fun LibraryScreen(
                         onClick = onToggleFavourites,
                     )
                 }
+                if (selection.isNotEmpty()) {
+                    // The bar replaces the tabs while a selection is open: the list is what the
+                    // person is looking at, and the actions they chose the rows for are the only
+                    // thing they can want from the top of the screen.
+                    SelectionBar(
+                        count = selection.size,
+                        allFavourite = selectionAllFavourite,
+                        playlists = playlistChoices,
+                        onPlayNext = onBulkPlayNext,
+                        onAddToQueue = onBulkAddToQueue,
+                        onFavourite = onBulkFavourite,
+                        onAddToPlaylist = onBulkAddToPlaylist,
+                        onDone = onClearSelection,
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 val groups = groupings[tab].orEmpty()
                 val open = openGroup
@@ -270,12 +298,16 @@ fun LibraryScreen(
                                 track = track,
                                 isCurrent = track.id == state.currentTrackId,
                                 isPlaying = state.playing,
-                                onClick = { onPlay(track) },
+                                onClick = {
+                                    if (selection.isEmpty()) onPlay(track) else onToggleSelection(track)
+                                },
                                 favourite = track.id.value in favourites,
                                 onToggleFavourite = { onToggleFavourite(track) },
                                 onPlayNext = { onPlayNext(track) },
                                 onAddToQueue = { onAddToQueue(track) },
                                 onSetRingtone = { onSetRingtone(track) },
+                                selected = if (selection.isEmpty()) null else track.id.value in selection,
+                                onSelect = { onStartSelection(track) },
                             )
                         }
                     }
@@ -300,12 +332,16 @@ fun LibraryScreen(
                                 track = track,
                                 isCurrent = track.id == state.currentTrackId,
                                 isPlaying = state.playing,
-                                onClick = { onPlay(track) },
+                                onClick = {
+                                    if (selection.isEmpty()) onPlay(track) else onToggleSelection(track)
+                                },
                                 favourite = track.id.value in favourites,
                                 onToggleFavourite = { onToggleFavourite(track) },
                                 onPlayNext = { onPlayNext(track) },
                                 onAddToQueue = { onAddToQueue(track) },
                                 onSetRingtone = { onSetRingtone(track) },
+                                selected = if (selection.isEmpty()) null else track.id.value in selection,
+                                onSelect = { onStartSelection(track) },
                             )
                         }
                         if (state.missing.isNotEmpty()) {
@@ -670,3 +706,85 @@ private fun GroupHeader(
         }
     }
 }
+
+/**
+ * What a person can do with the rows they picked.
+ *
+ * The count comes first because it is the thing that has to be right: a bulk action applies to
+ * what this says, and a bar that said "3 selected" while four rows carried a tick would be the
+ * one bug in this screen that could change a playlist without being noticed.
+ *
+ * "Favourite" turns into "Unfavourite" when every picked row is already flagged, the same rule the
+ * album header keeps: one control that always does something, never a control that does nothing.
+ */
+@Composable
+private fun SelectionBar(
+    count: Int,
+    allFavourite: Boolean,
+    playlists: List<Pair<String, String>>,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onFavourite: () -> Unit,
+    onAddToPlaylist: (String) -> Unit,
+    onDone: () -> Unit,
+) {
+    val c = Venx.colors
+    var playlistMenu by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().background(c.surface2)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.library_selection_count, count),
+                style = Venx.type.title.copy(fontSize = 16.sp, lineHeight = 21.sp),
+                color = c.text,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onDone) {
+                Text(stringResource(R.string.library_selection_done), color = c.accent)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SelectionAction(stringResource(R.string.library_selection_play_next), onPlayNext)
+            SelectionAction(stringResource(R.string.library_selection_queue), onAddToQueue)
+            SelectionAction(
+                stringResource(
+                    if (allFavourite) R.string.library_selection_unfavourite
+                    else R.string.library_selection_favourite,
+                ),
+                onFavourite,
+            )
+            Box {
+                SelectionAction(stringResource(R.string.library_selection_playlist)) { playlistMenu = true }
+                DropdownMenu(expanded = playlistMenu, onDismissRequest = { playlistMenu = false }) {
+                    if (playlists.isEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.library_selection_no_playlists)) },
+                            onClick = { playlistMenu = false },
+                            enabled = false,
+                        )
+                    }
+                    for ((id, name) in playlists) {
+                        DropdownMenuItem(
+                            text = { Text(name) },
+                            onClick = { playlistMenu = false; onAddToPlaylist(id) },
+                        )
+                    }
+                }
+            }
+        }
+        Hairline()
+    }
+}
+
+@Composable
+private fun SelectionAction(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text(label, style = Venx.type.caption, color = Venx.colors.text)
+    }
+}
+

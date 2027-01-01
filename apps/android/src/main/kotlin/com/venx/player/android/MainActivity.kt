@@ -285,6 +285,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     val favourites by session.favourites.collectAsState()
     val favouritesOnly by session.showingFavourites.collectAsState()
     val favouriteCount by session.favouriteCount.collectAsState()
+    val selection by session.selected.collectAsState()
 
     // Lyrics sit above the player, opened from it: closing them goes back to it.
     if (showLyrics) {
@@ -458,6 +459,20 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         },
         onPlayNext = session::playNext,
         onAddToQueue = session::addToQueue,
+        selection = selection,
+        onStartSelection = session::startSelection,
+        onToggleSelection = session::toggleSelection,
+        onClearSelection = session::clearSelection,
+        onBulkPlayNext = session::onBulkPlayNext,
+        onBulkAddToQueue = session::onBulkAddToQueue,
+        onBulkFavourite = session::onBulkFavourite,
+        onBulkAddToPlaylist = session::onBulkAddToPlaylist,
+        playlistChoices = (playlists as? PlaylistUiState.Rows)
+            ?.playlists
+            ?.map { it.id to it.name }
+            .orEmpty(),
+        selectionAllFavourite = selection.isNotEmpty() &&
+            selection.all { raw -> favourites.any { it.value == raw } },
         sort = settings.librarySort,
         onSort = session::onSetLibrarySort,
         reduceMotion = settings.reduceMotion,
