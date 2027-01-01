@@ -1,6 +1,8 @@
 package com.venx.player.android
 
 import android.content.Context
+import com.venx.player.data.FileHiddenTracksStore
+import com.venx.player.data.HiddenTracksBook
 import com.venx.player.data.FavouritesBook
 import com.venx.player.data.AccentBook
 import com.venx.player.data.FileAccentStore
@@ -425,6 +427,14 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
         File(context.filesDir, "library-snapshot.tsv"),
     )
 
+    /**
+     * The rows taken out of the library. A file is never deleted, so "remove" here means the
+     * library stops listing it and the audio stays where it is.
+     */
+    val hiddenTracks: HiddenTracksBook = HiddenTracksBook(
+        FileHiddenTracksStore(File(context.filesDir, "hidden-tracks.txt")),
+    )
+
     val settings: SettingsBook = SettingsBook(
         store = FileSettingsStore(File(context.filesDir, "settings.txt")),
     )
@@ -474,6 +484,7 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
         // filled a moment later would look like the playlists had been lost and found.
         playlists.restore()
         favourites.restore()
+        hiddenTracks.restore()
         playStats.restore()
         accents.restore()
         settings.restore()

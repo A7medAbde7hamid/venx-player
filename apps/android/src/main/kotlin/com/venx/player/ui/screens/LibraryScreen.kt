@@ -35,6 +35,7 @@ import com.venx.player.ui.components.ScreenHeader
 import com.venx.player.ui.components.SearchField
 import com.venx.player.ui.components.SkeletonRow
 import com.venx.player.ui.components.TrackRow
+import com.venx.player.ui.components.VenxUndoBar
 import com.venx.player.ui.formatTotal
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -108,6 +109,10 @@ fun LibraryScreen(
     onToggleFavourite: (Track) -> Unit = {},
     onSetGroupFavourite: (List<String>, Boolean) -> Unit = { _, _ -> },
     onSetRingtone: (Track) -> Unit = {},
+    onRemoveFromLibrary: (Track) -> Unit = {},
+    /** The row just taken out of the library, by title, while the undo is still on offer. */
+    removedTitle: String? = null,
+    onUndoRemove: () -> Unit = {},
     selection: Set<String> = emptySet(),
     onStartSelection: (Track) -> Unit = {},
     onToggleSelection: (Track) -> Unit = {},
@@ -187,6 +192,11 @@ fun LibraryScreen(
             }
 
             is LibraryUiState.Populated -> {
+                if (removedTitle != null) {
+                    // The removal is offered back before anything else on the screen, because it
+                    // is the only thing here that changed something.
+                    VenxUndoBar(label = removedTitle, onUndo = onUndoRemove)
+                }
                 val totalMs = state.tracks.sumOf { it.duration.value }
                 // While a query is active the subtitle says "2 of 9", not "2 tracks": the second
                 // reads as the size of his library, which is the opposite of what a search is
@@ -309,6 +319,7 @@ fun LibraryScreen(
                                 onPlayNext = { onPlayNext(track) },
                                 onAddToQueue = { onAddToQueue(track) },
                                 onSetRingtone = { onSetRingtone(track) },
+                                onRemoveFromLibrary = { onRemoveFromLibrary(track) },
                                 selected = if (selection.isEmpty()) null else track.id.value in selection,
                                 onSelect = { onStartSelection(track) },
                             )
@@ -343,6 +354,7 @@ fun LibraryScreen(
                                 onPlayNext = { onPlayNext(track) },
                                 onAddToQueue = { onAddToQueue(track) },
                                 onSetRingtone = { onSetRingtone(track) },
+                                onRemoveFromLibrary = { onRemoveFromLibrary(track) },
                                 selected = if (selection.isEmpty()) null else track.id.value in selection,
                                 onSelect = { onStartSelection(track) },
                             )

@@ -268,6 +268,8 @@ fun TrackRow(
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
     onSetRingtone: (() -> Unit)? = null,
+    /** Takes the row out of the library. The file is not touched, and the removal is undoable. */
+    onRemoveFromLibrary: (() -> Unit)? = null,
     /** True or false while a selection is being made; null when the screen is not selecting. */
     selected: Boolean? = null,
     onSelect: (() -> Unit)? = null,
@@ -275,7 +277,8 @@ fun TrackRow(
     val c = Venx.colors
     val t = Venx.type
     var menu by remember { mutableStateOf(false) }
-    val hasMenu = onPlayNext != null || onAddToQueue != null || onSetRingtone != null || onSelect != null
+    val hasMenu = onPlayNext != null || onAddToQueue != null || onSetRingtone != null ||
+        onSelect != null || onRemoveFromLibrary != null
     val selecting = selected != null
     Column {
         Row(
@@ -363,6 +366,15 @@ fun TrackRow(
                                 onClick = { menu = false; onAddToQueue() },
                             )
                         }
+                        // Out of the list, not off the phone: the file stays where it is, and the bar
+                        // under the header offers it back straight away.
+                        if (onRemoveFromLibrary != null) {
+                            DropdownMenuItem(
+                                text = { Text("Remove from library") },
+                                onClick = { menu = false; onRemoveFromLibrary() },
+                            )
+                        }
+
                         if (onSelect != null) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.library_select)) },
