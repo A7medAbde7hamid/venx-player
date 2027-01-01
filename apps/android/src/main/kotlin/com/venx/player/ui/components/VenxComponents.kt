@@ -162,7 +162,11 @@ fun ScreenHeader(
     subtitle: String? = null,
     trailing: @Composable (RowScope.() -> Unit)? = null,
 ) {
-    Column(Modifier.fillMaxWidth().background(Venx.colors.bg)) {
+    // No background of its own: the header sits on whatever the screen behind it painted. It used
+    // to paint the theme's flat background, which on the library put a cold strip across the top of
+    // a warm screen and left a visible seam at the tab line - the wash stops where a header starts
+    // painting, and a person reads that edge instantly.
+    Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -555,8 +559,8 @@ private fun NavDestination.icon(): ImageVector = when (this) {
 @Composable
 fun Modifier.glass(
     shape: Shape = RoundedCornerShape(VenxRadius.md),
-    strength: Float = 0.24f,
-    opacity: Float = 0.58f,
+    strength: Float = 0.34f,
+    opacity: Float = 0.62f,
 ): Modifier {
     val c = Venx.colors
     val tint = c.accent

@@ -527,7 +527,13 @@ private fun LibraryTabs(
                         Modifier
                             .fillMaxWidth()
                             .height(3.dp)
-                            .background(if (on) c.accent else Color.Transparent),
+                            // Lifted a little towards white: the accent the extractor keeps is
+                            // held dark enough to carry text, and a 3dp rule of it at that
+                            // luminance still read as a white hairline at arm's length.
+                            .background(
+                                if (on) androidx.compose.ui.graphics.lerp(c.accent, Color.White, 0.18f)
+                                else Color.Transparent,
+                            ),
                     )
                 }
             }
@@ -649,10 +655,13 @@ private fun JumpRail(
         // A width of its own, so the letters cannot be laid out past the screen's edge: the rail
         // was sized by its text and the last pixel of it fell outside the row, which the frame
         // showed as a column of half letters against the right edge.
+        // 24 wide with 10 clear at the end: the letters sat against the screen edge and the last
+        // of them read as clipped even once the rail had a width of its own. A gutter is cheaper
+        // than a person wondering whether the letter is a letter.
         modifier
             .fillMaxHeight()
-            .width(20.dp)
-            .padding(end = 2.dp, top = 8.dp, bottom = 8.dp),
+            .width(24.dp)
+            .padding(end = 10.dp, top = 8.dp, bottom = 8.dp),
         // Spread over the column's whole height rather than gathered in the middle: a section
         // index that floats in the centre of a short list looks like two letters that fell there,
         // and a person cannot tell whether the top letter is the first section or the middle one.
@@ -666,7 +675,7 @@ private fun JumpRail(
                 color = c.textMuted,
                 modifier = Modifier
                     .clickable { onJump(section.firstIndex) }
-                    .padding(horizontal = 2.dp, vertical = 1.dp),
+                    .padding(vertical = 1.dp),
             )
         }
     }
