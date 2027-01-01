@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import com.venx.player.ui.state.PlayerScreenState
 import com.venx.player.ui.state.errorCodeLabel
 import com.venx.player.ui.state.errorSentence
 import com.venx.player.ui.theme.Venx
+import com.venx.player.ui.theme.artworkWash
 import com.venx.player.ui.theme.VenxRadius
 import com.venx.player.ui.theme.VenxSize
 
@@ -92,7 +94,10 @@ fun PlayerScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.bg)
+            // The screen belongs to the sleeve: a wash from the cover's own colour, darkened and
+            // desaturated, falling to the theme's deep background. The artwork is still the
+            // loudest thing here, which is why the wash is muted rather than the raw colour.
+            .background(Brush.verticalGradient(artworkWash(c.accent, c.bgDeep)))
             .padding(horizontal = 24.dp),
     ) {
         Row(

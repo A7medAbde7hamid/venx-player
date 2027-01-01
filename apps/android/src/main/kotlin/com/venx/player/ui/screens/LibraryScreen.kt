@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -78,6 +79,7 @@ import com.venx.player.model.LibrarySort
 import com.venx.player.ui.state.LibraryUiState
 import com.venx.player.ui.state.PlayerBarState
 import com.venx.player.ui.theme.Venx
+import com.venx.player.ui.theme.artworkWash
 
 /**
  * S1 Library: populated, scanning and empty. The list is the interface; the player bar is
@@ -131,7 +133,13 @@ fun LibraryScreen(
 ) {
     val c = Venx.colors
     var openGroup by remember { mutableStateOf<GroupRow?>(null) }
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            // The same wash the player takes, at a third of the strength: the library is a list
+            // to read, and the colour is there to say which song is playing, not to be read.
+            .background(Brush.verticalGradient(artworkWash(c.accent, c.bg, strength = 0.34f))),
+    ) {
         when (state) {
             is LibraryUiState.Scanning -> {
                 ScreenHeader(title = "Library")

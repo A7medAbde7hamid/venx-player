@@ -11,6 +11,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +24,28 @@ import androidx.compose.ui.unit.sp
  * Design tokens from UI_UX_SPEC.md §2. Raw colour, size and radius live in this file only
  * (INV-5): screens and components read them through [Venx].
  */
+
+/**
+ * The wash a cover gives a screen.
+ *
+ * The old app's now-playing screen is a gradient, not a panel: the top of the screen takes a
+ * darkened, desaturated version of the cover's colour and it falls away to the theme's own deep
+ * background, so the screen belongs to the sleeve without the words having to fight it. The same
+ * wash, weaker, is what tints the mini bar and the top of the library - one rule, one function,
+ * rather than a special case per surface.
+ *
+ * Desaturated before it is darkened on purpose: a sleeve's raw colour at the top of a screen is
+ * loud enough to compete with the artwork it came from, and the artwork has to stay the loudest
+ * thing on the screen.
+ */
+fun artworkWash(accent: Color, deep: Color, strength: Float = 1f): List<Color> {
+    val luminance = accent.luminance()
+    val grey = Color(luminance, luminance, luminance, 1f)
+    val muted = lerp(accent, grey, 0.45f)
+    val top = lerp(deep, muted, (0.70f * strength).coerceIn(0f, 1f))
+    val middle = lerp(deep, muted, (0.26f * strength).coerceIn(0f, 1f))
+    return listOf(top, middle, deep)
+}
 
 @Immutable
 data class VenxPalette(
