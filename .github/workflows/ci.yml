@@ -262,7 +262,21 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Assemble the debug APK
-        run: ./gradlew --no-daemon :apps:android:assembleDebug
+        # A failure here has to be readable from outside the run, because nobody is signed in to
+        # read the job log. The build's own last lines are turned into annotations, and an
+        # annotation is the one part of a run that the API will hand back to a person who is not
+        # an admin. Without this a red assemble step says only "exit code 1".
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace :apps:android:assembleDebug 2>&1 | tee /tmp/assemble.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "assembleDebug failed (${status}); the last lines of the build follow"
+            tail -n 30 /tmp/assemble.log | while IFS= read -r line; do
+              echo "::error title=assembleDebug::${line}"
+            done
+            exit "$status"
+          fi
       - name: Name it after the commit, and hash it
         run: |
           apk=$(find apps/android/build/outputs/apk -name '*.apk' -type f | head -1)
