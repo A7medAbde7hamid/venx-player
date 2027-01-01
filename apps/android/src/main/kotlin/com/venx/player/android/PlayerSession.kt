@@ -294,6 +294,18 @@ class PlayerSession(
         .map { graph.favourites.all().mapTo(HashSet()) { id -> id.raw } }
         .stateIn(scope, SharingStarted.Eagerly, emptySet())
 
+    /**
+     * The rows taken out of the library, as the screen's own id type.
+     *
+     * A flow of its own for the same reason the favourites have one: the list is narrowed here,
+     * once, so a hidden row cannot reappear through a second path.
+     */
+    private val removedFlow = MutableStateFlow<String?>(null)
+    private val hiddenVersion = MutableStateFlow(0)
+    private val hiddenIds: StateFlow<Set<String>> = hiddenVersion
+        .map { graph.hiddenTracks.all().mapTo(HashSet()) { id -> id.raw } }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
     /** Whether the library is showing favourites only. */
     private val favouritesOnly = MutableStateFlow(false)
 
@@ -306,8 +318,11 @@ class PlayerSession(
      * The chip filters the list rather than replacing it: a search typed while the chip is on
      * searches the favourites, which is what the two controls on one screen mean together.
      */
-    private val filteredRows = combine(uiTracks, favouriteIds, favouritesOnly) { tracks, flagged, only ->
-        if (only) tracks.filter { it.id.value in flagged } else tracks
+    private val filteredRows = combine(uiTracks, favouriteIds, favouritesOnly, hiddenIds) { tracks, flagged, only, hidden ->
+        // Hidden rows leave the list here, before the chip and before a search, so no filter or
+        // query can bring one back: "remove from library" means the library no longer lists it.
+        val shown = tracks.filter { it.id.value !in hidden }
+        if (only) shown.filter { it.id.value in flagged } else shown
     }
 
     /**
@@ -1065,6 +1080,48 @@ class PlayerSession(
         // A restore therefore lands here and the library is in the stored order on the first frame.
         scope.launch { settings.collect { sortVersion.value = it.librarySort } }
         startAccentCollector()
+    }
+
+    /**
+     * Take a row out of the library.
+     *
+     * The file is not touched - this is the app's own list, not the phone's storage - and the
+     * removal is offered back for undo straight away, because a list that loses a row with no way
+     * to put it back is a list a person stops trusting.
+     */
+    fun removeFromLibrary(id: String) {
+        val trackId = TrackId(id)
+        val title = graph.track(trackId)?.title ?: "That song"
+        scope.launch {
+            if (graph.hiddenTracks.hide(trackId)) {
+                hiddenVersion.value++
+                removedFlow.value = id
+            }
+        }
+    }
+
+    /** Puts the last removed row back. The undo the notice offers. */
+    fun undoRemoveFromLibrary(id: String) {
+        scope.launch {
+            if (graph.hiddenTracks.unhide(TrackId(id))) {
+                hiddenVersion.value++
+                removedFlow.value = null
+            }
+        }
+    }
+
+    /** The row just removed, by id, while its undo is still on offer. */
+    val removedId: StateFlow<String?> = removedFlow
+
+    /** What that row is called, for the bar that offers it back. */
+    val removedTitle: StateFlow<String?> = removedFlow
+        .map { id -> id?.let { graph.track(TrackId(it))?.title } }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Puts back the row the bar is offering. */
+    fun undoLastRemoval() {
+        val id = removedFlow.value ?: return
+        undoRemoveFromLibrary(id)
     }
 
     val favourites: StateFlow<Set<UiTrackId>> = favouriteIds
