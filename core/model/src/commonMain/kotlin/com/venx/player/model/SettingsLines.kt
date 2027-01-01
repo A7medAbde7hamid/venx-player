@@ -28,7 +28,7 @@ object SettingsLines {
         var reduceMotion = false
         var librarySort = LibrarySort.TITLE
         var seekStyle = SeekStyle.Bar
-        var accent = AccentChoice.THEME
+        var accent = AccentChoice.ARTWORK
         for (line in text.lines()) {
             if (line.isBlank()) continue
             val parts = line.split('\t')
@@ -39,7 +39,7 @@ object SettingsLines {
                 "motion" -> reduceMotion = value == "REDUCED"
                 "sort" -> librarySort = LibrarySort.entries.firstOrNull { it.name == value } ?: LibrarySort.TITLE
                 "seek" -> seekStyle = SeekStyle.of(value)
-                "accent" -> accent = AccentChoice.entries.firstOrNull { it.name == value } ?: AccentChoice.THEME
+                "accent" -> accent = AccentChoice.entries.firstOrNull { it.name == value } ?: AccentChoice.ARTWORK
             }
         }
         return AppSettings(
