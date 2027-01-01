@@ -217,6 +217,10 @@ fun LyricsScreen(
                         }
                         LyricsLookup.NOTHING -> {
                             sentence = lookedAt ?: "The lyrics service has nothing for this song."
+                            // It has been asked once already. Saying "Look up now" after the
+                            // screen has just told the person it checked reads as if nothing
+                            // happened; the button says what pressing it does.
+                            action = "Look again"
                         }
                         LyricsLookup.FAILED -> {
                             headline = "The lyrics service did not answer"
