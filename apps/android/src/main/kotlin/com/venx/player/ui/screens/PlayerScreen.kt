@@ -33,6 +33,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Slider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.semantics
@@ -91,6 +101,9 @@ fun PlayerScreen(
     shuffle: Boolean = false,
     repeat: com.venx.player.model.RepeatMode = com.venx.player.model.RepeatMode.OFF,
     onShuffle: (() -> Unit)? = null,
+    /** The player's own volume, shown in the sheet's slider. */
+    volume: Float = 1f,
+    onVolume: (Float) -> Unit = {},
     onRepeat: (() -> Unit)? = null,
     onSleep: (SleepChoice) -> Unit = {},
     onSleepCancel: () -> Unit = {},
@@ -132,45 +145,10 @@ fun PlayerScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
-            // The ⋯ sits opposite the chevron, with the album centred between them. It is where
-            // the two controls that used to sit in a row at the bottom live now: the screen has
-            // the reference's five-glyph transport and nothing else under it.
-            Box {
-                IconButton(onClick = { moreOpen = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Rounded.MoreHoriz, "More", tint = c.textMuted)
-                }
-                DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
-                    Text(
-                        "Sleep",
-                        style = t.micro,
-                        color = c.textFaint,
-                        modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp),
-                    )
-                    for (choice in SleepChoice.entries) {
-                        DropdownMenuItem(
-                            text = { Text(if (sleepLabel == null) choice.label else "Sleep ${choice.label}") },
-                            onClick = { moreOpen = false; onSleep(choice) },
-                        )
-                    }
-                    if (sleepLabel != null) {
-                        DropdownMenuItem(
-                            text = { Text("Cancel the sleep timer") },
-                            onClick = { moreOpen = false; onSleepCancel() },
-                        )
-                    }
-                    Text(
-                        "Speed",
-                        style = t.micro,
-                        color = c.textFaint,
-                        modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp),
-                    )
-                    for (rate in listOf(0.75f, 1f, 1.25f, 1.5f, 2f)) {
-                        DropdownMenuItem(
-                            text = { Text(if (rate == 1f) "Normal speed" else "${rate}x") },
-                            onClick = { moreOpen = false; onSpeed(rate) },
-                        )
-                    }
-                }
+            // The ⋯ sits opposite the chevron, with the album centred between them, and opens
+            // the sheet the reference has: the controls that are not transport, in one place.
+            IconButton(onClick = { moreOpen = true }, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Rounded.MoreHoriz, "More", tint = c.textMuted)
             }
         }
 
@@ -246,6 +224,10 @@ fun PlayerScreen(
                     )
                     Spacer(Modifier.height(if (dense) 12.dp else 20.dp))
                 }
+                // The reference leaves a long empty stretch between the artist and the scrubber -
+                // about a third of the screen - because the artwork and the words sit as one block
+                // and the controls sit under it. This is that stretch.
+                Spacer(Modifier.height(if (dense) 36.dp else 84.dp))
                 PlayerSeekSurface(
                     style = seekStyle,
                     progress = state.progress,
@@ -255,6 +237,11 @@ fun PlayerScreen(
                     onSeek = { fraction -> onSeek((fraction * state.duration.value).toLong()) },
                 )
                 Spacer(Modifier.height(if (dense) 12.dp else 14.dp))
+                // The transport spans the artwork's width, not the screen's: in the reference
+                // the five glyphs line up with the cover's edges, which is what makes the block
+                // read as one object instead of a row stretched across the phone.
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.width(cover)) {
                 TransportControls(
                     playing = state.playing,
                     enabled = error == null,
@@ -267,6 +254,8 @@ fun PlayerScreen(
                     onShuffle = onShuffle,
                     onRepeat = onRepeat,
                 )
+                }
+                }
             }
         }
 
@@ -295,6 +284,21 @@ fun PlayerScreen(
                 Text("Lyrics", style = t.caption, color = c.textMuted)
             }
         }
+    }
+
+    if (moreOpen) {
+        PlayerMoreSheet(
+            sleepLabel = sleepLabel,
+            rate = state.rate,
+            volume = volume,
+            onQueue = { moreOpen = false; onQueue() },
+            onLyrics = { moreOpen = false; onLyrics() },
+            onSpeed = onSpeed,
+            onSleep = onSleep,
+            onSleepCancel = onSleepCancel,
+            onVolume = onVolume,
+            onDismiss = { moreOpen = false },
+        )
     }
 }
 
@@ -385,6 +389,131 @@ private fun SpeedControl(rate: Float, onPick: (Float) -> Unit) {
                     onClick = { open = false; onPick(option) },
                 )
             }
+        }
+    }
+}
+
+/**
+ * The ⋯ sheet: everything about the song that is not a transport control.
+ *
+ * Five rows, and only five, because a row that does nothing is worse than a row that is not
+ * there: Queue, Lyrics, Playback speed, Sleep timer and Volume all work in this build. The
+ * reference also lists Equaliser, Play on a TV, Set as ringtone, Edit info and Go to album or
+ * artist; those screens do not exist yet, so their rows do not either.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerMoreSheet(
+    sleepLabel: String?,
+    rate: Float,
+    volume: Float,
+    onQueue: () -> Unit,
+    onLyrics: () -> Unit,
+    onSpeed: (Float) -> Unit,
+    onSleep: (SleepChoice) -> Unit,
+    onSleepCancel: () -> Unit,
+    onVolume: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = Venx.colors
+    val t = Venx.type
+    var speedsOpen by remember { mutableStateOf(false) }
+    var sleepOpen by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = c.surface,
+        dragHandle = {
+            Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(c.lineStrong))
+            }
+        },
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 22.dp, end = 10.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Now playing", style = t.title, color = c.text, modifier = Modifier.weight(1f))
+            IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Rounded.Close, "Close", tint = c.textMuted)
+            }
+        }
+        SheetRow(icon = Icons.Rounded.QueueMusic, label = "Queue", onClick = onQueue)
+        SheetRow(icon = Icons.Rounded.Lyrics, label = "Lyrics", onClick = onLyrics)
+        Box {
+            SheetRow(
+                icon = Icons.Rounded.Speed,
+                label = "Playback speed",
+                value = if (rate == 1f) "1x" else "${rate}x",
+                onClick = { speedsOpen = true },
+            )
+            DropdownMenu(expanded = speedsOpen, onDismissRequest = { speedsOpen = false }) {
+                for (speed in listOf(0.75f, 1f, 1.25f, 1.5f, 2f)) {
+                    DropdownMenuItem(
+                        text = { Text(if (speed == 1f) "Normal (1x)" else "${speed}x") },
+                        onClick = { speedsOpen = false; onSpeed(speed) },
+                    )
+                }
+            }
+        }
+        Box {
+            SheetRow(
+                icon = Icons.Rounded.Bedtime,
+                label = "Sleep timer",
+                value = sleepLabel ?: "Off",
+                onClick = { sleepOpen = true },
+            )
+            DropdownMenu(expanded = sleepOpen, onDismissRequest = { sleepOpen = false }) {
+                for (choice in SleepChoice.entries) {
+                    DropdownMenuItem(
+                        text = { Text(choice.label) },
+                        onClick = { sleepOpen = false; onSleep(choice) },
+                    )
+                }
+                if (sleepLabel != null) {
+                    DropdownMenuItem(
+                        text = { Text("Turn the timer off") },
+                        onClick = { sleepOpen = false; onSleepCancel() },
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.VolumeUp, null, tint = c.textMuted, modifier = Modifier.size(21.dp))
+            Spacer(Modifier.width(14.dp))
+            Text("Volume", style = t.body, color = c.text)
+            Spacer(Modifier.width(14.dp))
+            Slider(value = volume, onValueChange = onVolume, modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(18.dp))
+    }
+}
+
+/** One row of the sheet: icon, label, and the current value dimmed on the right. */
+@Composable
+private fun SheetRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String? = null,
+    onClick: () -> Unit,
+) {
+    val c = Venx.colors
+    val t = Venx.type
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = c.textMuted, modifier = Modifier.size(21.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(label, style = t.body, color = c.text, modifier = Modifier.weight(1f))
+        if (value != null) {
+            Text(value, style = t.caption, color = c.textMuted)
         }
     }
 }
