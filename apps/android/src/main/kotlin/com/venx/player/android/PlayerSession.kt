@@ -415,6 +415,21 @@ class PlayerSession(
      * "there are no lyrics" and "nobody has looked" a thing they can act on rather than a thing
      * they have to guess at.
      */
+    /**
+     * Keep the words the person pasted for the song that is playing.
+     *
+     * The screen's own quiet line offers this, next to the folder: the automatic fetch is still
+     * the way lyrics arrive, and this is the fallback for a song the service does not have.
+     */
+    fun pasteLyrics(text: String) {
+        val id = graph.state.value.current ?: return
+        val track = graph.track(id) ?: return
+        scope.launch {
+            withContext(Dispatchers.IO) { graph.savePastedLyrics(track, text) }
+            reloadLyrics()
+        }
+    }
+
     fun lookUpLyrics() {
         if (lookup.value is LyricsLookupRun.Looking) return
         val id = graph.state.value.current ?: return

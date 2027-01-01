@@ -19,6 +19,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -163,10 +168,14 @@ fun LyricsScreen(
     onChooseFolder: () -> Unit = {},
     onNudgeTiming: (Long) -> Unit = {},
     onResetTiming: () -> Unit = {},
+    onPasteLyrics: (String) -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     val c = Venx.colors
     val t = Venx.type
+    // The paste sheet: a fallback beside the folder, for a song the service does not have.
+    var pasting by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
 
     Column(Modifier.fillMaxSize().background(c.bg)) {
         when (state) {
@@ -253,9 +262,24 @@ fun LyricsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(onClick = if (folderLost) onBack else onChooseFolder)
-                        .padding(20.dp),
+                        .padding(top = 20.dp, bottom = 6.dp),
                     textAlign = TextAlign.Center,
                 )
+                // The last fallback, and the quietest: a line of text under the folder line, for
+                // a song the service does not have. Not a button on the empty state, because the
+                // promise is that lyrics arrive on their own; this is for the song they did not.
+                if (!folderLost) {
+                    Text(
+                        text = "Paste the words",
+                        style = Venx.type.caption,
+                        color = c.textMuted,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { draft = ""; pasting = true }
+                            .padding(bottom = 20.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 Spacer(Modifier.weight(1f))
             }
 
@@ -323,5 +347,37 @@ fun LyricsScreen(
                 }
             }
         }
+    }
+
+    if (pasting) {
+        AlertDialog(
+            onDismissRequest = { pasting = false },
+            title = { Text("Paste the words") },
+            text = {
+                Column {
+                    Text(
+                        "One line per line of the song. A line that starts with [00:12] keeps its " +
+                            "time, so the words can follow the singing.",
+                        style = t.caption,
+                        color = c.textMuted,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        minLines = 6,
+                        maxLines = 12,
+                        placeholder = { Text("The words") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onPasteLyrics(draft); pasting = false }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pasting = false }) { Text("Cancel") }
+            },
+        )
     }
 }

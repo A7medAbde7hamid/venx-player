@@ -4,7 +4,7 @@
 
 **How to read the two evidence columns.** *Old app* is `docs/STATUS.md`, the browser build: what was implemented and tried in a browser. Almost none of it was ever verified on a phone, and the file says so in its own title. *Rebuild today* is the code on `main` at `b37803e`, which I read rather than remembered: the screens, the state types, the schema, and the wiring in `AppGraph`. Nothing in either column has been seen working on a phone yet. That is the device pass, and it is the gate on every row marked *in*.
 
-**The count.** 56 items. **41 in**, **15 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
+**The count.** 56 items. **42 in**, **14 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
 
 ---
 
@@ -61,7 +61,7 @@
 | Lyrics from a file beside the song | yes | in | **in** | .lrc and .txt |
 | Lyrics fetched online when a song is added, cached, silent when it fails | yes, in the browser, with the network open | in | **in** | the promise now names this case and the gate enforces it |
 | Per-track timing nudge, with the value visible and a reset | an offset in settings | in | **in** | ahead of the old app: per track, not global |
-| Paste lyrics by hand | yes | no | **planned** | small, and it is the fallback for the Arabic and French tracks the service does not have |
+| Paste lyrics by hand | yes | in | **in** | one line of text under the folder line on the lyrics screen, never a button on the empty state: the automatic fetch is still the promise. What is pasted is kept one file per song, read through the same reader a sidecar goes through, so a `[00:12]` line is still a timed line. The person's own words win over a file beside the song and over anything fetched. |
 
 ## 4. Playlists and favourites
 

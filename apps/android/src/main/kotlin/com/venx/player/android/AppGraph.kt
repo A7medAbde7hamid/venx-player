@@ -7,7 +7,9 @@ import com.venx.player.data.FileAccentStore
 import com.venx.player.data.FileFavouritesStore
 import com.venx.player.data.FilePlayStatsStore
 import com.venx.player.data.PlayStatsBook
+import com.venx.player.data.FilePastedLyricsStore
 import com.venx.player.data.FilePlaylistStore
+import com.venx.player.data.PastedLyricsStore
 import com.venx.player.data.FileLibrarySnapshotStore
 import com.venx.player.data.FileSettingsStore
 import com.venx.player.data.SettingsBook
@@ -141,12 +143,60 @@ class AppGraph(private val context: Context, private val scope: CoroutineScope) 
      * the whole of the lyrics scope for this build.
      */
     fun lyrics(track: Track): LyricsResult {
+        // Words the person pasted themselves come first. They typed them for this song, which is
+        // a stronger statement about what should be on the screen than any file the app finds.
+        pastedLyricsFor(track)?.let { return it }
         val local = sidecarLyrics(track)
         if (local is LyricsResult.Available) return local
         // A file beside the song wins, and a fetched one is what is left. Both go through the
         // same reader, so a fetched file is parsed, checked for quality and checked against the
         // track exactly as a sidecar is - the network does not get a shortcut past those.
         return cachedLyrics(track) ?: local
+    }
+
+    /** Words pasted by hand, kept one file per song in the app's own storage. */
+    val pastedLyrics: PastedLyricsStore by lazy {
+        FilePastedLyricsStore(File(context.filesDir, "lyrics/pasted"))
+    }
+
+    /**
+     * Keep the words the person pasted, or forget them when the text is empty.
+     *
+     * Returns true when something was written. The lyrics screen reloads its own state; nothing
+     * here decides what the screen shows.
+     */
+    fun savePastedLyrics(track: Track, text: String): Boolean {
+        val body = text.trimEnd()
+        if (body.isBlank()) {
+            pastedLyrics.delete(track.id.raw)
+            return false
+        }
+        pastedLyrics.write(track.id.raw, body + "\n")
+        return true
+    }
+
+    /**
+     * The pasted words, read through the same reader a sidecar goes through: the same parsing,
+     * the same timing, the same offset. What is skipped is only the "does this look like lyrics"
+     * gate, because a person who pasted them has already answered that.
+     */
+    private fun pastedLyricsFor(track: Track): LyricsResult? {
+        val text = pastedLyrics.read(track.id.raw) ?: return null
+        if (text.isBlank()) return null
+        val name = track.fileName ?: return null
+        val base = name.substringBeforeLast('.', name)
+        val pastedName = base + if (text.trimStart().startsWith("[")) ".lrc" else ".txt"
+        val directory = object : SidecarDirectory {
+            override fun entries(): List<String> = listOf(pastedName)
+            override fun readText(entryName: String): String? = if (entryName == pastedName) text else null
+        }
+        val request = LyricsRequest(
+            fileName = name,
+            title = track.title,
+            artist = track.artist,
+            durationMs = track.duration.value,
+        )
+        return lyricsReader.read(request, directory)
     }
 
     private fun sidecarLyrics(track: Track): LyricsResult {

@@ -313,6 +313,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             onChooseFolder = { folderLauncher.launch(null) },
             onNudgeTiming = session::nudgeLyricsTiming,
             onResetTiming = session::resetLyricsTiming,
+            onPasteLyrics = session::pasteLyrics,
             onBack = { showLyrics = false },
         )
         return
