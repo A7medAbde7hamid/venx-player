@@ -205,11 +205,30 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         }
     }
 
-
     // The backup and its restore. A backup is written where the person says - a folder, a drive,
     // the downloads - through the system's own save dialog, and a restore is read back the same
     // way. Both are the person's own file, which is why neither goes through a server.
     val scope = rememberCoroutineScope()
+
+    // A .m3u playlist, read through the system's own picker. Any type is offered because a
+    // playlist has no reliable MIME type on Android: some file managers say audio/x-mpegurl,
+    // some say text/plain, and some say nothing at all. The extension is checked after the
+    // pick, not before, so a file the picker cannot describe is still importable.
+    val playlistLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                }
+                val name = runCatching { uri.lastPathSegment }.getOrNull() ?: "playlist.m3u"
+                session.importPlaylist(name, text)
+            }
+        }
+    }
     var restorePlan by remember { mutableStateOf<RestorePlan?>(null) }
     var dataMessage by remember { mutableStateOf<String?>(null) }
 
@@ -421,6 +440,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
                 (playlists as? PlaylistUiState.Open)?.let { session.onRemoveFromPlaylist(it.id, index) }
             },
             onAddSongs = { showPlaylists = false },
+            onImport = { playlistLauncher.launch(arrayOf("*/*")) },
         )
         return
     }

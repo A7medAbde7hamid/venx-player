@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,6 +86,7 @@ fun PlaylistsScreen(
     onMove: (Int, Int) -> Unit = { _, _ -> },
     onRemove: (Int) -> Unit = {},
     onAddSongs: () -> Unit = {},
+    onImport: () -> Unit = {},
 ) {
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
@@ -118,11 +120,23 @@ fun PlaylistsScreen(
                         )
                     }
                     item {
-                        Box(Modifier.padding(20.dp)) {
+                        Column(Modifier.padding(20.dp)) {
                             VenxPrimaryButton(
                                 text = stringResource(R.string.playlists_new),
                                 onClick = { creating = true },
                                 modifier = Modifier.fillMaxWidth(),
+                            )
+                            // A quiet second line, because importing is the rarer of the two and
+                            // a second filled button would read as a second primary action.
+                            Text(
+                                text = "Import a .m3u playlist",
+                                style = Venx.type.caption,
+                                color = Venx.colors.textMuted,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(onClick = onImport)
+                                    .padding(top = 14.dp),
+                                textAlign = TextAlign.Center,
                             )
                         }
                     }

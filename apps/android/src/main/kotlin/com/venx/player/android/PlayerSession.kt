@@ -1,5 +1,6 @@
 package com.venx.player.android
 
+import com.venx.player.data.M3uImport
 import com.venx.player.data.Restore
 import com.venx.player.data.RestorePlan
 import com.venx.player.model.AccentChoice
@@ -1132,6 +1133,45 @@ class PlayerSession(
             val created = graph.playlists.create(name) ?: return@launch
             playlistVersion.value++
             openPlaylist.value = created.id
+        }
+    }
+
+    /**
+     * A playlist from a `.m3u` or `.m3u8` file the person picked.
+     *
+     * The file is the person's own, read through the system's picker, and nothing about it goes
+     * anywhere else. Every line is kept: a line whose file is not on this phone becomes a row
+     * with a label and no track, the same way a playlist entry whose file went is kept, because
+     * an import that quietly drops half a list is worse than one that says what it could not find.
+     */
+    fun importPlaylist(fileName: String, text: String?) {
+        if (text == null) {
+            noticeFlow.value = "That file could not be read."
+            return
+        }
+        scope.launch {
+            val entries = M3uImport.parse(text)
+            if (entries.isEmpty()) {
+                noticeFlow.value = "That file names no songs."
+                return@launch
+            }
+            val matches = withContext(Dispatchers.Default) { M3uImport.match(entries, graph.rows()) }
+            val rows = M3uImport.toPlaylistTracks(matches)
+            val missing = matches.count { it.track == null }
+            val name = fileName.substringBeforeLast('.').ifBlank { "Imported playlist" }
+            val at = System.currentTimeMillis()
+            val created = graph.playlists.import(name, rows, at, at)
+            if (created == null) {
+                noticeFlow.value = "That playlist could not be created."
+                return@launch
+            }
+            playlistVersion.value++
+            openPlaylist.value = created.id
+            noticeFlow.value = if (missing == 0) {
+                "Imported ${rows.size} songs from $fileName."
+            } else {
+                "Imported ${rows.size} songs from $fileName; $missing lines had no file on this phone."
+            }
         }
     }
 
