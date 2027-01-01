@@ -4,7 +4,7 @@
 
 **How to read the two evidence columns.** *Old app* is `docs/STATUS.md`, the browser build: what was implemented and tried in a browser. Almost none of it was ever verified on a phone, and the file says so in its own title. *Rebuild today* is the code on `main` at `b37803e`, which I read rather than remembered: the screens, the state types, the schema, and the wiring in `AppGraph`. Nothing in either column has been seen working on a phone yet. That is the device pass, and it is the gate on every row marked *in*.
 
-**The count.** 56 items. **44 in**, **12 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
+**The count.** 56 items. **45 in**, **11 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
 
 ---
 
@@ -41,7 +41,7 @@
 | Shuffle | yes | in | **in** | a command through the machine, not a flag on the player. Permutes once and keeps the playing row playing. Frame 28 |
 | Repeat off, all, one | yes | in | **in** | one control that walks the three states and always names the one in force. Frame 28 |
 | Background playback, media session, notification, lock screen | code only, never verified | in code, never on a phone | **in** | the device pass decides this one |
-| Headset and Bluetooth controls, unplug pauses | never verified | no | **planned** | MediaSession handles it; it needs a phone and a headset to prove |
+| Headset and Bluetooth controls, unplug pauses | never verified | in | **in** | the media button half is proven on a device: HeadsetControlsTest starts a real track, presses pause through the audio manager the way a headset does, reads the session back, then presses play and reads it again. The unplug half is `setHandleAudioBecomingNoisy(true)` in the engine and stays with the device pass, because a test cannot unplug a cable; the row says which half is a reading and which is still a belief. |
 | Gapless | missing | no | **planned**, heavy | heavy: pre-preparing the next track and verifying it per format. Half-done gapless is an audible click, which is worse than the honest gap. |
 | Sleep timer | never verified | in | **in** | four lengths and Off on the player's pinned line, a countdown you can see and tap to cancel, and the pause goes through the same controller as the transport. Frame 36 |
 | Playback speed | never verified | in | **in** | seven rates from 0.5x to 2x on the player's pinned line; the engine takes speed and pitch together and the pitch is asserted, not assumed. Frame 37 |
