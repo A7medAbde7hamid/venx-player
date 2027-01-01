@@ -444,13 +444,13 @@ private fun PlayerMoreSheet(
             SheetRow(
                 icon = Icons.Rounded.Speed,
                 label = "Playback speed",
-                value = if (rate == 1f) "1x" else "${rate}x",
+                value = speedLabel(rate),
                 onClick = { speedsOpen = true },
             )
             DropdownMenu(expanded = speedsOpen, onDismissRequest = { speedsOpen = false }) {
                 for (speed in listOf(0.75f, 1f, 1.25f, 1.5f, 2f)) {
                     DropdownMenuItem(
-                        text = { Text(if (speed == 1f) "Normal (1x)" else "${speed}x") },
+                        text = { Text(speedLabel(speed)) },
                         onClick = { speedsOpen = false; onSpeed(speed) },
                     )
                 }

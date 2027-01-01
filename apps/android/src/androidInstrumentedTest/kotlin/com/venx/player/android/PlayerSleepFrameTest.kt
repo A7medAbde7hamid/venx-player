@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.venx.player.playback.SleepChoice
 import com.venx.player.playback.sleepRemainingLabel
@@ -72,23 +73,28 @@ class PlayerSleepFrameTest {
         }
         compose.waitForIdle()
 
-        // Nothing set: the control offers the timer.
-        compose.onNodeWithText("Sleep").assertIsDisplayed()
-
-        compose.onNodeWithText("Sleep").performClick()
-        compose.onNodeWithText("30 minutes").assertIsDisplayed()
+        // The timer lives in the sheet behind the three dots now: the player itself carries only
+        // the transport, as the reference does.
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Sleep timer").assertIsDisplayed()
         compose.onNodeWithText("Off").assertIsDisplayed()
+
+        compose.onNodeWithText("Sleep timer").performClick()
+        compose.onNodeWithText("30 minutes").assertIsDisplayed()
         compose.onNodeWithText("30 minutes").performClick()
         compose.waitForIdle()
 
-        // Set: the same control now says how long is left, so a person who set it at 1 a.m. can
-        // see that it took without opening anything.
-        compose.onNode(hasText("Sleep 30:00")).assertIsDisplayed()
+        // Set: the row says how long is left, so a person who set it at 1 a.m. can see that it
+        // took by opening the same sheet.
+        compose.onNode(hasText("30:00")).assertIsDisplayed()
         Frames.capture("36-player-sleep.png")
 
-        // And a tap on the running timer cancels it rather than opening the menu again.
-        compose.onNodeWithText("Sleep 30:00").performClick()
+        // And choosing again while it runs is how it is changed, with the off switch beside it.
+        compose.onNodeWithText("Sleep timer").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Sleep").assertIsDisplayed()
+        compose.onNodeWithText("Turn the timer off").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Off").assertIsDisplayed()
     }
 }

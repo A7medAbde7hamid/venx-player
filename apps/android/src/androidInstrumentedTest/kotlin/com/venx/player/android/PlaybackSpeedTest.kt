@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.venx.player.model.PlaybackRate
@@ -96,9 +97,11 @@ class PlaybackSpeedTest {
         }
         compose.waitForIdle()
 
-        // Normal speed is a plain label, not a state.
+        // Normal speed is a plain label on the sheet's row, not a state on the player.
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.waitForIdle()
         compose.onNodeWithText("1×").assertIsDisplayed()
-        compose.onNodeWithText("1×").performClick()
+        compose.onNodeWithText("Playback speed").performClick()
         compose.onNodeWithText("1.5×").assertIsDisplayed()
         compose.onNodeWithText("1.5×").performClick()
         compose.waitForIdle()
