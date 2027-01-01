@@ -4,7 +4,7 @@
 
 **How to read the two evidence columns.** *Old app* is `docs/STATUS.md`, the browser build: what was implemented and tried in a browser. Almost none of it was ever verified on a phone, and the file says so in its own title. *Rebuild today* is the code on `main` at `b37803e`, which I read rather than remembered: the screens, the state types, the schema, and the wiring in `AppGraph`. Nothing in either column has been seen working on a phone yet. That is the device pass, and it is the gate on every row marked *in*.
 
-**The count.** 56 items. **40 in**, **16 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
+**The count.** 56 items. **41 in**, **15 planned**, **none out**. The seventeen that were out were put back in on 30 December, and the date did not move. This line is checked against the table below by `tools/ci/parity-count.py`, so it cannot drift again.
 
 ---
 
@@ -21,7 +21,7 @@
 | Filter chips with counts | yes | the favourites chip | **in** | the favourites filter is the one that earns a chip; the rest are still counts |
 | A to Z jump rail | yes | in | **in** | a stop per letter down the right edge, built from the same list it jumps into, so a stop cannot land where the letter is not. Arabic letters are their own stops, since the Arabic block leads. Frame 32 |
 | Album, artist, folder detail | yes | in | **in** | one screen driven by the grouping |
-| Multi-select and bulk actions | yes | no | **planned** | medium: selection in the screen model, one transaction per action |
+| Multi-select and bulk actions | yes | in | **in** | a long press on a row starts a selection, a tap then ticks or unticks, and the bar counts what is ticked. Play next, add to queue, favourite and add to playlist apply to the whole selection, and the favourites write is one transaction for the selection rather than one per row, so a half-flagged selection cannot be left behind. Frame 51 |
 | Add to queue from a row | yes | in | **in** | a long press on a library row: play next, or add to queue. Two commands, because "next" and "later" are different promises. Frame 30 |
 | Missing-file marking and rescan | yes | in | **in** | the last scan's rows are kept in a snapshot file; a row the new scan does not return is shown under "Missing files" as unplayable with the name it had, and a rescan is the way to make it honest again. The snapshot is diffed, not the disk read. Frame 35 |
 | Undo for delete and remove | yes | in | **in** | one bar, two screens. The undo lives with the state that owns the thing - the queue's state, the playlist book - so it outlives the screen, and it restores position: a queue row to its index and its slot in the play order, a playlist entry to its index, a deleted playlist to its place in the list. No countdown anywhere. Frames 33, 34 |

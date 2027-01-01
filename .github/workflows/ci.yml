@@ -146,10 +146,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -u
-          pngs=$(find ci-screenshots -type f 2>/dev/null | sort)
-          if [ -z "$pngs" ]; then echo "no frames in this run; nothing published to ci-screenshots"; exit 0; fi
+          # Null-delimited, because one of the files this publishes is AGP's own
+          # "TEST-emulator-5554 - 14.xml" and a plain `for f in $list` splits it on its spaces
+          # into three paths that do not exist. That is what made this step fail in one second
+          # on run 53125611507 - after a run in which every test passed and every frame was
+          # taken - and the branch kept the previous commit's frames for the second time.
+          if [ -z "$(find ci-screenshots -type f -print -quit 2>/dev/null)" ]; then
+            echo "no frames in this run; nothing published to ci-screenshots"
+            exit 0
+          fi
           rm -rf /tmp/frames && mkdir -p /tmp/frames
-          for f in $pngs; do cp "$f" "/tmp/frames/$(basename "$f")"; done
+          find ci-screenshots -type f -print0 | while IFS= read -r -d '' f; do
+            cp "$f" "/tmp/frames/$(basename "$f")"
+          done
           printf '%s\n' "${GITHUB_SHA}" > /tmp/frames/BUILD_SHA
           cd /tmp/frames
           git init -q -b ci-screenshots
@@ -171,7 +180,7 @@ jobs:
             sleep $((attempt * 10))
           done
           if [ "${pushed}" -ne 1 ]; then echo "the frames could not be pushed to ci-screenshots after three attempts"; exit 1; fi
-          echo "published $(printf '%s\n' "$pngs" | wc -l) frame(s) to ci-screenshots at ${GITHUB_SHA}"
+          echo "published $(find /tmp/frames -type f | wc -l) file(s) to ci-screenshots at ${GITHUB_SHA}"
 
   # A suite that only proves the fake can fail proves nothing about the adapter.
   # This job breaks the adapter deliberately and fails if the suite stays green -
