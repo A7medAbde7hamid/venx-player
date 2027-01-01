@@ -17,10 +17,11 @@ on:
       - 'p8-*'
       - 'p9-*'
       - 'p10-*'
-      - 'p15-*'
       - 'p11-*'
       - 'p12-*'
       - 'p13-*'
+      - 'p14-*'
+      - 'p15-*'
   pull_request:
   workflow_dispatch:
 
