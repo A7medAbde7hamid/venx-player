@@ -124,9 +124,19 @@ jobs:
             # process it is revoked from and instrumentation runs inside the app's process.
             # One line, deliberately: the runner does not honour a trailing backslash here, and
             # a continuation reaches gradle as a literal "\" task name (run 14, BUILD FAILED).
-            ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest,com.venx.player.android.ResumeColdStartTest,com.venx.player.android.LyricsScreenFrameTest,com.venx.player.android.PlaylistsScreenFrameTest,com.venx.player.android.FavouritesFrameTest,com.venx.player.android.FavouritesFilterTest,com.venx.player.android.SettingsFrameTest,com.venx.player.android.DiagnosticsExportTest,com.venx.player.android.LibraryMissingFrameTest,com.venx.player.android.FetchedLyricsTest,com.venx.player.android.PlayerSleepFrameTest,com.venx.player.android.PlaybackSpeedTest,com.venx.player.android.VolumeSliderTest,com.venx.player.android.SeekStylesTest,com.venx.player.android.AlbumFavouriteTest,com.venx.player.android.ComposersFrameTest,com.venx.player.android.RecentlyPlayedTest,com.venx.player.android.ListeningScreenFrameTest,com.venx.player.android.RingtoneTest,com.venx.player.android.ArtworkAccentTest,com.venx.player.android.GenreFrameTest,com.venx.player.android.BackupRestoreTest,com.venx.player.android.MultiSelectTest 2>&1 | tee ci-screenshots/first-run.log
-            first_run=${PIPESTATUS[0]}
-            printf 'gradle finished %s with %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$first_run" >> ci-screenshots/script.log
+            if ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest,com.venx.player.android.ResumeColdStartTest,com.venx.player.android.LyricsScreenFrameTest,com.venx.player.android.PlaylistsScreenFrameTest,com.venx.player.android.FavouritesFrameTest,com.venx.player.android.FavouritesFilterTest,com.venx.player.android.SettingsFrameTest,com.venx.player.android.DiagnosticsExportTest,com.venx.player.android.LibraryMissingFrameTest,com.venx.player.android.FetchedLyricsTest,com.venx.player.android.PlayerSleepFrameTest,com.venx.player.android.PlaybackSpeedTest,com.venx.player.android.VolumeSliderTest,com.venx.player.android.SeekStylesTest,com.venx.player.android.AlbumFavouriteTest,com.venx.player.android.ComposersFrameTest,com.venx.player.android.RecentlyPlayedTest,com.venx.player.android.ListeningScreenFrameTest,com.venx.player.android.RingtoneTest,com.venx.player.android.ArtworkAccentTest,com.venx.player.android.GenreFrameTest,com.venx.player.android.BackupRestoreTest,com.venx.player.android.MultiSelectTest > ci-screenshots/first-run.log 2>&1; then
+              first_run=0
+            else
+              first_run=$?
+            fi
+            # From here on, everything this script says goes into the published log. Writing to the
+            # step's own stdout after gradle exits kills the shell: the runner's pipe is gone by
+            # then, and a broken pipe is a dead script. That is what took the frames from every run
+            # - the marker survived because it was written to a file, and every line after gradle
+            # did not, because it was not.
+            exec >> ci-screenshots/script.log 2>&1
+            printf 'gradle finished %s with %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$first_run"
+            tail -n 60 ci-screenshots/first-run.log
             # Keep this run's names before the second invocation overwrites the output
             # directory, and fail if there is nothing to keep rather than losing it quietly.
             mkdir -p ci-test-results/1
@@ -137,9 +147,22 @@ jobs:
             # on the device, and the pull happens here, before anything else touches it. Run 20
             # proved the failure mode: the app was already gone, so every path looked wrong.
             mkdir -p ci-screenshots
-            adb shell pm list packages | grep -q com.venx.player || echo "com.venx.player is not installed after the test run, so leaveApksInstalledAfterRun did not take effect and its files went with the uninstall"
+            # Say what the device looks like at this moment, into the file that gets published.
+            # A day of red runs was spent guessing whether the app was still installed here.
+            {
+              printf 'after the tests: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              adb shell pm list packages | grep com.venx.player || echo "com.venx.player is NOT installed"
+              echo "--- app pictures ---"
+              adb shell ls -l /sdcard/Android/data/com.venx.player/files/Pictures/screenshots 2>&1 | tail -20
+              echo "--- downloads ---"
+              adb shell ls -l /sdcard/Download/venx-frames 2>&1 | tail -20
+            } >> ci-screenshots/script.log 2>&1
             adb pull /sdcard/Android/data/com.venx.player/files/Pictures/screenshots ci-screenshots || true
             adb exec-out run-as com.venx.player tar cf - files/screenshots 2>/dev/null | tar xf - -C ci-screenshots || true
+            # The copy that belongs to the phone rather than to the app: it survives the
+            # uninstall the instrumented run does at the end, which is what has been losing
+            # every frame on every slice.
+            adb pull /sdcard/Download/venx-frames ci-screenshots || true
             find ci-screenshots -name '*.png' -print
             find ci-screenshots -name '*.png' | grep -q . || { echo "no screenshots pulled from the device"; echo "--- external files tree ---"; adb shell ls -R /sdcard/Android/data/com.venx.player/files 2>&1 | head -80; echo "--- internal files/screenshots ---"; adb shell run-as com.venx.player ls -lR files/screenshots 2>&1 | head -40; }
             # A red first run stops here with its log kept: the log is the only thing that can say
