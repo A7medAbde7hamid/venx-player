@@ -33,6 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,21 +111,23 @@ fun PlayerScreen(
                 Icon(Icons.Rounded.KeyboardArrowDown, "Close player", tint = c.textMuted)
             }
             Spacer(Modifier.weight(1f))
+            // "Playing from" over the album, as the old app has it: the row answers where this
+            // song came from, which is the question a person has on a full-screen player. The
+            // count of the queue moved to the queue itself, where it is useful.
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("NOW PLAYING", style = t.micro, color = c.textFaint)
+                Text("Playing from", style = t.micro, color = c.textFaint)
                 Text(
-                    "${state.queuePosition} of ${state.queueSize}",
+                    state.track.album ?: "${state.queuePosition} of ${state.queueSize}",
                     style = t.caption,
-                    color = c.textMuted,
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onLyrics, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.Lyrics, "Lyrics", tint = c.textMuted)
-            }
-            IconButton(onClick = onQueue, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.QueueMusic, "Queue", tint = c.textMuted)
-            }
+            // The two controls that used to sit here are under the transport now, where the old
+            // app puts them and where a thumb reaches them.
+            Spacer(Modifier.size(48.dp))
         }
 
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -156,7 +161,7 @@ fun PlayerScreen(
                     Artwork(
                         track = state.track,
                         size = cover,
-                        corner = VenxSize.npCoverCorner,
+                        corner = 20.dp,
                     )
                 }
                 Spacer(Modifier.height(if (dense) 16.dp else 22.dp))
@@ -245,6 +250,29 @@ fun PlayerScreen(
                     onPick = onSleep,
                     onCancel = onSleepCancel,
                 )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = onQueue,
+                modifier = Modifier.semantics { contentDescription = "Queue" },
+            ) {
+                Icon(Icons.Rounded.QueueMusic, null, tint = c.textMuted, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("Queue", style = t.caption, color = c.textMuted)
+            }
+            Spacer(Modifier.width(18.dp))
+            TextButton(
+                onClick = onLyrics,
+                modifier = Modifier.semantics { contentDescription = "Lyrics" },
+            ) {
+                Icon(Icons.Rounded.Lyrics, null, tint = c.textMuted, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("Lyrics", style = t.caption, color = c.textMuted)
             }
         }
     }
