@@ -253,6 +253,7 @@ fun PlaylistsScreen(
 
     deleting?.let { row ->
         AlertDialog(
+            containerColor = Venx.colors.surface.copy(alpha = 0.96f),
             onDismissRequest = { deleting = null },
             title = { Text(stringResource(R.string.playlists_delete)) },
             text = { Text(stringResource(R.string.playlists_delete_confirm)) },

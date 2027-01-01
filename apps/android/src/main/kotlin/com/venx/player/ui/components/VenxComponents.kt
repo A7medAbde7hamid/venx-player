@@ -60,6 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -406,6 +408,46 @@ fun TrackRow(
  * It floats rather than sitting flush because that is what the reference does: a bar that spans
  * the screen edge to edge reads as part of the phone's chrome, and the old app's does not.
  */
+/**
+ * The app's glass.
+ *
+ * A pane, not a panel. The difference a person sees is that what is behind it keeps showing
+ * through - the list keeps moving under the bar instead of being cut off by a slab - with the
+ * song's own colour in the glass and a hairline of white along the top edge where the light
+ * catches it. The colour is the accent, so the glass changes with the cover the way the rest of
+ * the app now does, and the duotone base is still underneath it.
+ *
+ * The alpha is high enough that the words on it stay readable over a bright sleeve: glass that
+ * cannot be read through is a worse trade than glass that is a little less clear.
+ */
+@Composable
+fun Modifier.glass(
+    shape: Shape = RoundedCornerShape(VenxRadius.md),
+    strength: Float = 0.16f,
+    opacity: Float = 0.66f,
+): Modifier {
+    val c = Venx.colors
+    val tint = c.accent
+    return this
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                listOf(
+                    c.surface.copy(alpha = (opacity + 0.10f).coerceAtMost(1f))
+                        .compositeOver(tint.copy(alpha = strength)),
+                    c.surface.copy(alpha = opacity).compositeOver(tint.copy(alpha = strength * 0.55f)),
+                ),
+            ),
+        )
+        .border(
+            width = 1.dp,
+            brush = Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.03f)),
+            ),
+            shape = shape,
+        )
+}
+
 @Composable
 fun PlayerBar(
     track: Track,
@@ -422,9 +464,7 @@ fun PlayerBar(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(c.surface.copy(alpha = 0.94f))
-                .border(1.dp, c.line, shape),
+                .glass(shape),
         ) {
             Box(Modifier.fillMaxWidth().height(58.dp)) {
                 Row(
@@ -782,9 +822,7 @@ fun SearchField(
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
             .height(44.dp)
-            .clip(shape)
-            .background(c.surface)
-            .border(1.dp, c.line, shape)
+            .glass(shape, strength = 0.10f, opacity = 0.52f)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

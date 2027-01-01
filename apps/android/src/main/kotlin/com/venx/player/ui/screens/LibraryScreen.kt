@@ -33,6 +33,7 @@ import com.venx.player.ui.components.PlayerBar
 import com.venx.player.ui.components.ScanProgress
 import com.venx.player.ui.components.ScreenHeader
 import com.venx.player.ui.components.SearchField
+import com.venx.player.ui.components.glass
 import com.venx.player.ui.components.SkeletonRow
 import com.venx.player.ui.components.TrackRow
 import com.venx.player.ui.components.VenxUndoBar
@@ -770,7 +771,13 @@ private fun SelectionBar(
 ) {
     val c = Venx.colors
     var playlistMenu by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().background(c.surface2)) {
+    // Glass, with the top corners rounded: it is a sheet that came up over the list, and the
+    // list should still be visible under it rather than cut off by a slab.
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glass(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp), strength = 0.18f, opacity = 0.78f),
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

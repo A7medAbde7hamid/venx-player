@@ -351,6 +351,7 @@ fun LyricsScreen(
 
     if (pasting) {
         AlertDialog(
+            containerColor = Venx.colors.surface.copy(alpha = 0.96f),
             onDismissRequest = { pasting = false },
             title = { Text("Paste the words") },
             text = {
