@@ -142,9 +142,11 @@ class MainActivity : ComponentActivity() {
             // The accent follows the cover of what is playing, when that is what the person
             // asked for. Null is the ordinary case: the palette's own accent, and no cover read.
             val coverAccent by session.accent.collectAsState()
-            val palette = venxPaletteFor(mode).let { base ->
-                if (coverAccent == null) base else base.withAccent(coverAccent!!)
-            }
+            // With no cover to take a colour from, the app draws in one neutral accent - a
+            // slate blue - rather than the palette's pink. Pink is the duotone's state colour,
+            // and a coverless track was painting every state on the screen in the exact colour
+            // Ahmed opened tonight by rejecting.
+            val palette = venxPaletteFor(mode).withAccent(coverAccent ?: NEUTRAL_ACCENT)
             VenxTheme(
                 palette = palette,
                 displayFont = displayFont,
@@ -179,6 +181,9 @@ private fun permissionsToAskFor(): Array<String> =
 
 private fun hasAudioPermission(context: android.content.Context): Boolean =
     ContextCompat.checkSelfPermission(context, audioPermission()) == PackageManager.PERMISSION_GRANTED
+
+/** The accent the app draws in when there is no cover to take one from: a slate blue, not pink. */
+private const val NEUTRAL_ACCENT = 0xFF6E86C8.toInt()
 
 @Composable
 private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppSettings) {

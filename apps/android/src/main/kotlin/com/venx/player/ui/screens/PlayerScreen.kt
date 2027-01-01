@@ -257,14 +257,11 @@ fun PlayerScreen(
                 )
                 }
                 }
-            }
-        }
-
-        // Queue on the left edge of the control column, Lyrics on the right, both directly under
-        // the transport: the reference has them spread to the same width as the five controls,
-        // not gathered in the middle of the screen.
+        // Moved inside the block, directly under the transport: measured off his frames, the
+        // label row's centre sits about a tenth of the screen height below the transport's, not
+        // the sixth ours had. The empty space belongs under the labels, not between them.
         Row(
-            Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 26.dp),
+            Modifier.fillMaxWidth().padding(top = 30.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -285,6 +282,9 @@ fun PlayerScreen(
                 Text("Lyrics", style = t.caption, color = c.textMuted)
             }
         }
+            }
+        }
+
     }
 
     if (moreOpen) {
