@@ -1,5 +1,6 @@
 package com.venx.player.lyrics.fetch
 
+import com.venx.player.lyrics.TextKeys
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,6 +23,15 @@ class LrclibLyricsSourceTest {
             urls += url
             agents += userAgent
             return response
+        }
+    }
+
+    private class Scripted(private val responses: List<TransportResponse>) : LyricsTransport {
+        val urls = mutableListOf<String>()
+
+        override suspend fun get(url: String, userAgent: String): TransportResponse {
+            urls += url
+            return responses.getOrElse(urls.size - 1) { responses.last() }
         }
     }
 
@@ -146,6 +156,66 @@ class LrclibLyricsSourceTest {
         val (_, subject) = source(TransportResponse(200, "<html>not json</html>"))
 
         assertEquals(SourceAnswer.Failed(retryable = true), subject.fetch(query, localDurationMs = 200_000))
+    }
+
+    @Test
+    fun anEmptyAnswerIsAskedAgainInAnotherSpelling() = runTest {
+        val recorder = Scripted(listOf(TransportResponse(200, "[]"), TransportResponse(200, "[${record()}]")))
+        val subject = LrclibLyricsSource(recorder, userAgent)
+
+        val answer = subject.fetch(query, localDurationMs = 200_000)
+
+        assertEquals(SourceAnswer.Found("[00:01.00]line"), answer)
+        assertEquals("one spelling was not the answer, so a second was asked", 2, recorder.urls.size)
+        assertEquals(
+            subject.searchUrl(LyricsQuery("derniere danse", "indila", null)),
+            recorder.urls[1],
+        )
+    }
+
+    @Test
+    fun everySpellingIsStillOnlyTheTitleAndTheArtist() = runTest {
+        val vocalised = LyricsQuery("\u0623\u064e\u0646\u064e\u0627 \u0643\u064f\u0644\u0651\u0650\u064a \u0644\u0650\u064a\u0643", "\u0647\u064e\u0646\u064e\u0627 \u064a\u064f\u0648\u0633\u0652\u0631\u0650\u064a", "Mini World")
+        val recorder = Scripted(listOf(TransportResponse(200, "[]")))
+        val subject = LrclibLyricsSource(recorder, userAgent)
+
+        subject.fetch(vocalised, localDurationMs = 200_000)
+
+        assertTrue("a song with no answer is asked in more than one spelling", recorder.urls.size >= 2)
+        assertTrue("the spellings stop before they cost somebody a burst", recorder.urls.size <= 4)
+        for (url in recorder.urls) {
+            assertTrue("title and artist only: $url", !url.contains("&"))
+            assertTrue("the length never leaves the phone: $url", !url.contains("duration"))
+            assertTrue("the album is not needed to search: $url", !url.contains("Mini"))
+        }
+        // The folded spelling is among them: tashkeel off, alef and ta marbuta folded.
+        assertTrue(
+            "the folded title is asked",
+            recorder.urls.any { it.contains(subject.searchUrl(LyricsQuery(TextKeys.compareKey(vocalised.title), "", null)).removePrefix("https://lrclib.net/api/search?q=")) },
+        )
+    }
+
+    @Test
+    fun aThrottledAnswerStopsTheSpellingsRatherThanSpendingMore() = runTest {
+        val recorder = Scripted(listOf(TransportResponse(429, """{"name":"RateLimitExceeded"}""", retryAfterSeconds = 30)))
+        val subject = LrclibLyricsSource(recorder, userAgent)
+
+        val answer = subject.fetch(query, localDurationMs = 200_000)
+
+        assertEquals(SourceAnswer.Failed(retryable = true), answer)
+        assertEquals("a 429 is the service asking us to stop, not to try another spelling", 1, recorder.urls.size)
+    }
+
+    @Test
+    fun theSpellingsAreAskedInTheOrderTheyAreWorthAsking() = runTest {
+        val subject = LrclibLyricsSource(Recorder(TransportResponse(200, "[]")), userAgent)
+
+        val urls = subject.searchUrls(LyricsQuery("Dernière danse (Radio Edit)", "Indila · Mini World", null))
+
+        assertTrue("the tags as they are come first: ${urls[0]}", urls[0].contains("Derni%C3%A8re%20danse") && urls[0].contains("Indila"))
+        assertTrue("the parenthesised suffix is tried without itself: $urls", urls.any { it.contains("Radio") } && urls.size > 2)
+        assertTrue("and the folded spelling is right behind them", urls[1].contains("derniere%20danse"))
+        assertTrue("a repeated spelling is not asked twice", urls.size == urls.distinct().size)
     }
 }
 

@@ -1,6 +1,7 @@
 package com.venx.player.lyrics.fetch
 
 import com.venx.player.lyrics.TextKeys
+import kotlinx.coroutines.delay
 import java.net.URLEncoder
 
 /**
@@ -33,25 +34,58 @@ class LrclibLyricsSource(
     private val minimumTitleSimilarity: Double = 0.75,
     private val minimumArtistSimilarity: Double = 0.70,
     private val durationToleranceMs: Long = 2_000,
+    private val variantGapMs: Long = 400,
 ) : LyricsSource {
+
+    /**
+     * The most spellings one song is worth.
+     *
+     * Four is a judgement about somebody else's bandwidth: the first is the tags as they are and
+     * almost always the answer when there is one, and a song that has needed four spellings is
+     * one the service does not have.
+     */
+    private companion object {
+        const val MAX_VARIANTS = 4
+    }
 
     override val id: String = "lrclib"
 
     override suspend fun fetch(query: LyricsQuery, localDurationMs: Long?): SourceAnswer {
-        val response = try {
-            transport.get(searchUrl(query), userAgent)
-        } catch (e: Exception) {
-            return SourceAnswer.Failed(retryable = true)
+        var failure: SourceAnswer.Failed? = null
+        for ((index, url) in searchUrls(query).withIndex()) {
+            // The same gap the fetcher keeps between songs, kept between a song's own tries: a
+            // song that needs four spellings is four requests to somebody else's service.
+            if (index > 0 && variantGapMs > 0) {
+                try {
+                    delay(variantGapMs)
+                } catch (e: Exception) {
+                    return failure ?: SourceAnswer.NotFound
+                }
+            }
+            val response = try {
+                transport.get(url, userAgent)
+            } catch (e: Exception) {
+                return SourceAnswer.Failed(retryable = true)
+            }
+            when (response.status) {
+                200 -> when (val answer = choose(response.body, query, localDurationMs)) {
+                    is SourceAnswer.Found -> return answer
+                    // An empty answer for one spelling is not the end: a library tags a song the
+                    // way its owner typed it, and the service indexes it the way its uploader did.
+                    SourceAnswer.NotFound -> Unit
+                    is SourceAnswer.Failed -> failure = answer
+                }
+                404 -> Unit
+                // Throttled or temporarily unavailable: worth trying again later, and the
+                // fetcher's cache is what makes "later" an hour rather than a loop. Asking the
+                // same service again with another spelling right now would only spend the
+                // allowance that the next song needs.
+                429, 503 -> return SourceAnswer.Failed(retryable = true)
+                in 400..499 -> return SourceAnswer.Failed(retryable = false)
+                else -> failure = SourceAnswer.Failed(retryable = true)
+            }
         }
-        return when (response.status) {
-            200 -> choose(response.body, query, localDurationMs)
-            404 -> SourceAnswer.NotFound
-            // Throttled or temporarily unavailable: worth trying again later, and the fetcher's
-            // cache is what makes "later" an hour rather than a loop.
-            429, 503 -> SourceAnswer.Failed(retryable = true)
-            in 400..499 -> SourceAnswer.Failed(retryable = false)
-            else -> SourceAnswer.Failed(retryable = true)
-        }
+        return failure ?: SourceAnswer.NotFound
     }
 
     /**
@@ -61,8 +95,41 @@ class LrclibLyricsSource(
      * The album is not needed to search and the duration is not allowed to leave, so neither is
      * in the URL - and a test asserts that by reading the URL the transport was handed.
      */
-    internal fun searchUrl(query: LyricsQuery): String {
-        val terms = encode(query.title) + "+" + encode(query.artist)
+    internal fun searchUrl(query: LyricsQuery): String = searchUrls(query).first()
+
+    /**
+     * The spellings of one song, in the order they are worth asking.
+     *
+     * A library is tagged by the person who collected it and the service is indexed by whoever
+     * uploaded each record, so the two rarely agree on an Arabic title: diacritics, the alef
+     * variants, the ta marbuta, and the featured artist glued onto the artist field with a dot.
+     * The first try is the tags exactly as they are, because that is the common case and it costs
+     * one request; the rest only run when that came back empty.
+     *
+     * Every variant is still the title and the artist, folded or trimmed - nothing about the file,
+     * the phone or the listener joins them, which is what the published policy promises.
+     */
+    internal fun searchUrls(query: LyricsQuery): List<String> {
+        val foldedTitle = TextKeys.compareKey(query.title)
+        val foldedArtist = TextKeys.compareKey(query.artist)
+        val bareTitle = beforeParenthesis(query.title)
+        val bareArtist = beforeParenthesis(query.artist)
+
+        val spellings = listOf(
+            query.title to query.artist,
+            foldedTitle to foldedArtist,
+            bareTitle to bareArtist,
+            query.title to "",
+        )
+        return spellings
+            .filter { it.first.isNotBlank() }
+            .map { (title, artist) -> urlFor(title, artist) }
+            .distinct()
+            .take(MAX_VARIANTS)
+    }
+
+    private fun urlFor(title: String, artist: String): String {
+        val terms = if (artist.isBlank()) encode(title) else encode(title) + "+" + encode(artist)
         return "$baseUrl/api/search?q=$terms"
     }
 
