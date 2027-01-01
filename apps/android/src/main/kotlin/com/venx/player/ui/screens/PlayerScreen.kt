@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -98,14 +99,15 @@ fun PlayerScreen(
     val c = Venx.colors
     val t = Venx.type
     val error = state.error
+    var moreOpen by remember { mutableStateOf(false) }
 
     Column(
         Modifier
             .fillMaxSize()
-            // The screen belongs to the sleeve: a wash from the cover's own colour, darkened and
-            // desaturated, falling to the theme's deep background. The artwork is still the
-            // loudest thing here, which is why the wash is muted rather than the raw colour.
-            .background(Brush.verticalGradient(artworkWash(c.accent, c.bgDeep)))
+            // The sleeve's hue, felt rather than seen: the reference is near-black with a tint
+            // in it, not a bright band at the top. The strength is well under the player's old
+            // one so the screen reads dark and the artwork stays the loudest thing on it.
+            .background(Brush.verticalGradient(artworkWash(c.accent, c.bgDeep, strength = 0.45f)))
             .padding(horizontal = 24.dp),
     ) {
         Row(
@@ -130,9 +132,46 @@ fun PlayerScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
-            // The two controls that used to sit here are under the transport now, where the old
-            // app puts them and where a thumb reaches them.
-            Spacer(Modifier.size(48.dp))
+            // The ⋯ sits opposite the chevron, with the album centred between them. It is where
+            // the two controls that used to sit in a row at the bottom live now: the screen has
+            // the reference's five-glyph transport and nothing else under it.
+            Box {
+                IconButton(onClick = { moreOpen = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Rounded.MoreHoriz, "More", tint = c.textMuted)
+                }
+                DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
+                    Text(
+                        "Sleep",
+                        style = t.micro,
+                        color = c.textFaint,
+                        modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp),
+                    )
+                    for (choice in SleepChoice.entries) {
+                        DropdownMenuItem(
+                            text = { Text(if (sleepLabel == null) choice.label else "Sleep ${choice.label}") },
+                            onClick = { moreOpen = false; onSleep(choice) },
+                        )
+                    }
+                    if (sleepLabel != null) {
+                        DropdownMenuItem(
+                            text = { Text("Cancel the sleep timer") },
+                            onClick = { moreOpen = false; onSleepCancel() },
+                        )
+                    }
+                    Text(
+                        "Speed",
+                        style = t.micro,
+                        color = c.textFaint,
+                        modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp),
+                    )
+                    for (rate in listOf(0.75f, 1f, 1.25f, 1.5f, 2f)) {
+                        DropdownMenuItem(
+                            text = { Text(if (rate == 1f) "Normal speed" else "${rate}x") },
+                            onClick = { moreOpen = false; onSpeed(rate) },
+                        )
+                    }
+                }
+            }
         }
 
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -231,39 +270,12 @@ fun PlayerScreen(
             }
         }
 
+        // Queue on the left edge of the control column, Lyrics on the right, both directly under
+        // the transport: the reference has them spread to the same width as the five controls,
+        // not gathered in the middle of the screen.
         Row(
-            Modifier.fillMaxWidth().padding(bottom = 28.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Equal weights either side keep the status line centred whether or not a sleep
-            // control is beside it.
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                SpeedControl(rate = state.rate, onPick = onSpeed)
-            }
-            Text(
-                when {
-                    error != null -> "Playback stopped"
-                    state.playing -> "Playing from your library"
-                    // This line is pinned under the transport, so it has to be true of the state
-                    // on screen. "Playing from your library" over a paused track is the kind of
-                    // small wrongness that makes a working app read as unfinished.
-                    else -> "Paused"
-                },
-                style = t.caption,
-                color = c.textFaint,
-                textAlign = TextAlign.Center,
-            )
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                SleepControl(
-                    label = sleepLabel,
-                    onPick = onSleep,
-                    onCancel = onSleepCancel,
-                )
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 10.dp),
-            horizontalArrangement = Arrangement.Center,
+            Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 26.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(
@@ -274,7 +286,6 @@ fun PlayerScreen(
                 Spacer(Modifier.width(7.dp))
                 Text("Queue", style = t.caption, color = c.textMuted)
             }
-            Spacer(Modifier.width(18.dp))
             TextButton(
                 onClick = onLyrics,
                 modifier = Modifier.semantics { contentDescription = "Lyrics" },

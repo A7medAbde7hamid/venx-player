@@ -772,20 +772,22 @@ fun TransportControls(
         IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Rounded.SkipPrevious, "Previous", tint = c.text, modifier = Modifier.size(28.dp))
         }
+        // A plain icon, the same weight as the four beside it: the reference's transport is
+        // five white glyphs on the sleeve's wash, with no filled disc under the middle one. The
+        // disc was the loudest thing on the screen and it was competing with the artwork.
         val button: @Composable () -> Unit = {
             Box(
                 Modifier
                     .size(VenxSize.playLarge)
                     .clip(CircleShape)
-                    .background(if (enabled) c.accent else c.surface3)
                     .clickable(enabled = enabled, onClick = onPlayPause),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (playing) "Pause" else "Play",
-                    tint = if (enabled) c.onAccent else c.textFaint,
-                    modifier = Modifier.size(34.dp),
+                    tint = if (enabled) c.text else c.textFaint,
+                    modifier = Modifier.size(38.dp),
                 )
             }
         }
