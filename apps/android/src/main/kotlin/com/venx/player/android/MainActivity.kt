@@ -34,6 +34,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.venx.player.android.session.VenxSessionService
+import com.venx.player.ui.screens.DuplicatesScreen
 import com.venx.player.ui.screens.LibraryScreen
 import com.venx.player.ui.screens.ListeningScreen
 import com.venx.player.ui.state.LibraryTab
@@ -178,6 +179,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
     var showLyrics by remember { mutableStateOf(false) }
     var showPlaylists by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showDuplicates by remember { mutableStateOf(false) }
     // Opened from Settings, so the way back is the screen it came from rather than the library.
     var showListening by remember { mutableStateOf(false) }
 
@@ -342,6 +344,16 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
         return
     }
 
+    if (showDuplicates) {
+        val groups by session.duplicates.collectAsState()
+        DuplicatesScreen(
+            groups = groups,
+            onRemove = { id -> session.removeFromLibrary(id) },
+            onBack = { showDuplicates = false },
+        )
+        return
+    }
+
     if (showSettings) {
         SettingsScreen(
             settings = settings,
@@ -391,6 +403,7 @@ private fun VenxApp(session: PlayerSession, settings: com.venx.player.model.AppS
             },
             onCancelRestore = { restorePlan = null },
             dataMessage = dataMessage,
+            onOpenDuplicates = { showDuplicates = true },
             onBack = { showSettings = false },
         )
         return

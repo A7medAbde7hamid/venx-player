@@ -1111,6 +1111,17 @@ class PlayerSession(
     }
 
     /** The row just removed, by id, while its undo is still on offer. */
+    /**
+     * The songs the library holds twice, recomputed when the library or the hidden rows change.
+     *
+     * Read rather than stored: a duplicate is a fact about the rows that are visible right now,
+     * so a row removed a moment ago cannot be offered for removal again.
+     */
+    val duplicates: StateFlow<List<com.venx.player.data.Duplicates.Group>> =
+        combine(rows, hiddenVersion) { list, _ ->
+            com.venx.player.data.Duplicates.find(list.filter { !graph.hiddenTracks.isHidden(it.id) })
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
     val removedId: StateFlow<String?> = removedFlow
 
     /** What that row is called, for the bar that offers it back. */
