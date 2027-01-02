@@ -73,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.StrokeCap
@@ -500,7 +501,7 @@ fun TransportIcon(glyph: TransportGlyph, tint: Color, size: Dp = 24.dp) {
     Canvas(Modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val stroke = w * 0.075f
+        val stroke = w * 0.095f
         val cap = StrokeCap.Round
         val join = StrokeJoin.Round
         fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(
@@ -541,14 +542,17 @@ fun TransportIcon(glyph: TransportGlyph, tint: Color, size: Dp = 24.dp) {
                 val barX = if (mirror) 0.80f else 0.20f
                 val tipX = if (mirror) 0.74f else 0.26f
                 val backX = if (mirror) 0.30f else 0.70f
-                line(barX, 0.26f, barX, 0.74f)
+                line(barX, 0.24f, barX, 0.76f)
                 val triangle = Path().apply {
-                    moveTo(backX * w, 0.24f * h)
+                    moveTo(backX * w, 0.22f * h)
                     lineTo(tipX * w, 0.50f * h)
-                    lineTo(backX * w, 0.76f * h)
+                    lineTo(backX * w, 0.78f * h)
                     close()
                 }
-                drawPath(triangle, tint, style = Stroke(width = stroke * 1.5f, cap = cap, join = join))
+                // Filled, then stroked with a round join: the fill gives the reference's solid
+                // triangle and the stroke rounds its points instead of leaving them sharp.
+                drawPath(triangle, tint, style = Fill)
+                drawPath(triangle, tint, style = Stroke(width = stroke * 1.6f, cap = cap, join = join))
             }
             TransportGlyph.Play -> {
                 val triangle = Path().apply {
@@ -557,19 +561,20 @@ fun TransportIcon(glyph: TransportGlyph, tint: Color, size: Dp = 24.dp) {
                     lineTo(0.32f * w, 0.78f * h)
                     close()
                 }
-                drawPath(triangle, tint, style = Stroke(width = stroke * 1.5f, cap = cap, join = join))
+                drawPath(triangle, tint, style = Fill)
+                drawPath(triangle, tint, style = Stroke(width = stroke * 1.6f, cap = cap, join = join))
             }
             TransportGlyph.Pause -> {
-                val barW = w * 0.13f
+                val barW = w * 0.155f
                 drawRoundRect(
                     color = tint,
-                    topLeft = Offset(0.30f * w, 0.22f * h),
+                    topLeft = Offset(0.28f * w, 0.22f * h),
                     size = Size(barW, 0.56f * h),
                     cornerRadius = CornerRadius(barW / 2f),
                 )
                 drawRoundRect(
                     color = tint,
-                    topLeft = Offset(0.57f * w, 0.22f * h),
+                    topLeft = Offset(0.565f * w, 0.22f * h),
                     size = Size(barW, 0.56f * h),
                     cornerRadius = CornerRadius(barW / 2f),
                 )
