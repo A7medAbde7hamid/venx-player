@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
@@ -86,6 +87,17 @@ class PlayPauseMorphFrameTest {
     private fun bounds(name: String): Rect =
         compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
 
+    /**
+     * Every band below the artwork, top edge only: the title, the artist, the transport and the
+     * labels row. The cover animates; nothing under it may move, in either direction.
+     */
+    private fun bandsBelowTheArtwork(playing: Boolean): List<Pair<String, Float>> = listOf(
+        "title" to compose.onNodeWithText("Dernière danse").fetchSemanticsNode().boundsInRoot.top,
+        "artist" to compose.onNodeWithText("Indila · Mini World").fetchSemanticsNode().boundsInRoot.top,
+        "transport" to bounds(if (playing) "Pause" else "Play").top,
+        "labels" to bounds("Queue").top,
+    )
+
     /** The five controls in the order they are drawn, with the middle one named for the state. */
     private fun row(playing: Boolean): List<Rect> = listOf(
         "Shuffle off",
@@ -99,23 +111,36 @@ class PlayPauseMorphFrameTest {
     fun theControlChangesShapeRatherThanSwappingGlyphs() {
         playerScreen()
         val paused = row(playing = false)
+        val pausedBands = bandsBelowTheArtwork(playing = false)
         Frames.capture("38-play-pause-paused.png")
 
         compose.onNodeWithContentDescription("Play").performClick()
         compose.waitForIdle()
         val playing = row(playing = true)
+        val playingBands = bandsBelowTheArtwork(playing = true)
         Frames.capture("40-play-pause-playing.png")
+
+        // The sleeve grows inside the artwork's slot, so nothing under it moves. This is the
+        // defect the owner's own frames settled: his title centre is at 0.526 of the height in
+        // both of his pictures, his transport at 0.706, and not one band shifts between them.
+        for (i in pausedBands.indices) {
+            assertEquals(
+                "the ${pausedBands[i].first} moved between paused and playing",
+                pausedBands[i].second,
+                playingBands[i].second,
+                0.5f,
+            )
+        }
 
         // Five controls in both states. The paused frame had four: repeat was measured into the
         // space the sleeve left and squeezed to nothing, and the other four took up the room.
         assertEquals("the transport row is not five controls", 5, paused.size)
         assertEquals("the transport row is not five controls", 5, playing.size)
 
-        // And they sit where they were, horizontally. The row's vertical position is not part of
-        // this: the artwork above it grows when the song starts, so the whole block moves up the
-        // screen, and a row that followed the artwork vertically is the sleeve animation working.
-        // What must not move is the row itself - a control that shifts sideways under the thumb
-        // that just pressed play is the defect, and the row's width is the row's own now.
+        // And they sit where they were, both ways. Horizontally because the row has its own
+        // width now; vertically because the artwork has a slot of its own - the cover used to
+        // push the whole block down the screen as it grew, 74px on every toggle, and the owner's
+        // own app holds every band still.
         for (i in paused.indices) {
             assertEquals(
                 "control $i moved horizontally between paused and playing",
@@ -127,6 +152,12 @@ class PlayPauseMorphFrameTest {
                 "control $i changed width between paused and playing",
                 paused[i].width,
                 playing[i].width,
+                0.5f,
+            )
+            assertEquals(
+                "control $i moved vertically between paused and playing",
+                paused[i].top,
+                playing[i].top,
                 0.5f,
             )
         }

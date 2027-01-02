@@ -199,7 +199,17 @@ fun PlayerScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.Start,
             ) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                // The artwork's slot is the largest the sleeve ever gets, and the cover animates
+                // inside it. Without the slot the growing cover pushed everything under it down
+                // the screen: measured off two frames of one run, the title, the artist, the
+                // times, the transport row and the labels row all moved 74px on every toggle,
+                // while the owner's own app holds every one of those bands still - title centre
+                // at 0.526 of the height, transport at 0.706, in both of his frames. A cover that
+                // grows inside a slot is an animation; one that pushes the screen is a jump.
+                Box(
+                    Modifier.fillMaxWidth().height(cover),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Artwork(
                         track = state.track,
                         size = sleeve,
