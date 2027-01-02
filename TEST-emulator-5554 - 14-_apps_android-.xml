@@ -1,0 +1,91 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.venx.player.android.Media3AudioEngineContractTest" tests="83" failures="0" errors="0" skipped="0" time="308.399" timestamp="2027-01-02T12:12:12" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 14" />
+    <property name="flavor" value="" />
+    <property name="project" value=":apps:android" />
+  </properties>
+  <testcase name="releaseStopsEvents" classname="com.venx.player.android.Media3AudioEngineContractTest" time="2.143" />
+  <testcase name="aSourceThatOpensButCannotBeDecodedFailsThroughEventsNotThroughPrepare" classname="com.venx.player.android.Media3AudioEngineContractTest" time="0.091" />
+  <testcase name="playingReportsPositionsAndEndsWithTheSameGeneration" classname="com.venx.player.android.Media3AudioEngineContractTest" time="3.121" />
+  <testcase name="prepareOfATrackItCannotOpenIsRefused" classname="com.venx.player.android.Media3AudioEngineContractTest" time="0.028" />
+  <testcase name="seekMovesTheReportedPosition" classname="com.venx.player.android.Media3AudioEngineContractTest" time="0.086" />
+  <testcase name="prepareEchoesTheGenerationItWasGiven" classname="com.venx.player.android.Media3AudioEngineContractTest" time="0.03" />
+  <testcase name="theRateStartsAtNormalSpeedAndRoundTrips" classname="com.venx.player.android.Media3AudioEngineContractTest" time="0.031" />
+  <testcase name="theAppOpensAndStaysOpen" classname="com.venx.player.android.MainActivityLaunchTest" time="1.66" />
+  <testcase name="aFileRemovedFromTheDeviceStopsBeingListed" classname="com.venx.player.android.LibraryScanTest" time="0.331" />
+  <testcase name="aMixedScriptTitleAndAFileWithNoArtistTagSurviveTheRealMediaProvider" classname="com.venx.player.android.LibraryScanTest" time="0.062" />
+  <testcase name="aTrackCarriesTheAddressTheEngineOpens" classname="com.venx.player.android.LibraryScanTest" time="0.023" />
+  <testcase name="theScanListsWhatTheMediaDatabaseHolds" classname="com.venx.player.android.LibraryScanTest" time="0.104" />
+  <testcase name="anAlbumOpened" classname="com.venx.player.android.ScreenshotTest" time="6.259" />
+  <testcase name="theLibraryAsItOpens" classname="com.venx.player.android.ScreenshotTest" time="3.495" />
+  <testcase name="theLibraryByAlbum" classname="com.venx.player.android.ScreenshotTest" time="4.336" />
+  <testcase name="theLibraryOnceATrackIsPlaying" classname="com.venx.player.android.ScreenshotTest" time="6.655" />
+  <testcase name="theLibraryRowMenu" classname="com.venx.player.android.ScreenshotTest" time="5.823" />
+  <testcase name="theLibraryScrolledToTheArabicRow" classname="com.venx.player.android.ScreenshotTest" time="8.536" />
+  <testcase name="theLibrarySortMenu" classname="com.venx.player.android.ScreenshotTest" time="4.509" />
+  <testcase name="theLibraryWithASearch" classname="com.venx.player.android.ScreenshotTest" time="4.478" />
+  <testcase name="theLibraryWithASearchThatMatchesNothing" classname="com.venx.player.android.ScreenshotTest" time="3.799" />
+  <testcase name="theLibraryWithTheJumpRail" classname="com.venx.player.android.ScreenshotTest" time="3.208" />
+  <testcase name="theLibraryWithoutACover" classname="com.venx.player.android.ScreenshotTest" time="8.597" />
+  <testcase name="theLyricsWhenThereIsNoSidecar" classname="com.venx.player.android.ScreenshotTest" time="7.694" />
+  <testcase name="thePlayerScreen" classname="com.venx.player.android.ScreenshotTest" time="7.489" />
+  <testcase name="thePlayerScreenPaused" classname="com.venx.player.android.ScreenshotTest" time="8.267" />
+  <testcase name="thePlayerScreenSeeked" classname="com.venx.player.android.ScreenshotTest" time="8.105" />
+  <testcase name="thePlayerScreenWithAWideCover" classname="com.venx.player.android.ScreenshotTest" time="8.176" />
+  <testcase name="theQueueAfterMovingARow" classname="com.venx.player.android.ScreenshotTest" time="11.675" />
+  <testcase name="theQueueAfterRemovingThePlayingRow" classname="com.venx.player.android.ScreenshotTest" time="9.996" />
+  <testcase name="theQueueScreen" classname="com.venx.player.android.ScreenshotTest" time="8.209" />
+  <testcase name="theQueueWithAnUndoOffered" classname="com.venx.player.android.ScreenshotTest" time="9.08" />
+  <testcase name="theQueueWithShuffleAndRepeat" classname="com.venx.player.android.ScreenshotTest" time="10.281" />
+  <testcase name="theCardCarriesTheTrackAndTheTransport" classname="com.venx.player.android.SessionNotificationTest" time="8.41" />
+  <testcase name="aSavedSessionComesBackAtItsRowAndItsPositionPaused" classname="com.venx.player.android.ResumeColdStartTest" time="0.034" />
+  <testcase name="theLyricsWhenTheGrantedFolderIsGone" classname="com.venx.player.android.LyricsScreenFrameTest" time="2.604" />
+  <testcase name="theTimingNudgeShowsItsValueAndItsReset" classname="com.venx.player.android.LyricsScreenFrameTest" time="2.387" />
+  <testcase name="theFirstNudgeDoesNotMoveTheStepControls" classname="com.venx.player.android.LyricsScreenFrameTest" time="1.584" />
+  <testcase name="theLyricsWithATimedLineBeingSung" classname="com.venx.player.android.LyricsScreenFrameTest" time="2.838" />
+  <testcase name="theLyricsAfterALookupThatFoundNothingSayWhenItLooked" classname="com.venx.player.android.LyricsScreenFrameTest" time="2.017" />
+  <testcase name="aFailedLookupHasNowhereToShowAnError" classname="com.venx.player.android.LyricsScreenFrameTest" time="2.382" />
+  <testcase name="theLyricsBeforeAnyLookupSayTheyHaveNotBeenLookedUpYet" classname="com.venx.player.android.LyricsScreenFrameTest" time="1.851" />
+  <testcase name="anOpenedPlaylistShowsItsOrderAndGivesTheLostEntryARow" classname="com.venx.player.android.PlaylistsScreenFrameTest" time="2.581" />
+  <testcase name="theSameSongTwiceIsTwoRows" classname="com.venx.player.android.PlaylistsScreenFrameTest" time="1.886" />
+  <testcase name="anOpenedPlaylistOffersItsRemovedEntryBack" classname="com.venx.player.android.PlaylistsScreenFrameTest" time="2.933" />
+  <testcase name="theListSaysWhatEachPlaylistHolds" classname="com.venx.player.android.PlaylistsScreenFrameTest" time="2.633" />
+  <testcase name="theChipCarriesTheCountAndTheFlagIsOnTheRow" classname="com.venx.player.android.FavouritesFrameTest" time="2.896" />
+  <testcase name="theFilterNarrowsToTheFlaggedTracksAndFollowsTheFlag" classname="com.venx.player.android.FavouritesFilterTest" time="0.54" />
+  <testcase name="theOfferedLanguagesAreTheOnesThisBuildCarries" classname="com.venx.player.android.SettingsFrameTest" time="1.621" />
+  <testcase name="bothSectionsAreOnScreenAndOnlyTheChosenRowsAreTicked" classname="com.venx.player.android.SettingsFrameTest" time="3.769" />
+  <testcase name="theReportIsWrittenAndSaysWhatThisBuildAndThisPhoneAre" classname="com.venx.player.android.DiagnosticsExportTest" time="0.002" />
+  <testcase name="theReportCarriesNoPathFromThisPhone" classname="com.venx.player.android.DiagnosticsExportTest" time="0.026" />
+  <testcase name="theProviderHandsOutTheReportAndRefusesEverythingElse" classname="com.venx.player.android.DiagnosticsExportTest" time="0.009" />
+  <testcase name="theLibraryNamesTheRowsWhoseFilesAreGone" classname="com.venx.player.android.LibraryMissingFrameTest" time="2.435" />
+  <testcase name="theWordsArriveWithoutAnyoneAsking" classname="com.venx.player.android.FetchedLyricsTest" time="6.098" />
+  <testcase name="theSleepTimerIsOnThePlayerAndCountsDown" classname="com.venx.player.android.PlayerSleepFrameTest" time="5.916" />
+  <testcase name="theControlChangesShapeRatherThanSwappingGlyphs" classname="com.venx.player.android.PlayPauseMorphFrameTest" time="3.406" />
+  <testcase name="theEngineChangesSpeedAndLeavesThePitchAlone" classname="com.venx.player.android.PlaybackSpeedTest" time="1.985" />
+  <testcase name="theRateIsOnThePlayerAndSaysWhatItIsSetTo" classname="com.venx.player.android.PlaybackSpeedTest" time="5.147" />
+  <testcase name="theSliderMovesThePhonesMediaStream" classname="com.venx.player.android.VolumeSliderTest" time="1.857" />
+  <testcase name="theVolumeIsOnTheSettingsScreenAndShowsItsLevel" classname="com.venx.player.android.VolumeSliderTest" time="3.624" />
+  <testcase name="waveDrawsAndAnswersTheDrag" classname="com.venx.player.android.SeekStylesTest" time="3.433" />
+  <testcase name="tapeDrawsAndAnswersTheDrag" classname="com.venx.player.android.SeekStylesTest" time="4.067" />
+  <testcase name="blocksDrawsAndAnswersTheDrag" classname="com.venx.player.android.SeekStylesTest" time="3.976" />
+  <testcase name="arcDrawsAndAnswersTheDrag" classname="com.venx.player.android.SeekStylesTest" time="4.095" />
+  <testcase name="ringDrawsAndAnswersTheDrag" classname="com.venx.player.android.SeekStylesTest" time="3.771" />
+  <testcase name="theAlbumHeaderFavouritesEverySongAtOnce" classname="com.venx.player.android.AlbumFavouriteTest" time="4.085" />
+  <testcase name="thereIsNoComposersTabWhenNothingCarriesTheTag" classname="com.venx.player.android.ComposersFrameTest" time="1.923" />
+  <testcase name="theComposersTabShowsTheGroupsItHas" classname="com.venx.player.android.ComposersFrameTest" time="4.091" />
+  <testcase name="theRecentlyPlayedSortIsInTheMenuAndOrdersTheList" classname="com.venx.player.android.RecentlyPlayedTest" time="4.15" />
+  <testcase name="theEmptyScreenSaysWhatAPlayIsInsteadOfShowingZeroes" classname="com.venx.player.android.ListeningScreenFrameTest" time="2.616" />
+  <testcase name="theScreenShowsTheTotalsAndBothLists" classname="com.venx.player.android.ListeningScreenFrameTest" time="2.494" />
+  <testcase name="theRowMenuOffersIt" classname="com.venx.player.android.RingtoneTest" time="3.949" />
+  <testcase name="theSongIsCopiedIntoRingtonesAndMarkedAsOne" classname="com.venx.player.android.RingtoneTest" time="1.923" />
+  <testcase name="theColourComesFromTheCoverAndIsRememberedForTheAlbum" classname="com.venx.player.android.ArtworkAccentTest" time="1.633" />
+  <testcase name="thePlayerDrawsInTheCoversColourWhenThatIsChosen" classname="com.venx.player.android.ArtworkAccentTest" time="8.7" />
+  <testcase name="theGenresTabShowsTheGroupsItHas" classname="com.venx.player.android.GenreFrameTest" time="3.693" />
+  <testcase name="thereIsNoGenresTabWhenNothingCarriesTheTag" classname="com.venx.player.android.GenreFrameTest" time="1.478" />
+  <testcase name="aBackupComesBackAndTheRowItNamesIsFoundAgain" classname="com.venx.player.android.BackupRestoreTest" time="2.147" />
+  <testcase name="theSettingsSectionSaysWhatARestoreWillDo" classname="com.venx.player.android.BackupRestoreTest" time="2.953" />
+  <testcase name="thePickedRowsAllGoIntoTheQueueAndAllGetFlagged" classname="com.venx.player.android.MultiSelectTest" time="2.029" />
+  <testcase name="theBarCountsTheTickedRows" classname="com.venx.player.android.MultiSelectTest" time="2.428" />
+  <testcase name="aPauseKeyPausesAndAPlayKeyPlays" classname="com.venx.player.android.HeadsetControlsTest" time="1.486" />
+</testsuite>

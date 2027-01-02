@@ -1,0 +1,318 @@
+Downloading https://services.gradle.org/distributions/gradle-8.14.9-bin.zip
+.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
+
+Welcome to Gradle 8.14.9!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.9/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :apps:android
+w: file:///home/runner/work/venx-player/venx-player/apps/android/build.gradle.kts:24:40: 'runtime: String' is deprecated. Specify dependency directly
+w: file:///home/runner/work/venx-player/venx-player/apps/android/build.gradle.kts:25:40: 'foundation: String' is deprecated. Specify dependency directly
+w: file:///home/runner/work/venx-player/venx-player/apps/android/build.gradle.kts:26:40: 'material3: String' is deprecated. Specify dependency directly
+w: file:///home/runner/work/venx-player/venx-player/apps/android/build.gradle.kts:37:40: 'materialIconsExtended: String' is deprecated. This artifact is pinned to version 1.7.3 and will not receive updates. Either use this version explicitly or migrate to Material Symbols (vector resources). See https://kotlinlang.org/docs/multiplatform/whats-new-compose-180.html
+w: ⚠️ The 'org.jetbrains.kotlin.multiplatform' plugin deprecated compatibility with Android Gradle plugin: 'com.android.application'
+The 'org.jetbrains.kotlin.multiplatform' plugin is not compatible with 'com.android.application' starting with Android Gradle Plugin 9.0.0.
+
+Please change the structure of the your project and move the usage of 'com.android.application' into a separate subproject. The new subproject should add a dependency on this KMP subproject.
+
+Read more: https://kotl.in/kmp-project-structure-migration
+Solution: Please update your project to AGP 9.0 or newer (see https://kotl.in/agp9-blog), change the structure of your project and move the usage of 'com.android.application' into a separate subproject.
+See https://kotl.in/gradle/agp-new-kmp for more details.
+
+w: ⚠️ Deprecated 'Android Style' Source Directory
+Usage of 'Android Style' source directory apps/android/src/main/kotlin is deprecated.
+Use apps/android/src/androidMain/kotlin instead.
+
+To suppress this warning: put the following in your gradle.properties:
+kotlin.mpp.androidSourceSetLayoutV2AndroidStyleDirs.nowarn=true
+Solution: Please migrate to the new source directory: apps/android/src/androidMain/kotlin
+Learn more: https://kotl.in/android-source-set-layout-v2
+
+
+> Configure project :apps:desktop
+w: file:///home/runner/work/venx-player/venx-player/apps/desktop/build.gradle.kts:23:40: 'material3: String' is deprecated. Specify dependency directly
+
+> Task :core:design:kmpPartiallyResolvedDependenciesChecker
+> Task :core:data:kmpPartiallyResolvedDependenciesChecker
+> Task :core:model:kmpPartiallyResolvedDependenciesChecker
+> Task :core:catalogue:kmpPartiallyResolvedDependenciesChecker
+> Task :core:catalogue:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:data:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:model:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:design:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:catalogue:jvmProcessResources NO-SOURCE
+> Task :core:catalogue:processJvmMainResources SKIPPED
+> Task :core:design:jvmProcessResources NO-SOURCE
+> Task :core:design:processJvmMainResources SKIPPED
+> Task :core:diag:kmpPartiallyResolvedDependenciesChecker
+> Task :core:diag:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:import:kmpPartiallyResolvedDependenciesChecker
+> Task :core:diag:jvmProcessResources NO-SOURCE
+> Task :core:import:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:diag:processJvmMainResources SKIPPED
+> Task :core:lyrics:kmpPartiallyResolvedDependenciesChecker
+> Task :core:lyrics:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:lyrics:jvmProcessResources NO-SOURCE
+> Task :core:lyrics:processJvmMainResources SKIPPED
+> Task :core:playback:kmpPartiallyResolvedDependenciesChecker
+> Task :core:playback:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:import:jvmProcessResources NO-SOURCE
+> Task :core:import:processJvmMainResources SKIPPED
+> Task :testing:jvm:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:playback:jvmProcessResources NO-SOURCE
+> Task :core:playback:processJvmMainResources SKIPPED
+> Task :apps:android:kmpPartiallyResolvedDependenciesChecker
+> Task :apps:android:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :testing:jvm:processResources NO-SOURCE
+> Task :apps:android:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :apps:android:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :apps:android:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :apps:android:generateResourceAccessorsForAndroidMain SKIPPED
+> Task :apps:android:convertXmlValueResourcesForCommonMain NO-SOURCE
+> Task :apps:android:copyNonXmlValueResourcesForCommonMain NO-SOURCE
+> Task :apps:android:prepareComposeResourcesTaskForCommonMain NO-SOURCE
+> Task :apps:android:generateResourceAccessorsForCommonMain SKIPPED
+> Task :apps:android:generateActualResourceCollectorsForAndroidMain SKIPPED
+> Task :apps:android:generateComposeResClass SKIPPED
+> Task :apps:android:generateExpectResourceCollectorsForCommonMain SKIPPED
+> Task :apps:android:convertXmlValueResourcesForAndroidDebug NO-SOURCE
+> Task :apps:android:copyNonXmlValueResourcesForAndroidDebug NO-SOURCE
+> Task :apps:android:prepareComposeResourcesTaskForAndroidDebug NO-SOURCE
+> Task :apps:android:generateResourceAccessorsForAndroidDebug SKIPPED
+> Task :apps:android:preBuild UP-TO-DATE
+> Task :apps:android:preDebugBuild UP-TO-DATE
+> Task :core:data:jvmProcessResources NO-SOURCE
+> Task :core:data:processJvmMainResources SKIPPED
+> Task :core:data:generateCommonMainVenxDatabaseInterface
+> Task :core:model:jvmProcessResources NO-SOURCE
+> Task :core:model:processJvmMainResources SKIPPED
+> Task :apps:android:checkDebugAarMetadata
+> Task :apps:android:processDebugNavigationResources
+> Task :apps:android:generateDebugResValues
+> Task :apps:android:compileDebugNavigationResources
+> Task :apps:android:mapDebugSourceSetPaths
+> Task :apps:android:generateDebugResources
+> Task :apps:android:copyDebugComposeResourcesToAndroidAssets
+> Task :apps:android:packageDebugResources
+> Task :apps:android:createDebugCompatibleScreenManifests
+> Task :apps:android:extractDeepLinksDebug
+> Task :apps:android:parseDebugLocalResources
+> Task :apps:android:mergeDebugResources
+> Task :apps:android:processDebugMainManifest
+> Task :apps:android:processDebugManifest
+> Task :apps:android:processDebugManifestForPackage
+> Task :apps:android:javaPreCompileDebug
+> Task :apps:android:convertXmlValueResourcesForAndroidInstrumentedTest NO-SOURCE
+> Task :apps:android:copyNonXmlValueResourcesForAndroidInstrumentedTest NO-SOURCE
+> Task :apps:android:prepareComposeResourcesTaskForAndroidInstrumentedTest NO-SOURCE
+> Task :apps:android:generateResourceAccessorsForAndroidInstrumentedTest SKIPPED
+> Task :apps:android:convertXmlValueResourcesForAndroidInstrumentedTestDebug NO-SOURCE
+> Task :apps:android:copyNonXmlValueResourcesForAndroidInstrumentedTestDebug NO-SOURCE
+> Task :apps:android:prepareComposeResourcesTaskForAndroidInstrumentedTestDebug NO-SOURCE
+> Task :apps:android:generateResourceAccessorsForAndroidInstrumentedTestDebug SKIPPED
+> Task :apps:android:preDebugAndroidTestBuild SKIPPED
+> Task :apps:android:processDebugResources
+> Task :apps:android:checkDebugAndroidTestAarMetadata
+> Task :apps:android:processDebugAndroidTestNavigationResources
+> Task :apps:android:compileDebugAndroidTestNavigationResources FROM-CACHE
+> Task :apps:android:generateDebugAndroidTestResValues FROM-CACHE
+> Task :apps:android:mapDebugAndroidTestSourceSetPaths
+> Task :apps:android:generateDebugAndroidTestResources
+> Task :apps:android:processDebugAndroidTestManifest
+> Task :apps:android:javaPreCompileDebugAndroidTest FROM-CACHE
+> Task :apps:android:mergeDebugShaders
+> Task :apps:android:compileDebugShaders NO-SOURCE
+> Task :apps:android:debugAssetsCopyForAGP NO-SOURCE
+> Task :apps:android:generateDebugAssets UP-TO-DATE
+> Task :apps:android:mergeDebugAndroidTestResources
+> Task :apps:android:mergeDebugAssets
+> Task :apps:android:compressDebugAssets
+> Task :apps:android:desugarDebugFileDependencies
+> Task :apps:android:processDebugAndroidTestResources
+> Task :apps:android:mergeDebugJniLibFolders
+> Task :apps:android:checkDebugDuplicateClasses
+> Task :apps:android:validateSigningDebug
+> Task :core:model:compileKotlinJvm
+> Task :core:model:compileJvmMainJava NO-SOURCE
+> Task :core:model:jvmMainClasses
+> Task :core:model:jvmJar
+> Task :apps:android:mergeExtDexDebug
+> Task :core:data:compileKotlinJvm
+> Task :core:design:compileKotlinJvm
+> Task :core:design:compileJvmMainJava NO-SOURCE
+> Task :core:design:jvmMainClasses
+> Task :core:design:jvmJar
+> Task :core:diag:compileKotlinJvm
+> Task :core:diag:compileJvmMainJava NO-SOURCE
+> Task :core:diag:jvmMainClasses
+> Task :core:diag:jvmJar
+> Task :core:data:compileJvmMainJava NO-SOURCE
+> Task :core:data:jvmMainClasses
+> Task :core:data:jvmJar
+> Task :core:catalogue:compileKotlinJvm
+> Task :core:catalogue:compileJvmMainJava NO-SOURCE
+> Task :core:catalogue:jvmMainClasses
+> Task :core:catalogue:jvmJar
+> Task :core:import:compileKotlinJvm
+> Task :core:import:compileJvmMainJava NO-SOURCE
+> Task :core:import:jvmMainClasses
+> Task :core:import:jvmJar
+> Task :core:playback:compileKotlinJvm
+> Task :core:playback:compileJvmMainJava NO-SOURCE
+> Task :core:playback:jvmMainClasses
+> Task :core:playback:jvmJar
+> Task :core:lyrics:compileKotlinJvm
+> Task :core:lyrics:compileJvmMainJava NO-SOURCE
+> Task :core:lyrics:jvmMainClasses
+> Task :core:lyrics:jvmJar
+> Task :testing:jvm:compileKotlin
+> Task :testing:jvm:compileJava NO-SOURCE
+> Task :testing:jvm:classes UP-TO-DATE
+> Task :testing:jvm:jar
+> Task :apps:android:mergeDebugNativeLibs
+> Task :apps:android:mergeLibDexDebug
+> Task :apps:android:writeDebugAppMetadata
+> Task :apps:android:writeDebugSigningConfigVersions
+> Task :apps:android:mergeDebugAndroidTestShaders
+
+> Task :apps:android:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :apps:android:compileDebugAndroidTestShaders NO-SOURCE
+> Task :apps:android:copyDebugAndroidTestComposeResourcesToAndroidAssets
+> Task :apps:android:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :apps:android:mergeDebugAndroidTestAssets
+> Task :apps:android:desugarDebugAndroidTestFileDependencies FROM-CACHE
+> Task :apps:android:compressDebugAndroidTestAssets
+> Task :apps:android:checkDebugAndroidTestDuplicateClasses
+> Task :apps:android:mergeDebugAndroidTestJniLibFolders
+> Task :apps:android:mergeLibDexDebugAndroidTest
+> Task :apps:android:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :apps:android:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :apps:android:validateSigningDebugAndroidTest
+> Task :apps:android:writeDebugAndroidTestSigningConfigVersions
+> Task :apps:android:mergeExtDexDebugAndroidTest
+> Task :apps:android:compileDebugKotlinAndroid
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/android/ArtworkLoader.kt:99:13 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/android/CrashLog.kt:34:13 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/android/PlayerSession.kt:409:10 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/android/PlayerSession.kt:492:30 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/android/PlayerSession.kt:519:30 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/components/SeekStyles.kt:96:9 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/components/SeekStyles.kt:103:9 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/DuplicatesScreen.kt:61:40 'val Icons.Rounded.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ArrowBack.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/DuplicatesScreen.kt:67:38 'val Icons.Rounded.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ArrowBack.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/LibraryScreen.kt:147:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/LibraryScreen.kt:248:47 'val Icons.Rounded.PlaylistPlay: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistPlay.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/LibraryScreen.kt:697:31 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/LibraryScreen.kt:777:32 'val Icons.Rounded.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ArrowBack.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/ListeningScreen.kt:52:39 'val Icons.Rounded.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ArrowBack.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/PlayerScreen.kt:301:36 'val Icons.Rounded.QueueMusic: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.QueueMusic.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/PlayerScreen.kt:471:39 'val Icons.Rounded.QueueMusic: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.QueueMusic.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/PlayerScreen.kt:515:32 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/PlaylistsScreen.kt:102:46 'val Icons.Rounded.PlaylistPlay: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistPlay.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/PlaylistsScreen.kt:161:47 'val Icons.Rounded.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ArrowBack.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/PlaylistsScreen.kt:171:50 'val Icons.Rounded.PlaylistPlay: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistPlay.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/QueueScreen.kt:82:42 'val Icons.Rounded.QueueMusic: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.QueueMusic.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/main/kotlin/com/venx/player/ui/screens/SettingsScreen.kt:98:39 'val Icons.Rounded.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ArrowBack.
+
+> Task :apps:android:compileDebugJavaWithJavac NO-SOURCE
+> Task :apps:android:bundleDebugClassesToCompileJar
+> Task :apps:android:dexBuilderDebug
+> Task :apps:android:mergeDebugGlobalSynthetics
+> Task :apps:android:processDebugJavaRes
+> Task :apps:android:mergeProjectDexDebug
+> Task :apps:android:mergeDebugJavaResource
+> Task :apps:android:packageDebug
+> Task :apps:android:createDebugApkListingFileRedirect
+
+> Task :apps:android:compileDebugAndroidTestKotlinAndroid
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/AlbumFavouriteTest.kt:36:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/ArtworkAccentTest.kt:40:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/BackupRestoreTest.kt:38:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/ComposersFrameTest.kt:30:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/DeviceAudio.kt:51:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/DeviceAudio.kt:59:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/FavouritesFrameTest.kt:28:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/FetchedLyricsTest.kt:31:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/Frames.kt:57:13 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/GenreFrameTest.kt:28:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/LibraryMissingFrameTest.kt:28:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/LibraryScanTest.kt:126:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/ListeningScreenFrameTest.kt:25:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/LyricsScreenFrameTest.kt:37:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/MultiSelectTest.kt:41:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/PlayPauseMorphFrameTest.kt:50:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/PlaybackSpeedTest.kt:44:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/PlayerSleepFrameTest.kt:38:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/PlaylistsScreenFrameTest.kt:32:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/RecentlyPlayedTest.kt:32:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/ResumeColdStartTest.kt:55:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/RingtoneTest.kt:38:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/ScreenshotTest.kt:57:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SeekStylesTest.kt:39:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SessionNotificationTest.kt:109:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SessionNotificationTest.kt:110:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SessionNotificationTest.kt:156:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SessionNotificationTest.kt:211:55 Unused return value of 'readBytes'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SettingsFrameTest.kt:34:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/VolumeSliderTest.kt:39:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/VolumeSliderTest.kt:91:69 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+
+> Task :apps:android:compileDebugAndroidTestJavaWithJavac NO-SOURCE
+> Task :apps:android:dexBuilderDebugAndroidTest
+> Task :apps:android:mergeDebugAndroidTestGlobalSynthetics FROM-CACHE
+> Task :apps:android:processDebugAndroidTestJavaRes
+> Task :apps:android:mergeProjectDexDebugAndroidTest
+> Task :apps:android:mergeDebugAndroidTestJavaResource
+> Task :apps:android:packageDebugAndroidTest
+> Task :apps:android:createDebugAndroidTestApkListingFileRedirect
+[EmulatorConsole]: Failed to start Emulator console for 5554
+
+> Task :apps:android:connectedDebugAndroidTest
+Starting 83 tests on emulator-5554 - 14
+
+emulator-5554 - 14 Tests 12/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 14/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 16/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 17/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 19/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 21/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 23/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 24/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 25/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 26/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 28/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 29/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 31/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 32/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 33/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 36/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 40/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 45/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 49/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 54/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 56/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 60/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 62/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 65/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 68/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 71/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 74/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 76/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 79/83 completed. (0 skipped) (0 failed)
+Finished 83 tests on emulator-5554 - 14
+
+[Incubating] Problems report is available at: file:///home/runner/work/venx-player/venx-player/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 10m 2s
+97 actionable tasks: 92 executed, 5 from cache

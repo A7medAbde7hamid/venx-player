@@ -1,0 +1,66 @@
++ adb shell wm size
++ adb shell wm density
+++ python3 tools/ci/instrumented-list.py
++ classes=com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest,com.venx.player.android.ResumeColdStartTest,com.venx.player.android.LyricsScreenFrameTest,com.venx.player.android.PlaylistsScreenFrameTest,com.venx.player.android.FavouritesFrameTest,com.venx.player.android.FavouritesFilterTest,com.venx.player.android.SettingsFrameTest,com.venx.player.android.DiagnosticsExportTest,com.venx.player.android.LibraryMissingFrameTest,com.venx.player.android.FetchedLyricsTest,com.venx.player.android.PlayerSleepFrameTest,com.venx.player.android.PlayPauseMorphFrameTest,com.venx.player.android.PlaybackSpeedTest,com.venx.player.android.VolumeSliderTest,com.venx.player.android.SeekStylesTest,com.venx.player.android.AlbumFavouriteTest,com.venx.player.android.ComposersFrameTest,com.venx.player.android.RecentlyPlayedTest,com.venx.player.android.ListeningScreenFrameTest,com.venx.player.android.RingtoneTest,com.venx.player.android.ArtworkAccentTest,com.venx.player.android.GenreFrameTest,com.venx.player.android.BackupRestoreTest,com.venx.player.android.MultiSelectTest,com.venx.player.android.HeadsetControlsTest
+++ python3 tools/ci/instrumented-list.py --denied
++ denied=com.venx.player.android.LibraryScanDeniedTest
++ '[' -z com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest,com.venx.player.android.ResumeColdStartTest,com.venx.player.android.LyricsScreenFrameTest,com.venx.player.android.PlaylistsScreenFrameTest,com.venx.player.android.FavouritesFrameTest,com.venx.player.android.FavouritesFilterTest,com.venx.player.android.SettingsFrameTest,com.venx.player.android.DiagnosticsExportTest,com.venx.player.android.LibraryMissingFrameTest,com.venx.player.android.FetchedLyricsTest,com.venx.player.android.PlayerSleepFrameTest,com.venx.player.android.PlayPauseMorphFrameTest,com.venx.player.android.PlaybackSpeedTest,com.venx.player.android.VolumeSliderTest,com.venx.player.android.SeekStylesTest,com.venx.player.android.AlbumFavouriteTest,com.venx.player.android.ComposersFrameTest,com.venx.player.android.RecentlyPlayedTest,com.venx.player.android.ListeningScreenFrameTest,com.venx.player.android.RingtoneTest,com.venx.player.android.ArtworkAccentTest,com.venx.player.android.GenreFrameTest,com.venx.player.android.BackupRestoreTest,com.venx.player.android.MultiSelectTest,com.venx.player.android.HeadsetControlsTest ']'
++ '[' -z com.venx.player.android.LibraryScanDeniedTest ']'
++ mark 'first run classes: com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest,com.venx.player.android.ResumeColdStartTest,com.venx.player.android.LyricsScreenFrameTest,com.venx.player.android.PlaylistsScreenFrameTest,com.venx.player.android.FavouritesFrameTest,com.venx.player.android.FavouritesFilterTest,com.venx.player.android.SettingsFrameTest,com.venx.player.android.DiagnosticsExportTest,com.venx.player.android.LibraryMissingFrameTest,com.venx.player.android.FetchedLyricsTest,com.venx.player.android.PlayerSleepFrameTest,com.venx.player.android.PlayPauseMorphFrameTest,com.venx.player.android.PlaybackSpeedTest,com.venx.player.android.VolumeSliderTest,com.venx.player.android.SeekStylesTest,com.venx.player.android.AlbumFavouriteTest,com.venx.player.android.ComposersFrameTest,com.venx.player.android.RecentlyPlayedTest,com.venx.player.android.ListeningScreenFrameTest,com.venx.player.android.RingtoneTest,com.venx.player.android.ArtworkAccentTest,com.venx.player.android.GenreFrameTest,com.venx.player.android.BackupRestoreTest,com.venx.player.android.MultiSelectTest,com.venx.player.android.HeadsetControlsTest'
+++ date -u +%Y-%m-%dT%H:%M:%SZ
++ printf '%s %s\n' 2027-01-02T12:02:10Z 'first run classes: com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest,com.venx.player.android.ResumeColdStartTest,com.venx.player.android.LyricsScreenFrameTest,com.venx.player.android.PlaylistsScreenFrameTest,com.venx.player.android.FavouritesFrameTest,com.venx.player.android.FavouritesFilterTest,com.venx.player.android.SettingsFrameTest,com.venx.player.android.DiagnosticsExportTest,com.venx.player.android.LibraryMissingFrameTest,com.venx.player.android.FetchedLyricsTest,com.venx.player.android.PlayerSleepFrameTest,com.venx.player.android.PlayPauseMorphFrameTest,com.venx.player.android.PlaybackSpeedTest,com.venx.player.android.VolumeSliderTest,com.venx.player.android.SeekStylesTest,com.venx.player.android.AlbumFavouriteTest,com.venx.player.android.ComposersFrameTest,com.venx.player.android.RecentlyPlayedTest,com.venx.player.android.ListeningScreenFrameTest,com.venx.player.android.RingtoneTest,com.venx.player.android.ArtworkAccentTest,com.venx.player.android.GenreFrameTest,com.venx.player.android.BackupRestoreTest,com.venx.player.android.MultiSelectTest,com.venx.player.android.HeadsetControlsTest'
++ mark 'denied run classes: com.venx.player.android.LibraryScanDeniedTest'
+++ date -u +%Y-%m-%dT%H:%M:%SZ
++ printf '%s %s\n' 2027-01-02T12:02:10Z 'denied run classes: com.venx.player.android.LibraryScanDeniedTest'
++ ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest,com.venx.player.android.ResumeColdStartTest,com.venx.player.android.LyricsScreenFrameTest,com.venx.player.android.PlaylistsScreenFrameTest,com.venx.player.android.FavouritesFrameTest,com.venx.player.android.FavouritesFilterTest,com.venx.player.android.SettingsFrameTest,com.venx.player.android.DiagnosticsExportTest,com.venx.player.android.LibraryMissingFrameTest,com.venx.player.android.FetchedLyricsTest,com.venx.player.android.PlayerSleepFrameTest,com.venx.player.android.PlayPauseMorphFrameTest,com.venx.player.android.PlaybackSpeedTest,com.venx.player.android.VolumeSliderTest,com.venx.player.android.SeekStylesTest,com.venx.player.android.AlbumFavouriteTest,com.venx.player.android.ComposersFrameTest,com.venx.player.android.RecentlyPlayedTest,com.venx.player.android.ListeningScreenFrameTest,com.venx.player.android.RingtoneTest,com.venx.player.android.ArtworkAccentTest,com.venx.player.android.GenreFrameTest,com.venx.player.android.BackupRestoreTest,com.venx.player.android.MultiSelectTest,com.venx.player.android.HeadsetControlsTest
++ first_run=0
++ mark 'gradle finished with 0'
+++ date -u +%Y-%m-%dT%H:%M:%SZ
++ printf '%s %s\n' 2027-01-02T12:12:13Z 'gradle finished with 0'
++ tail -n 80 ci-screenshots/first-run.log
++ mkdir -p ci-test-results/1
++ cp 'apps/android/build/outputs/androidTest-results/connected/debug/TEST-emulator-5554 - 14-_apps_android-.xml' ci-test-results/1/
+++ ls 'ci-test-results/1/TEST-emulator-5554 - 14-_apps_android-.xml'
+++ wc -l
++ mark 'kept 1 XML file(s) from the first run'
+++ date -u +%Y-%m-%dT%H:%M:%SZ
++ printf '%s %s\n' 2027-01-02T12:12:13Z 'kept 1 XML file(s) from the first run'
++ mkdir -p ci-screenshots/test-results
++ cp 'ci-test-results/1/TEST-emulator-5554 - 14-_apps_android-.xml' ci-screenshots/test-results/
++ adb pull /sdcard/Android/data/com.venx.player/files/Pictures/screenshots ci-screenshots
+/sdcard/Android/data/com.venx.player/files/Pictures/screenshots/: 59 files pulled, 0 skipped. 28.0 MB/s (9467456 bytes in 0.322s)
++ adb exec-out run-as com.venx.player tar cf - files/screenshots
++ tar xf - -C ci-screenshots
+tar: This does not look like a tar archive
+tar: Skipping to next header
+tar: A lone zero block at 2
+tar: Exiting with failure status due to previous errors
++ true
++ adb pull /sdcard/Download/venx-frames ci-screenshots
+/sdcard/Download/venx-frames/: 57 files pulled, 0 skipped. 13.9 MB/s (8150855 bytes in 0.559s)
++ find ci-screenshots -name '*.png' -print
++ find ci-screenshots -name '*.png'
++ grep -q .
++ '[' 0 -ne 0 ']'
++ adb shell run-as com.venx.player cat files/session.txt
++ grep -q '^row'
++ adb shell am force-stop com.venx.player
++ adb shell am start -W -n com.venx.player/com.venx.player.android.MainActivity
++ sleep 8
++ adb exec-out screencap -p
++ ls -l ci-screenshots/16-resume-cold-start.png
++ adb shell pm uninstall com.venx.player
++ adb shell pm revoke com.venx.player android.permission.READ_MEDIA_AUDIO
++ ./gradlew --no-daemon :apps:android:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.venx.player.android.LibraryScanDeniedTest -Pandroid.testInstrumentationRunnerArguments.deniedRun=true
++ denied_status=0
++ mark 'gradle finished the denied run with 0'
+++ date -u +%Y-%m-%dT%H:%M:%SZ
++ printf '%s %s\n' 2027-01-02T12:12:55Z 'gradle finished the denied run with 0'
++ mkdir -p ci-test-results/2
++ cp 'apps/android/build/outputs/androidTest-results/connected/debug/TEST-emulator-5554 - 14-_apps_android-.xml' ci-test-results/2/
+++ ls 'ci-test-results/2/TEST-emulator-5554 - 14-_apps_android-.xml'
+++ wc -l
++ mark 'kept 1 XML file(s) from the denied run'
+++ date -u +%Y-%m-%dT%H:%M:%SZ
++ printf '%s %s\n' 2027-01-02T12:12:55Z 'kept 1 XML file(s) from the denied run'
++ exit 0

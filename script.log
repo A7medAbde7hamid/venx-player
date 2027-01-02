@@ -1,0 +1,266 @@
+script started 2027-01-02T12:02:10Z
+2027-01-02T12:02:10Z first run classes: com.venx.player.android.Media3AudioEngineContractTest,com.venx.player.android.MainActivityLaunchTest,com.venx.player.android.LibraryScanTest,com.venx.player.android.ScreenshotTest,com.venx.player.android.SessionNotificationTest,com.venx.player.android.ResumeColdStartTest,com.venx.player.android.LyricsScreenFrameTest,com.venx.player.android.PlaylistsScreenFrameTest,com.venx.player.android.FavouritesFrameTest,com.venx.player.android.FavouritesFilterTest,com.venx.player.android.SettingsFrameTest,com.venx.player.android.DiagnosticsExportTest,com.venx.player.android.LibraryMissingFrameTest,com.venx.player.android.FetchedLyricsTest,com.venx.player.android.PlayerSleepFrameTest,com.venx.player.android.PlayPauseMorphFrameTest,com.venx.player.android.PlaybackSpeedTest,com.venx.player.android.VolumeSliderTest,com.venx.player.android.SeekStylesTest,com.venx.player.android.AlbumFavouriteTest,com.venx.player.android.ComposersFrameTest,com.venx.player.android.RecentlyPlayedTest,com.venx.player.android.ListeningScreenFrameTest,com.venx.player.android.RingtoneTest,com.venx.player.android.ArtworkAccentTest,com.venx.player.android.GenreFrameTest,com.venx.player.android.BackupRestoreTest,com.venx.player.android.MultiSelectTest,com.venx.player.android.HeadsetControlsTest
+2027-01-02T12:02:10Z denied run classes: com.venx.player.android.LibraryScanDeniedTest
+2027-01-02T12:12:13Z gradle finished with 0
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/AlbumFavouriteTest.kt:36:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/ArtworkAccentTest.kt:40:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/BackupRestoreTest.kt:38:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/ComposersFrameTest.kt:30:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/DeviceAudio.kt:51:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/DeviceAudio.kt:59:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/FavouritesFrameTest.kt:28:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/FetchedLyricsTest.kt:31:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/Frames.kt:57:13 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/GenreFrameTest.kt:28:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/LibraryMissingFrameTest.kt:28:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/LibraryScanTest.kt:126:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/ListeningScreenFrameTest.kt:25:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/LyricsScreenFrameTest.kt:37:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/MultiSelectTest.kt:41:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/PlayPauseMorphFrameTest.kt:50:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/PlaybackSpeedTest.kt:44:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/PlayerSleepFrameTest.kt:38:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/PlaylistsScreenFrameTest.kt:32:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/RecentlyPlayedTest.kt:32:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/ResumeColdStartTest.kt:55:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/RingtoneTest.kt:38:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/ScreenshotTest.kt:57:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SeekStylesTest.kt:39:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SessionNotificationTest.kt:109:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SessionNotificationTest.kt:110:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SessionNotificationTest.kt:156:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SessionNotificationTest.kt:211:55 Unused return value of 'readBytes'.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/SettingsFrameTest.kt:34:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/VolumeSliderTest.kt:39:19 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/venx-player/venx-player/apps/android/src/androidInstrumentedTest/kotlin/com/venx/player/android/VolumeSliderTest.kt:91:69 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+
+> Task :apps:android:compileDebugAndroidTestJavaWithJavac NO-SOURCE
+> Task :apps:android:dexBuilderDebugAndroidTest
+> Task :apps:android:mergeDebugAndroidTestGlobalSynthetics FROM-CACHE
+> Task :apps:android:processDebugAndroidTestJavaRes
+> Task :apps:android:mergeProjectDexDebugAndroidTest
+> Task :apps:android:mergeDebugAndroidTestJavaResource
+> Task :apps:android:packageDebugAndroidTest
+> Task :apps:android:createDebugAndroidTestApkListingFileRedirect
+[EmulatorConsole]: Failed to start Emulator console for 5554
+
+> Task :apps:android:connectedDebugAndroidTest
+Starting 83 tests on emulator-5554 - 14
+
+emulator-5554 - 14 Tests 12/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 14/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 16/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 17/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 19/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 21/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 23/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 24/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 25/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 26/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 28/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 29/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 31/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 32/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 33/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 36/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 40/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 45/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 49/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 54/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 56/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 60/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 62/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 65/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 68/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 71/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 74/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 76/83 completed. (0 skipped) (0 failed)
+emulator-5554 - 14 Tests 79/83 completed. (0 skipped) (0 failed)
+Finished 83 tests on emulator-5554 - 14
+
+[Incubating] Problems report is available at: file:///home/runner/work/venx-player/venx-player/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 10m 2s
+97 actionable tasks: 92 executed, 5 from cache
+2027-01-02T12:12:13Z kept 1 XML file(s) from the first run
+++ date -u +%Y-%m-%dT%H:%M:%SZ
++ printf 'after the tests: %s\n' 2027-01-02T12:12:13Z
+after the tests: 2027-01-02T12:12:13Z
++ adb shell pm list packages
++ grep com.venx.player
+package:com.venx.player.test
+package:com.venx.player
++ echo '--- app pictures ---'
+--- app pictures ---
++ adb shell ls -l /sdcard/Android/data/com.venx.player/files/Pictures/screenshots
++ tail -20
+-rw-rw---- 1 u0_a141 ext_data_rw   17956 2027-01-02 12:10 39-play-pause-mid.png
+-rw-rw---- 1 u0_a141 ext_data_rw  188273 2027-01-02 12:11 39-seek-arc.png
+-rw-rw---- 1 u0_a141 ext_data_rw  185071 2027-01-02 12:10 40-play-pause-playing.png
+-rw-rw---- 1 u0_a141 ext_data_rw  186363 2027-01-02 12:10 40-seek-wave.png
+-rw-rw---- 1 u0_a141 ext_data_rw  190211 2027-01-02 12:11 41-seek-blocks.png
+-rw-rw---- 1 u0_a141 ext_data_rw  184139 2027-01-02 12:11 42-seek-tape.png
+-rw-rw---- 1 u0_a141 ext_data_rw  155493 2027-01-02 12:11 43-library-album-favourite.png
+-rw-rw---- 1 u0_a141 ext_data_rw  195465 2027-01-02 12:11 44-seek-ring.png
+-rw-rw---- 1 u0_a141 ext_data_rw  130646 2027-01-02 12:11 45-library-composers.png
+-rw-rw---- 1 u0_a141 ext_data_rw  172630 2027-01-02 12:11 46-library-recent.png
+-rw-rw---- 1 u0_a141 ext_data_rw   87585 2027-01-02 12:11 47-listening.png
+-rw-rw---- 1 u0_a141 ext_data_rw  140494 2027-01-02 12:11 48-set-ringtone.png
+-rw-rw---- 1 u0_a141 ext_data_rw  167816 2027-01-02 12:11 49-artwork-accent.png
+-rw-rw---- 1 u0_a141 ext_data_rw  128466 2027-01-02 12:11 49-library-genres.png
+-rw-rw---- 1 u0_a141 ext_data_rw  102545 2027-01-02 12:12 50-settings-data.png
+-rw-rw---- 1 u0_a141 ext_data_rw  156815 2027-01-02 12:12 51-library-selection.png
+-rw-rw---- 1 u0_a141 ext_data_rw   78057 2027-01-02 12:10 52-lyrics-not-looked-up.png
+-rw-rw---- 1 u0_a141 ext_data_rw   72507 2027-01-02 12:10 53-lyrics-looked-up-nothing.png
+-rw-rw---- 1 u0_a141 ext_data_rw 1193815 2027-01-02 12:09 lock-screen.png
+-rw-rw---- 1 u0_a141 ext_data_rw  122786 2027-01-02 12:09 notification-shade.png
++ echo '--- downloads ---'
+--- downloads ---
++ adb shell ls -l /sdcard/Download/venx-frames
++ tail -20
+-rwxrwx--- 1 u0_a126 media_rw 156504 2027-01-02 12:10 38-play-pause-paused.png
+-rwxrwx--- 1 u0_a126 media_rw  75346 2027-01-02 12:10 38-settings-volume.png
+-rwxrwx--- 1 u0_a126 media_rw  17956 2027-01-02 12:10 39-play-pause-mid.png
+-rwxrwx--- 1 u0_a126 media_rw 188273 2027-01-02 12:11 39-seek-arc.png
+-rwxrwx--- 1 u0_a126 media_rw 185071 2027-01-02 12:10 40-play-pause-playing.png
+-rwxrwx--- 1 u0_a126 media_rw 186363 2027-01-02 12:10 40-seek-wave.png
+-rwxrwx--- 1 u0_a126 media_rw 190211 2027-01-02 12:11 41-seek-blocks.png
+-rwxrwx--- 1 u0_a126 media_rw 184139 2027-01-02 12:11 42-seek-tape.png
+-rwxrwx--- 1 u0_a126 media_rw 155493 2027-01-02 12:11 43-library-album-favourite.png
+-rwxrwx--- 1 u0_a126 media_rw 195465 2027-01-02 12:11 44-seek-ring.png
+-rwxrwx--- 1 u0_a126 media_rw 130646 2027-01-02 12:11 45-library-composers.png
+-rwxrwx--- 1 u0_a126 media_rw 172630 2027-01-02 12:11 46-library-recent.png
+-rwxrwx--- 1 u0_a126 media_rw  87585 2027-01-02 12:11 47-listening.png
+-rwxrwx--- 1 u0_a126 media_rw 140494 2027-01-02 12:11 48-set-ringtone.png
+-rwxrwx--- 1 u0_a126 media_rw 167816 2027-01-02 12:11 49-artwork-accent.png
+-rwxrwx--- 1 u0_a126 media_rw 128466 2027-01-02 12:11 49-library-genres.png
+-rwxrwx--- 1 u0_a126 media_rw 102545 2027-01-02 12:12 50-settings-data.png
+-rwxrwx--- 1 u0_a126 media_rw 156815 2027-01-02 12:12 51-library-selection.png
+-rwxrwx--- 1 u0_a126 media_rw  78057 2027-01-02 12:10 52-lyrics-not-looked-up.png
+-rwxrwx--- 1 u0_a126 media_rw  72507 2027-01-02 12:10 53-lyrics-looked-up-nothing.png
+ci-screenshots/venx-frames/53-lyrics-looked-up-nothing.png
+ci-screenshots/venx-frames/52-lyrics-not-looked-up.png
+ci-screenshots/venx-frames/06-library-arabic-row.png
+ci-screenshots/venx-frames/21-lyrics-fetched.png
+ci-screenshots/venx-frames/23-playlists.png
+ci-screenshots/venx-frames/38-play-pause-paused.png
+ci-screenshots/venx-frames/36-player-sleep.png
+ci-screenshots/venx-frames/09-library-no-art.png
+ci-screenshots/venx-frames/34-playlist-undo.png
+ci-screenshots/venx-frames/28-queue-shuffle-repeat.png
+ci-screenshots/venx-frames/47-listening.png
+ci-screenshots/venx-frames/27-settings-diagnostics.png
+ci-screenshots/venx-frames/04-now-playing-paused.png
+ci-screenshots/venx-frames/35-library-missing.png
+ci-screenshots/venx-frames/17b-lyrics-folder-lost.png
+ci-screenshots/venx-frames/40-seek-wave.png
+ci-screenshots/venx-frames/19-library-albums.png
+ci-screenshots/venx-frames/22-lyrics-timing.png
+ci-screenshots/venx-frames/10-now-playing-no-art.png
+ci-screenshots/venx-frames/14-queue.png
+ci-screenshots/venx-frames/25-favourites.png
+ci-screenshots/venx-frames/39-seek-arc.png
+ci-screenshots/venx-frames/48-set-ringtone.png
+ci-screenshots/venx-frames/38-settings-volume.png
+ci-screenshots/venx-frames/49-artwork-accent.png
+ci-screenshots/venx-frames/37-player-speed.png
+ci-screenshots/venx-frames/31-library-sort.png
+ci-screenshots/venx-frames/26-settings.png
+ci-screenshots/venx-frames/40-play-pause-playing.png
+ci-screenshots/venx-frames/44-seek-ring.png
+ci-screenshots/venx-frames/17-lyrics.png
+ci-screenshots/venx-frames/24-playlist-open.png
+ci-screenshots/venx-frames/29-queue-moved.png
+ci-screenshots/venx-frames/49-library-genres.png
+ci-screenshots/venx-frames/07-library-arabic-playing.png
+ci-screenshots/venx-frames/51-library-selection.png
+ci-screenshots/venx-frames/20-album-open.png
+ci-screenshots/venx-frames/43-library-album-favourite.png
+ci-screenshots/venx-frames/30-library-row-menu.png
+ci-screenshots/venx-frames/46-library-recent.png
+ci-screenshots/venx-frames/11-now-playing-wide-cover.png
+ci-screenshots/venx-frames/42-seek-tape.png
+ci-screenshots/venx-frames/50-settings-data.png
+ci-screenshots/venx-frames/03-now-playing.png
+ci-screenshots/venx-frames/45-library-composers.png
+ci-screenshots/venx-frames/12-library-search.png
+ci-screenshots/venx-frames/02-library-playing.png
+ci-screenshots/venx-frames/08-library-arabic-paused.png
+ci-screenshots/venx-frames/18-lyrics-none.png
+ci-screenshots/venx-frames/15-queue-after-remove.png
+ci-screenshots/venx-frames/39-play-pause-mid.png
+ci-screenshots/venx-frames/05-now-playing-seeked.png
+ci-screenshots/venx-frames/32-library-jump-rail.png
+ci-screenshots/venx-frames/41-seek-blocks.png
+ci-screenshots/venx-frames/13-library-search-nothing.png
+ci-screenshots/venx-frames/01-library.png
+ci-screenshots/venx-frames/33-queue-undo.png
+ci-screenshots/screenshots/53-lyrics-looked-up-nothing.png
+ci-screenshots/screenshots/52-lyrics-not-looked-up.png
+ci-screenshots/screenshots/06-library-arabic-row.png
+ci-screenshots/screenshots/21-lyrics-fetched.png
+ci-screenshots/screenshots/23-playlists.png
+ci-screenshots/screenshots/38-play-pause-paused.png
+ci-screenshots/screenshots/36-player-sleep.png
+ci-screenshots/screenshots/09-library-no-art.png
+ci-screenshots/screenshots/34-playlist-undo.png
+ci-screenshots/screenshots/28-queue-shuffle-repeat.png
+ci-screenshots/screenshots/47-listening.png
+ci-screenshots/screenshots/notification-shade.png
+ci-screenshots/screenshots/27-settings-diagnostics.png
+ci-screenshots/screenshots/04-now-playing-paused.png
+ci-screenshots/screenshots/35-library-missing.png
+ci-screenshots/screenshots/17b-lyrics-folder-lost.png
+ci-screenshots/screenshots/40-seek-wave.png
+ci-screenshots/screenshots/19-library-albums.png
+ci-screenshots/screenshots/22-lyrics-timing.png
+ci-screenshots/screenshots/10-now-playing-no-art.png
+ci-screenshots/screenshots/14-queue.png
+ci-screenshots/screenshots/25-favourites.png
+ci-screenshots/screenshots/39-seek-arc.png
+ci-screenshots/screenshots/48-set-ringtone.png
+ci-screenshots/screenshots/38-settings-volume.png
+ci-screenshots/screenshots/49-artwork-accent.png
+ci-screenshots/screenshots/37-player-speed.png
+ci-screenshots/screenshots/31-library-sort.png
+ci-screenshots/screenshots/26-settings.png
+ci-screenshots/screenshots/40-play-pause-playing.png
+ci-screenshots/screenshots/44-seek-ring.png
+ci-screenshots/screenshots/17-lyrics.png
+ci-screenshots/screenshots/24-playlist-open.png
+ci-screenshots/screenshots/29-queue-moved.png
+ci-screenshots/screenshots/49-library-genres.png
+ci-screenshots/screenshots/07-library-arabic-playing.png
+ci-screenshots/screenshots/51-library-selection.png
+ci-screenshots/screenshots/20-album-open.png
+ci-screenshots/screenshots/43-library-album-favourite.png
+ci-screenshots/screenshots/30-library-row-menu.png
+ci-screenshots/screenshots/46-library-recent.png
+ci-screenshots/screenshots/11-now-playing-wide-cover.png
+ci-screenshots/screenshots/42-seek-tape.png
+ci-screenshots/screenshots/50-settings-data.png
+ci-screenshots/screenshots/03-now-playing.png
+ci-screenshots/screenshots/45-library-composers.png
+ci-screenshots/screenshots/12-library-search.png
+ci-screenshots/screenshots/02-library-playing.png
+ci-screenshots/screenshots/08-library-arabic-paused.png
+ci-screenshots/screenshots/18-lyrics-none.png
+ci-screenshots/screenshots/15-queue-after-remove.png
+ci-screenshots/screenshots/39-play-pause-mid.png
+ci-screenshots/screenshots/05-now-playing-seeked.png
+ci-screenshots/screenshots/lock-screen.png
+ci-screenshots/screenshots/32-library-jump-rail.png
+ci-screenshots/screenshots/41-seek-blocks.png
+ci-screenshots/screenshots/13-library-search-nothing.png
+ci-screenshots/screenshots/01-library.png
+ci-screenshots/screenshots/33-queue-undo.png
+Starting: Intent { cmp=com.venx.player/.android.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.venx.player/.android.MainActivity
+TotalTime: 2310
+WaitTime: 2319
+Complete
+-rw-r--r-- 1 runner runner 248275 Jan  2 12:12 ci-screenshots/16-resume-cold-start.png
+2027-01-02T12:12:55Z gradle finished the denied run with 0
+2027-01-02T12:12:55Z kept 1 XML file(s) from the denied run

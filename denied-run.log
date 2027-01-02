@@ -1,0 +1,211 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :apps:android
+Passing custom test runner argument android.testInstrumentationRunnerArguments.deniedRun from gradle.properties or command line is not compatible with configuration caching. Please specify this argument using android gradle dsl.
+w: ⚠️ The 'org.jetbrains.kotlin.multiplatform' plugin deprecated compatibility with Android Gradle plugin: 'com.android.application'
+The 'org.jetbrains.kotlin.multiplatform' plugin is not compatible with 'com.android.application' starting with Android Gradle Plugin 9.0.0.
+
+Please change the structure of the your project and move the usage of 'com.android.application' into a separate subproject. The new subproject should add a dependency on this KMP subproject.
+
+Read more: https://kotl.in/kmp-project-structure-migration
+Solution: Please update your project to AGP 9.0 or newer (see https://kotl.in/agp9-blog), change the structure of your project and move the usage of 'com.android.application' into a separate subproject.
+See https://kotl.in/gradle/agp-new-kmp for more details.
+
+w: ⚠️ Deprecated 'Android Style' Source Directory
+Usage of 'Android Style' source directory apps/android/src/main/kotlin is deprecated.
+Use apps/android/src/androidMain/kotlin instead.
+
+To suppress this warning: put the following in your gradle.properties:
+kotlin.mpp.androidSourceSetLayoutV2AndroidStyleDirs.nowarn=true
+Solution: Please migrate to the new source directory: apps/android/src/androidMain/kotlin
+Learn more: https://kotl.in/android-source-set-layout-v2
+
+
+> Task :core:design:kmpPartiallyResolvedDependenciesChecker
+> Task :core:catalogue:kmpPartiallyResolvedDependenciesChecker
+> Task :core:model:kmpPartiallyResolvedDependenciesChecker
+> Task :core:data:kmpPartiallyResolvedDependenciesChecker
+> Task :core:data:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:design:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:model:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:catalogue:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:design:jvmProcessResources NO-SOURCE
+> Task :core:catalogue:jvmProcessResources NO-SOURCE
+> Task :core:catalogue:processJvmMainResources SKIPPED
+> Task :core:diag:kmpPartiallyResolvedDependenciesChecker
+> Task :core:diag:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:design:processJvmMainResources SKIPPED
+> Task :core:import:kmpPartiallyResolvedDependenciesChecker
+> Task :core:import:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:diag:jvmProcessResources NO-SOURCE
+> Task :core:diag:processJvmMainResources SKIPPED
+> Task :core:import:jvmProcessResources NO-SOURCE
+> Task :core:import:processJvmMainResources SKIPPED
+> Task :core:playback:kmpPartiallyResolvedDependenciesChecker
+> Task :core:playback:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:lyrics:kmpPartiallyResolvedDependenciesChecker
+> Task :core:lyrics:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:lyrics:jvmProcessResources NO-SOURCE
+> Task :core:lyrics:processJvmMainResources SKIPPED
+> Task :testing:jvm:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:playback:jvmProcessResources NO-SOURCE
+> Task :core:playback:processJvmMainResources SKIPPED
+> Task :apps:android:kmpPartiallyResolvedDependenciesChecker
+> Task :apps:android:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :testing:jvm:processResources NO-SOURCE
+> Task :apps:android:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :apps:android:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :apps:android:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :apps:android:generateResourceAccessorsForAndroidMain SKIPPED
+> Task :apps:android:convertXmlValueResourcesForCommonMain NO-SOURCE
+> Task :apps:android:copyNonXmlValueResourcesForCommonMain NO-SOURCE
+> Task :apps:android:prepareComposeResourcesTaskForCommonMain NO-SOURCE
+> Task :apps:android:generateResourceAccessorsForCommonMain SKIPPED
+> Task :apps:android:generateActualResourceCollectorsForAndroidMain SKIPPED
+> Task :apps:android:generateComposeResClass SKIPPED
+> Task :apps:android:generateExpectResourceCollectorsForCommonMain SKIPPED
+> Task :apps:android:convertXmlValueResourcesForAndroidDebug NO-SOURCE
+> Task :apps:android:copyNonXmlValueResourcesForAndroidDebug NO-SOURCE
+> Task :apps:android:prepareComposeResourcesTaskForAndroidDebug NO-SOURCE
+> Task :apps:android:generateResourceAccessorsForAndroidDebug SKIPPED
+> Task :apps:android:preBuild UP-TO-DATE
+> Task :apps:android:preDebugBuild UP-TO-DATE
+> Task :core:data:generateCommonMainVenxDatabaseInterface UP-TO-DATE
+> Task :core:data:jvmProcessResources NO-SOURCE
+> Task :core:data:processJvmMainResources SKIPPED
+> Task :core:model:compileKotlinJvm UP-TO-DATE
+> Task :core:model:compileJvmMainJava NO-SOURCE
+> Task :core:model:jvmProcessResources NO-SOURCE
+> Task :core:model:processJvmMainResources SKIPPED
+> Task :core:model:jvmMainClasses UP-TO-DATE
+> Task :core:model:jvmJar UP-TO-DATE
+> Task :core:diag:compileKotlinJvm UP-TO-DATE
+> Task :core:diag:compileJvmMainJava NO-SOURCE
+> Task :core:diag:jvmMainClasses UP-TO-DATE
+> Task :core:design:compileKotlinJvm UP-TO-DATE
+> Task :core:diag:jvmJar UP-TO-DATE
+> Task :core:design:compileJvmMainJava NO-SOURCE
+> Task :core:design:jvmMainClasses UP-TO-DATE
+> Task :core:design:jvmJar UP-TO-DATE
+> Task :core:data:compileKotlinJvm UP-TO-DATE
+> Task :core:data:compileJvmMainJava NO-SOURCE
+> Task :core:data:jvmMainClasses UP-TO-DATE
+> Task :core:data:jvmJar UP-TO-DATE
+> Task :core:catalogue:compileKotlinJvm UP-TO-DATE
+> Task :core:lyrics:compileKotlinJvm UP-TO-DATE
+> Task :core:catalogue:compileJvmMainJava NO-SOURCE
+> Task :core:catalogue:jvmMainClasses UP-TO-DATE
+> Task :core:lyrics:compileJvmMainJava NO-SOURCE
+> Task :core:lyrics:jvmMainClasses UP-TO-DATE
+> Task :core:catalogue:jvmJar UP-TO-DATE
+> Task :core:lyrics:jvmJar UP-TO-DATE
+> Task :core:playback:compileKotlinJvm UP-TO-DATE
+> Task :apps:android:checkDebugAarMetadata UP-TO-DATE
+> Task :core:playback:compileJvmMainJava NO-SOURCE
+> Task :core:playback:jvmMainClasses UP-TO-DATE
+> Task :core:import:compileKotlinJvm UP-TO-DATE
+> Task :core:playback:jvmJar UP-TO-DATE
+> Task :core:import:compileJvmMainJava NO-SOURCE
+> Task :core:import:jvmMainClasses UP-TO-DATE
+> Task :core:import:jvmJar UP-TO-DATE
+> Task :apps:android:processDebugNavigationResources UP-TO-DATE
+> Task :apps:android:compileDebugNavigationResources UP-TO-DATE
+> Task :apps:android:generateDebugResValues UP-TO-DATE
+> Task :testing:jvm:compileKotlin UP-TO-DATE
+> Task :testing:jvm:compileJava NO-SOURCE
+> Task :testing:jvm:classes UP-TO-DATE
+> Task :testing:jvm:jar UP-TO-DATE
+> Task :apps:android:mapDebugSourceSetPaths UP-TO-DATE
+> Task :apps:android:generateDebugResources UP-TO-DATE
+> Task :apps:android:mergeDebugResources UP-TO-DATE
+> Task :apps:android:copyDebugComposeResourcesToAndroidAssets UP-TO-DATE
+> Task :apps:android:packageDebugResources UP-TO-DATE
+> Task :apps:android:parseDebugLocalResources UP-TO-DATE
+> Task :apps:android:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :apps:android:extractDeepLinksDebug UP-TO-DATE
+> Task :apps:android:processDebugMainManifest UP-TO-DATE
+> Task :apps:android:processDebugManifest UP-TO-DATE
+> Task :apps:android:processDebugManifestForPackage UP-TO-DATE
+> Task :apps:android:processDebugResources UP-TO-DATE
+> Task :apps:android:compileDebugKotlinAndroid UP-TO-DATE
+> Task :apps:android:javaPreCompileDebug UP-TO-DATE
+> Task :apps:android:compileDebugJavaWithJavac NO-SOURCE
+> Task :apps:android:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :apps:android:convertXmlValueResourcesForAndroidInstrumentedTest NO-SOURCE
+> Task :apps:android:copyNonXmlValueResourcesForAndroidInstrumentedTest NO-SOURCE
+> Task :apps:android:prepareComposeResourcesTaskForAndroidInstrumentedTest NO-SOURCE
+> Task :apps:android:generateResourceAccessorsForAndroidInstrumentedTest SKIPPED
+> Task :apps:android:convertXmlValueResourcesForAndroidInstrumentedTestDebug NO-SOURCE
+> Task :apps:android:copyNonXmlValueResourcesForAndroidInstrumentedTestDebug NO-SOURCE
+> Task :apps:android:prepareComposeResourcesTaskForAndroidInstrumentedTestDebug NO-SOURCE
+> Task :apps:android:generateResourceAccessorsForAndroidInstrumentedTestDebug SKIPPED
+> Task :apps:android:preDebugAndroidTestBuild SKIPPED
+> Task :apps:android:checkDebugAndroidTestAarMetadata UP-TO-DATE
+> Task :apps:android:processDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :apps:android:compileDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :apps:android:generateDebugAndroidTestResValues UP-TO-DATE
+> Task :apps:android:mapDebugAndroidTestSourceSetPaths UP-TO-DATE
+> Task :apps:android:generateDebugAndroidTestResources UP-TO-DATE
+> Task :apps:android:mergeDebugAndroidTestResources UP-TO-DATE
+> Task :apps:android:processDebugAndroidTestManifest UP-TO-DATE
+> Task :apps:android:processDebugAndroidTestResources UP-TO-DATE
+> Task :apps:android:compileDebugAndroidTestKotlinAndroid UP-TO-DATE
+> Task :apps:android:javaPreCompileDebugAndroidTest UP-TO-DATE
+> Task :apps:android:compileDebugAndroidTestJavaWithJavac NO-SOURCE
+> Task :apps:android:mergeDebugShaders UP-TO-DATE
+> Task :apps:android:compileDebugShaders NO-SOURCE
+> Task :apps:android:debugAssetsCopyForAGP NO-SOURCE
+> Task :apps:android:generateDebugAssets UP-TO-DATE
+> Task :apps:android:mergeDebugAssets UP-TO-DATE
+> Task :apps:android:compressDebugAssets UP-TO-DATE
+> Task :apps:android:desugarDebugFileDependencies UP-TO-DATE
+> Task :apps:android:dexBuilderDebug UP-TO-DATE
+> Task :apps:android:mergeDebugGlobalSynthetics UP-TO-DATE
+> Task :apps:android:processDebugJavaRes UP-TO-DATE
+> Task :apps:android:mergeDebugJavaResource UP-TO-DATE
+> Task :apps:android:checkDebugDuplicateClasses UP-TO-DATE
+> Task :apps:android:mergeExtDexDebug UP-TO-DATE
+> Task :apps:android:mergeLibDexDebug UP-TO-DATE
+> Task :apps:android:mergeProjectDexDebug UP-TO-DATE
+> Task :apps:android:mergeDebugJniLibFolders UP-TO-DATE
+> Task :apps:android:mergeDebugNativeLibs UP-TO-DATE
+> Task :apps:android:stripDebugDebugSymbols UP-TO-DATE
+> Task :apps:android:validateSigningDebug UP-TO-DATE
+> Task :apps:android:writeDebugAppMetadata UP-TO-DATE
+> Task :apps:android:writeDebugSigningConfigVersions UP-TO-DATE
+> Task :apps:android:packageDebug UP-TO-DATE
+> Task :apps:android:createDebugApkListingFileRedirect UP-TO-DATE
+> Task :apps:android:mergeDebugAndroidTestShaders UP-TO-DATE
+> Task :apps:android:compileDebugAndroidTestShaders NO-SOURCE
+> Task :apps:android:copyDebugAndroidTestComposeResourcesToAndroidAssets UP-TO-DATE
+> Task :apps:android:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :apps:android:mergeDebugAndroidTestAssets UP-TO-DATE
+> Task :apps:android:compressDebugAndroidTestAssets UP-TO-DATE
+> Task :apps:android:desugarDebugAndroidTestFileDependencies UP-TO-DATE
+> Task :apps:android:dexBuilderDebugAndroidTest UP-TO-DATE
+> Task :apps:android:mergeDebugAndroidTestGlobalSynthetics UP-TO-DATE
+> Task :apps:android:processDebugAndroidTestJavaRes UP-TO-DATE
+> Task :apps:android:mergeDebugAndroidTestJavaResource UP-TO-DATE
+> Task :apps:android:checkDebugAndroidTestDuplicateClasses UP-TO-DATE
+> Task :apps:android:mergeExtDexDebugAndroidTest UP-TO-DATE
+> Task :apps:android:mergeLibDexDebugAndroidTest UP-TO-DATE
+> Task :apps:android:mergeProjectDexDebugAndroidTest UP-TO-DATE
+> Task :apps:android:mergeDebugAndroidTestJniLibFolders UP-TO-DATE
+> Task :apps:android:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :apps:android:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :apps:android:validateSigningDebugAndroidTest UP-TO-DATE
+> Task :apps:android:writeDebugAndroidTestSigningConfigVersions UP-TO-DATE
+> Task :apps:android:packageDebugAndroidTest UP-TO-DATE
+> Task :apps:android:createDebugAndroidTestApkListingFileRedirect UP-TO-DATE
+[EmulatorConsole]: Failed to start Emulator console for 5554
+
+> Task :apps:android:connectedDebugAndroidTest
+Starting 1 tests on emulator-5554 - 14
+
+Finished 1 tests on emulator-5554 - 14
+
+[Incubating] Problems report is available at: file:///home/runner/work/venx-player/venx-player/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 29s
+97 actionable tasks: 10 executed, 87 up-to-date
