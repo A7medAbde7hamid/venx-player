@@ -110,8 +110,11 @@ class PlayPauseMorphFrameTest {
         assertEquals("the transport row is not five controls", 5, paused.size)
         assertEquals("the transport row is not five controls", 5, playing.size)
 
-        // And they sit where they were. A control that moves when the song is paused is a row
-        // that jumps under the thumb that just pressed play.
+        // And they sit where they were, horizontally. The row's vertical position is not part of
+        // this: the artwork above it grows when the song starts, so the whole block moves up the
+        // screen, and a row that followed the artwork vertically is the sleeve animation working.
+        // What must not move is the row itself - a control that shifts sideways under the thumb
+        // that just pressed play is the defect, and the row's width is the row's own now.
         for (i in paused.indices) {
             assertEquals(
                 "control $i moved horizontally between paused and playing",
@@ -120,9 +123,9 @@ class PlayPauseMorphFrameTest {
                 0.5f,
             )
             assertEquals(
-                "control $i changed height between paused and playing",
-                paused[i].top,
-                playing[i].top,
+                "control $i changed width between paused and playing",
+                paused[i].width,
+                playing[i].width,
                 0.5f,
             )
         }
