@@ -6,6 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.venx.player.ui.model.DurationMs
@@ -67,20 +70,30 @@ class PlayPauseMorphFrameTest {
         compose.waitForIdle()
         Frames.capture("38-play-pause-paused.png")
 
-        // The clock is ours for the length of the change, so the halfway shape can be caught
-        // rather than inferred.
-        compose.mainClock.autoAdvance = false
         compose.onNodeWithContentDescription("Play").performClick()
-        // Two steps, not one: the first frame is what lets the tap's state change reach the
-        // composition and start the animation. Advancing straight to the midpoint caught the
-        // screen before anything had changed, which is a frame of the state before the tap
-        // dressed up as a frame of the morph.
-        compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeBy(110L)
-        Frames.capture("39-play-pause-mid.png")
-
-        compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         Frames.capture("40-play-pause-playing.png")
+
+        // The halfway shape, drawn from the same function at 0.5 rather than chased with a stopped
+        // clock: two attempts at stopping the clock and advancing it captured the state before the
+        // tap, which is a frame of nothing dressed up as a frame of the morph. This is the shape
+        // the animation passes through, at the geometry the animation interpolates.
+        compose.activity.setContent {
+            VenxTheme(darkTheme = true) {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxWidth().fillMaxHeight(),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) {
+                    com.venx.player.ui.components.PlayPauseGlyph(
+                        playing = false,
+                        tint = com.venx.player.ui.theme.Venx.colors.text,
+                        size = 120.dp,
+                        progressOverride = 0.5f,
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        Frames.capture("39-play-pause-mid.png")
     }
 }

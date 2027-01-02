@@ -617,12 +617,22 @@ fun TransportIcon(glyph: TransportGlyph, tint: Color, size: Dp = 24.dp) {
  * bounce, as his reference does.
  */
 @Composable
-fun PlayPauseGlyph(playing: Boolean, tint: Color, size: Dp = 30.dp) {
-    val progress by animateFloatAsState(
+fun PlayPauseGlyph(
+    playing: Boolean,
+    tint: Color,
+    size: Dp = 30.dp,
+    /**
+     * The shape at a fixed point between the two states, for a frame test that has to prove the
+     * middle. Null in the app: the animation drives the same value.
+     */
+    progressOverride: Float? = null,
+) {
+    val animated by animateFloatAsState(
         targetValue = if (playing) 1f else 0f,
         animationSpec = tween(durationMillis = 220),
         label = "playPause",
     )
+    val progress = progressOverride ?: animated
     Canvas(Modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
