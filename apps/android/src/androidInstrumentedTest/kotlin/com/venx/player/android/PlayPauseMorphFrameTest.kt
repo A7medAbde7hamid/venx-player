@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -149,7 +150,15 @@ class PlayPauseMorphFrameTest {
         compose.activity.setContent {
             VenxTheme(darkTheme = true) {
                 androidx.compose.foundation.layout.Box(
-                    androidx.compose.ui.Modifier.fillMaxWidth().fillMaxHeight(),
+                    // The player's own background, not the window's. The first version of this
+                    // frame drew a near-white glyph on the activity's light window and the
+                    // picture that was meant to prove the midpoint was almost invisible: the
+                    // background measured 240 and the glyph 255. A frame nobody can read proves
+                    // nothing, and the pixel scan below cannot separate the shape from it either.
+                    androidx.compose.ui.Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                        .background(com.venx.player.ui.theme.Venx.colors.bgDeep),
                     contentAlignment = androidx.compose.ui.Alignment.Center,
                 ) {
                     com.venx.player.ui.components.PlayPauseGlyph(
@@ -207,9 +216,17 @@ class PlayPauseMorphFrameTest {
         }
         assertTrue("the midpoint frame has no glyph in it", maxX > minX)
         val glyphWidth = maxX - minX + 1
-        // 120dp at this density is about 360px; anything else means the scan found something
-        // other than the glyph and the measurement below would be about the wrong thing.
-        assertTrue("the scan found $glyphWidth px of ink, which is not the glyph", glyphWidth in 240..520)
+        // The glyph's ink runs from 0.26 to 0.80 of its 120dp canvas, so the width is known from
+        // the screen's density. Anything else means the scan found something other than the
+        // glyph - a status bar, an overlay - and the measurement below would be about the wrong
+        // thing. The first version of this check used a fixed pixel range and would have failed
+        // on a correct glyph, because 120dp is 360px on this screen and the ink is 194 of them.
+        val expectedWidth =
+            120f * InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density * 0.54f
+        assertTrue(
+            "the scan found $glyphWidth px of ink, not the ${expectedWidth.toInt()} px glyph",
+            abs(glyphWidth - expectedWidth) <= expectedWidth * 0.15f,
+        )
 
         // Column by column: the glyph is two halves with a gap between them.
         val columnInk = IntArray(w)
@@ -226,7 +243,11 @@ class PlayPauseMorphFrameTest {
                 break
             }
         }
-        assertTrue("the two halves have run together: no gap in the glyph", gapStart > minX && gapEnd in (gapStart + 1)..maxX)
+        assertTrue(
+            "the two halves have run together: no empty column between them " +
+                "(ink runs ${minX}..$maxX, ink profile ${(minX..minOf(maxX, minX + 24)).map { columnInk[it] }})",
+            gapStart > minX && gapEnd in (gapStart + 1)..maxX,
+        )
 
         val leftWidth = gapStart - minX
         val rightWidth = maxX - gapEnd
