@@ -103,11 +103,11 @@ fun PlayerScreen(
     /** Whether the queue is shuffled, and what it does at the end: the player shows both. */
     shuffle: Boolean = false,
     repeat: com.venx.player.model.RepeatMode = com.venx.player.model.RepeatMode.OFF,
-    onShuffle: (() -> Unit)? = null,
+    onShuffle: () -> Unit = {},
     /** The player's own volume, shown in the sheet's slider. */
     volume: Float = 1f,
     onVolume: (Float) -> Unit = {},
-    onRepeat: (() -> Unit)? = null,
+    onRepeat: () -> Unit = {},
     onSleep: (SleepChoice) -> Unit = {},
     onSleepCancel: () -> Unit = {},
     onSpeed: (Float) -> Unit = {},
@@ -182,6 +182,13 @@ fun PlayerScreen(
                 label = "sleeve",
             )
             val sleeve = cover * sleeveScale
+            // The transport keeps one width in both playback states. It used to be as wide as
+            // the sleeve, and the sleeve shrinks when the song pauses: the row was measured into
+            // a box narrower than its own five controls, so the repeat control was squeezed away
+            // and the other four slid sideways - the row moved on every toggle. The width is the
+            // row's own five controls, or the sleeve when the sleeve is wider than that, and it
+            // never depends on what the song is doing.
+            val transportWidth = minOf(maxWidth, maxOf(cover, VenxSize.transportRow))
             Column(
                 // At least the viewport tall, so the block centres; scrolls rather than clips
                 // if a future state needs more room than the screen has.
@@ -254,7 +261,7 @@ fun PlayerScreen(
                 // the five glyphs line up with the cover's edges, which is what makes the block
                 // read as one object instead of a row stretched across the phone.
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.width(sleeve)) {
+                Box(Modifier.width(transportWidth)) {
                 TransportControls(
                     playing = state.playing,
                     enabled = error == null,

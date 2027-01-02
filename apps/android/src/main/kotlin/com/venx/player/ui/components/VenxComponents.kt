@@ -652,18 +652,31 @@ fun PlayPauseGlyph(
         val barTop = 0.20f * h
         val barBottom = 0.80f * h
 
+        // The glyph is drawn as two halves that each become one of the pause bars, and the split
+        // between them sits at the triangle's own mid-point, not at its tip. Split at the tip,
+        // the halves were 0.48w and nothing at all: the left one shrank for the whole 220ms while
+        // the right one grew out of a line, so the frame at the halfway point was a fat half
+        // beside a sliver - lopsided enough to read as a glitch rather than as a transition.
+        // Split at the middle, both halves start 0.24w wide, both end barW wide, and both travel
+        // the same distance in the same direction, so halfway is two equal tapered quads meeting
+        // at the centre. The ends are unchanged: the two halves still meet on the triangle's own
+        // edges at t=0 and on the two bars at t=1.
+        val splitX = (left + tip) / 2f
+        val splitTop = (top + mid) / 2f
+        val splitBottom = (bottom + mid) / 2f
+
         val leftHalf = Path().apply {
             moveTo(mix(left, startX), mix(top, barTop))
-            lineTo(mix(tip, startX + barW), mix(mid, barTop))
-            lineTo(mix(tip, startX + barW), mix(mid, barBottom))
+            lineTo(mix(splitX, startX + barW), mix(splitTop, barTop))
+            lineTo(mix(splitX, startX + barW), mix(splitBottom, barBottom))
             lineTo(mix(left, startX), mix(bottom, barBottom))
             close()
         }
         val rightHalf = Path().apply {
-            moveTo(mix(tip, startX + barW + gap), mix(mid, barTop))
+            moveTo(mix(splitX, startX + barW + gap), mix(splitTop, barTop))
             lineTo(mix(tip, startX + totalW), mix(mid, barTop))
             lineTo(mix(tip, startX + totalW), mix(mid, barBottom))
-            lineTo(mix(tip, startX + barW + gap), mix(mid, barBottom))
+            lineTo(mix(splitX, startX + barW + gap), mix(splitBottom, barBottom))
             close()
         }
         for (shape in listOf(leftHalf, rightHalf)) {
@@ -952,20 +965,28 @@ fun TransportControls(
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onShuffle: (() -> Unit)? = null,
-    onRepeat: (() -> Unit)? = null,
+    onShuffle: () -> Unit = {},
+    onRepeat: () -> Unit = {},
 ) {
     val c = Venx.colors
     Row(
         Modifier.fillMaxWidth(),
-        // Five controls, evenly spread, as the old app has them: shuffle and repeat are the two
-        // modes a person reaches for while a song plays, and a player that hid them one screen
-        // away was the wrong shape. The play button stays the largest thing in the row.
-        horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onShuffle != null) {
-            IconButton(onClick = onShuffle, modifier = Modifier.size(48.dp)) {
+        // Five controls at fixed positions, as the old app has them: shuffle and repeat are the
+        // two modes a person reaches for while a song plays, and a player that hid them one
+        // screen away was the wrong shape. The play button stays the largest thing in the row.
+        //
+        // The two mode controls hold the ends and take whatever the skips and the play button
+        // leave, so the row is exactly five controls wide inside whatever width it is given.
+        // They used to be fixed 48dp boxes spread with SpaceEvenly inside a parent the width of
+        // the artwork - and the artwork shrinks when the song pauses. The row was then measured
+        // into a box narrower than its own five controls: the last one was squeezed to nothing
+        // and the other four slid sideways, so repeat disappeared on pause and the whole row
+        // jumped on every toggle. The row's width belongs to the row, and every control is
+        // present in both states.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            IconButton(onClick = onShuffle, modifier = Modifier.size(VenxSize.transportMode)) {
                 Box(Modifier.semantics {
                     contentDescription = if (shuffle) "Shuffle on" else "Shuffle off"
                 }) {
@@ -977,7 +998,7 @@ fun TransportControls(
                 }
             }
         }
-        IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
+        IconButton(onClick = onPrevious, modifier = Modifier.size(VenxSize.transportSkip)) {
             Box(Modifier.semantics { contentDescription = "Previous" }) {
                 TransportIcon(glyph = TransportGlyph.Previous, tint = c.text, size = 26.dp)
             }
@@ -1011,21 +1032,32 @@ fun TransportControls(
         } else {
             button()
         }
-        IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
+        IconButton(onClick = onNext, modifier = Modifier.size(VenxSize.transportSkip)) {
             Box(Modifier.semantics { contentDescription = "Next" }) {
                 TransportIcon(glyph = TransportGlyph.Next, tint = c.text, size = 26.dp)
             }
         }
-        if (onRepeat != null) {
-            IconButton(onClick = onRepeat, modifier = Modifier.size(48.dp)) {
-                TransportIcon(
-                    glyph = when (repeat) {
-                        com.venx.player.model.RepeatMode.ONE -> TransportGlyph.RepeatOne
-                        else -> TransportGlyph.Repeat
-                    },
-                    tint = if (repeat == com.venx.player.model.RepeatMode.OFF) c.textMuted else c.accent,
-                    size = 23.dp,
-                )
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            IconButton(onClick = onRepeat, modifier = Modifier.size(VenxSize.transportMode)) {
+                Box(Modifier.semantics {
+                    // Named like the shuffle control beside it: a screen reader gets the mode
+                    // rather than "button", and a frame test can find this control in both
+                    // playback states instead of counting glyphs in a picture.
+                    contentDescription = when (repeat) {
+                        com.venx.player.model.RepeatMode.ONE -> "Repeat one"
+                        com.venx.player.model.RepeatMode.ALL -> "Repeat all"
+                        else -> "Repeat off"
+                    }
+                }) {
+                    TransportIcon(
+                        glyph = when (repeat) {
+                            com.venx.player.model.RepeatMode.ONE -> TransportGlyph.RepeatOne
+                            else -> TransportGlyph.Repeat
+                        },
+                        tint = if (repeat == com.venx.player.model.RepeatMode.OFF) c.textMuted else c.accent,
+                        size = 23.dp,
+                    )
+                }
             }
         }
     }

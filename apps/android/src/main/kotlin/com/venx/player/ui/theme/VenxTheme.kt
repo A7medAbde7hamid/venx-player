@@ -258,6 +258,16 @@ object VenxSize {
     val npCoverCorner = 10.dp
     /** .np-controls .playbtn: 62x62, with 26 between the transport buttons. */
     val playLarge = 62.dp
+    /** Shuffle and repeat, the transport's two mode controls. */
+    val transportMode = 48.dp
+    /** Previous and next. */
+    val transportSkip = 56.dp
+    /**
+     * The transport row's five controls at their own sizes - the width the row keeps in both
+     * playback states. It is a number the row owns rather than something read off the artwork,
+     * because the artwork shrinks on pause and a row measured against it lost its last control.
+     */
+    val transportRow = transportMode + transportMode + transportSkip + transportSkip + playLarge
     // 0.2.281's own row: a 52px cover and 7px above and below it, so 66. The list is the
     // screen a person spends their time in, and the reference gives each row a cover big
     // enough to recognise at a glance rather than a line of text with a thumbnail beside it.
