@@ -58,6 +58,9 @@ class PlayPauseMorphFrameTest {
                 PlayerScreen(
                     state = state(playing),
                     onPlayPause = { playing = !playing },
+                    // The whole transport in the frame, so the morph is seen in its row.
+                    onShuffle = {},
+                    onRepeat = {},
                 )
             }
         }
@@ -68,6 +71,11 @@ class PlayPauseMorphFrameTest {
         // rather than inferred.
         compose.mainClock.autoAdvance = false
         compose.onNodeWithContentDescription("Play").performClick()
+        // Two steps, not one: the first frame is what lets the tap's state change reach the
+        // composition and start the animation. Advancing straight to the midpoint caught the
+        // screen before anything had changed, which is a frame of the state before the tap
+        // dressed up as a frame of the morph.
+        compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(110L)
         Frames.capture("39-play-pause-mid.png")
 
