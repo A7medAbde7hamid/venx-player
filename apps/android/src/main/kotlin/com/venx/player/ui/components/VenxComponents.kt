@@ -73,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeJoin
@@ -605,6 +606,67 @@ fun TransportIcon(glyph: TransportGlyph, tint: Color, size: Dp = 24.dp) {
     }
 }
 
+
+/**
+ * Play and pause as one shape that changes rather than two glyphs that swap.
+ *
+ * The triangle is split into two halves that are each a four-point polygon; playing turns those
+ * two halves into the two bars of the pause, and pausing runs it back. Shared geometry, so the
+ * change reads as the shape moving rather than as one icon flickering into another - which is
+ * what a cross-fade of two glyphs looks like at this size. 220ms on the standard curve, no
+ * bounce, as his reference does.
+ */
+@Composable
+fun PlayPauseGlyph(playing: Boolean, tint: Color, size: Dp = 30.dp) {
+    val progress by animateFloatAsState(
+        targetValue = if (playing) 1f else 0f,
+        animationSpec = tween(durationMillis = 220),
+        label = "playPause",
+    )
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val t = progress
+        fun mix(a: Float, b: Float) = a + (b - a) * t
+
+        val left = 0.26f * w
+        val top = 0.18f * h
+        val bottom = 0.82f * h
+        val tip = 0.80f * w
+        val mid = 0.50f * h
+
+        val barW = 0.155f * w
+        val gap = barW
+        val totalW = barW * 2f + gap
+        val startX = (w - totalW) / 2f
+        val barTop = 0.20f * h
+        val barBottom = 0.80f * h
+
+        val leftHalf = Path().apply {
+            moveTo(mix(left, startX), mix(top, barTop))
+            lineTo(mix(tip, startX + barW), mix(mid, barTop))
+            lineTo(mix(tip, startX + barW), mix(mid, barBottom))
+            lineTo(mix(left, startX), mix(bottom, barBottom))
+            close()
+        }
+        val rightHalf = Path().apply {
+            moveTo(mix(tip, startX + barW + gap), mix(mid, barTop))
+            lineTo(mix(tip, startX + totalW), mix(mid, barTop))
+            lineTo(mix(tip, startX + totalW), mix(mid, barBottom))
+            lineTo(mix(tip, startX + barW + gap), mix(mid, barBottom))
+            close()
+        }
+        for (shape in listOf(leftHalf, rightHalf)) {
+            drawPath(shape, tint, style = Fill)
+            drawPath(
+                shape,
+                tint,
+                style = Stroke(width = w * 0.05f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
+        }
+    }
+}
+
 /** The four places the app has, as the old app's bottom bar has them. */
 enum class NavDestination { LIBRARY, SEARCH, FAVOURITES, SETTINGS }
 
@@ -768,11 +830,7 @@ fun PlayerBar(
                         // The same drawn glyph as the player's, so the one state change reads the
                         // same wherever it is toggled.
                         Box(Modifier.semantics { contentDescription = if (playing) "Pause" else "Play" }) {
-                            TransportIcon(
-                                glyph = if (playing) TransportGlyph.Pause else TransportGlyph.Play,
-                                tint = c.text,
-                                size = 22.dp,
-                            )
+                            PlayPauseGlyph(playing = playing, tint = c.text, size = 22.dp)
                         }
                     }
                     IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) {
@@ -926,8 +984,8 @@ fun TransportControls(
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.semantics { contentDescription = if (playing) "Pause" else "Play" }) {
-                    TransportIcon(
-                        glyph = if (playing) TransportGlyph.Pause else TransportGlyph.Play,
+                    PlayPauseGlyph(
+                        playing = playing,
                         tint = if (enabled) c.text else c.textFaint,
                         size = 30.dp,
                     )

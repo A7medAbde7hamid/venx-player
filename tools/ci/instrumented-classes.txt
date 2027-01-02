@@ -21,6 +21,7 @@ com.venx.player.android.DiagnosticsExportTest
 com.venx.player.android.LibraryMissingFrameTest
 com.venx.player.android.FetchedLyricsTest
 com.venx.player.android.PlayerSleepFrameTest
+com.venx.player.android.PlayPauseMorphFrameTest
 com.venx.player.android.PlaybackSpeedTest
 com.venx.player.android.VolumeSliderTest
 com.venx.player.android.SeekStylesTest
